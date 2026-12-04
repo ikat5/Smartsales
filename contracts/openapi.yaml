@@ -1,0 +1,2316 @@
+openapi: 3.1.0
+info:
+  title: SmartSales BD API
+  version: 1.0.0
+  description: |
+    Contract between the SmartSales BD web app and the FastAPI backend.
+
+    Conventions
+    - Auth: short-lived bearer access token plus an httpOnly refresh cookie.
+    - Tenant: taken from the access token, never from the URL or body.
+    - Lists: `page` (1-based) and `pageSize`; responses carry `items`, `total`, `page`, `pageSize`.
+    - Errors: RFC 9457 `application/problem+json` (schema `Problem`).
+    - Long work: `202` with `{ jobId }`; poll `GET /jobs/{id}`.
+    - Concurrency: mutable resources return an `ETag`; send it back in `If-Match`. A stale value gives `409`.
+    - Scope: list endpoints silently restrict to the caller's territories; direct access outside scope gives `403`.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+tags:
+  - { name: auth }
+  - { name: me }
+  - { name: config }
+  - { name: uploads }
+  - { name: coverage }
+  - { name: shops }
+  - { name: territories }
+  - { name: beats }
+  - { name: targets }
+  - { name: forecasts }
+  - { name: production }
+  - { name: plans }
+  - { name: audit }
+  - { name: jobs }
+  - { name: exports }
+  - { name: reports }
+  - { name: settings }
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      summary: Exchange the refresh cookie for a new access token
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke the refresh cookie
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/tenants:
+    get:
+      tags: [auth]
+      operationId: listMyTenants
+      summary: Tenants the signed-in person belongs to
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tenant' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/select-tenant:
+    post:
+      tags: [auth]
+      operationId: selectTenant
+      summary: Switch the session to one tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SelectTenantRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: Signed-in user with permissions and territory scope
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Change own language and digit preference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/today:
+    get:
+      tags: [me]
+      operationId: getMyToday
+      summary: Everything a salesman needs for the current working day
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /config:
+    get:
+      tags: [config]
+      operationId: getConfig
+      summary: Business date, upload limits and dataset definitions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppConfig' }
+        default: { $ref: '#/components/responses/Problem' }
+  /uploads:
+    get:
+      tags: [uploads]
+      operationId: listUploads
+      summary: Upload history
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [uploads]
+      operationId: createUpload
+      summary: Upload a .csv or .xlsx file and start validation
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/CreateUploadRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Upload' }
+        default: { $ref: '#/components/responses/Problem' }
+  /uploads/{id}:
+    get:
+      tags: [uploads]
+      operationId: getUpload
+      summary: Upload with validation issues
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Upload' }
+        default: { $ref: '#/components/responses/Problem' }
+  /uploads/{id}/import:
+    post:
+      tags: [uploads]
+      operationId: importUpload
+      summary: Import the valid rows of a validated upload
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /coverage:
+    get:
+      tags: [coverage]
+      operationId: getCoverage
+      summary: Location coverage of the shop master
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoverageSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+  /manual-queue:
+    get:
+      tags: [coverage]
+      operationId: listManualQueue
+      summary: Shops that need a person to fix them
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: reason, in: query, schema: { $ref: '#/components/schemas/ManualQueueReason' } }
+        - { name: district, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManualQueuePage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [coverage]
+      operationId: addToManualQueue
+      summary: Queue shops for manual review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShopActionRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopActionResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops:
+    get:
+      tags: [shops]
+      operationId: listShops
+      summary: Shops, filtered
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: territoryId, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ShopType' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ShopStatus' } }
+        - { name: importance, in: query, schema: { $ref: '#/components/schemas/ShopImportance' } }
+        - {
+            name: locationStatus,
+            in: query,
+            schema: { $ref: '#/components/schemas/LocationStatus' },
+          }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops/hexes:
+    get:
+      tags: [shops]
+      operationId: listShopHexes
+      summary: Shop counts per H3 cell for low zoom levels
+      parameters:
+        - {
+            name: resolution,
+            in: query,
+            required: true,
+            schema: { type: integer, minimum: 3, maximum: 6 },
+          }
+        - { name: territoryId, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/ShopType' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ShopStatus' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/HexCell' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops/select:
+    post:
+      tags: [shops]
+      operationId: selectShopsInPolygon
+      summary: Shops inside a lasso polygon
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SelectShopsRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SelectShopsResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops/reassign:
+    post:
+      tags: [shops]
+      operationId: reassignShops
+      summary: Move shops to another territory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReassignShopsRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShopActionResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops/{id}:
+    get:
+      tags: [shops]
+      operationId: getShop
+      summary: One shop
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shop' }
+        default: { $ref: '#/components/responses/Problem' }
+  /shops/{id}/location:
+    put:
+      tags: [shops]
+      operationId: setShopLocation
+      summary: Set a shop location by hand
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetShopLocationRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Shop' }
+        default: { $ref: '#/components/responses/Problem' }
+  /territories:
+    get:
+      tags: [territories]
+      operationId: listTerritories
+      summary: All territories in scope
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Territory' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /territories/scorecard:
+    get:
+      tags: [territories]
+      operationId: getBalanceScorecard
+      summary: How evenly work is spread over territories
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BalanceScorecard' }
+        default: { $ref: '#/components/responses/Problem' }
+  /territories/rebalance:
+    post:
+      tags: [territories]
+      operationId: rebalanceTerritories
+      summary: Propose balanced territories; locked ones stay unchanged
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /territories/{id}:
+    get:
+      tags: [territories]
+      operationId: getTerritory
+      summary: One territory
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Territory' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      tags: [territories]
+      operationId: updateTerritory
+      summary: Rename, recolour, lock or reassign a territory
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTerritoryRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Territory' }
+        default: { $ref: '#/components/responses/Problem' }
+  /salesmen:
+    get:
+      tags: [territories]
+      operationId: listSalesmen
+      summary: Salesmen in scope
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Salesman' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /beats:
+    get:
+      tags: [beats]
+      operationId: listBeats
+      summary: Beats for one salesman in a date range
+      parameters:
+        - { name: salesmanId, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Beat' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /beats/optimize:
+    post:
+      tags: [beats]
+      operationId: optimizeBeats
+      summary: Build daily routes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OptimizeBeatsRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /beats/workload:
+    get:
+      tags: [beats]
+      operationId: listWorkload
+      summary: Planned workload per salesman
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/WorkloadRow' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /beats/deferred:
+    get:
+      tags: [beats]
+      operationId: listDeferredVisits
+      summary: Visits that did not fit the plan
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: reason, in: query, schema: { $ref: '#/components/schemas/DeferredReason' } }
+        - { name: salesmanId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeferredVisitPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /beats/{salesmanId}/{date}:
+    get:
+      tags: [beats]
+      operationId: getBeat
+      summary: One daily route. `me` resolves to the calling salesman
+      parameters:
+        - { name: salesmanId, in: path, required: true, schema: { type: string } }
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BeatDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets:
+    get:
+      tags: [targets]
+      operationId: listTargets
+      summary: Monthly targets, filtered and sorted on the server
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: planVersionId, in: query, schema: { type: string } }
+        - { name: level, in: query, schema: { $ref: '#/components/schemas/TargetLevel' } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: territoryId, in: query, schema: { type: string } }
+        - { name: salesmanId, in: query, schema: { type: string } }
+        - { name: confidence, in: query, schema: { $ref: '#/components/schemas/Confidence' } }
+        - { name: flag, in: query, schema: { $ref: '#/components/schemas/TargetFlag' } }
+        - { name: reviewStatus, in: query, schema: { $ref: '#/components/schemas/ReviewStatus' } }
+        - { name: sort, in: query, schema: { $ref: '#/components/schemas/TargetSort' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TargetPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets/reconciliation:
+    get:
+      tags: [targets]
+      operationId: getReconciliation
+      summary: Plan totals against the sum of shop targets
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reconciliation' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets/allocate:
+    post:
+      tags: [targets]
+      operationId: allocateTargets
+      summary: Recalculate the target allocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets/{id}:
+    get:
+      tags: [targets]
+      operationId: getTarget
+      summary: One target with its decision ledger
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TargetRow' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets/{id}/override:
+    post:
+      tags: [targets]
+      operationId: overrideTarget
+      summary: Replace the recommended value; a reason is required
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OverrideTargetRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TargetRow' }
+        default: { $ref: '#/components/responses/Problem' }
+  /targets/{id}/accept:
+    post:
+      tags: [targets]
+      operationId: acceptTarget
+      summary: Accept the recommended value
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TargetRow' }
+        default: { $ref: '#/components/responses/Problem' }
+  /products:
+    get:
+      tags: [forecasts]
+      operationId: listProducts
+      summary: Products
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /forecasts:
+    get:
+      tags: [forecasts]
+      operationId: listForecasts
+      summary: Forecast summary per product
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: confidence, in: query, schema: { $ref: '#/components/schemas/Confidence' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ForecastRowPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /forecasts/run:
+    post:
+      tags: [forecasts]
+      operationId: runForecast
+      summary: Recalculate demand forecasts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /forecasts/scenarios:
+    get:
+      tags: [forecasts]
+      operationId: listForecastScenarios
+      summary: Low, base and high demand scenarios by month
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ForecastScenario' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /forecasts/{productId}:
+    get:
+      tags: [forecasts]
+      operationId: getForecast
+      summary: Forecasts and comparison series for one product
+      parameters:
+        - { name: productId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ForecastDetail' }
+        default: { $ref: '#/components/responses/Problem' }
+  /production:
+    get:
+      tags: [production]
+      operationId: getProductionPlan
+      summary: Net production requirement by product and month
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+        - { name: scenario, in: query, schema: { $ref: '#/components/schemas/ScenarioKind' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionPlan' }
+        default: { $ref: '#/components/responses/Problem' }
+  /production/{planId}/rows/{productId}/{month}:
+    patch:
+      tags: [production]
+      operationId: updateProductionRow
+      summary: Edit stock policy or feasible production for one row
+      parameters:
+        - { name: planId, in: path, required: true, schema: { type: string } }
+        - { name: productId, in: path, required: true, schema: { type: string } }
+        - {
+            name: month,
+            in: path,
+            required: true,
+            schema: { $ref: '#/components/schemas/Horizon' },
+          }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProductionRowRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionPlanRow' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans:
+    get:
+      tags: [plans]
+      operationId: listPlans
+      summary: Plan versions, newest first
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PlanStatus' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlanVersion' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [plans]
+      operationId: createPlan
+      summary: Create a draft from an existing version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePlanRequest' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}:
+    get:
+      tags: [plans]
+      operationId: getPlan
+      summary: One plan version
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/compare/{otherId}:
+    get:
+      tags: [plans]
+      operationId: comparePlans
+      summary: Differences between two versions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: otherId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanDiff' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/checklist:
+    get:
+      tags: [plans]
+      operationId: getPlanChecklist
+      summary: Automatic checks before approval
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/approvals:
+    get:
+      tags: [plans]
+      operationId: listApprovals
+      summary: Approval decisions on a version
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Approval' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/submit:
+    post:
+      tags: [plans]
+      operationId: submitPlan
+      summary: Send a draft for approval
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/decision:
+    post:
+      tags: [plans]
+      operationId: decidePlan
+      summary: Approve, reject or ask for changes
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanDecisionRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Approval' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/publish:
+    post:
+      tags: [plans]
+      operationId: publishPlan
+      summary: Publish an approved version; supersedes the live one
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /plans/{id}/restore:
+    post:
+      tags: [plans]
+      operationId: restorePlan
+      summary: Copy an old version into a new draft
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanVersion' }
+        default: { $ref: '#/components/responses/Problem' }
+  /audit:
+    get:
+      tags: [audit]
+      operationId: listAuditEntries
+      summary: Audit log, newest first
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/pageSize' }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: actorId, in: query, schema: { type: string } }
+        - { name: entityType, in: query, schema: { type: string } }
+        - { name: entityId, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /jobs:
+    get:
+      tags: [jobs]
+      operationId: listJobs
+      summary: Recent background jobs
+      parameters:
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Job' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /jobs/{id}:
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: One job
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        default: { $ref: '#/components/responses/Problem' }
+  /jobs/{id}/cancel:
+    post:
+      tags: [jobs]
+      operationId: cancelJob
+      summary: Ask a running job to stop
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        default: { $ref: '#/components/responses/Problem' }
+  /exports:
+    get:
+      tags: [exports]
+      operationId: listExports
+      summary: Exports created by the caller
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ExportRecord' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [exports]
+      operationId: createExport
+      summary: Start an export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateExportRequest' }
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        default: { $ref: '#/components/responses/Problem' }
+  /exports/{id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadExport
+      summary: CSV content of a finished export
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Problem' }
+  /reports/overview:
+    get:
+      tags: [reports]
+      operationId: getOverview
+      summary: Numbers for the overview page
+      parameters:
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Overview' }
+        default: { $ref: '#/components/responses/Problem' }
+  /reports/fairness:
+    get:
+      tags: [reports]
+      operationId: getFairness
+      summary: Target level compared across groups
+      parameters:
+        - {
+            name: dimension,
+            in: query,
+            required: true,
+            schema: { $ref: '#/components/schemas/FairnessDimension' },
+          }
+        - { name: planVersionId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FairnessReport' }
+        default: { $ref: '#/components/responses/Problem' }
+  /reports/kpis:
+    get:
+      tags: [reports]
+      operationId: getKpis
+      summary: Operational and model quality KPIs over time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/KpiSeries' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/users:
+    get:
+      tags: [settings]
+      operationId: listUsers
+      summary: Users of this tenant
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/User' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [settings]
+      operationId: inviteUser
+      summary: Invite a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InviteUserRequest' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/users/{id}:
+    patch:
+      tags: [settings]
+      operationId: updateUser
+      summary: Change roles or territory scope
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/roles:
+    get:
+      tags: [settings]
+      operationId: listRoles
+      summary: Permissions of each role
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/RoleDefinition' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/products/{id}:
+    patch:
+      tags: [settings]
+      operationId: updateProduct
+      summary: Change pack size or lead time
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProductRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/constraints:
+    get:
+      tags: [settings]
+      operationId: getConstraints
+      summary: Planning limits
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Constraints' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [settings]
+      operationId: updateConstraints
+      summary: Replace planning limits
+      parameters:
+        - { $ref: '#/components/parameters/ifMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Constraints' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Constraints' }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/holidays:
+    get:
+      tags: [settings]
+      operationId: listHolidays
+      summary: Holidays used by routing and forecasts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Holiday' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [settings]
+      operationId: createHoliday
+      summary: Add a holiday
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateHolidayRequest' }
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Holiday' }
+        default: { $ref: '#/components/responses/Problem' }
+  /settings/holidays/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteHoliday
+      summary: Remove a holiday
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize:
+      {
+        name: pageSize,
+        in: query,
+        schema: { type: integer, minimum: 1, maximum: 200, default: 50 },
+      }
+    ifMatch:
+      {
+        name: If-Match,
+        in: header,
+        description: ETag of the version being changed,
+        schema: { type: string },
+      }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    # ---- primitives -------------------------------------------------------
+    Problem:
+      type: object
+      required: [status, title]
+      properties:
+        type: { type: string }
+        status: { type: integer }
+        title: { type: string }
+        detail: { type: string }
+        traceId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties: { field: { type: string }, message: { type: string } }
+    JobAccepted:
+      type: object
+      required: [jobId]
+      properties: { jobId: { type: string } }
+    Ref:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    ReasonRequest:
+      type: object
+      required: [reason]
+      properties: { reason: { type: string, minLength: 1, maxLength: 500 } }
+    Grain: { type: string, enum: [day, week, month] }
+    Period:
+      type: object
+      required: [start, end, grain]
+      properties:
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        grain: { $ref: '#/components/schemas/Grain' }
+    NumberType:
+      {
+        type: string,
+        enum: [historical_target, actual_sales, forecast, approved_target, feasible_production],
+      }
+    Confidence: { type: string, enum: [high, medium, low] }
+    Unit: { type: string, enum: [units, cartons, BDT, minutes, km, visits] }
+    SourceKind: { type: string, enum: [upload, model, manual, erp] }
+    Source:
+      type: object
+      required: [kind, ref]
+      properties:
+        kind: { $ref: '#/components/schemas/SourceKind' }
+        ref: { type: string }
+        runId: { type: string }
+    Range:
+      type: object
+      required: [p10, p50, p90]
+      properties: { p10: { type: number }, p50: { type: number }, p90: { type: number } }
+    Measured:
+      type: object
+      description: A business number. Type, unit, period and source always travel with the value.
+      required: [value, unit, type, period, source]
+      properties:
+        value: { type: number }
+        unit: { $ref: '#/components/schemas/Unit' }
+        type: { $ref: '#/components/schemas/NumberType' }
+        period: { $ref: '#/components/schemas/Period' }
+        source: { $ref: '#/components/schemas/Source' }
+        range: { $ref: '#/components/schemas/Range' }
+        confidence: { $ref: '#/components/schemas/Confidence' }
+
+    # ---- auth, me, config -------------------------------------------------
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        { email: { type: string, format: email }, password: { type: string, minLength: 1 } }
+    AccessToken:
+      type: object
+      required: [accessToken, expiresIn]
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, description: Seconds }
+    LoginResult:
+      type: object
+      required: [accessToken, expiresIn, tenants]
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer }
+        tenants: { type: array, items: { $ref: '#/components/schemas/Tenant' } }
+    SelectTenantRequest:
+      type: object
+      required: [tenantId]
+      properties: { tenantId: { type: string } }
+    Locale: { type: string, enum: [bn, en] }
+    DigitPref: { type: string, enum: [latn, beng] }
+    Tenant:
+      type: object
+      required: [id, name, plan, locale]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        plan: { type: string, enum: [starter, growth, enterprise] }
+        locale: { $ref: '#/components/schemas/Locale' }
+    Role: { type: string, enum: [owner, manager, planner, salesman, admin, auditor] }
+    Permission:
+      type: string
+      enum:
+        - data.upload
+        - data.view
+        - territory.view
+        - territory.edit
+        - beat.optimize
+        - target.view
+        - target.override
+        - forecast.view
+        - production.edit
+        - plan.approve
+        - plan.publish
+        - plan.restore
+        - audit.view
+        - export.create
+        - settings.manage
+        - job.cancel
+    User:
+      type: object
+      required: [id, name, email, tenantId, roles, permissions, territoryScope, locale, digitPref]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        tenantId: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+        territoryScope: { $ref: '#/components/schemas/TerritoryScope' }
+        locale: { $ref: '#/components/schemas/Locale' }
+        digitPref: { $ref: '#/components/schemas/DigitPref' }
+    TerritoryScope:
+      oneOf:
+        - { type: array, items: { type: string } }
+        - { type: string, const: all }
+    UpdateMeRequest:
+      type: object
+      properties:
+        locale: { $ref: '#/components/schemas/Locale' }
+        digitPref: { $ref: '#/components/schemas/DigitPref' }
+    TodayView:
+      type: object
+      required: [date, salesman, shops, targets]
+      properties:
+        date: { type: string, format: date }
+        salesman: { $ref: '#/components/schemas/Salesman' }
+        beat: { $ref: '#/components/schemas/Beat' }
+        shops: { type: array, items: { $ref: '#/components/schemas/Shop' } }
+        targets: { type: array, items: { $ref: '#/components/schemas/TodayShopTarget' } }
+        monthTarget: { $ref: '#/components/schemas/Measured' }
+        monthActual: { $ref: '#/components/schemas/Measured' }
+    TodayShopTarget:
+      type: object
+      required: [shopId, target]
+      properties:
+        shopId: { type: string }
+        target: { $ref: '#/components/schemas/Measured' }
+    Dataset: { type: string, enum: [shops, products, sales, inventory] }
+    DatasetDefinition:
+      type: object
+      required: [dataset, requiredColumns, optionalColumns]
+      properties:
+        dataset: { $ref: '#/components/schemas/Dataset' }
+        requiredColumns: { type: array, items: { type: string } }
+        optionalColumns: { type: array, items: { type: string } }
+    AppConfig:
+      type: object
+      required: [businessDate, currentPlanVersionId, maxUploadBytes, maxUploadRows, datasets]
+      properties:
+        businessDate: { type: string, format: date }
+        currentPlanVersionId: { type: string }
+        maxUploadBytes: { type: integer }
+        maxUploadRows: { type: integer }
+        datasets: { type: array, items: { $ref: '#/components/schemas/DatasetDefinition' } }
+
+    # ---- uploads ----------------------------------------------------------
+    CreateUploadRequest:
+      type: object
+      required: [dataset, file]
+      properties:
+        dataset: { $ref: '#/components/schemas/Dataset' }
+        file: { type: string, format: binary }
+    UploadStatus: { type: string, enum: [uploaded, validating, invalid, valid, imported] }
+    UploadIssue:
+      type: object
+      required: [row, column, code, message]
+      properties:
+        row: { type: integer }
+        column: { type: string }
+        code: { type: string }
+        message: { type: string }
+    Upload:
+      type: object
+      required: [id, dataset, fileName, sizeBytes, status, issues]
+      properties:
+        id: { type: string }
+        dataset: { $ref: '#/components/schemas/Dataset' }
+        fileName: { type: string }
+        sizeBytes: { type: integer }
+        rows: { type: integer }
+        status: { $ref: '#/components/schemas/UploadStatus' }
+        issues: { type: array, items: { $ref: '#/components/schemas/UploadIssue' } }
+        jobId: { type: string }
+    UploadPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Upload' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+
+    # ---- shops, coverage --------------------------------------------------
+    ShopType: { type: string, enum: [grocery, pharmacy, wholesale, general, other] }
+    ShopImportance: { type: string, enum: [A, B, C] }
+    ShopStatus: { type: string, enum: [active, closed, unverified] }
+    LocationStatus: { type: string, enum: [ok, missing, suspect] }
+    UrbanRural: { type: string, enum: [urban, rural] }
+    LatLng:
+      type: object
+      required: [lat, lng]
+      properties: { lat: { type: number }, lng: { type: number } }
+    Shop:
+      type: object
+      required:
+        [
+          id,
+          code,
+          name,
+          type,
+          importance,
+          visitFrequencyPerMonth,
+          district,
+          urbanRural,
+          locationStatus,
+          status,
+        ]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        nameBn: { type: string }
+        type: { $ref: '#/components/schemas/ShopType' }
+        importance: { $ref: '#/components/schemas/ShopImportance' }
+        visitFrequencyPerMonth: { type: number }
+        district: { type: string }
+        urbanRural: { $ref: '#/components/schemas/UrbanRural' }
+        location: { $ref: '#/components/schemas/LatLng' }
+        locationStatus: { $ref: '#/components/schemas/LocationStatus' }
+        territoryId: { type: string }
+        status: { $ref: '#/components/schemas/ShopStatus' }
+    ShopPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Shop' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    HexCell:
+      type: object
+      required: [h3, count]
+      properties:
+        h3: { type: string }
+        count: { type: integer }
+    SelectShopsRequest:
+      type: object
+      required: [polygon]
+      properties:
+        polygon:
+          type: array
+          minItems: 3
+          description: Lasso ring as [lng, lat] pairs
+          items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+        territoryId: { type: string }
+        type: { $ref: '#/components/schemas/ShopType' }
+        status: { $ref: '#/components/schemas/ShopStatus' }
+    SelectShopsResult:
+      type: object
+      required: [total, shops, truncated]
+      properties:
+        total: { type: integer }
+        shops: { type: array, items: { $ref: '#/components/schemas/Shop' } }
+        truncated:
+          { type: boolean, description: True when `shops` holds only the first rows of `total` }
+    ReassignShopsRequest:
+      type: object
+      required: [shopIds, territoryId, reason]
+      properties:
+        shopIds: { type: array, minItems: 1, items: { type: string } }
+        territoryId: { type: string }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    ShopActionRequest:
+      type: object
+      required: [shopIds, reason]
+      properties:
+        shopIds: { type: array, minItems: 1, items: { type: string } }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    ShopActionResult:
+      type: object
+      required: [changed, skipped]
+      properties:
+        changed: { type: integer }
+        skipped: { type: integer, description: Shops left alone because their territory is locked }
+    SetShopLocationRequest:
+      type: object
+      required: [location, reason]
+      properties:
+        location: { $ref: '#/components/schemas/LatLng' }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    CoverageRow:
+      type: object
+      required: [key, total, ok, missing, suspect]
+      properties:
+        key: { type: string }
+        total: { type: integer }
+        ok: { type: integer }
+        missing: { type: integer }
+        suspect: { type: integer }
+    CoverageSummary:
+      type: object
+      required: [total, ok, missing, suspect, byDistrict, byType, asOf]
+      properties:
+        total: { type: integer }
+        ok: { type: integer }
+        missing: { type: integer }
+        suspect: { type: integer }
+        asOf: { type: string, format: date }
+        byDistrict: { type: array, items: { $ref: '#/components/schemas/CoverageRow' } }
+        byType: { type: array, items: { $ref: '#/components/schemas/CoverageRow' } }
+    ManualQueueReason:
+      { type: string, enum: [missing_location, suspect_location, unverified_shop, manager_request] }
+    ManualQueueItem:
+      type: object
+      required: [shop, reason, addedAt]
+      properties:
+        shop: { $ref: '#/components/schemas/Shop' }
+        reason: { $ref: '#/components/schemas/ManualQueueReason' }
+        note: { type: string }
+        addedAt: { type: string, format: date-time }
+    ManualQueuePage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ManualQueueItem' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+
+    # ---- territories, beats -----------------------------------------------
+    Product:
+      type: object
+      required: [id, sku, name, unit, packSize, category]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        name: { type: string }
+        nameBn: { type: string }
+        unit: { type: string, enum: [units, cartons] }
+        packSize: { type: integer }
+        category: { type: string }
+        leadTimeDays: { type: integer }
+    ProductPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    TransportMode: { type: string, enum: [walk, bicycle, motorbike, van] }
+    Salesman:
+      type: object
+      required: [id, code, name, depotId, transportMode, shiftMinutes, territoryIds]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        name: { type: string }
+        depotId: { type: string }
+        transportMode: { $ref: '#/components/schemas/TransportMode' }
+        shiftMinutes: { type: integer }
+        territoryIds: { type: array, items: { type: string } }
+    TerritoryWorkload:
+      type: object
+      required: [medianDayMinutes, worstDayMinutes, visitsPerWeek]
+      properties:
+        medianDayMinutes: { type: number }
+        worstDayMinutes: { type: number }
+        visitsPerWeek: { type: number }
+    Territory:
+      type: object
+      required: [id, name, color, shopCount, locked, workload]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        color: { type: string }
+        salesmanId: { type: string }
+        shopCount: { type: integer }
+        locked: { type: boolean }
+        workload: { $ref: '#/components/schemas/TerritoryWorkload' }
+    UpdateTerritoryRequest:
+      type: object
+      required: [reason]
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string }
+        salesmanId: { type: string }
+        locked: { type: boolean }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    BalanceMetricKey:
+      { type: string, enum: [workload_spread, shops_spread, travel_share, over_shift_territories] }
+    BalanceMetric:
+      type: object
+      required: [key, current, proposed, better]
+      properties:
+        key: { $ref: '#/components/schemas/BalanceMetricKey' }
+        current: { type: number, description: Live plan }
+        proposed: { type: number, description: This plan version }
+        better: { type: string, enum: [lower, higher] }
+    BalanceScorecard:
+      type: object
+      required: [metrics, infeasibleTerritoryIds]
+      properties:
+        metrics: { type: array, items: { $ref: '#/components/schemas/BalanceMetric' } }
+        infeasibleTerritoryIds: { type: array, items: { type: string } }
+    Visit:
+      type: object
+      required: [shopId, seq, arrive, depart, travelMinutesFromPrev, visitMinutes]
+      properties:
+        shopId: { type: string }
+        seq: { type: integer }
+        arrive: { type: string, description: 'Local time, HH:mm' }
+        depart: { type: string, description: 'Local time, HH:mm' }
+        travelMinutesFromPrev: { type: number }
+        visitMinutes: { type: number }
+    BeatSource: { type: string, enum: [optimized, fallback, manual] }
+    Beat:
+      type: object
+      required:
+        [id, salesmanId, date, visits, totalTravelMinutes, totalVisitMinutes, feasible, source]
+      properties:
+        id: { type: string }
+        salesmanId: { type: string }
+        date: { type: string, format: date }
+        visits: { type: array, items: { $ref: '#/components/schemas/Visit' } }
+        totalTravelMinutes: { type: number }
+        totalVisitMinutes: { type: number }
+        feasible: { type: boolean }
+        source: { $ref: '#/components/schemas/BeatSource' }
+    BeatDetail:
+      type: object
+      required: [beat, salesman, depot, shops]
+      properties:
+        beat: { $ref: '#/components/schemas/Beat' }
+        salesman: { $ref: '#/components/schemas/Salesman' }
+        depot: { $ref: '#/components/schemas/LatLng' }
+        shops: { type: array, items: { $ref: '#/components/schemas/Shop' } }
+    OptimizeBeatsRequest:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        salesmanIds:
+          { type: array, items: { type: string }, description: Empty or absent means all in scope }
+    WorkloadRow:
+      type: object
+      required:
+        [
+          salesman,
+          shiftMinutes,
+          medianDayMinutes,
+          worstDayMinutes,
+          travelMinutesPerDay,
+          visitsPerWeek,
+        ]
+      properties:
+        salesman: { $ref: '#/components/schemas/Ref' }
+        shiftMinutes: { type: number }
+        medianDayMinutes: { type: number }
+        worstDayMinutes: { type: number }
+        travelMinutesPerDay: { type: number }
+        visitsPerWeek: { type: number }
+    DeferredReason:
+      {
+        type: string,
+        enum: [shift_limit, frequency_conflict, missing_location, unreachable, capacity, other],
+      }
+    DeferredVisit:
+      type: object
+      required: [shopId, reason]
+      properties:
+        shopId: { type: string }
+        salesmanId: { type: string }
+        reason: { $ref: '#/components/schemas/DeferredReason' }
+        suggestion: { type: string }
+    DeferredVisitRow:
+      type: object
+      required: [visit, shop]
+      properties:
+        visit: { $ref: '#/components/schemas/DeferredVisit' }
+        shop: { $ref: '#/components/schemas/Shop' }
+        salesman: { $ref: '#/components/schemas/Ref' }
+    DeferredVisitPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DeferredVisitRow' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+
+    # ---- targets ----------------------------------------------------------
+    LedgerStepKind:
+      {
+        type: string,
+        enum:
+          [
+            raw_estimate,
+            uncertainty,
+            aggregate_adjustment,
+            capacity_policy_cap,
+            manual_override,
+            final,
+          ],
+      }
+    LedgerStep:
+      type: object
+      required: [kind, value, delta, note, at]
+      properties:
+        kind: { $ref: '#/components/schemas/LedgerStepKind' }
+        value: { type: number, description: Running value after this step }
+        delta: { type: number }
+        note: { type: string }
+        noteBn: { type: string }
+        actor: { $ref: '#/components/schemas/Ref' }
+        reason: { type: string }
+        at: { type: string }
+    TargetLevel: { type: string, enum: [shop, salesman, territory] }
+    TargetFlag:
+      { type: string, enum: [few_similar_shops, missing_history, capped, infeasible, overridden] }
+    ReviewStatus: { type: string, enum: [pending, accepted, overridden] }
+    TargetSort: { type: string, enum: [value, -value, name, -name, change, -change] }
+    BilingualText:
+      type: object
+      required: [en, bn]
+      properties: { en: { type: string }, bn: { type: string } }
+    ShapContribution:
+      type: object
+      required: [feature, label, contribution]
+      properties:
+        feature: { type: string }
+        label: { type: string }
+        labelBn: { type: string }
+        contribution: { type: number }
+    Target:
+      type: object
+      required:
+        [
+          id,
+          planVersionId,
+          level,
+          period,
+          final,
+          ledger,
+          reasonCard,
+          confidence,
+          flags,
+          reviewStatus,
+          version,
+        ]
+      properties:
+        id: { type: string }
+        planVersionId: { type: string }
+        level: { $ref: '#/components/schemas/TargetLevel' }
+        shopId: { type: string }
+        salesmanId: { type: string }
+        productId: { type: string }
+        period: { $ref: '#/components/schemas/Period' }
+        final: { $ref: '#/components/schemas/Measured' }
+        historical: { $ref: '#/components/schemas/Measured' }
+        actualLastPeriod: { $ref: '#/components/schemas/Measured' }
+        ledger: { type: array, items: { $ref: '#/components/schemas/LedgerStep' } }
+        reasonCard: { $ref: '#/components/schemas/BilingualText' }
+        shap: { type: array, items: { $ref: '#/components/schemas/ShapContribution' } }
+        confidence: { $ref: '#/components/schemas/Confidence' }
+        flags: { type: array, items: { $ref: '#/components/schemas/TargetFlag' } }
+        reviewStatus: { $ref: '#/components/schemas/ReviewStatus' }
+        version: { type: integer }
+    TargetRow:
+      type: object
+      description: A target with the names needed to show it
+      required: [target, name, code]
+      properties:
+        target: { $ref: '#/components/schemas/Target' }
+        name: { type: string }
+        nameBn: { type: string }
+        code: { type: string }
+        territory: { $ref: '#/components/schemas/Ref' }
+        salesman: { $ref: '#/components/schemas/Ref' }
+        similarShops: { type: integer, description: Comparable shops behind the estimate }
+    TargetPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/TargetRow' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    OverrideReasonCode:
+      {
+        type: string,
+        enum: [local_knowledge, shop_change, promotion, supply_limit, data_error, other],
+      }
+    OverrideTargetRequest:
+      type: object
+      required: [value, reasonCode, reason]
+      properties:
+        value: { type: number, minimum: 0 }
+        reasonCode: { $ref: '#/components/schemas/OverrideReasonCode' }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    InfeasibleReason: { type: string, enum: [shift_capacity, production_limit, locked_territory] }
+    ReconciliationRow:
+      type: object
+      required: [territory, planned, bottomUp, gap, feasible]
+      properties:
+        territory: { $ref: '#/components/schemas/Ref' }
+        planned: { $ref: '#/components/schemas/Measured' }
+        bottomUp: { $ref: '#/components/schemas/Measured' }
+        gap: { type: number, description: planned minus bottomUp }
+        feasible: { type: boolean }
+        infeasibleReason: { $ref: '#/components/schemas/InfeasibleReason' }
+    Reconciliation:
+      type: object
+      required: [planned, bottomUp, gap, rows]
+      properties:
+        planned: { $ref: '#/components/schemas/Measured' }
+        bottomUp: { $ref: '#/components/schemas/Measured' }
+        gap: { type: number }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReconciliationRow' } }
+
+    # ---- forecasts, production --------------------------------------------
+    Horizon: { type: string, enum: [M1, M2] }
+    ForecastPoint:
+      type: object
+      required: [period, p10, p50, p90]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        p10: { type: number }
+        p50: { type: number }
+        p90: { type: number }
+        actual: { type: number }
+    HolidayEffect:
+      type: object
+      required: [name, period, effectPct]
+      properties:
+        name: { type: string }
+        period: { $ref: '#/components/schemas/Period' }
+        effectPct: { type: number }
+    ForecastMetrics:
+      type: object
+      required: [mae, wape, bias, intervalCoverage]
+      properties:
+        mae: { type: number, description: In the product unit }
+        wape: { type: number, description: 'Fraction, 0.18 = 18%' }
+        bias: { type: number, description: 'Fraction; positive means over-forecast' }
+        intervalCoverage: { type: number, description: Share of actuals inside P10-P90 }
+    Forecast:
+      type: object
+      required: [id, productId, horizon, points, holidayEffects, metrics, modelVersion]
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        horizon: { $ref: '#/components/schemas/Horizon' }
+        points: { type: array, items: { $ref: '#/components/schemas/ForecastPoint' } }
+        holidayEffects: { type: array, items: { $ref: '#/components/schemas/HolidayEffect' } }
+        metrics: { $ref: '#/components/schemas/ForecastMetrics' }
+        modelVersion: { type: string }
+    ForecastRow:
+      type: object
+      required: [product, m1, m2, wapeM1, wapeM2]
+      properties:
+        product: { $ref: '#/components/schemas/Product' }
+        m1: { $ref: '#/components/schemas/Measured' }
+        m2: { $ref: '#/components/schemas/Measured' }
+        wapeM1: { type: number }
+        wapeM2: { type: number }
+    ForecastRowPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ForecastRow' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    ForecastDetail:
+      type: object
+      required: [product, m1, m2, approvedTargets, feasibleProduction]
+      properties:
+        product: { $ref: '#/components/schemas/Product' }
+        m1: { $ref: '#/components/schemas/Forecast' }
+        m2: { $ref: '#/components/schemas/Forecast' }
+        approvedTargets: { type: array, items: { $ref: '#/components/schemas/Measured' } }
+        feasibleProduction: { type: array, items: { $ref: '#/components/schemas/Measured' } }
+    ScenarioKind: { type: string, enum: [low, base, high] }
+    ForecastScenario:
+      type: object
+      required: [scenario, month, demand, netRequirement, assumption]
+      properties:
+        scenario: { $ref: '#/components/schemas/ScenarioKind' }
+        month: { $ref: '#/components/schemas/Horizon' }
+        demand: { $ref: '#/components/schemas/Measured' }
+        netRequirement: { $ref: '#/components/schemas/Measured' }
+        assumption: { $ref: '#/components/schemas/BilingualText' }
+    ProductionPlanRow:
+      type: object
+      required:
+        [
+          productId,
+          month,
+          demand,
+          desiredEndingInventory,
+          usableOpeningInventory,
+          confirmedReceipts,
+          netRequirement,
+        ]
+      properties:
+        productId: { type: string }
+        month: { $ref: '#/components/schemas/Horizon' }
+        demand: { $ref: '#/components/schemas/Measured' }
+        desiredEndingInventory: { type: number }
+        usableOpeningInventory: { type: number }
+        confirmedReceipts: { type: number }
+        netRequirement: { type: number }
+        feasibleProduction: { $ref: '#/components/schemas/Measured' }
+        approvedSalesTarget: { $ref: '#/components/schemas/Measured' }
+    ProductionPlan:
+      type: object
+      required: [id, planVersionId, rows, scenario]
+      properties:
+        id: { type: string }
+        planVersionId: { type: string }
+        rows: { type: array, items: { $ref: '#/components/schemas/ProductionPlanRow' } }
+        scenario: { $ref: '#/components/schemas/ScenarioKind' }
+    UpdateProductionRowRequest:
+      type: object
+      required: [reason]
+      properties:
+        desiredEndingInventory: { type: number, minimum: 0 }
+        feasibleProduction: { type: number, minimum: 0 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+
+    # ---- plans, approvals, audit, jobs ------------------------------------
+    PlanStatus:
+      { type: string, enum: [draft, pending_approval, approved, published, superseded, rejected] }
+    PlanVersion:
+      type: object
+      required: [id, number, name, status, validFrom, createdBy, createdAt, kpis, etag]
+      properties:
+        id: { type: string }
+        number: { type: integer }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        validFrom: { type: string, format: date }
+        validTo: { type: string, format: date }
+        createdBy: { $ref: '#/components/schemas/Ref' }
+        createdAt: { type: string, format: date-time }
+        basedOnVersionId: { type: string }
+        kpis: { type: object, additionalProperties: { type: number } }
+        etag: { type: string }
+    CreatePlanRequest:
+      type: object
+      required: [name, basedOnVersionId]
+      properties:
+        { name: { type: string, minLength: 3, maxLength: 80 }, basedOnVersionId: { type: string } }
+    PlanDiffKind: { type: string, enum: [territory, salesman_target, product_target] }
+    PlanDiffRow:
+      type: object
+      required: [kind, entity, before, after]
+      properties:
+        kind: { $ref: '#/components/schemas/PlanDiffKind' }
+        entity: { $ref: '#/components/schemas/Ref' }
+        before: { type: number, description: Shops for territories; BDT for targets }
+        after: { type: number }
+    PlanDiff:
+      type: object
+      required: [base, other, rows]
+      properties:
+        base: { $ref: '#/components/schemas/PlanVersion' }
+        other: { $ref: '#/components/schemas/PlanVersion' }
+        rows: { type: array, items: { $ref: '#/components/schemas/PlanDiffRow' } }
+    ChecklistKey:
+      {
+        type: string,
+        enum:
+          [
+            low_confidence_reviewed,
+            overrides_explained,
+            reconciliation_reviewed,
+            routes_feasible,
+            production_reviewed,
+          ],
+      }
+    ChecklistItem:
+      type: object
+      required: [key, ok, count]
+      properties:
+        key: { $ref: '#/components/schemas/ChecklistKey' }
+        ok: { type: boolean }
+        count: { type: integer, description: Open items behind this check }
+    ApprovalDecision: { type: string, enum: [approved, rejected, changes_requested] }
+    PlanDecisionRequest:
+      type: object
+      required: [decision, comment, checklist]
+      properties:
+        decision: { $ref: '#/components/schemas/ApprovalDecision' }
+        comment: { type: string, minLength: 1, maxLength: 1000 }
+        checklist: { type: array, items: { $ref: '#/components/schemas/ApprovalCheck' } }
+    ApprovalCheck:
+      type: object
+      required: [key, ok]
+      properties: { key: { type: string }, ok: { type: boolean } }
+    Approval:
+      type: object
+      required: [id, planVersionId, decision, actor, comment, checklist, at]
+      properties:
+        id: { type: string }
+        planVersionId: { type: string }
+        decision: { $ref: '#/components/schemas/ApprovalDecision' }
+        actor: { $ref: '#/components/schemas/Ref' }
+        comment: { type: string }
+        checklist: { type: array, items: { $ref: '#/components/schemas/ApprovalCheck' } }
+        at: { type: string, format: date-time }
+    AuditActor:
+      type: object
+      required: [id, name, role]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+    AuditEntity:
+      type: object
+      required: [type, id]
+      properties: { type: { type: string }, id: { type: string } }
+    AuditLogEntry:
+      type: object
+      required: [id, at, actor, action, entity]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actor: { $ref: '#/components/schemas/AuditActor' }
+        action: { type: string }
+        entity: { $ref: '#/components/schemas/AuditEntity' }
+        reason: { type: string }
+        before: {}
+        after: {}
+    AuditPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditLogEntry' } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    JobKind: { type: string, enum: [import, clean, forecast, allocate, optimize_routes, export] }
+    JobStatus:
+      {
+        type: string,
+        enum: [queued, running, cancelling, cancelled, failed, succeeded, succeeded_with_fallback],
+      }
+    JobError:
+      type: object
+      required: [title, detail]
+      properties: { title: { type: string }, detail: { type: string } }
+    Job:
+      type: object
+      required: [id, kind, status, progress, cancellable]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/JobKind' }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        progress: { type: number, description: 0 to 100 }
+        stage: { type: string }
+        etaSeconds: { type: number }
+        resultRef: { $ref: '#/components/schemas/AuditEntity' }
+        error: { $ref: '#/components/schemas/JobError' }
+        cancellable: { type: boolean }
+
+    # ---- exports, reports, settings ---------------------------------------
+    ExportKind: { type: string, enum: [targets, beats, production, shops, audit] }
+    CreateExportRequest:
+      type: object
+      required: [kind, includePersonal, includeLocation]
+      properties:
+        kind: { $ref: '#/components/schemas/ExportKind' }
+        includePersonal: { type: boolean }
+        includeLocation: { type: boolean }
+        reason:
+          {
+            type: string,
+            maxLength: 500,
+            description: Required when personal or location data is included,
+          }
+    ExportRecord:
+      type: object
+      required: [id, kind, status, createdAt, createdBy, includePersonal, includeLocation]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/ExportKind' }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/Ref' }
+        rows: { type: integer }
+        includePersonal: { type: boolean }
+        includeLocation: { type: boolean }
+    Overview:
+      type: object
+      required:
+        [
+          approvedTarget,
+          actualSales,
+          forecast,
+          feasibleProduction,
+          locationCoverage,
+          pendingTargets,
+          lowConfidenceTargets,
+          overShiftSalesmen,
+          deferredVisits,
+          planAwaitingApproval,
+          trend,
+        ]
+      properties:
+        approvedTarget: { $ref: '#/components/schemas/Measured' }
+        actualSales: { $ref: '#/components/schemas/Measured' }
+        forecast: { $ref: '#/components/schemas/Measured' }
+        feasibleProduction: { $ref: '#/components/schemas/Measured' }
+        locationCoverage: { type: number, description: Fraction of shops with a usable location }
+        pendingTargets: { type: integer }
+        lowConfidenceTargets: { type: integer }
+        overShiftSalesmen: { type: integer }
+        deferredVisits: { type: integer }
+        planAwaitingApproval: { type: boolean }
+        trend: { type: array, items: { $ref: '#/components/schemas/Measured' } }
+    FairnessDimension: { type: string, enum: [district, urban_rural, shop_type] }
+    FairnessRow:
+      type: object
+      required: [group, shops, targetToActual, lowConfidenceShare, overrideShare, wape]
+      properties:
+        group: { type: string }
+        shops: { type: integer }
+        targetToActual: { type: number, description: Mean target divided by last actual }
+        lowConfidenceShare: { type: number }
+        overrideShare: { type: number }
+        wape: { type: number }
+    FairnessReport:
+      type: object
+      required: [dimension, overallTargetToActual, tolerance, rows]
+      properties:
+        dimension: { $ref: '#/components/schemas/FairnessDimension' }
+        overallTargetToActual: { type: number }
+        tolerance:
+          {
+            type: number,
+            description: Groups further than this from the overall ratio are highlighted,
+          }
+        rows: { type: array, items: { $ref: '#/components/schemas/FairnessRow' } }
+    KpiKey:
+      {
+        type: string,
+        enum:
+          [
+            travel_minutes,
+            workload_spread,
+            mae_m1,
+            mae_m2,
+            wape_m1,
+            wape_m2,
+            bias_m1,
+            bias_m2,
+            interval_coverage,
+            acceptance_rate,
+            unexplained_overrides,
+          ],
+      }
+    KpiPoint:
+      type: object
+      required: [period, value]
+      properties:
+        period: { $ref: '#/components/schemas/Period' }
+        value: { type: number }
+    KpiSeries:
+      type: object
+      required: [key, better, points]
+      properties:
+        key: { $ref: '#/components/schemas/KpiKey' }
+        better: { type: string, enum: [lower, higher, zero, target] }
+        goal: { type: number }
+        points: { type: array, items: { $ref: '#/components/schemas/KpiPoint' } }
+    InviteUserRequest:
+      type: object
+      required: [name, email, roles, territoryScope]
+      properties:
+        name: { type: string, minLength: 2 }
+        email: { type: string, format: email }
+        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
+        territoryScope: { $ref: '#/components/schemas/TerritoryScope' }
+    UpdateUserRequest:
+      type: object
+      required: [roles, territoryScope]
+      properties:
+        roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
+        territoryScope: { $ref: '#/components/schemas/TerritoryScope' }
+    RoleDefinition:
+      type: object
+      required: [role, permissions]
+      properties:
+        role: { $ref: '#/components/schemas/Role' }
+        permissions: { type: array, items: { $ref: '#/components/schemas/Permission' } }
+    UpdateProductRequest:
+      type: object
+      properties:
+        packSize: { type: integer, minimum: 1 }
+        leadTimeDays: { type: integer, minimum: 0, maximum: 365 }
+    Constraints:
+      type: object
+      required:
+        [
+          shiftMinutes,
+          maxVisitsPerDay,
+          visitMinutesA,
+          visitMinutesB,
+          visitMinutesC,
+          maxTargetChangePct,
+          minSimilarShops,
+        ]
+      properties:
+        shiftMinutes: { type: integer, minimum: 60, maximum: 720 }
+        maxVisitsPerDay: { type: integer, minimum: 1, maximum: 100 }
+        visitMinutesA: { type: integer, minimum: 1, maximum: 120 }
+        visitMinutesB: { type: integer, minimum: 1, maximum: 120 }
+        visitMinutesC: { type: integer, minimum: 1, maximum: 120 }
+        maxTargetChangePct: { type: number, minimum: 0, maximum: 200 }
+        minSimilarShops: { type: integer, minimum: 1, maximum: 100 }
+    Holiday:
+      type: object
+      required: [id, name, nameBn, start, end, tentative]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        nameBn: { type: string }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        tentative: { type: boolean, description: Date depends on moon sighting }
+    CreateHolidayRequest:
+      type: object
+      required: [name, nameBn, start, end, tentative]
+      properties:
+        name: { type: string, minLength: 2 }
+        nameBn: { type: string, minLength: 2 }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        tentative: { type: boolean }
