@@ -9,27 +9,785 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as SelectTenantRouteImport } from './routes/select-tenant'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAuditRouteImport } from './routes/_app/audit'
+import { Route as AppExportsRouteImport } from './routes/_app/exports'
+import { Route as AppJobsRouteImport } from './routes/_app/jobs'
+import { Route as AppTargetsRouteImport } from './routes/_app/targets'
+import { Route as AppBeatsCalendarRouteImport } from './routes/_app/beats/calendar'
+import { Route as AppBeatsDeferredRouteImport } from './routes/_app/beats/deferred'
+import { Route as AppBeatsWorkloadRouteImport } from './routes/_app/beats/workload'
+import { Route as AppDataCoverageRouteImport } from './routes/_app/data/coverage'
+import { Route as AppDataManualQueueRouteImport } from './routes/_app/data/manual-queue'
+import { Route as AppForecastIndexRouteImport } from './routes/_app/forecast/index'
+import { Route as AppForecastProductionRouteImport } from './routes/_app/forecast/production'
+import { Route as AppForecastScenariosRouteImport } from './routes/_app/forecast/scenarios'
+import { Route as AppMeTodayRouteImport } from './routes/_app/me/today'
+import { Route as AppPlansIndexRouteImport } from './routes/_app/plans/index'
+import { Route as AppReportsFairnessRouteImport } from './routes/_app/reports/fairness'
+import { Route as AppReportsKpisRouteImport } from './routes/_app/reports/kpis'
+import { Route as AppSettingsConstraintsRouteImport } from './routes/_app/settings/constraints'
+import { Route as AppSettingsHolidaysRouteImport } from './routes/_app/settings/holidays'
+import { Route as AppSettingsProductsRouteImport } from './routes/_app/settings/products'
+import { Route as AppSettingsRolesRouteImport } from './routes/_app/settings/roles'
+import { Route as AppSettingsTerritoriesRouteImport } from './routes/_app/settings/territories'
+import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings/users'
+import { Route as AppTargetsTargetIdRouteImport } from './routes/_app/targets/$targetId'
+import { Route as AppTargetsReconciliationRouteImport } from './routes/_app/targets_/reconciliation'
+import { Route as AppTerritoriesIndexRouteImport } from './routes/_app/territories/index'
+import { Route as AppTerritoriesTerritoryIdRouteImport } from './routes/_app/territories/$territoryId'
+import { Route as AppBeatsSalesmanIdDateRouteImport } from './routes/_app/beats/$salesmanId.$date'
+import { Route as AppDataUploadsIndexRouteImport } from './routes/_app/data/uploads/index'
+import { Route as AppDataUploadsUploadIdRouteImport } from './routes/_app/data/uploads/$uploadId'
+import { Route as AppPlansPlanIdApproveRouteImport } from './routes/_app/plans/$planId.approve'
+import { Route as AppPlansPlanIdCompareOtherIdRouteImport } from './routes/_app/plans/$planId.compare.$otherId'
 
-export interface FileRoutesByFullPath {}
-export interface FileRoutesByTo {}
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SelectTenantRoute = SelectTenantRouteImport.update({
+  id: '/select-tenant',
+  path: '/select-tenant',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExportsRoute = AppExportsRouteImport.update({
+  id: '/exports',
+  path: '/exports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJobsRoute = AppJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTargetsRoute = AppTargetsRouteImport.update({
+  id: '/targets',
+  path: '/targets',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBeatsCalendarRoute = AppBeatsCalendarRouteImport.update({
+  id: '/beats/calendar',
+  path: '/beats/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBeatsDeferredRoute = AppBeatsDeferredRouteImport.update({
+  id: '/beats/deferred',
+  path: '/beats/deferred',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBeatsWorkloadRoute = AppBeatsWorkloadRouteImport.update({
+  id: '/beats/workload',
+  path: '/beats/workload',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataCoverageRoute = AppDataCoverageRouteImport.update({
+  id: '/data/coverage',
+  path: '/data/coverage',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataManualQueueRoute = AppDataManualQueueRouteImport.update({
+  id: '/data/manual-queue',
+  path: '/data/manual-queue',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppForecastIndexRoute = AppForecastIndexRouteImport.update({
+  id: '/forecast/',
+  path: '/forecast/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppForecastProductionRoute = AppForecastProductionRouteImport.update({
+  id: '/forecast/production',
+  path: '/forecast/production',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppForecastScenariosRoute = AppForecastScenariosRouteImport.update({
+  id: '/forecast/scenarios',
+  path: '/forecast/scenarios',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMeTodayRoute = AppMeTodayRouteImport.update({
+  id: '/me/today',
+  path: '/me/today',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlansIndexRoute = AppPlansIndexRouteImport.update({
+  id: '/plans/',
+  path: '/plans/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsFairnessRoute = AppReportsFairnessRouteImport.update({
+  id: '/reports/fairness',
+  path: '/reports/fairness',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsKpisRoute = AppReportsKpisRouteImport.update({
+  id: '/reports/kpis',
+  path: '/reports/kpis',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsConstraintsRoute = AppSettingsConstraintsRouteImport.update({
+  id: '/settings/constraints',
+  path: '/settings/constraints',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsHolidaysRoute = AppSettingsHolidaysRouteImport.update({
+  id: '/settings/holidays',
+  path: '/settings/holidays',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsProductsRoute = AppSettingsProductsRouteImport.update({
+  id: '/settings/products',
+  path: '/settings/products',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRolesRoute = AppSettingsRolesRouteImport.update({
+  id: '/settings/roles',
+  path: '/settings/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsTerritoriesRoute = AppSettingsTerritoriesRouteImport.update({
+  id: '/settings/territories',
+  path: '/settings/territories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsUsersRoute = AppSettingsUsersRouteImport.update({
+  id: '/settings/users',
+  path: '/settings/users',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTargetsTargetIdRoute = AppTargetsTargetIdRouteImport.update({
+  id: '/$targetId',
+  path: '/$targetId',
+  getParentRoute: () => AppTargetsRoute,
+} as any)
+const AppTargetsReconciliationRoute =
+  AppTargetsReconciliationRouteImport.update({
+    id: '/targets_/reconciliation',
+    path: '/targets/reconciliation',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppTerritoriesIndexRoute = AppTerritoriesIndexRouteImport.update({
+  id: '/territories/',
+  path: '/territories/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTerritoriesTerritoryIdRoute =
+  AppTerritoriesTerritoryIdRouteImport.update({
+    id: '/territories/$territoryId',
+    path: '/territories/$territoryId',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppBeatsSalesmanIdDateRoute = AppBeatsSalesmanIdDateRouteImport.update({
+  id: '/beats/$salesmanId/$date',
+  path: '/beats/$salesmanId/$date',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataUploadsIndexRoute = AppDataUploadsIndexRouteImport.update({
+  id: '/data/uploads/',
+  path: '/data/uploads/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDataUploadsUploadIdRoute = AppDataUploadsUploadIdRouteImport.update({
+  id: '/data/uploads/$uploadId',
+  path: '/data/uploads/$uploadId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlansPlanIdApproveRoute = AppPlansPlanIdApproveRouteImport.update({
+  id: '/plans/$planId/approve',
+  path: '/plans/$planId/approve',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlansPlanIdCompareOtherIdRoute =
+  AppPlansPlanIdCompareOtherIdRouteImport.update({
+    id: '/plans/$planId/compare/$otherId',
+    path: '/plans/$planId/compare/$otherId',
+    getParentRoute: () => AppRoute,
+  } as any)
+
+export interface FileRoutesByFullPath {
+  '/': typeof AppIndexRoute
+  '/login': typeof LoginRoute
+  '/select-tenant': typeof SelectTenantRoute
+  '/audit': typeof AppAuditRoute
+  '/exports': typeof AppExportsRoute
+  '/jobs': typeof AppJobsRoute
+  '/targets': typeof AppTargetsRouteWithChildren
+  '/beats/calendar': typeof AppBeatsCalendarRoute
+  '/beats/deferred': typeof AppBeatsDeferredRoute
+  '/beats/workload': typeof AppBeatsWorkloadRoute
+  '/data/coverage': typeof AppDataCoverageRoute
+  '/data/manual-queue': typeof AppDataManualQueueRoute
+  '/forecast/production': typeof AppForecastProductionRoute
+  '/forecast/scenarios': typeof AppForecastScenariosRoute
+  '/me/today': typeof AppMeTodayRoute
+  '/reports/fairness': typeof AppReportsFairnessRoute
+  '/reports/kpis': typeof AppReportsKpisRoute
+  '/settings/constraints': typeof AppSettingsConstraintsRoute
+  '/settings/holidays': typeof AppSettingsHolidaysRoute
+  '/settings/products': typeof AppSettingsProductsRoute
+  '/settings/roles': typeof AppSettingsRolesRoute
+  '/settings/territories': typeof AppSettingsTerritoriesRoute
+  '/settings/users': typeof AppSettingsUsersRoute
+  '/targets/$targetId': typeof AppTargetsTargetIdRoute
+  '/targets/reconciliation': typeof AppTargetsReconciliationRoute
+  '/territories/$territoryId': typeof AppTerritoriesTerritoryIdRoute
+  '/forecast/': typeof AppForecastIndexRoute
+  '/plans/': typeof AppPlansIndexRoute
+  '/territories/': typeof AppTerritoriesIndexRoute
+  '/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
+  '/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
+  '/data/uploads/': typeof AppDataUploadsIndexRoute
+  '/plans/$planId/compare/$otherId': typeof AppPlansPlanIdCompareOtherIdRoute
+}
+export interface FileRoutesByTo {
+  '/login': typeof LoginRoute
+  '/select-tenant': typeof SelectTenantRoute
+  '/audit': typeof AppAuditRoute
+  '/exports': typeof AppExportsRoute
+  '/jobs': typeof AppJobsRoute
+  '/targets': typeof AppTargetsRouteWithChildren
+  '/': typeof AppIndexRoute
+  '/beats/calendar': typeof AppBeatsCalendarRoute
+  '/beats/deferred': typeof AppBeatsDeferredRoute
+  '/beats/workload': typeof AppBeatsWorkloadRoute
+  '/data/coverage': typeof AppDataCoverageRoute
+  '/data/manual-queue': typeof AppDataManualQueueRoute
+  '/forecast/production': typeof AppForecastProductionRoute
+  '/forecast/scenarios': typeof AppForecastScenariosRoute
+  '/me/today': typeof AppMeTodayRoute
+  '/reports/fairness': typeof AppReportsFairnessRoute
+  '/reports/kpis': typeof AppReportsKpisRoute
+  '/settings/constraints': typeof AppSettingsConstraintsRoute
+  '/settings/holidays': typeof AppSettingsHolidaysRoute
+  '/settings/products': typeof AppSettingsProductsRoute
+  '/settings/roles': typeof AppSettingsRolesRoute
+  '/settings/territories': typeof AppSettingsTerritoriesRoute
+  '/settings/users': typeof AppSettingsUsersRoute
+  '/targets/$targetId': typeof AppTargetsTargetIdRoute
+  '/targets/reconciliation': typeof AppTargetsReconciliationRoute
+  '/territories/$territoryId': typeof AppTerritoriesTerritoryIdRoute
+  '/forecast': typeof AppForecastIndexRoute
+  '/plans': typeof AppPlansIndexRoute
+  '/territories': typeof AppTerritoriesIndexRoute
+  '/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
+  '/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
+  '/data/uploads': typeof AppDataUploadsIndexRoute
+  '/plans/$planId/compare/$otherId': typeof AppPlansPlanIdCompareOtherIdRoute
+}
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/_app': typeof AppRouteWithChildren
+  '/login': typeof LoginRoute
+  '/select-tenant': typeof SelectTenantRoute
+  '/_app/audit': typeof AppAuditRoute
+  '/_app/exports': typeof AppExportsRoute
+  '/_app/jobs': typeof AppJobsRoute
+  '/_app/targets': typeof AppTargetsRouteWithChildren
+  '/_app/': typeof AppIndexRoute
+  '/_app/beats/calendar': typeof AppBeatsCalendarRoute
+  '/_app/beats/deferred': typeof AppBeatsDeferredRoute
+  '/_app/beats/workload': typeof AppBeatsWorkloadRoute
+  '/_app/data/coverage': typeof AppDataCoverageRoute
+  '/_app/data/manual-queue': typeof AppDataManualQueueRoute
+  '/_app/forecast/production': typeof AppForecastProductionRoute
+  '/_app/forecast/scenarios': typeof AppForecastScenariosRoute
+  '/_app/me/today': typeof AppMeTodayRoute
+  '/_app/reports/fairness': typeof AppReportsFairnessRoute
+  '/_app/reports/kpis': typeof AppReportsKpisRoute
+  '/_app/settings/constraints': typeof AppSettingsConstraintsRoute
+  '/_app/settings/holidays': typeof AppSettingsHolidaysRoute
+  '/_app/settings/products': typeof AppSettingsProductsRoute
+  '/_app/settings/roles': typeof AppSettingsRolesRoute
+  '/_app/settings/territories': typeof AppSettingsTerritoriesRoute
+  '/_app/settings/users': typeof AppSettingsUsersRoute
+  '/_app/targets/$targetId': typeof AppTargetsTargetIdRoute
+  '/_app/targets_/reconciliation': typeof AppTargetsReconciliationRoute
+  '/_app/territories/$territoryId': typeof AppTerritoriesTerritoryIdRoute
+  '/_app/forecast/': typeof AppForecastIndexRoute
+  '/_app/plans/': typeof AppPlansIndexRoute
+  '/_app/territories/': typeof AppTerritoriesIndexRoute
+  '/_app/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/_app/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
+  '/_app/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
+  '/_app/data/uploads/': typeof AppDataUploadsIndexRoute
+  '/_app/plans/$planId/compare/$otherId': typeof AppPlansPlanIdCompareOtherIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: never
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/select-tenant'
+    | '/audit'
+    | '/exports'
+    | '/jobs'
+    | '/targets'
+    | '/beats/calendar'
+    | '/beats/deferred'
+    | '/beats/workload'
+    | '/data/coverage'
+    | '/data/manual-queue'
+    | '/forecast/production'
+    | '/forecast/scenarios'
+    | '/me/today'
+    | '/reports/fairness'
+    | '/reports/kpis'
+    | '/settings/constraints'
+    | '/settings/holidays'
+    | '/settings/products'
+    | '/settings/roles'
+    | '/settings/territories'
+    | '/settings/users'
+    | '/targets/$targetId'
+    | '/targets/reconciliation'
+    | '/territories/$territoryId'
+    | '/forecast/'
+    | '/plans/'
+    | '/territories/'
+    | '/beats/$salesmanId/$date'
+    | '/data/uploads/$uploadId'
+    | '/plans/$planId/approve'
+    | '/data/uploads/'
+    | '/plans/$planId/compare/$otherId'
   fileRoutesByTo: FileRoutesByTo
-  to: never
-  id: '__root__'
+  to:
+    | '/login'
+    | '/select-tenant'
+    | '/audit'
+    | '/exports'
+    | '/jobs'
+    | '/targets'
+    | '/'
+    | '/beats/calendar'
+    | '/beats/deferred'
+    | '/beats/workload'
+    | '/data/coverage'
+    | '/data/manual-queue'
+    | '/forecast/production'
+    | '/forecast/scenarios'
+    | '/me/today'
+    | '/reports/fairness'
+    | '/reports/kpis'
+    | '/settings/constraints'
+    | '/settings/holidays'
+    | '/settings/products'
+    | '/settings/roles'
+    | '/settings/territories'
+    | '/settings/users'
+    | '/targets/$targetId'
+    | '/targets/reconciliation'
+    | '/territories/$territoryId'
+    | '/forecast'
+    | '/plans'
+    | '/territories'
+    | '/beats/$salesmanId/$date'
+    | '/data/uploads/$uploadId'
+    | '/plans/$planId/approve'
+    | '/data/uploads'
+    | '/plans/$planId/compare/$otherId'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/select-tenant'
+    | '/_app/audit'
+    | '/_app/exports'
+    | '/_app/jobs'
+    | '/_app/targets'
+    | '/_app/'
+    | '/_app/beats/calendar'
+    | '/_app/beats/deferred'
+    | '/_app/beats/workload'
+    | '/_app/data/coverage'
+    | '/_app/data/manual-queue'
+    | '/_app/forecast/production'
+    | '/_app/forecast/scenarios'
+    | '/_app/me/today'
+    | '/_app/reports/fairness'
+    | '/_app/reports/kpis'
+    | '/_app/settings/constraints'
+    | '/_app/settings/holidays'
+    | '/_app/settings/products'
+    | '/_app/settings/roles'
+    | '/_app/settings/territories'
+    | '/_app/settings/users'
+    | '/_app/targets/$targetId'
+    | '/_app/targets_/reconciliation'
+    | '/_app/territories/$territoryId'
+    | '/_app/forecast/'
+    | '/_app/plans/'
+    | '/_app/territories/'
+    | '/_app/beats/$salesmanId/$date'
+    | '/_app/data/uploads/$uploadId'
+    | '/_app/plans/$planId/approve'
+    | '/_app/data/uploads/'
+    | '/_app/plans/$planId/compare/$otherId'
   fileRoutesById: FileRoutesById
 }
-export interface RootRouteChildren {}
-
-declare module '@tanstack/react-router' {
-  interface FileRoutesByPath {}
+export interface RootRouteChildren {
+  AppRoute: typeof AppRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  SelectTenantRoute: typeof SelectTenantRoute
 }
 
-const rootRouteChildren: RootRouteChildren = {}
+declare module '@tanstack/react-router' {
+  interface FileRoutesByPath {
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/select-tenant': {
+      id: '/select-tenant'
+      path: '/select-tenant'
+      fullPath: '/select-tenant'
+      preLoaderRoute: typeof SelectTenantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/audit': {
+      id: '/_app/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/exports': {
+      id: '/_app/exports'
+      path: '/exports'
+      fullPath: '/exports'
+      preLoaderRoute: typeof AppExportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/jobs': {
+      id: '/_app/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof AppJobsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/targets': {
+      id: '/_app/targets'
+      path: '/targets'
+      fullPath: '/targets'
+      preLoaderRoute: typeof AppTargetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/beats/calendar': {
+      id: '/_app/beats/calendar'
+      path: '/beats/calendar'
+      fullPath: '/beats/calendar'
+      preLoaderRoute: typeof AppBeatsCalendarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/beats/deferred': {
+      id: '/_app/beats/deferred'
+      path: '/beats/deferred'
+      fullPath: '/beats/deferred'
+      preLoaderRoute: typeof AppBeatsDeferredRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/beats/workload': {
+      id: '/_app/beats/workload'
+      path: '/beats/workload'
+      fullPath: '/beats/workload'
+      preLoaderRoute: typeof AppBeatsWorkloadRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data/coverage': {
+      id: '/_app/data/coverage'
+      path: '/data/coverage'
+      fullPath: '/data/coverage'
+      preLoaderRoute: typeof AppDataCoverageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data/manual-queue': {
+      id: '/_app/data/manual-queue'
+      path: '/data/manual-queue'
+      fullPath: '/data/manual-queue'
+      preLoaderRoute: typeof AppDataManualQueueRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/forecast/': {
+      id: '/_app/forecast/'
+      path: '/forecast'
+      fullPath: '/forecast/'
+      preLoaderRoute: typeof AppForecastIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/forecast/production': {
+      id: '/_app/forecast/production'
+      path: '/forecast/production'
+      fullPath: '/forecast/production'
+      preLoaderRoute: typeof AppForecastProductionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/forecast/scenarios': {
+      id: '/_app/forecast/scenarios'
+      path: '/forecast/scenarios'
+      fullPath: '/forecast/scenarios'
+      preLoaderRoute: typeof AppForecastScenariosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/me/today': {
+      id: '/_app/me/today'
+      path: '/me/today'
+      fullPath: '/me/today'
+      preLoaderRoute: typeof AppMeTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plans/': {
+      id: '/_app/plans/'
+      path: '/plans'
+      fullPath: '/plans/'
+      preLoaderRoute: typeof AppPlansIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/fairness': {
+      id: '/_app/reports/fairness'
+      path: '/reports/fairness'
+      fullPath: '/reports/fairness'
+      preLoaderRoute: typeof AppReportsFairnessRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/kpis': {
+      id: '/_app/reports/kpis'
+      path: '/reports/kpis'
+      fullPath: '/reports/kpis'
+      preLoaderRoute: typeof AppReportsKpisRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/constraints': {
+      id: '/_app/settings/constraints'
+      path: '/settings/constraints'
+      fullPath: '/settings/constraints'
+      preLoaderRoute: typeof AppSettingsConstraintsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/holidays': {
+      id: '/_app/settings/holidays'
+      path: '/settings/holidays'
+      fullPath: '/settings/holidays'
+      preLoaderRoute: typeof AppSettingsHolidaysRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/products': {
+      id: '/_app/settings/products'
+      path: '/settings/products'
+      fullPath: '/settings/products'
+      preLoaderRoute: typeof AppSettingsProductsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/roles': {
+      id: '/_app/settings/roles'
+      path: '/settings/roles'
+      fullPath: '/settings/roles'
+      preLoaderRoute: typeof AppSettingsRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/territories': {
+      id: '/_app/settings/territories'
+      path: '/settings/territories'
+      fullPath: '/settings/territories'
+      preLoaderRoute: typeof AppSettingsTerritoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/users': {
+      id: '/_app/settings/users'
+      path: '/settings/users'
+      fullPath: '/settings/users'
+      preLoaderRoute: typeof AppSettingsUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/targets/$targetId': {
+      id: '/_app/targets/$targetId'
+      path: '/$targetId'
+      fullPath: '/targets/$targetId'
+      preLoaderRoute: typeof AppTargetsTargetIdRouteImport
+      parentRoute: typeof AppTargetsRoute
+    }
+    '/_app/targets_/reconciliation': {
+      id: '/_app/targets_/reconciliation'
+      path: '/targets/reconciliation'
+      fullPath: '/targets/reconciliation'
+      preLoaderRoute: typeof AppTargetsReconciliationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/territories/': {
+      id: '/_app/territories/'
+      path: '/territories'
+      fullPath: '/territories/'
+      preLoaderRoute: typeof AppTerritoriesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/territories/$territoryId': {
+      id: '/_app/territories/$territoryId'
+      path: '/territories/$territoryId'
+      fullPath: '/territories/$territoryId'
+      preLoaderRoute: typeof AppTerritoriesTerritoryIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/beats/$salesmanId/$date': {
+      id: '/_app/beats/$salesmanId/$date'
+      path: '/beats/$salesmanId/$date'
+      fullPath: '/beats/$salesmanId/$date'
+      preLoaderRoute: typeof AppBeatsSalesmanIdDateRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data/uploads/': {
+      id: '/_app/data/uploads/'
+      path: '/data/uploads'
+      fullPath: '/data/uploads/'
+      preLoaderRoute: typeof AppDataUploadsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/data/uploads/$uploadId': {
+      id: '/_app/data/uploads/$uploadId'
+      path: '/data/uploads/$uploadId'
+      fullPath: '/data/uploads/$uploadId'
+      preLoaderRoute: typeof AppDataUploadsUploadIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plans/$planId/approve': {
+      id: '/_app/plans/$planId/approve'
+      path: '/plans/$planId/approve'
+      fullPath: '/plans/$planId/approve'
+      preLoaderRoute: typeof AppPlansPlanIdApproveRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plans/$planId/compare/$otherId': {
+      id: '/_app/plans/$planId/compare/$otherId'
+      path: '/plans/$planId/compare/$otherId'
+      fullPath: '/plans/$planId/compare/$otherId'
+      preLoaderRoute: typeof AppPlansPlanIdCompareOtherIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+  }
+}
+
+interface AppTargetsRouteChildren {
+  AppTargetsTargetIdRoute: typeof AppTargetsTargetIdRoute
+}
+
+const AppTargetsRouteChildren: AppTargetsRouteChildren = {
+  AppTargetsTargetIdRoute: AppTargetsTargetIdRoute,
+}
+
+const AppTargetsRouteWithChildren = AppTargetsRoute._addFileChildren(
+  AppTargetsRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppAuditRoute: typeof AppAuditRoute
+  AppExportsRoute: typeof AppExportsRoute
+  AppJobsRoute: typeof AppJobsRoute
+  AppTargetsRoute: typeof AppTargetsRouteWithChildren
+  AppIndexRoute: typeof AppIndexRoute
+  AppBeatsCalendarRoute: typeof AppBeatsCalendarRoute
+  AppBeatsDeferredRoute: typeof AppBeatsDeferredRoute
+  AppBeatsWorkloadRoute: typeof AppBeatsWorkloadRoute
+  AppDataCoverageRoute: typeof AppDataCoverageRoute
+  AppDataManualQueueRoute: typeof AppDataManualQueueRoute
+  AppForecastProductionRoute: typeof AppForecastProductionRoute
+  AppForecastScenariosRoute: typeof AppForecastScenariosRoute
+  AppMeTodayRoute: typeof AppMeTodayRoute
+  AppReportsFairnessRoute: typeof AppReportsFairnessRoute
+  AppReportsKpisRoute: typeof AppReportsKpisRoute
+  AppSettingsConstraintsRoute: typeof AppSettingsConstraintsRoute
+  AppSettingsHolidaysRoute: typeof AppSettingsHolidaysRoute
+  AppSettingsProductsRoute: typeof AppSettingsProductsRoute
+  AppSettingsRolesRoute: typeof AppSettingsRolesRoute
+  AppSettingsTerritoriesRoute: typeof AppSettingsTerritoriesRoute
+  AppSettingsUsersRoute: typeof AppSettingsUsersRoute
+  AppTargetsReconciliationRoute: typeof AppTargetsReconciliationRoute
+  AppTerritoriesTerritoryIdRoute: typeof AppTerritoriesTerritoryIdRoute
+  AppForecastIndexRoute: typeof AppForecastIndexRoute
+  AppPlansIndexRoute: typeof AppPlansIndexRoute
+  AppTerritoriesIndexRoute: typeof AppTerritoriesIndexRoute
+  AppBeatsSalesmanIdDateRoute: typeof AppBeatsSalesmanIdDateRoute
+  AppDataUploadsUploadIdRoute: typeof AppDataUploadsUploadIdRoute
+  AppPlansPlanIdApproveRoute: typeof AppPlansPlanIdApproveRoute
+  AppDataUploadsIndexRoute: typeof AppDataUploadsIndexRoute
+  AppPlansPlanIdCompareOtherIdRoute: typeof AppPlansPlanIdCompareOtherIdRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAuditRoute: AppAuditRoute,
+  AppExportsRoute: AppExportsRoute,
+  AppJobsRoute: AppJobsRoute,
+  AppTargetsRoute: AppTargetsRouteWithChildren,
+  AppIndexRoute: AppIndexRoute,
+  AppBeatsCalendarRoute: AppBeatsCalendarRoute,
+  AppBeatsDeferredRoute: AppBeatsDeferredRoute,
+  AppBeatsWorkloadRoute: AppBeatsWorkloadRoute,
+  AppDataCoverageRoute: AppDataCoverageRoute,
+  AppDataManualQueueRoute: AppDataManualQueueRoute,
+  AppForecastProductionRoute: AppForecastProductionRoute,
+  AppForecastScenariosRoute: AppForecastScenariosRoute,
+  AppMeTodayRoute: AppMeTodayRoute,
+  AppReportsFairnessRoute: AppReportsFairnessRoute,
+  AppReportsKpisRoute: AppReportsKpisRoute,
+  AppSettingsConstraintsRoute: AppSettingsConstraintsRoute,
+  AppSettingsHolidaysRoute: AppSettingsHolidaysRoute,
+  AppSettingsProductsRoute: AppSettingsProductsRoute,
+  AppSettingsRolesRoute: AppSettingsRolesRoute,
+  AppSettingsTerritoriesRoute: AppSettingsTerritoriesRoute,
+  AppSettingsUsersRoute: AppSettingsUsersRoute,
+  AppTargetsReconciliationRoute: AppTargetsReconciliationRoute,
+  AppTerritoriesTerritoryIdRoute: AppTerritoriesTerritoryIdRoute,
+  AppForecastIndexRoute: AppForecastIndexRoute,
+  AppPlansIndexRoute: AppPlansIndexRoute,
+  AppTerritoriesIndexRoute: AppTerritoriesIndexRoute,
+  AppBeatsSalesmanIdDateRoute: AppBeatsSalesmanIdDateRoute,
+  AppDataUploadsUploadIdRoute: AppDataUploadsUploadIdRoute,
+  AppPlansPlanIdApproveRoute: AppPlansPlanIdApproveRoute,
+  AppDataUploadsIndexRoute: AppDataUploadsIndexRoute,
+  AppPlansPlanIdCompareOtherIdRoute: AppPlansPlanIdCompareOtherIdRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+const rootRouteChildren: RootRouteChildren = {
+  AppRoute: AppRouteWithChildren,
+  LoginRoute: LoginRoute,
+  SelectTenantRoute: SelectTenantRoute,
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()

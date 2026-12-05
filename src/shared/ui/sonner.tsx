@@ -1,6 +1,3 @@
-'use client'
-
-import { useTheme } from 'next-themes'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import {
   CircleCheckIcon,
@@ -9,13 +6,14 @@ import {
   OctagonXIcon,
   Loader2Icon,
 } from 'lucide-react'
+import { usePrefs } from '@/shared/state/prefs'
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme()
+  const theme = usePrefs((s) => s.theme)
 
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme={theme}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

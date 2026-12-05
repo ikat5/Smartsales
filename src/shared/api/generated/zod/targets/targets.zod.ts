@@ -21,6 +21,7 @@ import * as zod from 'zod';
 /**
  * @summary Monthly targets, filtered and sorted on the server
  */
+export const listTargetsQueryMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
 export const listTargetsQueryPageDefault = 1;
 export const listTargetsQueryPageMin = 1;
 
@@ -31,6 +32,7 @@ export const listTargetsQueryPageSizeMax = 200;
 
 
 export const ListTargetsQueryParams = zod.object({
+  "month": zod.string().regex(listTargetsQueryMonthRegExp).optional().describe('Planning month, YYYY-MM. Defaults to the first planned month.'),
   "page": zod.int().min(listTargetsQueryPageMin).default(listTargetsQueryPageDefault),
   "pageSize": zod.int().min(listTargetsQueryPageSizeMin).max(listTargetsQueryPageSizeMax).default(listTargetsQueryPageSizeDefault),
   "planVersionId": zod.string().optional(),
@@ -170,7 +172,11 @@ export const ListTargetsResponse = zod.object({
 /**
  * @summary Plan totals against the sum of shop targets
  */
+export const getReconciliationQueryMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
+
+
 export const GetReconciliationQueryParams = zod.object({
+  "month": zod.string().regex(getReconciliationQueryMonthRegExp).optional().describe('Planning month, YYYY-MM. Defaults to the first planned month.'),
   "planVersionId": zod.string().optional()
 })
 

@@ -1,0 +1,52 @@
+{
+  "title": "Jobs",
+  "description": "Long calculations that run in the background. You can keep working while they run.",
+  "tray": "Background jobs",
+  "trayCount": "Background jobs, {{n}} running",
+  "trayEmpty": "Nothing is running.",
+  "seeAll": "See all jobs",
+  "kind": {
+    "import": "Import file",
+    "clean": "Check file",
+    "forecast": "Calculate forecasts",
+    "allocate": "Balance territories and targets",
+    "optimize_routes": "Build routes",
+    "export": "Prepare export"
+  },
+  "status": {
+    "queued": "Waiting to start",
+    "running": "Running",
+    "cancelling": "Stopping",
+    "cancelled": "Cancelled",
+    "failed": "Failed",
+    "succeeded": "Done",
+    "succeeded_with_fallback": "Done with a simpler method"
+  },
+  "stage": {
+    "reading": "Reading the file",
+    "checking": "Checking the result",
+    "saving": "Saving",
+    "matching": "Matching records",
+    "loading_sales": "Loading sales history",
+    "training": "Learning from past sales",
+    "scoring": "Measuring accuracy",
+    "estimating": "Estimating",
+    "balancing": "Balancing",
+    "grouping": "Grouping shops into days",
+    "routing": "Ordering visits",
+    "collecting": "Collecting rows",
+    "writing": "Writing the file"
+  },
+  "eta": "about {{n}} s left",
+  "cancel": "Cancel job",
+  "dismiss": "Remove from list",
+  "fallbackWarning": "The optimiser ran out of time, so a simpler method was used. The result is usable but may not be the best one. Check it before you approve.",
+  "cancelledNote": "Nothing was changed.",
+  "openResult": "Open result",
+  "columnJob": "Job",
+  "columnStatus": "Status",
+  "columnProgress": "Progress",
+  "columnActions": "Actions",
+  "emptyTitle": "No jobs yet",
+  "emptyBody": "Jobs appear here when you import a file, build routes or run a forecast."
+}

@@ -15,7 +15,13 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { MonthParameter } from './monthParameter';
 
 export type GetOverviewParams = {
+  /**
+   * Planning month, YYYY-MM. Defaults to the first planned month.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParameter;
   planVersionId?: string;
 };

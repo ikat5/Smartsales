@@ -21,7 +21,11 @@ import * as zod from 'zod';
 /**
  * @summary Numbers for the overview page
  */
+export const getOverviewQueryMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
+
+
 export const GetOverviewQueryParams = zod.object({
+  "month": zod.string().regex(getOverviewQueryMonthRegExp).optional().describe('Planning month, YYYY-MM. Defaults to the first planned month.'),
   "planVersionId": zod.string().optional()
 })
 

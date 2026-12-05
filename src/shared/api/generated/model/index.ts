@@ -111,6 +111,7 @@ export * from './manualQueueItem';
 export * from './manualQueuePage';
 export * from './manualQueueReason';
 export * from './measured';
+export * from './monthParameter';
 export * from './numberType';
 export * from './optimizeBeatsRequest';
 export * from './overrideReasonCode';

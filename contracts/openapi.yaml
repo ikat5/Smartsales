@@ -551,6 +551,7 @@ paths:
       operationId: listTargets
       summary: Monthly targets, filtered and sorted on the server
       parameters:
+        - { $ref: '#/components/parameters/month' }
         - { $ref: '#/components/parameters/page' }
         - { $ref: '#/components/parameters/pageSize' }
         - { name: planVersionId, in: query, schema: { type: string } }
@@ -575,6 +576,7 @@ paths:
       operationId: getReconciliation
       summary: Plan totals against the sum of shop targets
       parameters:
+        - { $ref: '#/components/parameters/month' }
         - { name: planVersionId, in: query, schema: { type: string } }
       responses:
         '200':
@@ -1036,6 +1038,7 @@ paths:
       operationId: getOverview
       summary: Numbers for the overview page
       parameters:
+        - { $ref: '#/components/parameters/month' }
         - { name: planVersionId, in: query, schema: { type: string } }
       responses:
         '200':
@@ -1228,6 +1231,11 @@ components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   parameters:
+    month:
+      name: month
+      in: query
+      description: Planning month, YYYY-MM. Defaults to the first planned month.
+      schema: { type: string, pattern: '^\d{4}-\d{2}$' }
     page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     pageSize:
       {

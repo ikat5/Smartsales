@@ -16,6 +16,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Confidence } from './confidence';
+import type { MonthParameter } from './monthParameter';
 import type { PageParameter } from './pageParameter';
 import type { PageSizeParameter } from './pageSizeParameter';
 import type { ReviewStatus } from './reviewStatus';
@@ -24,6 +25,11 @@ import type { TargetLevel } from './targetLevel';
 import type { TargetSort } from './targetSort';
 
 export type ListTargetsParams = {
+  /**
+   * Planning month, YYYY-MM. Defaults to the first planned month.
+   * @pattern ^\d{4}-\d{2}$
+   */
+  month?: MonthParameter;
   /** @minimum 1 */
   page?: PageParameter;
   /**

@@ -3,4 +3,4 @@ pnpm-lock.yaml
 src/shared/api/generated
 src/routeTree.gen.ts
 public/mockServiceWorker.js
-public/geo
+src/shared/geo/bd-districts.json

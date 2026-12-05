@@ -1,0 +1,18 @@
+export const NAMESPACES = [
+  'common',
+  'auth',
+  'dashboard',
+  'intake',
+  'territories',
+  'beats',
+  'targets',
+  'forecast',
+  'production',
+  'plans',
+  'reports',
+  'audit',
+  'jobs',
+  'exports',
+  'settings',
+  'today',
+] as const
