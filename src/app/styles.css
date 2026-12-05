@@ -11,7 +11,23 @@
 :root {
   color-scheme: light;
   --radius: 6px;
-  --background: oklch(0.982 0.003 200);
+
+  /* Motion. Entrances use ease-out; nothing in the UI runs longer than 300ms. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+
+  /* Elevation: a hairline ring plus two soft layers. Cards and popovers share it. */
+  --elev-1:
+    0 0 0 1px oklch(0.24 0.02 215 / 0.06), 0 1px 2px oklch(0.24 0.02 215 / 0.05),
+    0 4px 12px -6px oklch(0.24 0.02 215 / 0.08);
+  --elev-2:
+    0 0 0 1px oklch(0.24 0.02 215 / 0.07), 0 2px 4px oklch(0.24 0.02 215 / 0.05),
+    0 12px 28px -10px oklch(0.24 0.02 215 / 0.16);
+  --background: oklch(0.977 0.005 195);
   --foreground: oklch(0.24 0.015 220);
   --card: oklch(1 0 0);
   --card-foreground: var(--foreground);
@@ -26,7 +42,7 @@
   --accent: oklch(0.94 0.02 190);
   --accent-foreground: oklch(0.32 0.06 195);
   --destructive: oklch(0.52 0.19 27);
-  --border: oklch(0.895 0.007 205);
+  --border: oklch(0.905 0.008 200);
   --input: oklch(0.62 0.012 210);
   --ring: oklch(0.55 0.1 190);
 
@@ -50,6 +66,12 @@
 
 .dark {
   color-scheme: dark;
+  --elev-1:
+    inset 0 1px 0 oklch(1 0 0 / 0.05), 0 0 0 1px oklch(1 0 0 / 0.06),
+    0 4px 14px -6px oklch(0 0 0 / 0.5);
+  --elev-2:
+    inset 0 1px 0 oklch(1 0 0 / 0.07), 0 0 0 1px oklch(1 0 0 / 0.08),
+    0 14px 32px -10px oklch(0 0 0 / 0.65);
   --background: oklch(0.19 0.012 215);
   --foreground: oklch(0.94 0.006 200);
   --card: oklch(0.225 0.014 215);
@@ -90,8 +112,10 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 6px;
-  --radius-xl: 6px;
-  --radius-2xl: 6px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --shadow-card: var(--elev-1);
+  --shadow-raised: var(--elev-2);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -133,6 +157,23 @@
   body {
     @apply bg-background text-sm text-foreground;
     font-synthesis-weight: none;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: -0.02em;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+  p {
+    text-wrap: pretty;
   }
   /* Bangla conjuncts and vowel signs are clipped by tight Latin leading. */
   :lang(bn) {
@@ -141,9 +182,6 @@
   }
   :lang(bn) :is(p, span, td, th, li, a, button, label, h1, h2, h3, h4, dt, dd, div) {
     line-height: 1.65;
-  }
-  table {
-    font-variant-numeric: tabular-nums;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -193,4 +231,23 @@
 }
 .maplibregl-ctrl-attrib-button {
   border-radius: 50%;
+}
+
+/* Sign-in art: a slow drift of the hex grid. Compositor-only, so it costs no layout or paint. */
+@keyframes hex-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-48px, -28px, 0);
+  }
+}
+.hex-drift {
+  animation: hex-drift 40s linear infinite alternate;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hex-drift {
+    animation: none;
+  }
 }

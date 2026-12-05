@@ -32,8 +32,8 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
                   activeOptions={{ exact: exact || pathname === except, includeSearch: false }}
                   aria-label={collapsed ? t(`nav.${label}`) : undefined}
                   className={cn(
-                    'flex h-8 items-center gap-2.5 rounded-md px-2 text-foreground/80 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                    'data-[status=active]:bg-accent data-[status=active]:font-medium data-[status=active]:text-accent-foreground',
+                    'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-foreground/80 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                    'data-[status=active]:bg-accent data-[status=active]:font-medium data-[status=active]:text-accent-foreground data-[status=active]:before:absolute data-[status=active]:before:inset-y-2 data-[status=active]:before:-left-2 data-[status=active]:before:w-0.5 data-[status=active]:before:rounded-full data-[status=active]:before:bg-primary',
                     collapsed && 'justify-center',
                   )}
                 >
