@@ -42,7 +42,7 @@ export function KpiCompare({ base, other }: { base: PlanVersion; other: PlanVers
         </thead>
         <tbody>
           {compareKpis(base.kpis, other.kpis).map(({ key, before, after, verdict }) => (
-            <tr key={key} className="border-t">
+            <tr key={key} className="border-t hover:bg-muted/40">
               <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                 {t(`kpi.${key}`)}
               </th>
@@ -52,7 +52,13 @@ export function KpiCompare({ base, other }: { base: PlanVersion; other: PlanVers
               <td className="px-3 py-1.5 text-right font-medium whitespace-nowrap">
                 {formatKpi(f, key, after)}
               </td>
-              <td className="py-1.5 pl-3 text-right whitespace-nowrap">
+              <td
+                className={cn(
+                  'py-1.5 pl-3 text-right font-medium whitespace-nowrap',
+                  verdict === 'better' && 'text-success',
+                  verdict && verdict !== 'better' && 'text-warning',
+                )}
+              >
                 {isShare(key)
                   ? t('diff.points', {
                       n: f.signed((after - before) * 100, { maximumFractionDigits: 0 }),

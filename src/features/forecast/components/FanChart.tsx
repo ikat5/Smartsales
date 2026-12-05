@@ -105,13 +105,14 @@ export function FanChart({ rows, productName, unit }: FanChartProps) {
           type: 'value',
           splitNumber: 4,
           axisLabel: { color: theme.muted, formatter: (v: number) => f.number(v) },
-          splitLine: { lineStyle: { color: theme.grid } },
+          splitLine: { lineStyle: { color: theme.grid, opacity: 0.5 } },
         },
         tooltip: {
           trigger: 'axis',
           axisPointer: { type: 'line', lineStyle: { color: theme.muted, type: 'solid' } },
           backgroundColor: theme.surface,
           borderColor: theme.grid,
+          extraCssText: 'border-radius:8px;box-shadow:0 8px 24px -10px rgb(0 0 0 / 0.25)',
           textStyle: { color: theme.text, fontSize: 12 },
           // DOM nodes, not an HTML string: names come from customer data.
           formatter: (params: { dataIndex: number }[]) => {

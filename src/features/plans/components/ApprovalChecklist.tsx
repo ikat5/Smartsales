@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
 import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -23,7 +24,13 @@ export function ApprovalChecklist({ planId, items, ticked, onTick }: ApprovalChe
       {items.map(({ key, ok, count }) => {
         const name = t(`approve.check.${key}`)
         return (
-          <li key={key} className="flex items-start gap-3 py-2.5">
+          <li
+            key={key}
+            className={cn(
+              'flex items-start gap-3 py-2.5',
+              !ok && '-mx-2 rounded-md bg-warning-surface px-2',
+            )}
+          >
             {onTick && (
               <Checkbox
                 id={`check-${key}`}
