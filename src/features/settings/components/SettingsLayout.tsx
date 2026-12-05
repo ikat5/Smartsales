@@ -8,7 +8,7 @@ export function SettingsLayout() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t('title')} />
-      <nav aria-label={t('title')} className="mb-4 flex gap-1 overflow-x-auto border-b">
+      <nav aria-label={t('title')} className="mb-4 flex shrink-0 gap-1 overflow-x-auto border-b">
         {SECTIONS.map((s) => (
           <Link
             key={s}

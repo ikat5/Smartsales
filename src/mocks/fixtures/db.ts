@@ -224,7 +224,7 @@ for (let i = 0; i < 260; i++) {
           ? `tgt-shop-${faker.number.int({ min: 1, max: 5000 })}-202612`
           : type === 'territory'
             ? `ter-${faker.number.int({ min: 1, max: 60 })}`
-            : `${type.slice(0, 3)}-${faker.number.int({ min: 1, max: 99 })}`,
+            : `${type.slice(0, 3)}-${faker.number.int({ min: 1, max: type === 'upload' ? 3 : 99 })}`,
     },
     ...(reason && { reason }),
     ...(action === 'target.override' && {
