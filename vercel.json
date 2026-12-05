@@ -1,0 +1,5 @@
+{
+  "framework": "vite",
+  "installCommand": "corepack enable pnpm && pnpm install --frozen-lockfile",
+  "rewrites": [{ "source": "/((?!assets/|.*\\..*).*)", "destination": "/index.html" }]
+}
