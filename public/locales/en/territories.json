@@ -21,6 +21,7 @@
   "longestOver": "Longest day is over the {{shift}} shift",
   "openDetails": "Open details",
   "mapLabel": "Map of shops and territories",
+  "demoMap": "Demo territories and shops · Real map",
   "layer": {
     "borders": "Territory borders",
     "shops": "Shops",

@@ -2,6 +2,7 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Shop, Territory } from '@/shared/api/generated/model'
+import { env } from '@/shared/config/env'
 import { DISTRICTS } from '@/shared/geo/districts'
 import { useFormat } from '@/shared/i18n/useFormat'
 import { densityRamp } from '@/shared/map/colors'
@@ -35,6 +36,8 @@ export interface TerritoryMapProps {
 
 const HEX_FINE_ZOOM = 7.2
 const LABEL_ZOOM = 7.6
+// Keep the country view readable; add the remaining district names at closer zooms.
+const DIVISION_CENTRES = DISTRICTS.filter((d) => d.name === d.division)
 
 export default function TerritoryMap({
   territories,
@@ -97,23 +100,24 @@ export default function TerritoryMap({
 
   const bounds =
     (territories.find((x) => x.id === selectedId)?.bbox as Bounds | undefined) ?? BANGLADESH
-  const showLabels = shown.labels && zoom >= LABEL_ZOOM
+  const detailedLabels = zoom >= LABEL_ZOOM
   const labels = useMemo(
     () =>
-      showLabels
-        ? DISTRICTS.map((d) => ({
+      shown.labels
+        ? (detailedLabels ? DISTRICTS : DIVISION_CENTRES).map((d) => ({
             id: d.name,
             text: f.district(d.name),
             lng: d.center[0],
             lat: d.center[1],
           }))
         : [],
-    [showLabels, f],
+    [shown.labels, detailedLabels, f],
   )
 
   return (
     <MapCanvas
       label={t('mapLabel')}
+      basemap="streets"
       layers={layers}
       bounds={bounds}
       labels={labels}
@@ -127,6 +131,11 @@ export default function TerritoryMap({
         })
       }
     >
+      {env.apiMode === 'mock' && (
+        <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[calc(100%-4rem)] rounded-md border bg-card/95 px-2.5 py-1.5 text-xs shadow-sm">
+          {t('demoMap')}
+        </div>
+      )}
       {!showTiles && shown.shops && (
         <div className="absolute bottom-14 left-3 z-10 rounded-md border bg-card px-2.5 py-1.5 text-xs sm:bottom-3">
           <p className="mb-1 font-medium">{t('densityLegend')}</p>
