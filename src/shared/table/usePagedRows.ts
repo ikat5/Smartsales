@@ -1,8 +1,8 @@
 import { keepPreviousData, useQueries, useQuery, type UseQueryOptions } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 
-interface Page<T> {
-  items: T[]
+interface Page {
+  items: unknown[]
   total: number
 }
 
@@ -16,7 +16,7 @@ export interface RowSource<T> {
 }
 
 /** Loads only the pages behind the visible rows, so a list of any length scrolls like a local one. */
-export function usePagedRows<T, P extends Page<T>, E extends Error>(
+export function usePagedRows<P extends Page, E>(
   pageOptions: (page: number) => UseQueryOptions<P, E, P>,
 ) {
   const [[from, to], setPages] = useState<[number, number]>([1, 1])
@@ -32,7 +32,7 @@ export function usePagedRows<T, P extends Page<T>, E extends Error>(
     setPages((prev) => (prev[0] === next[0] && prev[1] === next[1] ? prev : next))
   }, [])
 
-  const source: RowSource<T> = {
+  const source: RowSource<P['items'][number]> = {
     total: first.data?.total ?? 0,
     getRow: (index) => {
       const page = Math.floor(index / PAGE_SIZE) + 1

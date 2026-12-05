@@ -54,18 +54,20 @@ const find = (id: string, user: User): Shop => {
 
 let baseQueue: ManualQueueItem[] | undefined
 function manualQueue(): ManualQueueItem[] {
-  baseQueue ??= world().shops.flatMap((shop, i): ManualQueueItem[] => {
-    if (i % 4 !== 0 || shop.status === 'closed') return []
-    const reason =
-      shop.locationStatus === 'missing'
-        ? 'missing_location'
-        : shop.locationStatus === 'suspect'
-          ? 'suspect_location'
-          : shop.status === 'unverified'
-            ? 'unverified_shop'
-            : null
-    return reason ? [{ shop, reason, addedAt: '2026-12-05T02:30:00+06:00' }] : []
-  })
+  baseQueue ??= world()
+    .shops.flatMap((shop, i): ManualQueueItem[] => {
+      if (i % 4 !== 0 || shop.status === 'closed') return []
+      const reason =
+        shop.locationStatus === 'missing'
+          ? 'missing_location'
+          : shop.locationStatus === 'suspect'
+            ? 'suspect_location'
+            : shop.status === 'unverified'
+              ? 'unverified_shop'
+              : null
+      return reason ? [{ shop, reason, addedAt: '2026-12-05T02:30:00+06:00' }] : []
+    })
+    .sort((a, b) => a.shop.importance.localeCompare(b.shop.importance))
   return [...db.manualQueue, ...baseQueue]
 }
 
