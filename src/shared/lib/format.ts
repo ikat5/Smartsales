@@ -118,3 +118,15 @@ export function formatPeriod(period: Period, c: FormatContext): string {
 export function formatClock(hhmm: string, c: FormatContext): string {
   return formatDate(`2000-01-01T${hhmm}:00+06:00`, c, { hour: 'numeric', minute: '2-digit' })
 }
+
+const BANGLA_ZERO = 0x09e6
+
+/** People type numbers with either keyboard. */
+export const toLatinDigits = (text: string) =>
+  text.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - BANGLA_ZERO))
+
+/** Reads a whole number typed with either digits, with or without grouping commas. Returns null for anything else. */
+export function parseWholeNumber(text: string): number | null {
+  const latin = toLatinDigits(text).replace(/[,\s]/g, '')
+  return /^\d{1,12}$/.test(latin) ? Number(latin) : null
+}

@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { useConfig, useMe } from '@/entities/session/session'
@@ -12,6 +12,7 @@ interface SidebarNavProps {
 
 export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
   const groups = navFor(useMe(), useConfig().businessDate)
   return (
     <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-2 pb-4">
@@ -23,12 +24,12 @@ export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
             </h2>
           )}
           <ul className="space-y-0.5">
-            {group.items.map(({ label, link, icon: Icon, exact }) => {
+            {group.items.map(({ label, link, icon: Icon, exact = false, except }) => {
               const anchor = (
                 <Link
                   {...link}
                   onClick={onNavigate}
-                  activeOptions={{ exact: exact ?? false, includeSearch: false }}
+                  activeOptions={{ exact: exact || pathname === except, includeSearch: false }}
                   aria-label={collapsed ? t(`nav.${label}`) : undefined}
                   className={cn(
                     'flex h-8 items-center gap-2.5 rounded-md px-2 text-foreground/80 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',

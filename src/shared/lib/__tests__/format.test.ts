@@ -10,6 +10,7 @@ import {
   formatSigned,
   roundEstimate,
   type FormatContext,
+  parseWholeNumber,
 } from '../format'
 
 const en: FormatContext = { language: 'en', digits: 'latn' }
@@ -63,5 +64,20 @@ describe('format', () => {
   })
   it('keeps clock times in Dhaka time', () => {
     expect(formatClock('14:05', en)).toBe('14:05')
+  })
+})
+
+describe('parseWholeNumber', () => {
+  it.each([
+    ['1200', 1200],
+    ['1,20,000', 120000],
+    ['১,২০০', 1200],
+    ['0', 0],
+    ['', null],
+    ['-5', null],
+    ['1.5', null],
+    ['12abc', null],
+  ])('%s', (text, expected) => {
+    expect(parseWholeNumber(text)).toBe(expected)
   })
 })

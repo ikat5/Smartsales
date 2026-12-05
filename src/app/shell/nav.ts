@@ -56,6 +56,8 @@ interface NavItem {
   permission?: Permission
   /** Highlight only on the exact path, for parents that have sibling pages below them. */
   exact?: boolean
+  /** A sibling page whose address starts with this one's, but which has its own entry. */
+  except?: string
 }
 
 export interface NavGroup {
@@ -78,7 +80,13 @@ const GROUPS: NavGroup[] = [
   {
     label: 'targetsGroup',
     items: [
-      { label: 'targets', link: { to: '/targets' }, icon: TargetIcon, permission: 'target.view' },
+      {
+        label: 'targets',
+        link: { to: '/targets' },
+        icon: TargetIcon,
+        permission: 'target.view',
+        except: '/targets/reconciliation',
+      },
       {
         label: 'reconciliation',
         link: { to: '/targets/reconciliation' },
