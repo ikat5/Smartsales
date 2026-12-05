@@ -38,6 +38,10 @@ export default defineConfig(
         'error',
         { checksVoidReturn: { attributes: false } },
       ],
+      // The React Compiler is not used.
+      'react-hooks/incompatible-library': 'off',
+      // A scrollable region must be focusable so keyboard users can scroll it.
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['region'] }],
       // TanStack Router throws redirects and not-found objects by design.
       '@typescript-eslint/only-throw-error': 'off',
     },

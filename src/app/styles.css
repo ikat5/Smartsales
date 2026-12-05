@@ -33,12 +33,12 @@
   --danger-surface: oklch(0.965 0.02 25);
   --info-surface: oklch(0.96 0.018 200);
 
-  /* Number types: the same five hues are used in badges, tables and charts. */
-  --nt-historical: oklch(0.45 0.03 257);
-  --nt-actual: oklch(0.5 0.15 255);
-  --nt-forecast: oklch(0.5 0.19 300);
-  --nt-approved: oklch(0.47 0.12 150);
-  --nt-feasible: oklch(0.52 0.12 65);
+  /* Number types. Lightness steps keep every pair apart under colour-vision deficiency; change them together. */
+  --nt-historical: oklch(0.58 0.04 257);
+  --nt-actual: oklch(0.38 0.13 255);
+  --nt-forecast: oklch(0.66 0.22 305);
+  --nt-approved: oklch(0.43 0.13 145);
+  --nt-feasible: oklch(0.66 0.15 60);
 
   --conf-high: oklch(0.46 0.11 152);
   --conf-medium: oklch(0.5 0.11 75);
@@ -70,11 +70,11 @@
   --danger-surface: oklch(0.29 0.05 25);
   --info-surface: oklch(0.28 0.025 205);
 
-  --nt-historical: oklch(0.76 0.025 257);
-  --nt-actual: oklch(0.74 0.12 250);
-  --nt-forecast: oklch(0.76 0.13 300);
-  --nt-approved: oklch(0.77 0.13 152);
-  --nt-feasible: oklch(0.8 0.12 75);
+  --nt-historical: oklch(0.6 0.02 257);
+  --nt-actual: oklch(0.8 0.1 245);
+  --nt-forecast: oklch(0.65 0.22 312);
+  --nt-approved: oklch(0.9 0.16 145);
+  --nt-feasible: oklch(0.75 0.15 60);
 
   --conf-high: oklch(0.77 0.13 152);
   --conf-medium: oklch(0.82 0.12 85);
