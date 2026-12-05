@@ -241,6 +241,7 @@ export const GetForecastResponse = zod.object({
 })),
   "holidayEffects": zod.array(zod.object({
   "name": zod.string(),
+  "nameBn": zod.string().optional(),
   "period": zod.object({
   "start": zod.iso.date(),
   "end": zod.iso.date(),
@@ -273,6 +274,7 @@ export const GetForecastResponse = zod.object({
 })),
   "holidayEffects": zod.array(zod.object({
   "name": zod.string(),
+  "nameBn": zod.string().optional(),
   "period": zod.object({
   "start": zod.iso.date(),
   "end": zod.iso.date(),

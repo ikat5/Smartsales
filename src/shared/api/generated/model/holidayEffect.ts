@@ -19,6 +19,7 @@ import type { Period } from './period';
 
 export interface HolidayEffect {
   name: string;
+  nameBn?: string;
   period: Period;
   effectPct: number;
 }

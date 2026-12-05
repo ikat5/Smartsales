@@ -87,6 +87,7 @@ export function forecastFor(p: Product, horizon: Horizon): Forecast {
         .filter((h) => h.start <= end && h.end >= start)
         .map((h) => ({
           name: h.name,
+          nameBn: h.nameBn,
           period: { start: h.start, end: h.end, grain: 'day' },
           effectPct: h.name.startsWith('Eid') ? Math.round(EID_LIFT * 100) : h.tentative ? 3 : -2,
         })),
