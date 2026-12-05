@@ -17,5 +17,6 @@ export const densityRamp = (theme: 'light' | 'dark') => DENSITY[theme]
 export function densityColor(share: number, theme: 'light' | 'dark'): Rgba {
   const ramp = DENSITY[theme]
   const step = Math.min(ramp.length - 1, Math.floor(Math.sqrt(share) * ramp.length))
-  return hexToRgba(ramp[step] ?? ramp[0], 205)
+  // A light tint preserves the roads and labels baked into the street tiles below.
+  return hexToRgba(ramp[step] ?? ramp[0], 48)
 }

@@ -146,13 +146,14 @@ export function territoryTilesLayer(o: TerritoryTilesOptions) {
     maxZoom: 12,
     pickable: true,
     getFillColor: (f) =>
-      hexToRgba(o.colorOf(idOf(f)) ?? '#6e7d82', idOf(f) === o.selectedId ? 45 : 20),
-    getLineColor: (f) => hexToRgba(o.colorOf(idOf(f)) ?? '#6e7d82', 230),
+      hexToRgba(o.colorOf(idOf(f)) ?? '#6e7d82', idOf(f) === o.selectedId ? 28 : 8),
+    getLineColor: (f) =>
+      hexToRgba(o.colorOf(idOf(f)) ?? '#6e7d82', idOf(f) === o.selectedId ? 255 : 165),
     lineWidthUnits: 'pixels',
-    getLineWidth: (f) => (idOf(f) === o.selectedId ? 3 : 1),
+    getLineWidth: (f) => (idOf(f) === o.selectedId ? 3 : 0.75),
     updateTriggers: {
       getFillColor: [o.selectedId, o.colorOf],
-      getLineColor: o.colorOf,
+      getLineColor: [o.selectedId, o.colorOf],
       getLineWidth: o.selectedId,
       getTileData: o.revision,
     },

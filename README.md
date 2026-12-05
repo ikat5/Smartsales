@@ -138,3 +138,11 @@ In `mock` and `hybrid` mode the mock worker owns the address, so the installable
 District borders: geoBoundaries gbOpen BGD ADM2 (BBS, OCHA ROAP), CC BY 3.0 IGO. Keep the credit on the map. To rebuild the file, run `node scripts/build-geo.mjs <download.geojson>`.
 
 Shops, people, products and sales in the demo are invented.
+
+The Territories map uses [OpenStreetMap](https://www.openstreetmap.org/copyright) street
+tiles for roads, rivers and place names, with the demo territories and shops drawn on top.
+An internet connection is needed for street tiles; the bundled district outlines remain
+underneath if tiles cannot load. Tile requests send the viewed geographic area to
+OpenStreetMap, without shop data or API credentials. Street tiles use the browser's normal
+HTTP cache and are not downloaded for offline use. For a larger deployment, use a tile
+provider sized for your traffic, following the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).

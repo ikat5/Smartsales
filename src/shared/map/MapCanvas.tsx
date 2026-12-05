@@ -6,7 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePrefs } from '@/shared/state/prefs'
-import { basemapStyle } from './basemap'
+import { basemapStyle, type Basemap } from './basemap'
 import { LassoTool, type Ring } from './LassoTool'
 
 setWorkerUrl(workerUrl)
@@ -27,6 +27,7 @@ interface MapCanvasProps {
   layers: LayersList
   /** The map moves whenever this changes. */
   bounds: Bounds
+  basemap?: Basemap
   /** Plain HTML, because GPU text cannot shape Bangla. Keep it to a few dozen. */
   labels?: readonly MapLabel[]
   onZoom?: (zoom: number) => void
@@ -40,6 +41,7 @@ export function MapCanvas({
   label,
   layers,
   bounds,
+  basemap = 'districts',
   labels,
   onZoom,
   tooltip,
@@ -53,7 +55,7 @@ export function MapCanvas({
   const overlay = useRef<MapLibreOverlay>(null)
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [failed, setFailed] = useState(false)
-  const initial = useRef({ theme, bounds, onZoom, onReady })
+  const initial = useRef({ theme, bounds, basemap, onZoom, onReady })
   const shownTheme = useRef(theme)
 
   useEffect(() => {
@@ -62,14 +64,14 @@ export function MapCanvas({
     try {
       instance = new MapLibreMap({
         container: container.current,
-        style: basemapStyle(initial.current.theme),
+        style: basemapStyle(initial.current.theme, initial.current.basemap),
         bounds: initial.current.bounds,
         fitBoundsOptions: { padding: 16 },
         minZoom: 5,
         maxZoom: 17,
         dragRotate: false,
         pitchWithRotate: false,
-        attributionControl: { compact: true },
+        attributionControl: { compact: initial.current.basemap !== 'streets' },
         // The search params hold the state worth sharing; the camera is not part of it.
         hash: false,
       })
@@ -105,7 +107,7 @@ export function MapCanvas({
   useEffect(() => {
     if (!map || shownTheme.current === theme) return
     shownTheme.current = theme
-    map.setStyle(basemapStyle(theme))
+    map.setStyle(basemapStyle(theme, initial.current.basemap))
   }, [map, theme])
 
   useEffect(() => {
