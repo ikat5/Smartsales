@@ -58,7 +58,6 @@ export function TerritoryList({ territories, selectedId, onSelect }: TerritoryLi
               <button
                 type="button"
                 aria-expanded={open}
-                aria-label={t('showOnMap', { name: x.name })}
                 onClick={() => onSelect(open ? undefined : x.id)}
                 className="flex w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
               >

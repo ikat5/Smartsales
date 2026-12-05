@@ -63,7 +63,7 @@ function Entry({ entry: e, onActor, onEntity }: EntryProps) {
   const known = (key: string, fallback: string) =>
     i18n.exists(key, { ns: 'audit' }) ? t(key as 'title') : fallback
   return (
-    <li className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[4.5rem_1fr_auto]">
+    <li className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[6rem_1fr_auto]">
       <time dateTime={e.at} className="text-muted-foreground">
         {f.clock(e.at.slice(11, 16))}
       </time>
@@ -95,21 +95,21 @@ function Entry({ entry: e, onActor, onEntity }: EntryProps) {
           </p>
         )}
         {changes.length > 0 && (
-          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 font-mono text-xs">
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
             {changes.map((c) => (
               <div key={c.field} className="contents">
-                <dt className="text-muted-foreground">{c.field}</dt>
+                <dt className="text-muted-foreground">{known(`field.${c.field}`, c.field)}</dt>
                 <dd className="break-all">
                   {c.before !== undefined && (
                     <del>
                       <span className="sr-only">{t('before')} </span>
-                      {c.before}
+                      {known(`value.${c.before}`, c.before)}
                     </del>
                   )}{' '}
                   {c.after !== undefined && (
                     <ins className="no-underline">
                       <span className="sr-only">{t('after')} </span>
-                      {c.after}
+                      {known(`value.${c.after}`, c.after)}
                     </ins>
                   )}
                 </dd>

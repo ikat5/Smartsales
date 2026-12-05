@@ -128,7 +128,7 @@ export default function TerritoryMap({
       }
     >
       {!showTiles && shown.shops && (
-        <div className="absolute bottom-3 left-3 z-10 rounded-md border bg-card px-2.5 py-1.5 text-xs">
+        <div className="absolute bottom-14 left-3 z-10 rounded-md border bg-card px-2.5 py-1.5 text-xs sm:bottom-3">
           <p className="mb-1 font-medium">{t('densityLegend')}</p>
           <div className="flex items-center gap-1.5">
             {t('common:map.fewer')}

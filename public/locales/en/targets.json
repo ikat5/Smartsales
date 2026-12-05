@@ -29,7 +29,6 @@
   "emptyTitle": "No targets found",
   "empty": "No targets match these filters.",
   "detail": {
-    "target": "Target",
     "why": "Why this target",
     "otherLanguage": "Show in Bangla",
     "similar": "Based on {{n}} similar shops",

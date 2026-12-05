@@ -52,7 +52,6 @@ export function BeatCalendar({ start, days, today, salesman, beats }: BeatCalend
             <Link
               to="/beats/$salesmanId/$date"
               params={{ salesmanId: salesman.id, date }}
-              aria-label={`${t('openDay', { date: f.date(date) })}. ${t('visits', { n: f.number(beat.visits.length) })}, ${f.duration(minutes)}${beat.feasible ? '' : `, ${t('overShift')}`}`}
               className={cn(
                 'block h-full rounded-md border bg-card p-2.5 outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring lg:min-h-24',
                 isToday && 'border-primary',

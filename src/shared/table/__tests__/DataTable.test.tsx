@@ -52,6 +52,6 @@ it('renders only a window of 50,000 rows and reports the full count', async () =
     'aria-sort',
     'descending',
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Sort by Name' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Name' }))
   expect(onSort).toHaveBeenCalledWith('name')
 })

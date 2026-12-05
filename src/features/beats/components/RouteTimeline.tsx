@@ -31,7 +31,6 @@ export function RouteTimeline({ stops, activeSeq, onStop }: RouteTimelineProps) 
             <button
               type="button"
               aria-pressed={isActive}
-              aria-label={t('showStop', { n: f.number(visit.seq), name })}
               onClick={() => onStop(visit.seq)}
               className={cn(
                 'flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring',
@@ -42,7 +41,6 @@ export function RouteTimeline({ stops, activeSeq, onStop }: RouteTimelineProps) 
                 {f.clock(visit.arrive)}
               </span>
               <span
-                aria-hidden
                 className={cn(
                   'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums',
                   isActive ? 'border-primary bg-primary text-primary-foreground' : 'bg-card',

@@ -29,6 +29,7 @@ export function AppShell() {
       </a>
 
       <aside
+        aria-label={t('appName')}
         className={cn(
           'hidden shrink-0 flex-col border-r bg-card md:flex',
           collapsed ? 'w-13' : 'w-58',

@@ -24,7 +24,7 @@ export function SelectMenu<T extends string>({
 }: SelectMenuProps<T>) {
   const id = useId()
   return (
-    <div className={cn('min-w-0', !hideLabel && 'space-y-1.5')}>
+    <div className={cn('min-w-0', !hideLabel && 'grid justify-items-start gap-1.5')}>
       {!hideLabel && <Label htmlFor={id}>{label}</Label>}
       <Select
         items={options}

@@ -44,7 +44,7 @@ function PlanVersionPicker() {
         value: p.id,
         label: `v${f.number(p.number)} · ${p.name} · ${t(`planStatus.${p.status}`)}`,
       }))}
-      className="max-w-96"
+      className="max-w-[min(24rem,100%)]"
     />
   )
 }
@@ -123,7 +123,9 @@ export function TopBar({ leading }: { leading: ReactNode }) {
       {planning && (
         <div className="order-last flex w-full min-w-0 gap-2 md:order-none md:w-auto">
           <PlanVersionPicker />
-          <PeriodPicker />
+          <div className="shrink-0">
+            <PeriodPicker />
+          </div>
         </div>
       )}
       <div className="ml-auto flex items-center gap-0.5">

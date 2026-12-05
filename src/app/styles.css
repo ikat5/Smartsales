@@ -186,7 +186,10 @@
 }
 .maplibregl-ctrl-attrib {
   background: color-mix(in oklab, var(--card) 85%, transparent) !important;
-  color: var(--muted-foreground);
+  color: var(--muted-foreground) !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: inherit !important;
 }
 .maplibregl-ctrl-attrib-button {
   border-radius: 50%;

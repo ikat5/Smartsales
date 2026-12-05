@@ -5,7 +5,10 @@
   "rebalanceTitle": "Suggest a new balance?",
   "rebalanceBody": "The system moves shops between unlocked territories to even out the work. You see the result before anything is approved.",
   "start": "Start",
-  "tabs": { "list": "Territories", "balance": "Balance" },
+  "tabs": {
+    "list": "Territories",
+    "balance": "Balance"
+  },
   "find": "Find a territory or salesman",
   "shops": "{{n}} shops",
   "noSalesman": "No salesman",
@@ -17,12 +20,14 @@
   "overShift": "Usual day is longer than the {{shift}} shift",
   "longestOver": "Longest day is over the {{shift}} shift",
   "openDetails": "Open details",
-  "showOnMap": "Show {{name}} on the map",
   "mapLabel": "Map of shops and territories",
-  "layer": { "borders": "Territory borders", "shops": "Shops", "labels": "District names" },
+  "layer": {
+    "borders": "Territory borders",
+    "shops": "Shops",
+    "labels": "District names"
+  },
   "lasso": "Select on map",
   "lassoStop": "Stop selecting",
-  "lassoZoom": "Zoom in until you see clusters to select shops.",
   "densityLegend": "Shops per area",
   "filterType": "Type",
   "filterStatus": "Status",
@@ -70,8 +75,7 @@
     "district": "District",
     "area": "Area",
     "territory": "Territory",
-    "location": "Location",
-    "select": "Select this shop"
+    "location": "Location"
   },
   "detail": {
     "shops": "Shops in this territory",
@@ -87,7 +91,6 @@
     "saved": "Territory updated.",
     "shop": "Shop",
     "location": "Location",
-    "routes": "See routes",
-    "back": "All territories"
+    "routes": "See routes"
   }
 }

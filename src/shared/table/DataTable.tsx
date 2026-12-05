@@ -21,8 +21,6 @@ type Features = typeof features
 export interface Column<T> {
   id: string
   header: ReactNode
-  /** Plain text of the header, when the header is not a string. Used to name the sort button. */
-  headerText?: string
   cell: (row: T) => ReactNode
   width: number
   align?: 'end'
@@ -191,14 +189,13 @@ export function DataTable<T extends object>({
                         {i === 0 && onOpenRow ? (
                           <button
                             type="button"
-                            aria-label={t('table.openRow', { name })}
                             onClick={(e) => {
                               e.stopPropagation()
                               onOpenRow(row.original)
                             }}
                             className="block w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {content}
+                            <span className="sr-only">{t('open')}</span> {content}
                           </button>
                         ) : (
                           content
@@ -231,7 +228,6 @@ interface HeaderCellProps<T> {
 }
 
 function HeaderCell<T>({ column, sort, onSort }: HeaderCellProps<T>) {
-  const { t } = useTranslation()
   const { sortKey, header, align } = column
   const state =
     sortKey && sort === sortKey
@@ -245,7 +241,6 @@ function HeaderCell<T>({ column, sort, onSort }: HeaderCellProps<T>) {
       : state === 'descending'
         ? ArrowDownIcon
         : ChevronsUpDownIcon
-  const name = column.headerText ?? (typeof header === 'string' ? header : column.id)
   return (
     <th
       scope="col"
@@ -258,7 +253,6 @@ function HeaderCell<T>({ column, sort, onSort }: HeaderCellProps<T>) {
       {sortKey && onSort ? (
         <button
           type="button"
-          aria-label={t('table.sortBy', { column: name })}
           onClick={() =>
             onSort(state === 'none' ? `-${sortKey}` : state === 'descending' ? sortKey : undefined)
           }

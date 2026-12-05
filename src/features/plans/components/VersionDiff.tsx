@@ -60,7 +60,7 @@ export function VersionDiff({ baseId, otherId, kind, onVersions, onKind }: Versi
       </div>
       <QueryView query={usePlanDiff(baseId, otherId)}>
         {(diff) => (
-          <div className="grid items-start gap-4 xl:grid-cols-[2fr_3fr]">
+          <div className="grid items-start gap-4 xl:grid-cols-2">
             <Panel title={t('diff.summary')}>
               <KpiCompare base={diff.base} other={diff.other} />
             </Panel>
@@ -98,25 +98,25 @@ function Rows({
       </span>
     )
     return [
-      { id: 'name', header: t('diff.name'), width: 190, cell: (r) => r.entity.name },
+      { id: 'name', header: t('diff.name'), width: 160, cell: (r) => r.entity.name },
       {
         id: 'before',
         header: header(base.number),
-        width: 95,
+        width: 85,
         align: 'end',
         cell: (r) => f.number(r.before),
       },
       {
         id: 'after',
         header: header(other.number),
-        width: 95,
+        width: 85,
         align: 'end',
         cell: (r) => <strong className="font-medium">{f.number(r.after)}</strong>,
       },
       {
         id: 'change',
         header: t('diff.change'),
-        width: 210,
+        width: 190,
         cell: (r) => (
           <span className="flex w-full items-center gap-2">
             <span className="w-14 shrink-0 text-right">

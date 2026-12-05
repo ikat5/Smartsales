@@ -6,15 +6,11 @@
   "cancel": "Cancel",
   "save": "Save",
   "close": "Close",
-  "confirm": "Confirm",
   "edit": "Edit",
   "remove": "Remove",
-  "add": "Add",
   "back": "Back",
   "next": "Next",
   "all": "All",
-  "yes": "Yes",
-  "no": "No",
   "none": "None",
   "search": "Search",
   "clearFilters": "Clear filters",
@@ -27,7 +23,6 @@
   "showTable": "Show numbers as a table",
   "reason": "Reason",
   "reasonHelp": "Saved in the audit log.",
-  "reasonRequired": "Write a reason.",
   "reasonTooShort": "Write at least {{n}} characters.",
   "nav": {
     "main": "Main navigation",
@@ -108,14 +103,9 @@
     "erp": "ERP"
   },
   "meta": {
-    "type": "Type",
-    "period": "Period",
-    "unit": "Unit",
-    "source": "Source",
     "run": "Run",
     "range": "Likely range",
-    "rangeHint": "P10–P90: 8 of 10 outcomes should fall inside",
-    "confidence": "Confidence"
+    "rangeHint": "P10–P90: 8 of 10 outcomes should fall inside"
   },
   "confidence": {
     "high": "High confidence",
@@ -191,18 +181,11 @@
     "denied": "Your role does not allow this"
   },
   "table": {
-    "sortAsc": "sorted ascending",
-    "sortDesc": "sorted descending",
-    "sortBy": "Sort by {{column}}",
     "selectRow": "Select {{name}}",
-    "openRow": "Open {{name}}",
-    "columns": "Columns",
-    "empty": "No rows match these filters.",
-    "keyboard": "Use the arrow keys to scroll"
+    "empty": "No rows match these filters."
   },
   "views": {
     "title": "Saved views",
-    "save": "Save this view",
     "name": "View name",
     "empty": "No saved views yet. Set filters, then save them here.",
     "delete": "Delete view {{name}}"
@@ -211,12 +194,10 @@
     "layers": "Layers",
     "unsupported": "This device cannot draw the map. Use the list instead; it has the same shops and actions.",
     "lassoHint": "Draw around shops. Press Esc to stop.",
-    "loading": "Loading map",
     "shops": "{{n}} shops",
     "fewer": "Fewer",
     "more": "More shops"
   },
-  "weekdayOff": "Day off",
   "update": {
     "ready": "A new version is ready.",
     "reload": "Reload"

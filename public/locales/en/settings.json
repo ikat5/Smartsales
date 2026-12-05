@@ -136,8 +136,6 @@
     "tentative": "The date is not confirmed yet",
     "expected": "Expected",
     "confirmed": "Confirmed",
-    "dates": "Dates",
-    "actions": "Actions",
     "nameError": "Enter the name in both languages.",
     "dateError": "Enter both dates. The last day cannot be before the first.",
     "added": "Holiday added.",

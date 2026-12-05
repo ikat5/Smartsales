@@ -36,15 +36,35 @@
     "holiday": "Holiday"
   },
   "action": {
-    "target": { "override": "Changed a target", "accept": "Accepted a target" },
-    "targets": { "allocate": "Calculated targets again" },
-    "territory": { "update": "Changed a territory", "rebalance": "Balanced territories" },
-    "shops": { "reassign": "Moved shops to another territory" },
-    "shop": { "set_location": "Set a shop location" },
-    "manual_queue": { "add": "Added shops to the manual queue" },
-    "beats": { "optimize": "Built routes" },
-    "forecast": { "run": "Forecast again" },
-    "production": { "update": "Changed production" },
+    "target": {
+      "override": "Changed a target",
+      "accept": "Accepted a target"
+    },
+    "targets": {
+      "allocate": "Calculated targets again"
+    },
+    "territory": {
+      "update": "Changed a territory",
+      "rebalance": "Balanced territories"
+    },
+    "shops": {
+      "reassign": "Moved shops to another territory"
+    },
+    "shop": {
+      "set_location": "Set a shop location"
+    },
+    "manual_queue": {
+      "add": "Added shops to the manual queue"
+    },
+    "beats": {
+      "optimize": "Built routes"
+    },
+    "forecast": {
+      "run": "Forecast again"
+    },
+    "production": {
+      "update": "Changed production"
+    },
     "plan": {
       "create": "Started a plan version",
       "submit": "Sent a plan for approval",
@@ -54,12 +74,59 @@
       "publish": "Published a plan",
       "restore": "Restored an old plan as a draft"
     },
-    "upload": { "create": "Uploaded a file", "import": "Imported a file" },
-    "export": { "create": "Asked for an export", "download": "Downloaded an export" },
-    "job": { "cancel": "Cancelled a job" },
-    "user": { "invite": "Invited a user", "update": "Changed a user" },
-    "product": { "update": "Changed a product" },
-    "constraints": { "update": "Changed the planning rules" },
-    "holiday": { "create": "Added a holiday", "delete": "Removed a holiday" }
+    "upload": {
+      "create": "Uploaded a file",
+      "import": "Imported a file"
+    },
+    "export": {
+      "create": "Asked for an export",
+      "download": "Downloaded an export"
+    },
+    "job": {
+      "cancel": "Cancelled a job"
+    },
+    "user": {
+      "invite": "Invited a user",
+      "update": "Changed a user"
+    },
+    "product": {
+      "update": "Changed a product"
+    },
+    "constraints": {
+      "update": "Changed the planning rules"
+    },
+    "holiday": {
+      "create": "Added a holiday",
+      "delete": "Removed a holiday"
+    }
+  },
+  "field": {
+    "value": "Target",
+    "reasonCode": "Kind of reason",
+    "locked": "Locked",
+    "salesmanId": "Salesman",
+    "status": "Status",
+    "name": "Name",
+    "basedOn": "Based on",
+    "restoredFrom": "Restored from",
+    "rows": "Rows",
+    "fileName": "File",
+    "dataset": "Type of data",
+    "shops": "Shops",
+    "roles": "Roles",
+    "desiredEndingInventory": "Stock to keep",
+    "feasibleProduction": "Factory can make",
+    "lat": "Latitude",
+    "lng": "Longitude"
+  },
+  "value": {
+    "true": "yes",
+    "false": "no",
+    "draft": "Draft",
+    "pending_approval": "Waiting for approval",
+    "approved": "Approved",
+    "published": "Live",
+    "superseded": "Replaced",
+    "rejected": "Rejected"
   }
 }

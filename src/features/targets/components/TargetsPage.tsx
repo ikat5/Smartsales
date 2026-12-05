@@ -59,7 +59,6 @@ export function TargetsPage({ search, onSearch, onOpen, openId, children }: Targ
 
   const columns = useMemo((): Column<TargetRow>[] => {
     const numberHeader = (type: NumberType, p: Period) => ({
-      headerText: t(`common:numberType.${type}`),
       header: (
         <span className="inline-flex flex-col items-end">
           <TypeBadge type={type} />
@@ -120,7 +119,6 @@ export function TargetsPage({ search, onSearch, onOpen, openId, children }: Targ
       {
         id: 'change',
         header: <span title={t('changeHelp')}>{t('change')}</span>,
-        headerText: t('change'),
         sortKey: 'change',
         align: 'end',
         width: 120,

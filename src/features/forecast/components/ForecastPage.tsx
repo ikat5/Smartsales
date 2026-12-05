@@ -72,7 +72,6 @@ export function ForecastPage({ search, onSearch }: ForecastPageProps) {
       },
       {
         id: 'error',
-        headerText: t('confidence'),
         header: (
           <span title={t('errorHelp')}>
             {t('confidence')}

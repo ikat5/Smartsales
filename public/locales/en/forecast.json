@@ -40,10 +40,14 @@
   "openProduction": "See production",
   "scenariosTitle": "Scenarios",
   "scenariosDescription": "What all products together need if demand turns out low, as expected or high.",
-  "scenario": { "low": "Low demand", "base": "Expected demand", "high": "High demand" },
+  "scenario": {
+    "low": "Low demand",
+    "base": "Expected demand",
+    "high": "High demand"
+  },
   "demand": "Demand",
   "net": "To produce",
   "netHelp": "To produce: after usable stock, confirmed receipts and the stock you want to keep.",
-  "openScenario": "See production for {{name}}",
+  "openScenario": "See production: {{name}}",
   "assumption": "Assumption"
 }
