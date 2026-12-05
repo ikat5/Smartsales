@@ -144,7 +144,7 @@ export const ComparePlansResponse = zod.object({
   "id": zod.string(),
   "name": zod.string()
 }),
-  "before": zod.number().describe('Shops for territories; BDT for targets'),
+  "before": zod.number().describe('Shops for territories; units for salesman targets; cartons for product targets'),
   "after": zod.number()
 }))
 })

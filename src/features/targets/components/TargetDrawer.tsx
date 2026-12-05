@@ -97,6 +97,15 @@ function Details({ row: { target, similarShops, territory } }: { row: TargetRow 
           <ShapBar items={target.shap} />
         </Section>
       )}
+      <Can permission="audit.view">
+        <Link
+          to="/audit"
+          search={{ entity: target.id }}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'self-start' })}
+        >
+          {t('detail.history')}
+        </Link>
+      </Can>
       {target.level !== 'shop' && (
         <p className="text-muted-foreground">
           {t('detail.aggregateHelp')}{' '}

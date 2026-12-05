@@ -26,7 +26,7 @@ import type {
 } from '@/shared/api/generated/model'
 import { planMonth } from '../fixtures/calendar'
 import { audit, db, nextId, nowIso } from '../fixtures/db'
-import { demandMeasure } from '../fixtures/forecasts'
+import { demandMeasure, productionRow } from '../fixtures/forecasts'
 import { sumsByTerritory } from '../fixtures/targets'
 import { world } from '../fixtures/world'
 import { allJobs, cancelJob, getJob, isActive } from '../lib/jobs'
@@ -83,6 +83,10 @@ function checklist(user: User): ChecklistItem[] {
   const unresolved = reconciliation(planMonth('M1'), user).rows.filter((r) => !r.feasible).length
   const longDays = world().territories.filter((t) => t.workload.medianDayMinutes > 480).length
   const low = sums.reduce((n, s) => n + s.low, 0)
+  const short = world().products.filter((p) => {
+    const row = productionRow(p, 'M1', 'base')
+    return row.netRequirement > (row.feasibleProduction?.value ?? Infinity)
+  }).length
   return [
     { key: 'low_confidence_reviewed', ok: low < 1000, count: low },
     { key: 'overrides_explained', ok: true, count: 0 },
@@ -92,7 +96,7 @@ function checklist(user: User): ChecklistItem[] {
       ok: longDays === 0 && !scenarioIs('infeasible_territory'),
       count: longDays,
     },
-    { key: 'production_reviewed', ok: true, count: 0 },
+    { key: 'production_reviewed', ok: short === 0, count: short },
   ]
 }
 

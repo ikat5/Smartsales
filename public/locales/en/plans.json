@@ -1,1 +1,130 @@
-{}
+{
+  "title": "Plan versions",
+  "description": "Every plan is kept. Salesmen only ever see the live version.",
+  "steps": {
+    "label": "How a plan goes live",
+    "draft": "Someone prepares a draft",
+    "pending_approval": "A manager checks it",
+    "approved": "It is approved",
+    "published": "It is published to the field"
+  },
+  "new": "New version",
+  "newTitle": "Start a new version",
+  "newHelp": "The new version starts as a copy. The original does not change.",
+  "name": "Name",
+  "nameError": "Use at least {{n}} characters.",
+  "basedOn": "Copy from",
+  "create": "Create draft",
+  "created": "Draft v{{n}} created.",
+  "version": "Version",
+  "status": "Status",
+  "valid": "Valid",
+  "validFrom": "from {{date}}",
+  "madeBy": "Made by",
+  "actions": "Actions",
+  "compare": "Compare with live",
+  "review": "Review",
+  "reviewVersion": "Review v{{n}}",
+  "compareVersion": "Compare v{{n}} with the live version",
+  "submit": "Send for approval",
+  "submitVersion": "Send v{{n}} for approval",
+  "submitted": "Sent for approval.",
+  "publish": "Publish",
+  "publishVersion": "Publish v{{n}}",
+  "publishTitle": "Publish v{{n}} to the field?",
+  "publishHelp": "Salesmen see the new routes and targets the next time they open the app. The version that is live now is kept and can be restored.",
+  "published": "v{{n}} is live.",
+  "restore": "Restore",
+  "restoreVersion": "Restore v{{n}}",
+  "restoreTitle": "Restore v{{n}}?",
+  "restoreHelp": "This makes a new draft with the same content. The draft goes through approval like any other, so nothing changes in the field yet.",
+  "restored": "Draft v{{n}} created from the old version.",
+  "kpi": {
+    "totalTargetUnits": "Total target (units)",
+    "medianDayMinutes": "Typical working day",
+    "workloadSpread": "Workload spread",
+    "travelMinutesPerDay": "Travel a day",
+    "deferredVisits": "Visits put off",
+    "acceptanceRate": "Suggestions accepted"
+  },
+  "diff": {
+    "title": "Compare versions",
+    "description": "What changes between two versions. Largest change first.",
+    "base": "From",
+    "other": "To",
+    "swap": "Swap",
+    "summary": "Key figures",
+    "measure": "Measure",
+    "change": "Change",
+    "better": "better",
+    "worse": "worse",
+    "kind": {
+      "label": "Show",
+      "territory": "Territories",
+      "salesman_target": "Salesman targets",
+      "product_target": "Product targets"
+    },
+    "unit": {
+      "territory": "shops",
+      "salesman_target": "units",
+      "product_target": "cartons"
+    },
+    "name": "Name",
+    "none": "No differences here.",
+    "points": "{{n}} points"
+  },
+  "approve": {
+    "title": "Review v{{n}}: {{name}}",
+    "description": "Valid from {{date}}. Nothing reaches the field until you approve and publish.",
+    "against": "Compared with the live version (v{{n}})",
+    "seeDiff": "See all differences",
+    "checklist": "Check before you decide",
+    "checklistHelp": "Tick each point after you have looked at it. You can approve with open points, but say why in the comment.",
+    "check": {
+      "low_confidence_reviewed": "Targets with low confidence",
+      "overrides_explained": "Targets changed by people have a reason",
+      "reconciliation_reviewed": "Difference from the head office plan",
+      "routes_feasible": "Routes fit in a working day",
+      "production_reviewed": "The factory can make what is planned"
+    },
+    "open": {
+      "low_confidence_reviewed": "{{n}} targets",
+      "overrides_explained": "{{n}} without a reason",
+      "reconciliation_reviewed": "{{n}} territories cannot reach it",
+      "routes_feasible": "{{n}} territories over 8 hours",
+      "production_reviewed": "{{n}} products to check"
+    },
+    "clear": "Nothing open",
+    "look": "Look",
+    "lookAt": "Look at: {{name}}",
+    "decision": "Your decision",
+    "comment": "Comment",
+    "commentHelp": "Kept with the plan and in the audit log.",
+    "commentError": "Write at least {{n}} characters.",
+    "tickAll": "Tick every point above to approve. {{n}} left.",
+    "approve": "Approve",
+    "changes": "Ask for changes",
+    "reject": "Reject",
+    "done": {
+      "approved": "Plan approved. Publish it when you are ready.",
+      "changes_requested": "Sent back as a draft.",
+      "rejected": "Plan rejected."
+    },
+    "noPermission": "Only a manager or owner can decide. You can read everything here.",
+    "state": {
+      "draft": "This version is a draft. Send it for approval first.",
+      "approved": "This version is approved but not live yet.",
+      "published": "This version is live.",
+      "superseded": "A newer version replaced this one.",
+      "rejected": "This version was rejected."
+    },
+    "history": "Earlier decisions",
+    "noHistory": "No decisions yet.",
+    "historyChecks": "{{done}} of {{all}} points ticked",
+    "decisionLabel": {
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "changes_requested": "Changes asked for"
+    }
+  }
+}

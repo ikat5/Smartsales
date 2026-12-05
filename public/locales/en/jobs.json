@@ -43,10 +43,8 @@
   "fallbackWarning": "The optimiser ran out of time, so a simpler method was used. The result is usable but may not be the best one. Check it before you approve.",
   "cancelledNote": "Nothing was changed.",
   "openResult": "Open result",
-  "columnJob": "Job",
-  "columnStatus": "Status",
-  "columnProgress": "Progress",
-  "columnActions": "Actions",
   "emptyTitle": "No jobs yet",
-  "emptyBody": "Jobs appear here when you import a file, build routes or run a forecast."
+  "emptyBody": "Jobs appear here when you import a file, build routes or run a forecast.",
+  "running": "Running now",
+  "finished": "Finished"
 }

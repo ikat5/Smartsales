@@ -4,7 +4,12 @@
   "calculate": "Calculate again",
   "calculateTitle": "Calculate targets again?",
   "calculateHelp": "Shop targets are worked out again from the latest data. Changes made by people are kept.",
-  "level": { "label": "Show", "shop": "Shops", "salesman": "Salesmen", "territory": "Territories" },
+  "level": {
+    "label": "Show",
+    "shop": "Shops",
+    "salesman": "Salesmen",
+    "territory": "Territories"
+  },
   "search": "Search name or code",
   "territory": "Territory",
   "salesman": "Salesman",
@@ -42,7 +47,8 @@
     "accepted": "Target accepted.",
     "override": "Change target",
     "aggregateHelp": "This is a sum. Change it by changing shop targets.",
-    "openShops": "See the shops"
+    "openShops": "See the shops",
+    "history": "See all changes"
   },
   "steps": {
     "raw_estimate": "Estimate",

@@ -2051,7 +2051,11 @@ components:
       properties:
         kind: { $ref: '#/components/schemas/PlanDiffKind' }
         entity: { $ref: '#/components/schemas/Ref' }
-        before: { type: number, description: Shops for territories; BDT for targets }
+        before:
+          {
+            type: number,
+            description: Shops for territories; units for salesman targets; cartons for product targets,
+          }
         after: { type: number }
     PlanDiff:
       type: object

@@ -21,7 +21,7 @@ import type { Ref } from './ref';
 export interface PlanDiffRow {
   kind: PlanDiffKind;
   entity: Ref;
-  /** Shops for territories; BDT for targets */
+  /** Shops for territories; units for salesman targets; cartons for product targets */
   before: number;
   after: number;
 }

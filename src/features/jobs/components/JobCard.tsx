@@ -51,8 +51,8 @@ export function JobCard({
   onNavigate,
 }: {
   job: Job
-  onDismiss: () => void
-  onNavigate: () => void
+  onDismiss?: () => void
+  onNavigate?: () => void
 }) {
   const { t } = useTranslation('jobs')
   const cancel = useCancelJob()
@@ -63,7 +63,7 @@ export function JobCard({
         <span className="font-medium">{t(`kind.${job.kind}`)}</span>
         <span className="flex items-center gap-1">
           <StatusPill tone={JOB_TONE[job.status]}>{t(`status.${job.status}`)}</StatusPill>
-          {!isJobActive(job.status) && (
+          {onDismiss && !isJobActive(job.status) && (
             <Button variant="ghost" size="icon-xs" aria-label={t('dismiss')} onClick={onDismiss}>
               <XIcon />
             </Button>
