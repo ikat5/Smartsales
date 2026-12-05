@@ -1,8 +1,37 @@
 # SmartSales BD
 
-Web app that helps FMCG distributors and manufacturers in Bangladesh decide which shops each salesman covers, how much each shop should sell, and how much to produce for the next two months. The system suggests; a manager approves before anything reaches the field.
+A planning assistant for FMCG distributors and manufacturers in Bangladesh. It helps a regional sales manager decide three things:
 
-This repository is the frontend. It runs on its own with a mock backend, so no server is needed to try it.
+1. **Coverage:** which shops each salesman visits, and on which days.
+2. **Targets:** how much each shop and salesman should sell next month, and why.
+3. **Production:** how much of each product to make for the next two months.
+
+The system suggests; a manager approves before anything reaches the field. Every number says what it is (past target, actual sales, forecast, approved target or feasible production), for which period, in which unit and from which source. Estimates show their likely range and how confident the model is.
+
+This repository is the web frontend. It runs on its own with a mock backend, so you can try it without a server.
+
+![Overview page with what needs attention and the key numbers](docs/screenshots/overview.png)
+
+| Territories on a map, with a list for every map action           | Monthly targets with range, confidence and review state                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| ![Territory map and list](docs/screenshots/territories.png)      | ![Target table](docs/screenshots/targets.png)                                                          |
+| **Approval: checklist, comparison with the live plan, decision** | **Demand forecast with likely range**                                                                  |
+| ![Plan approval page](docs/screenshots/approval.png)             | ![Forecast page](docs/screenshots/forecast.png)                                                        |
+| **KPI trends, dark mode**                                        | **Salesman's day on a phone, in Bangla**                                                               |
+| ![KPI page in dark mode](docs/screenshots/kpis-dark.png)         | <img src="docs/screenshots/today-bangla-mobile.png" alt="Today view on a phone in Bangla" width="300"> |
+
+## What is in it
+
+- **Data intake:** upload shops, products, sales and stock as CSV or Excel. Every row is checked before import; formulas are kept as plain text.
+- **Territories and routes:** a map that can handle 720,000 shops through vector tiles, workload balance, a route calendar, daily routes and visits that do not fit.
+- **Targets:** a suggested target for every shop with the reasons behind it, how the number was built step by step, and changes by people that always need a reason.
+- **Forecast and production:** demand forecasts with ranges, net requirement per product and what the factory can make, plus low, expected and high scenarios.
+- **Plans:** versions, comparison, an approval checklist, publishing and restoring. Nothing goes live without a manager.
+- **Reports:** fairness across districts, urban and rural, and shop types; KPIs for travel, workload, forecast accuracy and trust in suggestions.
+- **Audit log, background jobs, restricted exports, settings** and a **Today** view for salesmen that also works offline.
+- **English and Bangla**, with Bangla or Latin digits and lakh/crore grouping; light and dark mode; works with the keyboard and at phone width.
+
+Built with React 19, TypeScript, Vite, TanStack Router, Query and Table, Tailwind CSS with shadcn/ui on Base UI, MapLibre with deck.gl, ECharts, React Hook Form with Zod, i18next, Orval and MSW. Tested with Vitest, Testing Library, Playwright and axe.
 
 ## Run it
 
