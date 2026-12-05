@@ -24,5 +24,11 @@ export interface Territory {
   salesmanId?: string;
   shopCount: number;
   locked: boolean;
+  /**
+     * West, south, east, north. Missing when no shop has a location.
+     * @minItems 4
+     * @maxItems 4
+     */
+  bbox?: number[];
   workload: TerritoryWorkload;
 }

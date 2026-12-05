@@ -40,3 +40,10 @@ export function convexHull(points: readonly Point[]): Point[] {
   }
   return [...half(sorted), ...half(sorted.reverse())]
 }
+
+export function bboxOf(points: readonly Point[]): number[] | undefined {
+  if (points.length === 0) return undefined
+  const lng = points.map((p) => p[0])
+  const lat = points.map((p) => p[1])
+  return [Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)]
+}

@@ -1659,6 +1659,14 @@ components:
         salesmanId: { type: string }
         shopCount: { type: integer }
         locked: { type: boolean }
+        bbox:
+          {
+            type: array,
+            description: 'West, south, east, north. Missing when no shop has a location.',
+            items: { type: number },
+            minItems: 4,
+            maxItems: 4,
+          }
         workload: { $ref: '#/components/schemas/TerritoryWorkload' }
     UpdateTerritoryRequest:
       type: object

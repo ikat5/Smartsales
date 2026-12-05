@@ -122,7 +122,11 @@
     "medium": "Medium confidence",
     "low": "Low confidence"
   },
-  "confidenceShort": { "high": "High", "medium": "Medium", "low": "Low" },
+  "confidenceShort": {
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low"
+  },
   "role": {
     "owner": "Owner",
     "manager": "Regional sales manager",
@@ -138,11 +142,30 @@
     "general": "General store",
     "other": "Other"
   },
-  "shopStatus": { "active": "Active", "closed": "Closed", "unverified": "Not verified" },
-  "locationStatus": { "ok": "Located", "missing": "No location", "suspect": "Doubtful location" },
-  "urbanRural": { "urban": "Urban", "rural": "Rural" },
-  "importance": { "A": "A, high", "B": "B, medium", "C": "C, low" },
-  "reviewStatus": { "pending": "Not reviewed", "accepted": "Accepted", "overridden": "Changed" },
+  "shopStatus": {
+    "active": "Active",
+    "closed": "Closed",
+    "unverified": "Not verified"
+  },
+  "locationStatus": {
+    "ok": "Located",
+    "missing": "No location",
+    "suspect": "Doubtful location"
+  },
+  "urbanRural": {
+    "urban": "Urban",
+    "rural": "Rural"
+  },
+  "importance": {
+    "A": "A, high",
+    "B": "B, medium",
+    "C": "C, low"
+  },
+  "reviewStatus": {
+    "pending": "Not reviewed",
+    "accepted": "Accepted",
+    "overridden": "Changed"
+  },
   "error": {
     "title": "This could not be loaded",
     "generic": "Something went wrong on our side. Try again in a moment.",
@@ -164,7 +187,9 @@
     "banner": "You are offline. Showing data saved earlier; changes are paused.",
     "unreachable": "The server cannot be reached. Showing data saved earlier."
   },
-  "permission": { "denied": "Your role does not allow this" },
+  "permission": {
+    "denied": "Your role does not allow this"
+  },
   "table": {
     "sortAsc": "sorted ascending",
     "sortDesc": "sorted descending",
@@ -181,5 +206,15 @@
     "name": "View name",
     "empty": "No saved views yet. Set filters, then save them here.",
     "delete": "Delete view {{name}}"
-  }
+  },
+  "map": {
+    "layers": "Layers",
+    "unsupported": "This device cannot draw the map. Use the list instead; it has the same shops and actions.",
+    "lassoHint": "Draw around shops. Press Esc to stop.",
+    "loading": "Loading map",
+    "shops": "{{n}} shops",
+    "fewer": "Fewer",
+    "more": "More shops"
+  },
+  "weekdayOff": "Day off"
 }

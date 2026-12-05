@@ -4,6 +4,9 @@
 @import '@fontsource-variable/noto-sans-bengali';
 
 @custom-variant dark (&:is(.dark *));
+/* Base UI reports orientation as a value, not as a bare attribute. */
+@custom-variant data-horizontal (&[data-orientation='horizontal']);
+@custom-variant data-vertical (&[data-orientation='vertical']);
 
 :root {
   color-scheme: light;
@@ -151,4 +154,40 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Map overlays are created by MapLibre and deck.gl, outside React. */
+.map-label {
+  pointer-events: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--foreground);
+  text-shadow:
+    0 0 3px var(--card),
+    0 0 3px var(--card),
+    0 0 2px var(--card);
+  white-space: nowrap;
+}
+.map-tooltip {
+  border-radius: var(--radius);
+  background: var(--foreground);
+  color: var(--background);
+  padding: 4px 8px;
+  font-size: 12px;
+  z-index: 20;
+}
+.maplibregl-ctrl-group {
+  background: var(--card) !important;
+  border: 1px solid var(--border);
+  box-shadow: none !important;
+}
+.dark .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.maplibregl-ctrl-attrib {
+  background: color-mix(in oklab, var(--card) 85%, transparent) !important;
+  color: var(--muted-foreground);
+}
+.maplibregl-ctrl-attrib-button {
+  border-radius: 50%;
 }

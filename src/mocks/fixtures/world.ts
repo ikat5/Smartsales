@@ -14,7 +14,7 @@ import districtGeometry from '@/shared/geo/bd-districts.json'
 import { DISTRICTS } from '@/shared/geo/districts'
 import { TERRITORY_COLORS } from '@/shared/geo/territory-colors'
 import { addDays } from '@/shared/lib/dates'
-import { convexHull, distanceKm, inRing, type Point } from '../lib/geo'
+import { bboxOf, convexHull, distanceKm, inRing, type Point } from '../lib/geo'
 import { normal, pick, rand } from '../lib/random'
 import { scenarioIs } from '../scenarios'
 import { businessDate, dayNumber, workingDays } from './calendar'
@@ -406,6 +406,7 @@ function buildWorld(): World {
       salesmanId: `sm-${i + 1}`,
       shopCount: own.length,
       locked: i === 4 || i === 17,
+      bbox: bboxOf(hulls.get(id) ?? []),
       workload: { medianDayMinutes: 0, worstDayMinutes: 0, visitsPerWeek: 0 },
     }
   })

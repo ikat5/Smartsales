@@ -155,3 +155,16 @@ export async function uploadWithProgress<T>(
   if (!response.ok) throw await toError(response)
   return (await response.json()) as T
 }
+
+/** Map tiles come from their own server, but use the same token and the same single refresh. */
+export async function fetchTile(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const attempt = () =>
+    fetch(url, { signal, headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
+  let response = await attempt()
+  if (response.status === 401) {
+    await recoverSession()
+    response = await attempt()
+  }
+  if (!response.ok) throw await toError(response)
+  return response.arrayBuffer()
+}

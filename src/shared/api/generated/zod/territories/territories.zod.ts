@@ -25,6 +25,11 @@ export const ListTerritoriesQueryParams = zod.object({
   "planVersionId": zod.string().optional()
 })
 
+export const listTerritoriesResponseBboxMin = 4;
+export const listTerritoriesResponseBboxMax = 4;
+
+
+
 export const ListTerritoriesResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
@@ -32,6 +37,7 @@ export const ListTerritoriesResponseItem = zod.object({
   "salesmanId": zod.string().optional(),
   "shopCount": zod.int(),
   "locked": zod.boolean(),
+  "bbox": zod.array(zod.number()).min(listTerritoriesResponseBboxMin).max(listTerritoriesResponseBboxMax).optional().describe('West, south, east, north. Missing when no shop has a location.'),
   "workload": zod.object({
   "medianDayMinutes": zod.number(),
   "worstDayMinutes": zod.number(),
@@ -80,6 +86,11 @@ export const GetTerritoryParams = zod.object({
   "id": zod.string()
 })
 
+export const getTerritoryResponseBboxMin = 4;
+export const getTerritoryResponseBboxMax = 4;
+
+
+
 export const GetTerritoryResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
@@ -87,6 +98,7 @@ export const GetTerritoryResponse = zod.object({
   "salesmanId": zod.string().optional(),
   "shopCount": zod.int(),
   "locked": zod.boolean(),
+  "bbox": zod.array(zod.number()).min(getTerritoryResponseBboxMin).max(getTerritoryResponseBboxMax).optional().describe('West, south, east, north. Missing when no shop has a location.'),
   "workload": zod.object({
   "medianDayMinutes": zod.number(),
   "worstDayMinutes": zod.number(),
@@ -120,6 +132,11 @@ export const UpdateTerritoryBody = zod.object({
   "reason": zod.string().min(updateTerritoryBodyReasonMin).max(updateTerritoryBodyReasonMax)
 })
 
+export const updateTerritoryResponseBboxMin = 4;
+export const updateTerritoryResponseBboxMax = 4;
+
+
+
 export const UpdateTerritoryResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
@@ -127,6 +144,7 @@ export const UpdateTerritoryResponse = zod.object({
   "salesmanId": zod.string().optional(),
   "shopCount": zod.int(),
   "locked": zod.boolean(),
+  "bbox": zod.array(zod.number()).min(updateTerritoryResponseBboxMin).max(updateTerritoryResponseBboxMax).optional().describe('West, south, east, north. Missing when no shop has a location.'),
   "workload": zod.object({
   "medianDayMinutes": zod.number(),
   "worstDayMinutes": zod.number(),

@@ -17,7 +17,7 @@ import { businessDate } from '../fixtures/calendar'
 import { audit, db, nowIso } from '../fixtures/db'
 import { bumpTargets } from '../fixtures/targets'
 import { forgetRoutes, world } from '../fixtures/world'
-import { convexHull, inRing, type Point } from '../lib/geo'
+import { bboxOf, convexHull, inRing, type Point } from '../lib/geo'
 import {
   bumpEtag,
   forbidden,
@@ -211,12 +211,11 @@ export const shopHandlers = [
         const own = w.shopsByTerritory.get(t.id) ?? []
         if (own.length === t.shopCount) continue
         t.shopCount = own.length
-        w.hulls.set(
-          t.id,
-          convexHull(
-            own.flatMap((s): Point[] => (s.location ? [[s.location.lng, s.location.lat]] : [])),
-          ),
+        const hull = convexHull(
+          own.flatMap((s): Point[] => (s.location ? [[s.location.lng, s.location.lat]] : [])),
         )
+        w.hulls.set(t.id, hull)
+        t.bbox = bboxOf(hull)
       }
       forgetRoutes()
       clearTileIndexes()

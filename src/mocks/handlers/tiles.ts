@@ -11,11 +11,10 @@ interface ShopProps {
   importance: string
   type: string
   status: string
-  weight: number
 }
 
 const EXTENT = 4096
-const indexes = new Map<string, Supercluster<ShopProps, { weight: number }>>()
+const indexes = new Map<string, Supercluster<ShopProps>>()
 let territoryIndex: GeoJSONVT | undefined
 
 export function clearTileIndexes() {
@@ -27,18 +26,14 @@ function shopIndexFor(key: string, accept: (p: ShopProps) => boolean) {
   let index = indexes.get(key)
   if (!index) {
     const w = world()
-    index = new Supercluster<ShopProps, { weight: number }>({
+    index = new Supercluster<ShopProps>({
       minZoom: 5,
       maxZoom: 11,
       extent: EXTENT,
       radius: EXTENT / 7,
-      map: (p) => ({ weight: p.weight }),
-      reduce: (acc, p) => {
-        acc.weight += p.weight
-      },
     })
     index.load(
-      w.shops.flatMap((s, i) => {
+      w.shops.flatMap((s) => {
         if (!s.location) return []
         const properties: ShopProps = {
           id: s.id,
@@ -46,7 +41,6 @@ function shopIndexFor(key: string, accept: (p: ShopProps) => boolean) {
           importance: s.importance,
           type: s.type,
           status: s.status,
-          weight: w.weight(i),
         }
         return accept(properties)
           ? [
