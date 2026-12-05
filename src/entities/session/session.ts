@@ -11,7 +11,7 @@ import type { DigitPref, Locale, Permission, User } from '@/shared/api/generated
 import { getAccessToken, NetworkError, refreshAccessToken } from '@/shared/api/http'
 import { setQueryTenant, tq } from '@/shared/api/query'
 import { hasStoredLanguage, setLanguage } from '@/shared/i18n'
-import { can, ForbiddenError, type Scope } from '@/shared/lib/rbac'
+import { can, ForbiddenError, isSalesmanOnly, type Scope } from '@/shared/lib/rbac'
 import { usePrefs } from '@/shared/state/prefs'
 
 /** The one query without a tenant prefix: it is what tells us the tenant. */
@@ -49,6 +49,12 @@ export function useCan() {
 /** Route guard. Usage: beforeLoad: ({ context }) => requirePermission(context.user, 'audit.view') */
 export function requirePermission(user: User, permission: Permission, scope?: Scope) {
   if (!can(user, permission, scope)) throw new ForbiddenError()
+}
+
+/** Guard for pages about the whole company. A salesman may see targets and territories, but only their own. */
+export function requireOffice(user: User, permission: Permission) {
+  requirePermission(user, permission)
+  if (isSalesmanOnly(user)) throw new ForbiddenError()
 }
 
 const configOptions = () =>

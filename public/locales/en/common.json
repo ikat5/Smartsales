@@ -216,5 +216,9 @@
     "fewer": "Fewer",
     "more": "More shops"
   },
-  "weekdayOff": "Day off"
+  "weekdayOff": "Day off",
+  "update": {
+    "ready": "A new version is ready.",
+    "reload": "Reload"
+  }
 }

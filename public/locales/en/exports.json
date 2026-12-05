@@ -1,1 +1,42 @@
-{}
+{
+  "title": "Exports",
+  "description": "Download a CSV file. Files leave this system, so take only what you need. Every export is in the audit log.",
+  "new": "New export",
+  "kind": {
+    "label": "What to export",
+    "targets": "Shop targets",
+    "beats": "Routes for today",
+    "production": "Production",
+    "shops": "Shop list",
+    "audit": "Audit log"
+  },
+  "kindHelp": {
+    "targets": "One row per shop, with number type, month and confidence",
+    "beats": "One row per visit, with salesman code and time",
+    "production": "One row per product and month",
+    "shops": "Shop code, name, type and district",
+    "audit": "All changes with time, action and reason"
+  },
+  "sensitive": "Extra data",
+  "sensitiveHelp": "Left out unless you really need it.",
+  "includePersonal": "Names of salesmen and users",
+  "includeLocation": "Map location of shops",
+  "reason": "Why do you need this extra data?",
+  "reasonError": "Explain in at least {{n}} characters.",
+  "create": "Prepare export",
+  "list": "Your exports",
+  "empty": "You have not exported anything yet.",
+  "file": "File",
+  "createdAt": "Asked for",
+  "rows": "Rows",
+  "contains": "Extra data",
+  "none": "None",
+  "personal": "Names",
+  "location": "Locations",
+  "status": "Status",
+  "ready": "Ready",
+  "preparing": "Being prepared",
+  "failed": "Failed",
+  "download": "Download",
+  "downloadKind": "Download {{name}}"
+}

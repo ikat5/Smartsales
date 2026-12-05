@@ -74,4 +74,6 @@ export async function restoreCache() {
 export async function clearCache() {
   queryClient.clear()
   await persister.removeClient()
+  // Name set in vite.config.ts. Not available on plain http, where there is no service worker either.
+  if ('caches' in globalThis) await caches.delete('api')
 }

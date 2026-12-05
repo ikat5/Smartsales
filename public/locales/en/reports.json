@@ -1,1 +1,68 @@
-{}
+{
+  "fairness": {
+    "title": "Fairness",
+    "description": "Are targets equally demanding for every group of shops? Each bar compares the target with actual sales.",
+    "dimension": {
+      "label": "Compare by",
+      "district": "District",
+      "urban_rural": "Urban and rural",
+      "shop_type": "Shop type"
+    },
+    "overall": "All shops",
+    "overallHelp": "Targets are {{p}} of actual sales on average. A group is marked when it is more than {{tolerance}} away from that.",
+    "flagged": "{{n}} of {{all}} groups are treated differently",
+    "noneFlagged": "All {{all}} groups are within the normal range",
+    "flaggedHelp": "Check whether there is a good reason, such as a new market. If not, change the targets before approval.",
+    "group": "Group",
+    "shops": "Shops",
+    "ratio": "Target compared with sales",
+    "difference": "Away from average",
+    "harder": "More demanding",
+    "easier": "Less demanding",
+    "normal": "Normal",
+    "verdict": "Result",
+    "low": "Low confidence",
+    "override": "Changed by people",
+    "wape": "Forecast error",
+    "openTargets": "Targets"
+  },
+  "kpis": {
+    "title": "KPIs",
+    "description": "Is planning getting better? The last eight months, newest on the right.",
+    "group": {
+      "field": "Field work",
+      "forecast": "Forecast quality",
+      "trust": "Trust in suggestions"
+    },
+    "groupHelp": {
+      "field": "Less travel and evenly shared work.",
+      "forecast": "One month ahead and two months ahead are scored separately.",
+      "trust": "Managers accept good suggestions and explain the changes they make."
+    },
+    "key": {
+      "travel_minutes": "Travel per salesman a day",
+      "workload_spread": "Workload spread",
+      "mae_m1": "Average miss, one month ahead (cartons)",
+      "mae_m2": "Average miss, two months ahead (cartons)",
+      "wape_m1": "Usual error, one month ahead",
+      "wape_m2": "Usual error, two months ahead",
+      "bias_m1": "Too high or too low, one month ahead",
+      "bias_m2": "Too high or too low, two months ahead",
+      "interval_coverage": "Sales inside the likely range",
+      "acceptance_rate": "Suggestions accepted",
+      "unexplained_overrides": "Changes without a reason"
+    },
+    "better": {
+      "lower": "Lower is better",
+      "higher": "Higher is better",
+      "zero": "Near zero is best",
+      "target": "Near {{goal}} is best"
+    },
+    "goal": "Goal {{goal}}",
+    "met": "Goal met",
+    "notMet": "Not there yet",
+    "since": "{{before}} in {{month}}",
+    "chart": "{{name}}: {{from}} in {{first}}, {{to}} in {{last}}",
+    "month": "Month"
+  }
+}

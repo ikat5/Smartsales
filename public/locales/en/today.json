@@ -1,1 +1,19 @@
-{}
+{
+  "title": "Today",
+  "month": "This month so far",
+  "monthHelp": "{{p}} of the monthly target with {{elapsed}} of the month gone",
+  "route": "Route",
+  "summary": "{{n}} shops, done by about {{time}}",
+  "travel": "{{time}} on the road",
+  "target": "Month target",
+  "visits": "visits",
+  "directions": "Map",
+  "directionsTo": "Open {{name}} on the map",
+  "noLocation": "No location",
+  "dayOff": "No route today",
+  "dayOffHelp": "It is a day off. Your next route is in My route.",
+  "seeRoute": "See the route on a map",
+  "seeTargets": "See my targets",
+  "savedAt": "Saved on this phone at {{time}}",
+  "notSalesman": "This page is for salesmen. Your account is not linked to a route."
+}

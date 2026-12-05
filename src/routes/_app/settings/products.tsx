@@ -1,7 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
+import { ProductsSection } from '@/features/settings/components/ProductsSection'
 
-export const Route = createFileRoute('/_app/settings/products')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'settings.manage'),
-  component: () => null,
-})
+export const Route = createFileRoute('/_app/settings/products')({ component: ProductsSection })

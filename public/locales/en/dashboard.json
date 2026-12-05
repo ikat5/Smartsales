@@ -1,1 +1,26 @@
-{}
+{
+  "title": "Overview",
+  "description": "Where the plan for {{month}} stands and what needs a decision.",
+  "todo": "Needs your attention",
+  "todoEmpty": "Nothing is waiting. The plan is up to date.",
+  "open": "Open",
+  "task": {
+    "approval": "A plan is waiting for approval",
+    "approvalHelp": "Check the open points, then approve it or ask for changes.",
+    "pending": "{{n}} shop targets not reviewed",
+    "pendingHelp": "Start with the ones where the model is least sure.",
+    "low": "{{n}} targets with low confidence",
+    "lowHelp": "Few similar shops or little history. Local knowledge helps most here.",
+    "overShift": "{{n}} salesmen have days that are too long",
+    "overShiftHelp": "Move shops or change visit days.",
+    "deferred": "{{n}} visits do not fit in the month",
+    "deferredHelp": "Give them a day or accept that they wait.",
+    "location": "{{p}} of shops have no usable location",
+    "locationHelp": "They cannot be put on a route until someone fixes it."
+  },
+  "numbers": "Key numbers",
+  "numbersHelp": "Four different kinds of number. Compare them, but do not add them up.",
+  "trend": "Past targets and actual sales",
+  "trendLabel": "Line chart of past targets and actual sales by month, in BDT.",
+  "month": "Month"
+}

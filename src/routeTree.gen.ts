@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppJobsRouteImport } from './routes/_app/jobs'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTargetsRouteImport } from './routes/_app/targets'
 import { Route as AppBeatsCalendarRouteImport } from './routes/_app/beats/calendar'
 import { Route as AppBeatsDeferredRouteImport } from './routes/_app/beats/deferred'
@@ -77,6 +78,11 @@ const AppExportsRoute = AppExportsRouteImport.update({
 const AppJobsRoute = AppJobsRouteImport.update({
   id: '/jobs',
   path: '/jobs',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTargetsRoute = AppTargetsRouteImport.update({
@@ -145,34 +151,34 @@ const AppReportsKpisRoute = AppReportsKpisRouteImport.update({
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsConstraintsRoute = AppSettingsConstraintsRouteImport.update({
-  id: '/settings/constraints',
-  path: '/settings/constraints',
-  getParentRoute: () => AppRoute,
+  id: '/constraints',
+  path: '/constraints',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsHolidaysRoute = AppSettingsHolidaysRouteImport.update({
-  id: '/settings/holidays',
-  path: '/settings/holidays',
-  getParentRoute: () => AppRoute,
+  id: '/holidays',
+  path: '/holidays',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsProductsRoute = AppSettingsProductsRouteImport.update({
-  id: '/settings/products',
-  path: '/settings/products',
-  getParentRoute: () => AppRoute,
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsRolesRoute = AppSettingsRolesRouteImport.update({
-  id: '/settings/roles',
-  path: '/settings/roles',
-  getParentRoute: () => AppRoute,
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsTerritoriesRoute = AppSettingsTerritoriesRouteImport.update({
-  id: '/settings/territories',
-  path: '/settings/territories',
-  getParentRoute: () => AppRoute,
+  id: '/territories',
+  path: '/territories',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsUsersRoute = AppSettingsUsersRouteImport.update({
-  id: '/settings/users',
-  path: '/settings/users',
-  getParentRoute: () => AppRoute,
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppTargetsTargetIdRoute = AppTargetsTargetIdRouteImport.update({
   id: '/$targetId',
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AppAuditRoute
   '/exports': typeof AppExportsRoute
   '/jobs': typeof AppJobsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
   '/targets': typeof AppTargetsRouteWithChildren
   '/beats/calendar': typeof AppBeatsCalendarRoute
   '/beats/deferred': typeof AppBeatsDeferredRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AppAuditRoute
   '/exports': typeof AppExportsRoute
   '/jobs': typeof AppJobsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
   '/targets': typeof AppTargetsRouteWithChildren
   '/': typeof AppIndexRoute
   '/beats/calendar': typeof AppBeatsCalendarRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/_app/audit': typeof AppAuditRoute
   '/_app/exports': typeof AppExportsRoute
   '/_app/jobs': typeof AppJobsRoute
+  '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/targets': typeof AppTargetsRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/beats/calendar': typeof AppBeatsCalendarRoute
@@ -342,6 +351,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/exports'
     | '/jobs'
+    | '/settings'
     | '/targets'
     | '/beats/calendar'
     | '/beats/deferred'
@@ -377,6 +387,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/exports'
     | '/jobs'
+    | '/settings'
     | '/targets'
     | '/'
     | '/beats/calendar'
@@ -414,6 +425,7 @@ export interface FileRouteTypes {
     | '/_app/audit'
     | '/_app/exports'
     | '/_app/jobs'
+    | '/_app/settings'
     | '/_app/targets'
     | '/_app/'
     | '/_app/beats/calendar'
@@ -500,6 +512,13 @@ declare module '@tanstack/react-router' {
       path: '/jobs'
       fullPath: '/jobs'
       preLoaderRoute: typeof AppJobsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/targets': {
@@ -595,45 +614,45 @@ declare module '@tanstack/react-router' {
     }
     '/_app/settings/constraints': {
       id: '/_app/settings/constraints'
-      path: '/settings/constraints'
+      path: '/constraints'
       fullPath: '/settings/constraints'
       preLoaderRoute: typeof AppSettingsConstraintsRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/holidays': {
       id: '/_app/settings/holidays'
-      path: '/settings/holidays'
+      path: '/holidays'
       fullPath: '/settings/holidays'
       preLoaderRoute: typeof AppSettingsHolidaysRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/products': {
       id: '/_app/settings/products'
-      path: '/settings/products'
+      path: '/products'
       fullPath: '/settings/products'
       preLoaderRoute: typeof AppSettingsProductsRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/roles': {
       id: '/_app/settings/roles'
-      path: '/settings/roles'
+      path: '/roles'
       fullPath: '/settings/roles'
       preLoaderRoute: typeof AppSettingsRolesRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/territories': {
       id: '/_app/settings/territories'
-      path: '/settings/territories'
+      path: '/territories'
       fullPath: '/settings/territories'
       preLoaderRoute: typeof AppSettingsTerritoriesRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/users': {
       id: '/_app/settings/users'
-      path: '/settings/users'
+      path: '/users'
       fullPath: '/settings/users'
       preLoaderRoute: typeof AppSettingsUsersRouteImport
-      parentRoute: typeof AppRoute
+      parentRoute: typeof AppSettingsRoute
     }
     '/_app/targets/$targetId': {
       id: '/_app/targets/$targetId'
@@ -701,6 +720,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppSettingsRouteChildren {
+  AppSettingsConstraintsRoute: typeof AppSettingsConstraintsRoute
+  AppSettingsHolidaysRoute: typeof AppSettingsHolidaysRoute
+  AppSettingsProductsRoute: typeof AppSettingsProductsRoute
+  AppSettingsRolesRoute: typeof AppSettingsRolesRoute
+  AppSettingsTerritoriesRoute: typeof AppSettingsTerritoriesRoute
+  AppSettingsUsersRoute: typeof AppSettingsUsersRoute
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsConstraintsRoute: AppSettingsConstraintsRoute,
+  AppSettingsHolidaysRoute: AppSettingsHolidaysRoute,
+  AppSettingsProductsRoute: AppSettingsProductsRoute,
+  AppSettingsRolesRoute: AppSettingsRolesRoute,
+  AppSettingsTerritoriesRoute: AppSettingsTerritoriesRoute,
+  AppSettingsUsersRoute: AppSettingsUsersRoute,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
+
 interface AppTargetsRouteChildren {
   AppTargetsTargetIdRoute: typeof AppTargetsTargetIdRoute
 }
@@ -717,6 +758,7 @@ interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
   AppExportsRoute: typeof AppExportsRoute
   AppJobsRoute: typeof AppJobsRoute
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTargetsRoute: typeof AppTargetsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppBeatsCalendarRoute: typeof AppBeatsCalendarRoute
@@ -729,12 +771,6 @@ interface AppRouteChildren {
   AppMeTodayRoute: typeof AppMeTodayRoute
   AppReportsFairnessRoute: typeof AppReportsFairnessRoute
   AppReportsKpisRoute: typeof AppReportsKpisRoute
-  AppSettingsConstraintsRoute: typeof AppSettingsConstraintsRoute
-  AppSettingsHolidaysRoute: typeof AppSettingsHolidaysRoute
-  AppSettingsProductsRoute: typeof AppSettingsProductsRoute
-  AppSettingsRolesRoute: typeof AppSettingsRolesRoute
-  AppSettingsTerritoriesRoute: typeof AppSettingsTerritoriesRoute
-  AppSettingsUsersRoute: typeof AppSettingsUsersRoute
   AppTargetsReconciliationRoute: typeof AppTargetsReconciliationRoute
   AppTerritoriesTerritoryIdRoute: typeof AppTerritoriesTerritoryIdRoute
   AppForecastIndexRoute: typeof AppForecastIndexRoute
@@ -751,6 +787,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
   AppExportsRoute: AppExportsRoute,
   AppJobsRoute: AppJobsRoute,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTargetsRoute: AppTargetsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppBeatsCalendarRoute: AppBeatsCalendarRoute,
@@ -763,12 +800,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppMeTodayRoute: AppMeTodayRoute,
   AppReportsFairnessRoute: AppReportsFairnessRoute,
   AppReportsKpisRoute: AppReportsKpisRoute,
-  AppSettingsConstraintsRoute: AppSettingsConstraintsRoute,
-  AppSettingsHolidaysRoute: AppSettingsHolidaysRoute,
-  AppSettingsProductsRoute: AppSettingsProductsRoute,
-  AppSettingsRolesRoute: AppSettingsRolesRoute,
-  AppSettingsTerritoriesRoute: AppSettingsTerritoriesRoute,
-  AppSettingsUsersRoute: AppSettingsUsersRoute,
   AppTargetsReconciliationRoute: AppTargetsReconciliationRoute,
   AppTerritoriesTerritoryIdRoute: AppTerritoriesTerritoryIdRoute,
   AppForecastIndexRoute: AppForecastIndexRoute,

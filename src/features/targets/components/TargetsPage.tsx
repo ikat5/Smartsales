@@ -74,7 +74,7 @@ export function TargetsPage({ search, onSearch, onOpen, openId, children }: Targ
         id: 'name',
         header: t('name'),
         sortKey: 'name',
-        width: 230,
+        width: 210,
         cell: (r) => (
           <>
             <span className="block truncate font-medium">{f.pick(r.name, r.nameBn)}</span>

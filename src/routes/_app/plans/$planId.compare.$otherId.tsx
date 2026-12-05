@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
+import { requireOffice } from '@/entities/session/session'
 import { VersionDiff } from '@/features/plans/components/VersionDiff'
 import { compareSearch } from '@/features/plans/model'
 
 export const Route = createFileRoute('/_app/plans/$planId/compare/$otherId')({
   validateSearch: compareSearch,
-  beforeLoad: ({ context }) => requirePermission(context.user, 'target.view'),
+  beforeLoad: ({ context }) => requireOffice(context.user, 'target.view'),
   component: CompareRoute,
 })
 

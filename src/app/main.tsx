@@ -24,6 +24,8 @@ async function start() {
     await startMocks()
   }
   await Promise.all([initI18n(), restoreCache()])
+  // In mock and hybrid mode the mock worker owns this origin; only one worker can.
+  if (env.apiMode === 'real') (await import('./pwa')).startPwa()
 
   setSessionExpiredHandler(() => {
     void clearCache()

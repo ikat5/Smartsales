@@ -92,14 +92,22 @@ export function formatDate(
   }).format(toDate(iso))
 }
 
+/** Bangla puts the part of the day first ("বিকাল ৪:৪১"); the locale data only offers "৪:৪১ PM". */
+function formatTime(iso: string, c: FormatContext): string {
+  const time = { hour: 'numeric', minute: '2-digit' } as const
+  if (c.language !== 'bn') return formatDate(iso, c, time)
+  const parts = new Intl.DateTimeFormat('bn-BD', {
+    timeZone: TIME_ZONE,
+    numberingSystem: c.digits,
+    dayPeriod: 'short',
+    ...time,
+  }).formatToParts(toDate(iso))
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('dayPeriod')} ${part('hour')}:${part('minute')}`
+}
+
 export function formatDateTime(iso: string, c: FormatContext): string {
-  return formatDate(iso, c, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  return `${formatDate(iso, c)}, ${formatTime(iso, c)}`
 }
 
 export function formatPeriod(period: Period, c: FormatContext): string {
@@ -116,7 +124,7 @@ export function formatPeriod(period: Period, c: FormatContext): string {
 
 /** "14:05" as a local clock time in the reader's digits. */
 export function formatClock(hhmm: string, c: FormatContext): string {
-  return formatDate(`2000-01-01T${hhmm}:00+06:00`, c, { hour: 'numeric', minute: '2-digit' })
+  return formatTime(`2000-01-01T${hhmm}:00+06:00`, c)
 }
 
 const BANGLA_ZERO = 0x09e6

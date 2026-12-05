@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
+import { requireOffice } from '@/entities/session/session'
+import { KpisPage } from '@/features/reports/components/KpisPage'
 
 export const Route = createFileRoute('/_app/reports/kpis')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'target.view'),
-  component: () => null,
+  beforeLoad: ({ context }) => requireOffice(context.user, 'target.view'),
+  component: KpisPage,
 })

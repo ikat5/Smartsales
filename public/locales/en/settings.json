@@ -1,1 +1,151 @@
-{}
+{
+  "title": "Settings",
+  "section": {
+    "users": "Users",
+    "roles": "Roles",
+    "territories": "Territories",
+    "products": "Products",
+    "constraints": "Planning rules",
+    "holidays": "Holidays"
+  },
+  "users": {
+    "help": "Who can sign in, what they may do and which territories they see.",
+    "invite": "Invite user",
+    "inviteTitle": "Invite a user",
+    "editTitle": "Change {{name}}",
+    "edit": "Change",
+    "you": "You",
+    "self": "Someone else has to change your own role.",
+    "name": "Name",
+    "email": "Email",
+    "roles": "Roles",
+    "scope": "Territories",
+    "scopeAll": "All territories",
+    "scopeSome": "Only chosen territories",
+    "actions": "Actions",
+    "nameError": "Enter a name.",
+    "emailError": "Enter a valid email address.",
+    "rolesError": "Choose at least one role.",
+    "scopeError": "Choose at least one territory.",
+    "salesmanScope": "A salesman may only see chosen territories.",
+    "send": "Send invitation",
+    "invited": "Invitation sent to {{email}}.",
+    "saved": "User updated.",
+    "scopeCount_one": "{{n}} territory",
+    "scopeCount_other": "{{n}} territories"
+  },
+  "roles": {
+    "help": "What each role may do. Roles are the same for every company and cannot be changed here.",
+    "permission": "Permission",
+    "yes": "Yes",
+    "no": "No",
+    "salesmanNote": "Salesmen only see their own territory, route and targets."
+  },
+  "permission": {
+    "data": {
+      "upload": "Upload files",
+      "view": "See uploads and coverage"
+    },
+    "territory": {
+      "view": "See territories and routes",
+      "edit": "Change territories and shop locations"
+    },
+    "beat": {
+      "optimize": "Build routes"
+    },
+    "target": {
+      "view": "See targets",
+      "override": "Change and accept targets, prepare plans"
+    },
+    "forecast": {
+      "view": "See forecasts and production"
+    },
+    "production": {
+      "edit": "Change production and run forecasts"
+    },
+    "plan": {
+      "approve": "Approve plans",
+      "publish": "Publish plans",
+      "restore": "Restore old plans"
+    },
+    "audit": {
+      "view": "See the audit log"
+    },
+    "export": {
+      "create": "Export data"
+    },
+    "settings": {
+      "manage": "Change settings"
+    },
+    "job": {
+      "cancel": "Cancel background jobs"
+    }
+  },
+  "territories": {
+    "help": "Which salesman covers which territory. Open a territory to change it.",
+    "name": "Territory",
+    "salesman": "Salesman",
+    "none": "Nobody",
+    "shops": "Shops",
+    "state": "State",
+    "locked": "Locked",
+    "open": "Can change"
+  },
+  "products": {
+    "help": "Pack size turns units into cartons. Lead time is how many days before delivery production has to start.",
+    "search": "Search product or code",
+    "name": "Product",
+    "category": "Category",
+    "packSize": "Pack size (units)",
+    "leadTime": "Lead time (days)",
+    "editTitle": "Change {{name}}",
+    "numberError": "Enter a whole number from {{min}} to {{max}}.",
+    "saved": "Product updated.",
+    "empty": "No products match."
+  },
+  "constraints": {
+    "help": "Routes and targets follow these rules. Changes apply the next time routes or targets are calculated; existing plans stay as they are.",
+    "group": {
+      "day": "Working day",
+      "visit": "Minutes per visit",
+      "target": "Targets"
+    },
+    "field": {
+      "shiftMinutes": "Length of a shift (minutes)",
+      "maxVisitsPerDay": "Most visits in a day",
+      "visitMinutesA": "Important shops (A)",
+      "visitMinutesB": "Medium shops (B)",
+      "visitMinutesC": "Small shops (C)",
+      "maxTargetChangePct": "Largest change from the last target (%)",
+      "minSimilarShops": "Similar shops needed for a confident target"
+    },
+    "range": "{{min}} to {{max}}",
+    "error": "Enter a whole number from {{min}} to {{max}}.",
+    "save": "Save rules",
+    "saved": "Rules saved. They apply to the next calculation.",
+    "unchanged": "No changes to save."
+  },
+  "holidays": {
+    "help": "Holidays change demand and take working days out of routes. Dates that depend on the moon stay marked as expected until they are confirmed.",
+    "add": "Add holiday",
+    "addTitle": "Add a holiday",
+    "nameEn": "Name in English",
+    "nameBn": "Name in Bangla",
+    "start": "First day",
+    "end": "Last day",
+    "tentative": "The date is not confirmed yet",
+    "expected": "Expected",
+    "confirmed": "Confirmed",
+    "dates": "Dates",
+    "actions": "Actions",
+    "nameError": "Enter the name in both languages.",
+    "dateError": "Enter both dates. The last day cannot be before the first.",
+    "added": "Holiday added.",
+    "remove": "Remove",
+    "removeName": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeHelp": "The day counts as a normal working day the next time forecasts and routes are calculated.",
+    "removed": "Holiday removed.",
+    "empty": "No holidays yet."
+  }
+}

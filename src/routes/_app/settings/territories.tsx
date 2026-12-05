@@ -1,7 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
+import { TerritoriesSection } from '@/features/settings/components/TerritoriesSection'
 
 export const Route = createFileRoute('/_app/settings/territories')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'settings.manage'),
-  component: () => null,
+  component: SettingsTerritories,
 })
+
+function SettingsTerritories() {
+  const navigate = Route.useNavigate()
+  return (
+    <TerritoriesSection
+      onOpen={(territoryId) =>
+        void navigate({ to: '/territories/$territoryId', params: { territoryId } })
+      }
+    />
+  )
+}

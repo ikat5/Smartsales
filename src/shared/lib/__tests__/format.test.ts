@@ -64,6 +64,7 @@ describe('format', () => {
   })
   it('keeps clock times in Dhaka time', () => {
     expect(formatClock('14:05', en)).toBe('14:05')
+    expect(formatClock('16:41', bn)).toBe('বিকাল ৪:৪১')
   })
 })
 

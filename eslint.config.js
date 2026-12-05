@@ -42,6 +42,7 @@ export default defineConfig(
       'react-hooks/incompatible-library': 'off',
       // A scrollable region must be focusable so keyboard users can scroll it.
       'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['region'] }],
+      'jsx-a11y/label-has-associated-control': ['error', { depth: 4 }],
       // TanStack Router throws redirects and not-found objects by design.
       '@typescript-eslint/only-throw-error': 'off',
     },

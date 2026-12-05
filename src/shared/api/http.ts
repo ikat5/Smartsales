@@ -30,6 +30,9 @@ export class NetworkError extends Error {
   }
 }
 
+/** Set by the service worker (vite.config.ts) on answers from its cache, so old data is never shown as new. */
+const SAVED_AT_HEADER = 'X-Saved-At'
+
 let accessToken: string | null = null
 let refreshing: Promise<void> | null = null
 let onSessionExpired = () => {}
@@ -77,7 +80,9 @@ async function send(url: string, init: RequestInit): Promise<Response> {
   }
   try {
     const response = await fetch(env.apiBaseUrl + url, { ...init, headers, credentials: 'include' })
-    useConnectivity.getState().setReachable(true)
+    const savedAt = response.headers.get(SAVED_AT_HEADER)
+    if (savedAt) useConnectivity.getState().setServedFromCache(savedAt)
+    else useConnectivity.getState().setReachable(true)
     const etag = response.headers.get('ETag')
     if (etag && response.ok) etags.set(pathOf(url), etag)
     return response
