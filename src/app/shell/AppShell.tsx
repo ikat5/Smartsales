@@ -85,8 +85,10 @@ export function AppShell() {
         <DemoNotice />
         <main
           id="content"
-          tabIndex={-1}
-          className="min-h-0 flex-1 overflow-y-auto p-3 outline-none md:p-5"
+          // 0, not -1: a page with nothing to tab to must still scroll from the keyboard (axe scrollable-region-focusable).
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          className="min-h-0 flex-1 overflow-y-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:p-5"
         >
           <Outlet />
         </main>

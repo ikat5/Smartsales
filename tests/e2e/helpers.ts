@@ -8,5 +8,11 @@ export async function signIn(page: Page, role: DemoRole, scenario?: string) {
   await page.locator('input[type=password]').fill('demo1234')
   await page.locator('button[type=submit]').click()
   await expect(page).not.toHaveURL(/\/login/)
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // Pages behind the menu read the real API, which CI does not run: the menu is what signing in shows.
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main' })
+      .or(page.getByRole('heading', { level: 1 }))
+      .first(),
+  ).toBeVisible()
 }
