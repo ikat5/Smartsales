@@ -1,64 +1,44 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  getGetReconciliationQueryOptions,
   getGetTargetQueryOptions,
   getListTargetsQueryOptions,
-  useAcceptTarget as useAcceptTargetMutation,
-  useAllocateTargets,
+  getSalesmanTargetsQueryOptions,
   useOverrideTarget as useOverrideTargetMutation,
-} from '@/shared/api/generated/endpoints/targets/targets'
-import type { Target } from '@/shared/api/generated/model'
+} from '@/shared/api/generated/backend/endpoints/plans/plans'
 import { invalidatePaths, tq } from '@/shared/api/query'
 import { PAGE_SIZE, usePagedRows } from '@/shared/table/usePagedRows'
 import type { TargetsSearch } from './model'
 
-export { useAllocateTargets }
-
-interface Selection {
-  planVersionId: string
-  month: string
-}
-
-export const useTargets = ({ planVersionId, month }: Selection, s: TargetsSearch) =>
+export const useTargets = (planId: string, s: TargetsSearch) =>
   usePagedRows((page) =>
     tq(
-      getListTargetsQueryOptions({
-        planVersionId,
-        month,
-        level: s.level ?? 'shop',
-        q: s.q,
-        territoryId: s.territory,
-        salesmanId: s.salesman,
-        confidence: s.confidence,
-        flag: s.flag,
-        reviewStatus: s.review,
-        sort: s.sort,
+      getListTargetsQueryOptions(planId, {
+        district: s.district,
+        salesman: s.salesman,
+        shop: s.shop,
+        product: s.product,
+        nonzero: s.nonzero,
         page,
         pageSize: PAGE_SIZE,
       }),
     ),
   )
 
-export const useTarget = (id: string) => useQuery(tq(getGetTargetQueryOptions(id)))
+export const useSalesmanTargets = (planId: string, district: string | undefined) =>
+  usePagedRows((page) =>
+    tq(getSalesmanTargetsQueryOptions(planId, { district, page, pageSize: PAGE_SIZE })),
+  )
 
-export const useReconciliation = (selection: Selection) =>
-  useQuery(tq(getGetReconciliationQueryOptions(selection)))
-
-/** The version the person was looking at, so a change made by someone else in between is not overwritten. */
-export const ifMatch = (target: Target) => ({ 'If-Match': `"${target.version}"` })
-
-const AFFECTED = ['/targets', '/plans', '/audit', '/reports', '/me/today']
+/** Reading the target stores its ETag; the override sends it back as If-Match (see http.ts). */
+export const useTarget = (planId: string, id: string) =>
+  useQuery({ ...tq(getGetTargetQueryOptions(planId, id)), staleTime: 0 })
 
 export function useOverrideTarget() {
   const client = useQueryClient()
   return useOverrideTargetMutation({
-    mutation: { onSuccess: () => invalidatePaths(client, ...AFFECTED) },
-  })
-}
-
-export function useAcceptTarget() {
-  const client = useQueryClient()
-  return useAcceptTargetMutation({
-    mutation: { onSuccess: () => invalidatePaths(client, ...AFFECTED) },
+    mutation: {
+      meta: { errors: 'inline' },
+      onSuccess: () => invalidatePaths(client, '/plans', '/audit', '/reports'),
+    },
   })
 }

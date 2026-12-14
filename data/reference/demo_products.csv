@@ -1,0 +1,21 @@
+sku_id,name,category,season_group,mix_weight,pack_size,units_per_carton,carton_weight_kg,carton_volume_m3,price_bdt,shelf_life_months,launch_month,tag
+1,Demo Talcum Powder 100 g,talc_and_prickly_heat,summer,0.30,100 g,72,8.5,0.030,70,36,,ASSUMPTION
+2,Demo Talcum Powder 200 g,talc_and_prickly_heat,summer,0.20,200 g,48,11.0,0.035,125,36,,ASSUMPTION
+3,Demo Prickly Heat Powder 100 g,talc_and_prickly_heat,summer,0.50,100 g,72,8.5,0.030,80,36,,ASSUMPTION
+4,Demo Petroleum Jelly 50 g,skin_care,winter,0.20,50 g,144,9.0,0.022,45,36,,ASSUMPTION
+5,Demo Petroleum Jelly 100 g,skin_care,winter,0.15,100 g,96,11.0,0.028,80,36,,ASSUMPTION
+6,Demo Glycerin 60 ml,skin_care,winter,0.20,60 ml,144,13.0,0.028,55,36,,ASSUMPTION
+7,Demo Snow Cream 50 g,skin_care,winter,0.20,50 g,96,7.0,0.022,90,30,,ASSUMPTION
+8,Demo Pomade 45 g,skin_care,winter,0.10,45 g,144,8.0,0.022,65,36,,ASSUMPTION
+9,Demo Lip Balm 4 g,skin_care,winter,0.15,4 g,288,2.5,0.010,60,24,,ASSUMPTION
+10,Demo Beauty Soap 100 g,toilet_soap,all_year,0.45,100 g,72,8.0,0.016,48,36,,ASSUMPTION
+11,Demo Beauty Soap 150 g,toilet_soap,all_year,0.25,150 g,48,8.0,0.016,68,36,,ASSUMPTION
+12,Demo Antibacterial Soap 100 g,toilet_soap,all_year,0.30,100 g,72,8.0,0.016,52,36,,ASSUMPTION
+13,Demo Shampoo 180 ml,hair_care,all_year,0.30,180 ml,48,10.0,0.024,190,30,,ASSUMPTION
+14,Demo Shampoo Sachet 6 ml,hair_care,all_year,0.15,6 ml,960,7.0,0.020,3,30,2023-07-01,ASSUMPTION
+15,Demo Hair Oil 100 ml,hair_care,all_year,0.35,100 ml,72,9.0,0.018,95,36,,ASSUMPTION
+16,Demo Hair Oil 200 ml,hair_care,all_year,0.20,200 ml,48,11.0,0.022,170,36,,ASSUMPTION
+17,Demo Detergent Powder 500 g,detergent_and_cleaner,all_year,0.45,500 g,24,13.0,0.030,85,36,,ASSUMPTION
+18,Demo Laundry Soap 130 g,detergent_and_cleaner,all_year,0.30,130 g,72,10.0,0.018,28,36,,ASSUMPTION
+19,Demo Dishwash Liquid 500 ml,detergent_and_cleaner,all_year,0.15,500 ml,24,13.0,0.024,100,24,2024-01-01,ASSUMPTION
+20,Demo Toilet Cleaner 500 ml,detergent_and_cleaner,all_year,0.10,500 ml,24,13.5,0.025,95,24,,ASSUMPTION

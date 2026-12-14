@@ -15,4 +15,5 @@ export const NAMESPACES = [
   'exports',
   'settings',
   'today',
+  'distribution',
 ] as const

@@ -1,0 +1,79 @@
+year,festival,start,end,source,tag
+2015,pohela_boishakh,2015-04-14,2015-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2015,ramadan,2015-06-19,2015-07-17,holidays Islamic calendar + 1 day,ASSUMPTION
+2015,eid_al_fitr,2015-07-18,2015-07-20,holidays package (moon-sighting),ASSUMPTION
+2015,eid_al_adha,2015-09-24,2015-09-26,holidays package (moon-sighting),ASSUMPTION
+2015,durga_puja,2015-10-19,2015-10-22,entered by hand,ASSUMPTION
+2015,wedding,2015-12-01,2016-02-29,winter wedding season Dec-Feb,ASSUMPTION
+2016,pohela_boishakh,2016-04-14,2016-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2016,ramadan,2016-06-07,2016-07-06,holidays Islamic calendar + 1 day,ASSUMPTION
+2016,eid_al_fitr,2016-07-07,2016-07-09,holidays package (moon-sighting),ASSUMPTION
+2016,eid_al_adha,2016-09-12,2016-09-14,holidays package (moon-sighting),ASSUMPTION
+2016,durga_puja,2016-10-08,2016-10-11,entered by hand,ASSUMPTION
+2016,wedding,2016-12-01,2017-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2017,pohela_boishakh,2017-04-14,2017-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2017,ramadan,2017-05-28,2017-06-25,holidays Islamic calendar + 1 day,ASSUMPTION
+2017,eid_al_fitr,2017-06-26,2017-06-28,holidays package (moon-sighting),ASSUMPTION
+2017,eid_al_adha,2017-09-02,2017-09-04,holidays package (moon-sighting),ASSUMPTION
+2017,durga_puja,2017-09-27,2017-09-30,entered by hand,ASSUMPTION
+2017,wedding,2017-12-01,2018-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2018,pohela_boishakh,2018-04-14,2018-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2018,ramadan,2018-05-17,2018-06-15,holidays Islamic calendar + 1 day,ASSUMPTION
+2018,eid_al_fitr,2018-06-16,2018-06-18,holidays package (moon-sighting),ASSUMPTION
+2018,eid_al_adha,2018-08-22,2018-08-24,holidays package (moon-sighting),ASSUMPTION
+2018,durga_puja,2018-10-16,2018-10-19,entered by hand,ASSUMPTION
+2018,wedding,2018-12-01,2019-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2019,pohela_boishakh,2019-04-14,2019-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2019,ramadan,2019-05-07,2019-06-04,holidays Islamic calendar + 1 day,ASSUMPTION
+2019,eid_al_fitr,2019-06-05,2019-06-07,holidays package (moon-sighting),ASSUMPTION
+2019,eid_al_adha,2019-08-12,2019-08-14,holidays package (moon-sighting),ASSUMPTION
+2019,durga_puja,2019-10-05,2019-10-08,entered by hand,ASSUMPTION
+2019,wedding,2019-12-01,2020-02-29,winter wedding season Dec-Feb,ASSUMPTION
+2020,pohela_boishakh,2020-04-14,2020-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2020,ramadan,2020-04-25,2020-05-24,holidays Islamic calendar + 1 day,ASSUMPTION
+2020,eid_al_fitr,2020-05-25,2020-05-27,holidays package (moon-sighting),ASSUMPTION
+2020,eid_al_adha,2020-08-01,2020-08-03,holidays package (moon-sighting),ASSUMPTION
+2020,durga_puja,2020-10-23,2020-10-26,entered by hand,ASSUMPTION
+2020,wedding,2020-12-01,2021-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2021,pohela_boishakh,2021-04-14,2021-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2021,ramadan,2021-04-14,2021-05-13,holidays Islamic calendar + 1 day,ASSUMPTION
+2021,eid_al_fitr,2021-05-14,2021-05-16,holidays package (moon-sighting),ASSUMPTION
+2021,eid_al_adha,2021-07-21,2021-07-23,holidays package (moon-sighting),ASSUMPTION
+2021,durga_puja,2021-10-12,2021-10-15,entered by hand,ASSUMPTION
+2021,wedding,2021-12-01,2022-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2022,ramadan,2022-04-03,2022-05-02,holidays Islamic calendar + 1 day,ASSUMPTION
+2022,pohela_boishakh,2022-04-14,2022-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2022,eid_al_fitr,2022-05-03,2022-05-05,holidays package (moon-sighting),ASSUMPTION
+2022,eid_al_adha,2022-07-10,2022-07-12,holidays package (moon-sighting),ASSUMPTION
+2022,durga_puja,2022-10-02,2022-10-05,entered by hand,ASSUMPTION
+2022,wedding,2022-12-01,2023-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2023,ramadan,2023-03-24,2023-04-21,holidays Islamic calendar + 1 day,ASSUMPTION
+2023,pohela_boishakh,2023-04-14,2023-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2023,eid_al_fitr,2023-04-22,2023-04-24,holidays package (moon-sighting),ASSUMPTION
+2023,eid_al_adha,2023-06-29,2023-07-01,holidays package (moon-sighting),ASSUMPTION
+2023,durga_puja,2023-10-21,2023-10-24,entered by hand,ASSUMPTION
+2023,wedding,2023-12-01,2024-02-29,winter wedding season Dec-Feb,ASSUMPTION
+2024,ramadan,2024-03-12,2024-04-09,holidays Islamic calendar + 1 day,ASSUMPTION
+2024,eid_al_fitr,2024-04-10,2024-04-12,holidays package (moon-sighting),ASSUMPTION
+2024,pohela_boishakh,2024-04-14,2024-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2024,eid_al_adha,2024-06-17,2024-06-19,holidays package (moon-sighting),ASSUMPTION
+2024,durga_puja,2024-10-10,2024-10-13,entered by hand,ASSUMPTION
+2024,wedding,2024-12-01,2025-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2025,ramadan,2025-03-02,2025-03-30,holidays Islamic calendar + 1 day,ASSUMPTION
+2025,eid_al_fitr,2025-03-31,2025-04-02,holidays package (moon-sighting),ASSUMPTION
+2025,pohela_boishakh,2025-04-14,2025-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2025,eid_al_adha,2025-06-07,2025-06-09,holidays package (moon-sighting),ASSUMPTION
+2025,durga_puja,2025-09-29,2025-10-02,entered by hand,ASSUMPTION
+2025,wedding,2025-12-01,2026-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2026,ramadan,2026-02-19,2026-03-20,holidays Islamic calendar + 1 day,ASSUMPTION
+2026,eid_al_fitr,2026-03-21,2026-03-23,holidays package (moon-sighting),ASSUMPTION
+2026,pohela_boishakh,2026-04-14,2026-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2026,eid_al_adha,2026-05-28,2026-05-30,holidays package (moon-sighting),ASSUMPTION
+2026,durga_puja,2026-10-18,2026-10-21,entered by hand,ASSUMPTION
+2026,wedding,2026-12-01,2027-02-28,winter wedding season Dec-Feb,ASSUMPTION
+2027,ramadan,2027-02-09,2027-03-09,holidays Islamic calendar + 1 day,ASSUMPTION
+2027,eid_al_fitr,2027-03-10,2027-03-12,holidays package (moon-sighting),ASSUMPTION
+2027,pohela_boishakh,2027-04-14,2027-04-14,Bangla calendar (fixed date),PUBLIC_DATASET
+2027,eid_al_adha,2027-05-17,2027-05-19,holidays package (moon-sighting),ASSUMPTION
+2027,durga_puja,2027-10-06,2027-10-09,entered by hand,ASSUMPTION
+2027,wedding,2027-12-01,2028-02-29,winter wedding season Dec-Feb,ASSUMPTION

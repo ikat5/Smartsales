@@ -1,12 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
-import { UploadDetailPage } from '@/features/intake/components/UploadDetailPage'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/data/uploads/$uploadId')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'data.view'),
-  component: UploadRoute,
-})
-
-function UploadRoute() {
-  return <UploadDetailPage uploadId={Route.useParams().uploadId} />
-}
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/data/uploads/$uploadId')({ component: NotServed })

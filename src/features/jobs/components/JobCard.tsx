@@ -91,7 +91,7 @@ export function JobCard({
               variant="outline"
               size="sm"
               disabled={cancel.isPending}
-              onClick={() => cancel.mutate({ id: job.id })}
+              onClick={() => cancel.mutate({ jobId: job.id })}
             >
               {t('cancel')}
             </Button>

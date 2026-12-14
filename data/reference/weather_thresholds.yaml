@@ -1,0 +1,3 @@
+hot_humid_heat_index_c: {value: 41.0, tag: ASSUMPTION, note: NOAA heat index at the daily maximum}
+cold_day_min_temp_c: {value: 15.0, tag: ASSUMPTION, note: daily minimum below this is a cold day}
+normal_years: {value: [2015, 2024], tag: ASSUMPTION, note: years used for the district monthly normal}

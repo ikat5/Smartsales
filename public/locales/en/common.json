@@ -32,9 +32,9 @@
     "coverage": "Location coverage",
     "manualQueue": "Manual queue",
     "field": "Field work",
-    "territories": "Territories",
-    "calendar": "Route calendar",
-    "workload": "Workload",
+    "territories": "Salesmen and shops",
+    "calendar": "Weekly visit plan",
+    "workload": "Before and after",
     "deferred": "Deferred visits",
     "targetsGroup": "Targets",
     "targets": "Monthly targets",
@@ -56,7 +56,12 @@
     "myRoute": "My route",
     "myTargets": "My targets",
     "collapse": "Collapse menu",
-    "expand": "Expand menu"
+    "expand": "Expand menu",
+    "distribution": "Distribution",
+    "network": "Delivery models",
+    "trucks": "Truck trips",
+    "parameters": "Cost parameters",
+    "datasets": "Datasets"
   },
   "topbar": {
     "plan": "Plan version",
@@ -201,5 +206,24 @@
   "update": {
     "ready": "A new version is ready.",
     "reload": "Reload"
+  },
+  "figure": {
+    "metric": "Metric",
+    "parameter": "Parameter",
+    "sourceHint": "Where this number comes from. SYNTHETIC and ASSUMPTION are not company data."
+  },
+  "notServed": {
+    "title": "Not available yet",
+    "body": "This screen needs data the backend does not serve yet. It is hidden from the menu.",
+    "home": "Go to the overview"
+  },
+  "demoNotice": "Demo data: sales, shops' workload and costs are made up (SYNTHETIC or ASSUMPTION) to show how the tool works. They are not Kohinoor results.",
+  "compare": {
+    "today": "Today",
+    "plan": "With the plan",
+    "same": "No change",
+    "better": "{{n}} better",
+    "worse": "{{n}} worse",
+    "points": "{{n}} points"
   }
 }

@@ -11,10 +11,10 @@ export const Route = createFileRoute('/_app/audit')({
 
 function AuditRoute() {
   const navigate = Route.useNavigate()
-  const { action, type, entity, actor, from, to, page } = Route.useSearch()
+  const { type, entity, page } = Route.useSearch()
   return (
     <AuditPage
-      search={{ action, type, entity, actor, from, to, page }}
+      search={{ type, entity, page }}
       onSearch={(next) => void navigate({ search: next, replace: true })}
     />
   )

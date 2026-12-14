@@ -13,20 +13,21 @@ export const JOB_TONE: Record<JobStatus, Tone> = {
 }
 
 /** Where the result of a finished job can be seen. */
-export function resultLink({ resultRef }: Job): LinkProps | null {
-  switch (resultRef?.type) {
-    case 'upload':
-      return { to: '/data/uploads/$uploadId', params: { uploadId: resultRef.id } }
-    case 'beats':
+export function resultLink({ kind, status, resultRef }: Job): LinkProps | null {
+  if (status !== 'succeeded' && status !== 'succeeded_with_fallback') return null
+  switch (kind) {
+    case 'allocate':
+      return resultRef?.id
+        ? { to: '/plans/$planId/approve', params: { planId: resultRef.id } }
+        : { to: '/plans' }
+    case 'optimize_routes':
       return { to: '/beats/calendar' }
-    case 'territories':
-      return { to: '/territories' }
-    case 'targets':
-      return { to: '/targets' }
     case 'forecast':
       return { to: '/forecast' }
-    case 'export':
-      return { to: '/exports' }
+    case 'network':
+      return { to: '/network' }
+    case 'trucks':
+      return { to: '/trucks' }
     default:
       return null
   }

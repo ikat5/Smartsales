@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { HolidaysSection } from '@/features/settings/components/HolidaysSection'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/settings/holidays')({ component: HolidaysSection })
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/settings/holidays')({ component: NotServed })

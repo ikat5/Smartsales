@@ -70,7 +70,8 @@ export const ListTargetsResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -91,7 +92,8 @@ export const ListTargetsResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -112,7 +114,8 @@ export const ListTargetsResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -191,7 +194,8 @@ export const GetReconciliationResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -212,7 +216,8 @@ export const GetReconciliationResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -239,7 +244,8 @@ export const GetReconciliationResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -260,7 +266,8 @@ export const GetReconciliationResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -323,7 +330,8 @@ export const GetTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -344,7 +352,8 @@ export const GetTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -365,7 +374,8 @@ export const GetTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -465,7 +475,8 @@ export const OverrideTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -486,7 +497,8 @@ export const OverrideTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -507,7 +519,8 @@ export const OverrideTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -594,7 +607,8 @@ export const AcceptTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -615,7 +629,8 @@ export const AcceptTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),
@@ -636,7 +651,8 @@ export const AcceptTargetResponse = zod.object({
   "grain": zod.enum(['day', 'week', 'month'])
 }),
   "source": zod.object({
-  "kind": zod.enum(['upload', 'model', 'manual', 'erp']),
+  "kind": zod.enum(['upload', 'model', 'manual', 'erp']).optional(),
+  "label": zod.enum(['PUBLIC_DATASET', 'PUBLIC_BENCHMARK', 'SYNTHETIC', 'ASSUMPTION', 'PARTNER']).optional().describe('Data-honesty label from the backend. Shown next to every number that has one.'),
   "ref": zod.string(),
   "runId": zod.string().optional()
 }),

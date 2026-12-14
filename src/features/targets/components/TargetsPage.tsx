@@ -1,290 +1,186 @@
-import { CalculatorIcon } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { TargetIcon } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useJobTray } from '@/entities/job/job'
+import { useCatalogue } from '@/entities/product/product'
 import { useSelection } from '@/entities/plan/selection'
-import { Can } from '@/entities/session/PermissionGate'
-import { useMe } from '@/entities/session/session'
-import { useSalesmen, useTerritories } from '@/entities/territory/territory'
-import {
-  Confidence,
-  ReviewStatus,
-  TargetFlag,
-  TargetLevel,
-  type NumberType,
-  type Period,
-  type TargetRow,
-} from '@/shared/api/generated/model'
-import { ConfidenceChip } from '@/shared/components/ConfidenceChip'
+import { useConfig } from '@/entities/session/session'
+import type { ShopTarget } from '@/shared/api/generated/backend/model'
 import { FilterBar, SearchFilter, SelectFilter } from '@/shared/components/FilterBar'
-import { NumberWithMeta } from '@/shared/components/NumberWithMeta'
+import { Figure } from '@/shared/components/Figure'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { ReasonDialog } from '@/shared/components/ReasonDialog'
-import { SavedViews } from '@/shared/components/SavedViews'
-import { EmptyState, QueryView } from '@/shared/components/states'
 import { StatusPill } from '@/shared/components/StatusPill'
-import { TypeBadge } from '@/shared/components/TypeBadge'
+import { EmptyState } from '@/shared/components/states'
 import { useFormat } from '@/shared/i18n/useFormat'
-import { addMonths, monthPeriod } from '@/shared/lib/dates'
 import { DataTable, type Column } from '@/shared/table/DataTable'
-import { Button } from '@/shared/ui/button'
-import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import { useAllocateTargets, useTargets } from '../api'
-import { REVIEW_TONE, type TargetsSearch } from '../model'
+import { Switch } from '@/shared/ui/switch'
+import { Label } from '@/shared/ui/label'
+import { useTargets } from '../api'
+import type { TargetsSearch } from '../model'
 
 interface TargetsPageProps {
   search: TargetsSearch
-  onSearch: (search: TargetsSearch) => void
-  onOpen: (targetId: string) => void
+  onSearch: (next: TargetsSearch) => void
+  onOpen: (id: string) => void
   openId?: string
   children?: ReactNode
 }
 
 export function TargetsPage({ search, onSearch, onOpen, openId, children }: TargetsPageProps) {
-  const { t } = useTranslation(['targets', 'common'])
-  const f = useFormat()
-  const selection = useSelection()
-  const me = useMe()
-  const territories = useTerritories(selection.planVersionId).data ?? []
-  const salesmen = useSalesmen().data ?? []
-  const { query, source } = useTargets(selection, search)
-  const level = search.level ?? 'shop'
-  const [calculating, setCalculating] = useState(false)
-  const allocate = useAllocateTargets()
-  const track = useJobTray((s) => s.track)
-  const period = monthPeriod(selection.month)
-  const before =
-    query.data?.items[0]?.target.actualLastPeriod?.period ??
-    monthPeriod(addMonths(selection.month, -2))
+  const { t } = useTranslation('targets')
+  const { planVersionId } = useSelection()
+  if (!planVersionId) {
+    return (
+      <EmptyState icon={TargetIcon} title={t('noPlanTitle')}>
+        {t('noPlan')}
+      </EmptyState>
+    )
+  }
+  return (
+    <TargetList
+      planId={planVersionId}
+      search={search}
+      onSearch={onSearch}
+      onOpen={onOpen}
+      openId={openId}
+    >
+      {children}
+    </TargetList>
+  )
+}
 
-  const columns = useMemo((): Column<TargetRow>[] => {
-    const numberHeader = (type: NumberType, p: Period) => ({
-      header: (
-        <span className="inline-flex flex-col items-end">
-          <TypeBadge type={type} />
-          <span className="font-normal text-muted-foreground">
-            {f.period(p)} · {t('common:unit.units')}
+function TargetList({
+  planId,
+  search,
+  onSearch,
+  onOpen,
+  openId,
+  children,
+}: TargetsPageProps & { planId: string }) {
+  const { t } = useTranslation('targets')
+  const f = useFormat()
+  const { districts } = useConfig()
+  const catalogue = useCatalogue().data
+  const products = useMemo(() => catalogue ?? [], [catalogue])
+  const productName = useMemo(() => new Map(products.map((p) => [p.skuNo, p.name])), [products])
+  const { query, source } = useTargets(planId, search)
+  const set = (change: Partial<TargetsSearch>) => onSearch({ ...search, ...change })
+  const active = Object.values(search).some((v) => v !== undefined)
+
+  const columns: Column<ShopTarget>[] = [
+    {
+      id: 'shop',
+      header: t('shop'),
+      width: 190,
+      cell: (r) => (
+        <>
+          <span className="block truncate font-medium">{r.shopCode}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {f.district(r.district)} · {r.distributor}
           </span>
+        </>
+      ),
+    },
+    {
+      id: 'product',
+      header: t('product'),
+      width: 200,
+      cell: (r) => (
+        <span className="block truncate" title={productName.get(r.product)}>
+          {productName.get(r.product) ?? `SKU ${r.product}`}
         </span>
       ),
-    })
-    return [
-      {
-        id: 'name',
-        header: t('name'),
-        sortKey: 'name',
-        width: 210,
-        cell: (r) => (
-          <>
-            <span className="block truncate font-medium">{f.pick(r.name, r.nameBn)}</span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {r.code}
-              {r.target.level === 'shop' && r.territory && ` · ${r.territory.name}`}
-            </span>
-          </>
-        ),
-      },
-      {
-        id: 'target',
-        ...numberHeader('approved_target', period),
-        sortKey: 'value',
-        align: 'end',
-        width: 150,
-        cell: (r) => <NumberWithMeta {...r.target.final} variant="cell" className="font-medium" />,
-      },
-      {
-        id: 'historical',
-        ...numberHeader('historical_target', before),
-        align: 'end',
-        width: 140,
-        cell: (r) =>
-          r.target.historical ? (
-            <NumberWithMeta {...r.target.historical} variant="cell" />
-          ) : (
-            <span className="text-muted-foreground">–</span>
-          ),
-      },
-      {
-        id: 'actual',
-        ...numberHeader('actual_sales', before),
-        align: 'end',
-        width: 140,
-        cell: (r) =>
-          r.target.actualLastPeriod ? (
-            <NumberWithMeta {...r.target.actualLastPeriod} variant="cell" />
-          ) : (
-            '–'
-          ),
-      },
-      {
-        id: 'change',
-        header: <span title={t('changeHelp')}>{t('change')}</span>,
-        sortKey: 'change',
-        align: 'end',
-        width: 120,
-        cell: ({ target: { final, actualLastPeriod } }) =>
-          actualLastPeriod && actualLastPeriod.value > 0
-            ? f.signed(final.value / actualLastPeriod.value - 1, {
-                style: 'percent',
-                maximumFractionDigits: 0,
-              })
-            : '–',
-      },
-      {
-        id: 'confidence',
-        header: t('confidence'),
-        width: 110,
-        cell: (r) => <ConfidenceChip level={r.target.confidence} short />,
-      },
-      {
-        id: 'review',
-        header: t('review'),
-        width: 190,
-        cell: ({ target }) => (
-          <span className="flex flex-wrap gap-1">
-            <StatusPill tone={REVIEW_TONE[target.reviewStatus]}>
-              {t(`common:reviewStatus.${target.reviewStatus}`)}
-            </StatusPill>
-            {target.flags
-              .filter((x) => x !== 'overridden' && x !== 'few_similar_shops')
-              .map((x) => (
-                <StatusPill key={x} tone={x === 'infeasible' ? 'danger' : 'warning'}>
-                  {t(`flag.${x}`)}
-                </StatusPill>
-              ))}
-          </span>
-        ),
-      },
-    ]
-    // Periods are rebuilt every render; their start dates are what changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, f, period.start, before.start])
-
-  const set = (patch: Partial<TargetsSearch>) => onSearch({ ...search, ...patch })
-  const { level: _level, sort: _sort, ...filters } = search
-  const options = <T extends string>(values: Record<string, T>, label: (v: T) => string) =>
-    Object.values(values).map((value) => ({ value, label: label(value) }))
+    },
+    {
+      id: 'salesman',
+      header: t('territory'),
+      width: 190,
+      cell: (r) => <span className="block truncate">{r.salesman ?? '–'}</span>,
+    },
+    {
+      id: 'target',
+      header: t('target'),
+      align: 'end',
+      width: 140,
+      cell: (r) => <Figure m={r.target} variant="cell" className="font-medium" />,
+    },
+    {
+      id: 'last',
+      header: t('lastSales'),
+      align: 'end',
+      width: 140,
+      cell: (r) => <Figure m={r.lastSales} variant="cell" />,
+    },
+    {
+      id: 'potential',
+      header: <span title={t('potentialHelp')}>{t('potential')}</span>,
+      align: 'end',
+      width: 110,
+      cell: (r) => f.number(r.potential, { maximumFractionDigits: 1 }),
+    },
+    {
+      id: 'changed',
+      header: t('changed'),
+      width: 110,
+      cell: (r) => (r.overridden ? <StatusPill tone="info">{t('overridden')}</StatusPill> : null),
+    },
+  ]
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={t('title')}
-        description={t('description', { month: f.period(period) })}
-        actions={
-          <Can permission="target.override">
-            <Button variant="outline" onClick={() => setCalculating(true)}>
-              <CalculatorIcon />
-              {t('calculate')}
-            </Button>
-          </Can>
-        }
+        description={t('description', { n: f.number(query.data?.total ?? 0) })}
       />
       <FilterBar
-        active={Object.values(filters).some(Boolean)}
-        onClear={() => onSearch({ level: search.level, sort: search.sort })}
+        active={active}
+        onClear={() => onSearch({})}
         trailing={
-          <SavedViews
-            page={`${me.tenantId}/targets`}
-            current={search}
-            onApply={(view) => onSearch(view)}
-          />
+          <div className="flex items-center gap-2">
+            <Switch
+              id="nonzero"
+              checked={search.nonzero ?? false}
+              onCheckedChange={(on) => set({ nonzero: on || undefined })}
+            />
+            <Label htmlFor="nonzero">{t('nonzero')}</Label>
+          </div>
         }
       >
-        <ToggleGroup
-          aria-label={t('level.label')}
-          variant="outline"
-          value={[level]}
-          onValueChange={([next]) =>
-            next &&
-            set({ level: next === 'shop' ? undefined : (next as TargetLevel), sort: undefined })
-          }
-        >
-          {Object.values(TargetLevel).map((l) => (
-            <ToggleGroupItem key={l} value={l} className="bg-card">
-              {t(`level.${l}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <SearchFilter label={t('search')} value={search.q} onChange={(q) => set({ q })} />
-        {territories.length > 1 && (
-          <SelectFilter
-            label={t('territory')}
-            value={search.territory}
-            onChange={(territory) => set({ territory })}
-            options={territories.map((x) => ({ value: x.id, label: x.name }))}
-          />
-        )}
-        {level === 'shop' && (
-          <>
-            {salesmen.length > 1 && (
-              <SelectFilter
-                label={t('salesman')}
-                value={search.salesman}
-                onChange={(salesman) => set({ salesman })}
-                options={salesmen.map((x) => ({ value: x.id, label: x.name }))}
-              />
-            )}
-            <SelectFilter
-              label={t('flagLabel')}
-              value={search.flag}
-              onChange={(flag) => set({ flag })}
-              options={options(TargetFlag, (v) => t(`flag.${v}`))}
-            />
-            <SelectFilter
-              label={t('review')}
-              value={search.review}
-              onChange={(review) => set({ review })}
-              options={options(ReviewStatus, (v) => t(`common:reviewStatus.${v}`))}
-            />
-          </>
-        )}
+        <SearchFilter
+          label={t('searchShop')}
+          value={search.shop}
+          onChange={(shop) => set({ shop })}
+        />
         <SelectFilter
-          label={t('confidence')}
-          value={search.confidence}
-          onChange={(confidence) => set({ confidence })}
-          options={options(Confidence, (v) => t(`common:confidenceShort.${v}`))}
+          label={t('district')}
+          value={search.district}
+          onChange={(district) => set({ district })}
+          options={districts.map((d) => ({ value: d, label: f.district(d) }))}
+        />
+        <SelectFilter
+          label={t('product')}
+          value={search.product?.toString()}
+          onChange={(p) => set({ product: p ? Number(p) : undefined })}
+          options={products.map((p) => ({ value: String(p.skuNo), label: p.name }))}
+        />
+        <SearchFilter
+          label={t('searchTerritory')}
+          value={search.salesman}
+          onChange={(salesman) => set({ salesman })}
         />
       </FilterBar>
-      <QueryView query={query}>
-        {() => (
-          <DataTable
-            label={t('title')}
-            columns={columns}
-            source={source}
-            getRowId={(r) => r.target.id}
-            rowName={(r) => f.pick(r.name, r.nameBn)}
-            onOpenRow={(r) => onOpen(r.target.id)}
-            activeRowId={openId}
-            sort={search.sort}
-            onSort={
-              level === 'shop' ? (sort) => set({ sort: sort as TargetsSearch['sort'] }) : undefined
-            }
-            rowHeight={48}
-            className="min-h-80 flex-1"
-            empty={<EmptyState title={t('emptyTitle')}>{t('empty')}</EmptyState>}
-          />
-        )}
-      </QueryView>
-      {children}
-      <ReasonDialog
-        open={calculating}
-        onClose={() => setCalculating(false)}
-        title={t('calculateTitle')}
-        description={t('calculateHelp')}
-        confirmLabel={t('calculate')}
-        pending={allocate.isPending}
-        onConfirm={(reason) =>
-          allocate.mutate(
-            { data: { reason } },
-            {
-              onSuccess: ({ jobId }) => {
-                track(jobId)
-                setCalculating(false)
-              },
-            },
-          )
-        }
+      <DataTable
+        label={t('title')}
+        columns={columns}
+        source={source}
+        getRowId={(r) => r.id}
+        rowName={(r) => `${r.shopCode} ${productName.get(r.product) ?? r.product}`}
+        onOpenRow={(r) => onOpen(r.id)}
+        activeRowId={openId}
+        rowHeight={48}
+        className="min-h-80 flex-1"
+        empty={<EmptyState title={t('emptyTitle')}>{t('empty')}</EmptyState>}
       />
+      {children}
     </div>
   )
 }

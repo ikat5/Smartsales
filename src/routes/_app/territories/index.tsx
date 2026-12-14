@@ -1,21 +1,26 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useCallback } from 'react'
+import { z } from 'zod'
 import { requirePermission } from '@/entities/session/session'
 import { TerritoriesPage } from '@/features/territories/components/TerritoriesPage'
-import { territoriesSearch, type TerritoriesSearch } from '@/features/territories/model'
 
 export const Route = createFileRoute('/_app/territories/')({
-  validateSearch: territoriesSearch,
+  validateSearch: z.object({
+    district: z.string().optional().catch(undefined),
+    territory: z.string().optional().catch(undefined),
+  }),
   beforeLoad: ({ context }) => requirePermission(context.user, 'territory.view'),
-  component: Territories,
+  component: TerritoriesRoute,
 })
 
-function Territories() {
+function TerritoriesRoute() {
   const navigate = Route.useNavigate()
-  const onSearch = useCallback(
-    (patch: Partial<TerritoriesSearch>) =>
-      void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true }),
-    [navigate],
+  const { district, territory } = Route.useSearch()
+  return (
+    <TerritoriesPage
+      district={district}
+      selected={territory}
+      onDistrict={(next) => void navigate({ search: { district: next }, replace: true })}
+      onSelect={(id) => void navigate({ search: (s) => ({ ...s, territory: id }), replace: true })}
+    />
   )
-  return <TerritoriesPage search={Route.useSearch()} onSearch={onSearch} />
 }

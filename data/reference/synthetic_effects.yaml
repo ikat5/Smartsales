@@ -1,0 +1,28 @@
+# Every value here is an ASSUMPTION chosen to make a plausible demo. None is measured.
+tag: ASSUMPTION
+seed: 20261213
+start_month: 2021-12-01
+months: 60
+scale_window: [2024-07-01, 2025-06-01]  # Kohinoor FY25
+annual_value_growth: 0.11  # about the FY24 to FY25 change in net sales
+annual_price_increase: 0.06
+# 3000 per km2 gives a 34% national urban share; 1500 gave 65%, far above published figures.
+base: {population_exponent: 0.6, urban_density_per_km2: 3000, district_taste_sigma: 0.15}
+season:  # multiplier = exp(sum of coefficient x driver)
+  summer: {hot_humid: 0.9, temp: 0.04, cold: 0.0, dry: 0.0}
+  winter: {hot_humid: 0.0, temp: 0.0, cold: 1.2, dry: 0.012}
+  all_year: {hot_humid: 0.05, temp: 0.0, cold: 0.0, dry: 0.0}
+temp_reference_c: 26
+humidity_reference_pct: 78
+festival_per_day: {pre_eid: 0.012, durga_puja: 0.010, pohela_boishakh: 0.05, wedding: 0.002}
+festival_category_weight:
+  talc_and_prickly_heat: 0.6
+  skin_care: 1.0
+  toilet_soap: 0.8
+  hair_care: 1.0
+  detergent_and_cleaner: 0.5
+promotion: {probability: 0.06, discount: 0.10, elasticity: -2.0}
+noise_dispersion: 30  # negative binomial; variance = mean + mean^2 / dispersion
+stockout: {probability: 0.02, share_sold: [0.3, 0.7]}
+launch_ramp_months: 6
+shop: {taste_sigma: 0.5, population_exponent: 0.25}

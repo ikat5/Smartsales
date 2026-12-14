@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet'
 import { ConflictDialog } from './ConflictDialog'
 import { OfflineBanner } from './OfflineBanner'
 import { SidebarNav } from './SidebarNav'
+import { DemoNotice } from './DemoNotice'
 import { TopBar } from './TopBar'
 
 const ScenarioPanel =
@@ -81,6 +82,7 @@ export function AppShell() {
           }
         />
         <OfflineBanner />
+        <DemoNotice />
         <main
           id="content"
           tabIndex={-1}

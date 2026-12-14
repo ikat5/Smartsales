@@ -1301,11 +1301,16 @@ components:
     Confidence: { type: string, enum: [high, medium, low] }
     Unit: { type: string, enum: [units, cartons, BDT, minutes, km, visits] }
     SourceKind: { type: string, enum: [upload, model, manual, erp] }
+    SourceLabel:
+      type: string
+      description: Data-honesty label from the backend. Shown next to every number that has one.
+      enum: [PUBLIC_DATASET, PUBLIC_BENCHMARK, SYNTHETIC, ASSUMPTION, PARTNER]
     Source:
       type: object
-      required: [kind, ref]
+      required: [ref]
       properties:
         kind: { $ref: '#/components/schemas/SourceKind' }
+        label: { $ref: '#/components/schemas/SourceLabel' }
         ref: { type: string }
         runId: { type: string }
     Range:
@@ -2137,7 +2142,11 @@ components:
         total: { type: integer }
         page: { type: integer }
         pageSize: { type: integer }
-    JobKind: { type: string, enum: [import, clean, forecast, allocate, optimize_routes, export] }
+    JobKind:
+      {
+        type: string,
+        enum: [import, clean, forecast, allocate, optimize_routes, export, network, trucks],
+      }
     JobStatus:
       {
         type: string,

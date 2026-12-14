@@ -14,9 +14,7 @@ function Calendar() {
   return (
     <CalendarPage
       search={Route.useSearch()}
-      onSearch={(patch) =>
-        void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true })
-      }
+      onSearch={(next) => void navigate({ search: next, replace: true })}
     />
   )
 }

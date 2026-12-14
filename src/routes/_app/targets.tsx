@@ -12,17 +12,13 @@ export const Route = createFileRoute('/_app/targets')({
 function Targets() {
   const navigate = Route.useNavigate()
   const { targetId } = useParams({ strict: false })
-  const { level, q, territory, salesman, confidence, flag, review, sort } = Route.useSearch()
+  const search = Route.useSearch()
   return (
     <TargetsPage
-      search={{ level, q, territory, salesman, confidence, flag, review, sort }}
+      search={search}
       onSearch={(next) => void navigate({ to: '/targets', search: next, replace: true })}
       onOpen={(id) =>
-        void navigate({
-          to: '/targets/$targetId',
-          params: { targetId: id },
-          search: (prev) => prev,
-        })
+        void navigate({ to: '/targets/$targetId', params: { targetId: id }, search: (p) => p })
       }
       openId={targetId}
     >

@@ -16,9 +16,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { SourceKind } from './sourceKind';
+import type { SourceLabel } from './sourceLabel';
 
 export interface Source {
-  kind: SourceKind;
+  kind?: SourceKind;
+  label?: SourceLabel;
   ref: string;
   runId?: string;
 }

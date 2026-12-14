@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { login } from '@/shared/api/generated/backend/endpoints/auth/auth'
 import {
   getListMyTenantsQueryOptions,
-  login,
   selectTenant,
 } from '@/shared/api/generated/endpoints/auth/auth'
 import type { LoginRequest, User } from '@/shared/api/generated/model'
@@ -12,7 +12,7 @@ import { applyProfilePreferences, ensureSession } from '@/entities/session/sessi
 export const myTenantsOptions = () =>
   getListMyTenantsQueryOptions({ query: { meta: { persist: false } } })
 
-/** Resolves to null when the person still has to choose a company. */
+/** Resolves to null when the person still has to choose a company (the backend gives one per user today). */
 export function useSignIn() {
   const client = useQueryClient()
   return useMutation({

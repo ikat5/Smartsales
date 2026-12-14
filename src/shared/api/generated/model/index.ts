@@ -164,6 +164,7 @@ export * from './shopStatus';
 export * from './shopType';
 export * from './source';
 export * from './sourceKind';
+export * from './sourceLabel';
 export * from './submitPlanHeaders';
 export * from './target';
 export * from './targetFlag';

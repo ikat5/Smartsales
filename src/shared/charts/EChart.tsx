@@ -1,12 +1,26 @@
-import { LineChart, ScatterChart } from 'echarts/charts'
-import { GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { BarChart, LineChart, ScatterChart } from 'echarts/charts'
+import {
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+} from 'echarts/components'
 import { init, use as register, type EChartsCoreOption, type EChartsType } from 'echarts/core'
 import { SVGRenderer } from 'echarts/renderers'
 import { useEffect, useRef } from 'react'
 import { usePrefs } from '@/shared/state/prefs'
 import { readTheme, type ChartTheme } from './theme'
 
-register([LineChart, ScatterChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer])
+register([
+  BarChart,
+  LineChart,
+  ScatterChart,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  MarkLineComponent,
+  SVGRenderer,
+])
 
 interface EChartProps {
   /** Wrap in useCallback: the chart is redrawn whenever this changes. */

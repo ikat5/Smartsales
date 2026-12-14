@@ -1,0 +1,6 @@
+# Used when a shop has no visit_target. The dataset's freq_N codes are anonymised and carry no count.
+default_visits_per_month:
+  value: 4
+  unit: visits per month
+  tag: ASSUMPTION
+  source: Owner decision, 2026-12-13 (weekly visit)

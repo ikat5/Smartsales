@@ -27,7 +27,7 @@ export const ListJobsQueryParams = zod.object({
 
 export const ListJobsResponseItem = zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export']),
+  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export', 'network', 'trucks']),
   "status": zod.enum(['queued', 'running', 'cancelling', 'cancelled', 'failed', 'succeeded', 'succeeded_with_fallback']),
   "progress": zod.number().describe('0 to 100'),
   "stage": zod.string().optional(),
@@ -53,7 +53,7 @@ export const GetJobParams = zod.object({
 
 export const GetJobResponse = zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export']),
+  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export', 'network', 'trucks']),
   "status": zod.enum(['queued', 'running', 'cancelling', 'cancelled', 'failed', 'succeeded', 'succeeded_with_fallback']),
   "progress": zod.number().describe('0 to 100'),
   "stage": zod.string().optional(),
@@ -78,7 +78,7 @@ export const CancelJobParams = zod.object({
 
 export const CancelJobResponse = zod.object({
   "id": zod.string(),
-  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export']),
+  "kind": zod.enum(['import', 'clean', 'forecast', 'allocate', 'optimize_routes', 'export', 'network', 'trucks']),
   "status": zod.enum(['queued', 'running', 'cancelling', 'cancelled', 'failed', 'succeeded', 'succeeded_with_fallback']),
   "progress": zod.number().describe('0 to 100'),
   "stage": zod.string().optional(),

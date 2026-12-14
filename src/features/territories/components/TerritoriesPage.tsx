@@ -1,252 +1,194 @@
-import { LassoIcon, ScaleIcon } from 'lucide-react'
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
+import { UserRoundIcon } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useJobTray } from '@/entities/job/job'
-import { useSelection } from '@/entities/plan/selection'
-import { Can } from '@/entities/session/PermissionGate'
-import { useTerritories } from '@/entities/territory/territory'
-import { ShopStatus, ShopType, type SelectShopsResult } from '@/shared/api/generated/model'
-import { SelectFilter } from '@/shared/components/FilterBar'
+import { useConfig } from '@/entities/session/session'
+import {
+  DAY_COLORS,
+  useTerritoryList,
+  useTerritoryShops,
+  useTerritoryWeek,
+} from '@/entities/territory/territory'
+import type { TerritoryOut } from '@/shared/api/generated/backend/model'
+import { FilterBar, SearchFilter, SelectFilter } from '@/shared/components/FilterBar'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { ReasonDialog } from '@/shared/components/ReasonDialog'
+import { Panel } from '@/shared/components/Panel'
 import { QueryView } from '@/shared/components/states'
 import { useFormat } from '@/shared/i18n/useFormat'
-import { LayerToggle } from '@/shared/map/LayerToggle'
-import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useRebalanceTerritories, useSelectShopsInPolygon } from '../api'
-import type { TerritoriesSearch } from '../model'
-import { BalanceScorecard } from './BalanceScorecard'
-import { SelectionActions } from './SelectionActions'
-import { ShopDrawer } from './ShopDrawer'
-import { TerritoryList } from './TerritoryList'
-import type { MapLayerKey } from './TerritoryMap'
 
-// The map libraries are the heaviest code in the app; the list is usable before they arrive.
-const TerritoryMap = lazy(() => import('./TerritoryMap'))
-
-const NO_SHOPS: SelectShopsResult['shops'] = []
-const LIST_PREVIEW = 100
+const GeoMap = lazy(() => import('@/shared/map/GeoMap'))
+const NOT_THIS_WEEK = '#9ca3af'
 
 interface TerritoriesPageProps {
-  search: TerritoriesSearch
-  onSearch: (patch: Partial<TerritoriesSearch>) => void
+  district: string | undefined
+  selected: string | undefined
+  onDistrict: (district: string | undefined) => void
+  onSelect: (id: string) => void
 }
 
-export function TerritoriesPage({ search, onSearch }: TerritoriesPageProps) {
-  const { t } = useTranslation(['territories', 'common'])
+/** Who visits which shop: pick a salesman, see their shops on the map coloured by visit day. */
+export function TerritoriesPage({
+  district,
+  selected,
+  onDistrict,
+  onSelect,
+}: TerritoriesPageProps) {
+  const { t } = useTranslation('territories')
   const f = useFormat()
-  const { planVersionId } = useSelection()
-  const query = useTerritories(planVersionId)
-  const [tab, setTab] = useState<'list' | 'balance'>('list')
-  const [shown, setShown] = useState<Record<MapLayerKey, boolean>>({
-    borders: true,
-    shops: true,
-    labels: true,
-  })
-  const [drawing, setDrawing] = useState(false)
-  const [rebalancing, setRebalancing] = useState(false)
-  const select = useSelectShopsInPolygon()
-  const rebalance = useRebalanceTerritories()
-  const track = useJobTray((s) => s.track)
-
-  const { type, status, territory, shop } = search
-  const filters = useMemo(() => ({ type, status }), [type, status])
-  const selectTerritory = useCallback(
-    (id: string | undefined) => onSearch({ territory: id }),
-    [onSearch],
-  )
-  const openShop = useCallback((id: string) => onSearch({ shop: id }), [onSearch])
-  const selection = select.data
-
+  const { districts } = useConfig()
+  const [q, setQ] = useState<string>()
+  const list = useTerritoryList(district)
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        title={t('title')}
-        description={t('description')}
-        actions={
-          <Can permission="territory.edit">
-            <Button variant="outline" onClick={() => setRebalancing(true)}>
-              <ScaleIcon />
-              {t('rebalance')}
-            </Button>
-          </Can>
-        }
-      />
-      <QueryView query={query}>
-        {(territories) => (
-          <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_22rem]">
-            <div className="flex min-h-96 min-w-0 flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <SelectFilter
-                  label={t('filterType')}
-                  value={type}
-                  onChange={(v) => onSearch({ type: v })}
-                  options={Object.values(ShopType).map((v) => ({
-                    value: v,
-                    label: t(`common:shopType.${v}`),
-                  }))}
-                />
-                <SelectFilter
-                  label={t('filterStatus')}
-                  value={status}
-                  onChange={(v) => onSearch({ status: v })}
-                  options={Object.values(ShopStatus).map((v) => ({
-                    value: v,
-                    label: t(`common:shopStatus.${v}`),
-                  }))}
-                />
-                <LayerToggle
-                  layers={(['borders', 'shops', 'labels'] as const).map((key) => ({
-                    key,
-                    label: t(`layer.${key}`),
-                  }))}
-                  shown={shown}
-                  onToggle={(key, on) => setShown((s) => ({ ...s, [key]: on }))}
-                />
-                <Button
-                  variant={drawing ? 'default' : 'outline'}
-                  aria-pressed={drawing}
-                  onClick={() => setDrawing(!drawing)}
-                >
-                  <LassoIcon />
-                  {drawing ? t('lassoStop') : t('lasso')}
-                </Button>
-              </div>
-              <div className="min-h-0 flex-1">
-                <Suspense fallback={<Skeleton className="size-full min-h-72" />}>
-                  <TerritoryMap
-                    territories={territories}
-                    selectedId={territory}
-                    filters={filters}
-                    shown={shown}
-                    highlighted={selection?.shops ?? NO_SHOPS}
-                    onTerritory={selectTerritory}
-                    onShop={openShop}
-                    lasso={
-                      drawing
-                        ? {
-                            onCancel: () => setDrawing(false),
-                            onFinish: (polygon) => {
-                              setDrawing(false)
-                              select.mutate({ data: { polygon, ...filters } })
-                            },
-                          }
-                        : undefined
-                    }
-                  />
-                </Suspense>
-              </div>
+    <div className="space-y-4">
+      <PageHeader title={t('title')} description={t('description')} />
+      <FilterBar
+        active={district !== undefined || q !== undefined}
+        onClear={() => (onDistrict(undefined), setQ(undefined))}
+      >
+        <SearchFilter label={t('searchSalesman')} value={q} onChange={setQ} />
+        <SelectFilter
+          label={t('district')}
+          value={district}
+          onChange={onDistrict}
+          options={districts.map((d) => ({ value: d, label: f.district(d) }))}
+        />
+      </FilterBar>
+      <QueryView query={list}>
+        {(all) => {
+          const shown = all
+            .filter((x) => !q || (x.salesman ?? '').toLowerCase().includes(q.toLowerCase()))
+            .sort((a, b) => (a.salesman ?? '').localeCompare(b.salesman ?? ''))
+          const current = all.find((x) => x.id === selected) ?? shown[0]
+          return (
+            <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+              <nav
+                aria-label={t('salesmen')}
+                className="max-h-[42rem] space-y-1 overflow-y-auto pr-1"
+              >
+                {shown.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => onSelect(x.id)}
+                    className={cn(
+                      'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted',
+                      x.id === current?.id && 'bg-primary/10 ring-1 ring-primary/30',
+                    )}
+                  >
+                    <UserRoundIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {x.salesman ?? t('noSalesman')}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t('shopsIn', { n: f.number(x.shops), district: f.district(x.district) })}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </nav>
+              {current && <Salesman territory={current} />}
             </div>
-
-            <aside className="flex min-h-96 flex-col overflow-hidden rounded-md border bg-card px-4 pt-3">
-              {selection ? (
-                <section
-                  aria-label={t('selection.title')}
-                  className="flex min-h-0 flex-1 flex-col gap-3 pb-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-semibold" role="status">
-                      {t('selection.count', { n: f.number(selection.shops.length) })}
-                    </h2>
-                    <Button size="sm" variant="ghost" onClick={() => select.reset()}>
-                      {t('selection.clear')}
-                    </Button>
-                  </div>
-                  {selection.truncated && (
-                    <p className="text-xs text-warning">
-                      {t('selection.truncated', {
-                        total: f.number(selection.total),
-                        n: f.number(selection.shops.length),
-                      })}
-                    </p>
-                  )}
-                  {selection.shops.length === 0 ? (
-                    <p className="text-muted-foreground">{t('selection.empty')}</p>
-                  ) : (
-                    <SelectionActions
-                      shops={selection.shops}
-                      territories={territories}
-                      onDone={() => select.reset()}
-                    />
-                  )}
-                  <ul className="-mx-4 min-h-0 flex-1 divide-y overflow-y-auto border-t">
-                    {selection.shops.slice(0, LIST_PREVIEW).map((s) => (
-                      <li key={s.id}>
-                        <button
-                          type="button"
-                          onClick={() => openShop(s.id)}
-                          className="flex w-full justify-between gap-3 px-4 py-1.5 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                        >
-                          <span className="truncate">{f.pick(s.name, s.nameBn)}</span>
-                          <span className="text-xs whitespace-nowrap text-muted-foreground">
-                            {t(`common:importance.${s.importance}`)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : (
-                <Tabs
-                  value={tab}
-                  onValueChange={(v) => setTab(v as typeof tab)}
-                  className="min-h-0 flex-1"
-                >
-                  <TabsList>
-                    <TabsTrigger value="list">{t('tabs.list')}</TabsTrigger>
-                    <TabsTrigger value="balance">{t('tabs.balance')}</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="list" className="flex min-h-0 flex-1">
-                    <TerritoryList
-                      territories={territories}
-                      selectedId={territory}
-                      onSelect={selectTerritory}
-                    />
-                  </TabsContent>
-                  <TabsContent value="balance" className="min-h-0 flex-1 overflow-y-auto pb-4">
-                    <BalanceScorecard
-                      planVersionId={planVersionId}
-                      territories={territories}
-                      onTerritory={(id) => {
-                        selectTerritory(id)
-                        setTab('list')
-                      }}
-                    />
-                  </TabsContent>
-                </Tabs>
-              )}
-            </aside>
-            {shop && (
-              <ShopDrawer
-                shopId={shop}
-                territories={territories}
-                onClose={() => onSearch({ shop: undefined })}
-              />
-            )}
-          </div>
-        )}
-      </QueryView>
-      <ReasonDialog
-        open={rebalancing}
-        onClose={() => setRebalancing(false)}
-        title={t('rebalanceTitle')}
-        description={t('rebalanceBody')}
-        confirmLabel={t('start')}
-        pending={rebalance.isPending}
-        onConfirm={(reason) =>
-          rebalance.mutate(
-            { data: { reason } },
-            {
-              onSuccess: ({ jobId }) => {
-                track(jobId)
-                setRebalancing(false)
-              },
-            },
           )
-        }
-      />
+        }}
+      </QueryView>
     </div>
+  )
+}
+
+function Salesman({ territory }: { territory: TerritoryOut }) {
+  const { t } = useTranslation('territories')
+  const f = useFormat()
+  const shops = useTerritoryShops(territory.id, territory.shops)
+  const week = useTerritoryWeek(territory.id).data ?? []
+  // Shop code -> index of the working day it is visited on.
+  const dayOf = new Map<string, number>()
+  week.forEach((beat, i) => beat.visits.forEach((v) => dayOf.set(v.shopCode, i)))
+  const dayName = (iso: string) => f.date(iso, { weekday: 'long' })
+  const points = shops.shops.flatMap((s) => {
+    if (!s.location) return []
+    const day = dayOf.get(s.code)
+    return [
+      {
+        id: s.id,
+        name:
+          day === undefined
+            ? `${s.code} · ${t('notThisWeek')}`
+            : `${s.code} · ${dayName(week[day]?.visitDate ?? '')}`,
+        lng: s.location.lng,
+        lat: s.location.lat,
+        color: day === undefined ? NOT_THIS_WEEK : DAY_COLORS[day % DAY_COLORS.length],
+      },
+    ]
+  })
+  return (
+    <Panel
+      title={territory.salesman ?? t('noSalesman')}
+      description={t('covers', {
+        n: f.number(territory.shops),
+        district: f.district(territory.district),
+        distributor: territory.distributor?.replace('org_', '') ?? '–',
+      })}
+      actions={
+        <Link
+          to="/beats/calendar"
+          search={{ territory: territory.id }}
+          className="text-sm font-medium text-primary hover:underline"
+        >
+          {t('week')}
+        </Link>
+      }
+    >
+      <div className="space-y-3">
+        <ul className="flex flex-wrap gap-2 text-sm" aria-label={t('legend')}>
+          {week.map((beat, i) => (
+            <li
+              key={beat.id}
+              className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1"
+            >
+              <span
+                aria-hidden
+                className="size-2.5 rounded-full"
+                style={{ background: DAY_COLORS[i % DAY_COLORS.length] }}
+              />
+              {dayName(beat.visitDate)} · {t('nShops', { n: f.number(beat.visits.length) })}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1">
+            <span
+              aria-hidden
+              className="size-2.5 rounded-full"
+              style={{ background: NOT_THIS_WEEK }}
+            />
+            {t('notThisWeek')}
+          </li>
+        </ul>
+        {shops.ready ? (
+          <Suspense fallback={<Skeleton className="h-[30rem]" />}>
+            <GeoMap
+              label={t('mapLabel', { name: territory.salesman ?? '' })}
+              shapes={
+                territory.area
+                  ? [{ id: territory.id, name: territory.name, geometry: territory.area }]
+                  : []
+              }
+              points={points}
+              className="h-[30rem]"
+            />
+          </Suspense>
+        ) : (
+          <Skeleton className="h-[30rem]" />
+        )}
+        <Link
+          to="/territories/$territoryId"
+          params={{ territoryId: territory.id }}
+          className="inline-block text-sm text-primary hover:underline"
+        >
+          {t('allShops')}
+        </Link>
+      </div>
+    </Panel>
   )
 }

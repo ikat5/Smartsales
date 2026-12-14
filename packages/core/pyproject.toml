@@ -1,0 +1,41 @@
+[project]
+name = "smartsales"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "pandas",
+  "polars",
+  "pyarrow",
+  "duckdb",
+  "numpy",
+  "scipy",
+  "geopandas",
+  "shapely",
+  "pyproj",
+  "rasterio",
+  "h3",
+  "scikit-learn",
+  "lightgbm",
+  "shap",
+  "optuna",
+  "statsforecast",
+  "mlforecast",
+  "hierarchicalforecast",
+  "chronos-forecasting>=2.0",
+  "torch",
+  "pulp",
+  "highspy",
+  "ortools",
+  "pyvrp",
+  "holidays",
+  "kagglehub",
+  "requests",
+  "pandera",
+  "pydantic>=2",
+  "openpyxl>=3.1.5",
+  "pyyaml>=6.0.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

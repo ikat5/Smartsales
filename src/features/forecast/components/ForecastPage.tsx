@@ -1,171 +1,259 @@
-import { TrendingUpIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { RefreshCwIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useJobTray } from '@/entities/job/job'
-import { useProducts } from '@/entities/product/product'
-import { Can } from '@/entities/session/PermissionGate'
-import { Confidence, type ForecastRow } from '@/shared/api/generated/model'
-import { ConfidenceChip } from '@/shared/components/ConfidenceChip'
-import { FilterBar, SearchFilter, SelectFilter } from '@/shared/components/FilterBar'
-import { NumberWithMeta } from '@/shared/components/NumberWithMeta'
+import { useCan, useConfig } from '@/entities/session/session'
+import { useCatalogue } from '@/entities/product/product'
+import { SimpleChart } from '@/shared/charts/SimpleChart'
+import { Details } from '@/shared/components/Details'
+import { FilterBar, SelectFilter } from '@/shared/components/FilterBar'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { ReasonDialog } from '@/shared/components/ReasonDialog'
+import { Panel } from '@/shared/components/Panel'
 import { QueryView } from '@/shared/components/states'
-import { TypeBadge } from '@/shared/components/TypeBadge'
 import { useFormat } from '@/shared/i18n/useFormat'
-import { DataTable, type Column } from '@/shared/table/DataTable'
+import { monthPeriod } from '@/shared/lib/dates'
+import { PlainTable } from '@/shared/table/PlainTable'
 import { Button } from '@/shared/ui/button'
-import { useForecasts, useRunForecast } from '../api'
-import type { ForecastSearch } from '../model'
-import { ForecastDetail } from './ForecastDetail'
+import { useDistrictMap, useDrivers, useForecastRows, useLeaderboard, useRunForecast } from '../api'
+import { byMonth, SCENARIOS, type ForecastSearch } from '../model'
 
 interface ForecastPageProps {
   search: ForecastSearch
-  onSearch: (search: ForecastSearch) => void
+  onSearch: (next: ForecastSearch) => void
 }
 
 export function ForecastPage({ search, onSearch }: ForecastPageProps) {
-  const { t } = useTranslation(['forecast', 'common'])
+  const { t } = useTranslation('forecast')
   const f = useFormat()
-  const { categories } = useProducts()
-  const { query, source } = useForecasts(search)
-  const [running, setRunning] = useState(false)
+  const can = useCan()
   const run = useRunForecast()
-  const track = useJobTray((s) => s.track)
-  const first = query.data?.items[0]
-  const productId = search.product ?? first?.product.id
-  const m1 = first && f.period(first.m1.period)
-  const m2 = first && f.period(first.m2.period)
+  const { districts } = useConfig()
+  const products = useCatalogue().data ?? []
+  const product = search.product ?? products[0]?.skuNo ?? 1
+  const scenario = search.scenario ?? 'normal'
+  const set = (change: Partial<ForecastSearch>) => onSearch({ ...search, ...change })
+  const rows = useForecastRows(product, search.district, scenario)
+  const months = rows.data ? byMonth(rows.data.items) : []
+  const firstMonth = months[0]?.month
+  const unit = rows.data?.items[0]?.demand.unit ?? ''
+  const monthLabel = (iso: string) => f.period(monthPeriod(iso.slice(0, 7)))
 
-  const columns = useMemo((): Column<ForecastRow>[] => {
-    const header = (month: string | undefined) => (
-      <span className="inline-flex flex-col items-end">
-        <TypeBadge type="forecast" />
-        <span className="font-normal text-muted-foreground">{month}</span>
-      </span>
-    )
-    return [
-      {
-        id: 'product',
-        header: t('product'),
-        width: 150,
-        cell: ({ product: p }) => (
-          <>
-            <span className="block truncate font-medium">{f.pick(p.name, p.nameBn)}</span>
-            <span className="text-xs text-muted-foreground">{p.sku}</span>
-          </>
-        ),
-      },
-      {
-        id: 'm1',
-        header: header(m1),
-        width: 100,
-        align: 'end',
-        cell: (r) => <NumberWithMeta {...r.m1} variant="cell" />,
-      },
-      {
-        id: 'm2',
-        header: header(m2),
-        width: 100,
-        align: 'end',
-        cell: (r) => <NumberWithMeta {...r.m2} variant="cell" />,
-      },
-      {
-        id: 'error',
-        header: (
-          <span title={t('errorHelp')}>
-            {t('confidence')}
-            <span className="block font-normal text-muted-foreground">{t('error')}</span>
-          </span>
-        ),
-        width: 90,
-        cell: (r) => (
-          <>
-            {r.m1.confidence && <ConfidenceChip level={r.m1.confidence} short />}
-            <span className="block text-xs text-muted-foreground">
-              {f.percent(r.wapeM1)} / {f.percent(r.wapeM2)}
-            </span>
-          </>
-        ),
-      },
-    ]
-  }, [t, f, m1, m2])
-
-  const set = (patch: Partial<ForecastSearch>) =>
-    onSearch({ ...search, product: undefined, ...patch })
   return (
-    <>
+    <div className="space-y-4">
       <PageHeader
         title={t('title')}
         description={t('description')}
         actions={
-          <Can permission="production.edit">
-            <Button variant="outline" onClick={() => setRunning(true)}>
-              <TrendingUpIcon />
+          can('production.edit') && (
+            <Button variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
+              <RefreshCwIcon />
               {t('run')}
             </Button>
-          </Can>
-        }
-      />
-      <FilterBar
-        active={Boolean(search.q ?? search.category ?? search.confidence)}
-        onClear={() => onSearch({})}
-      >
-        <SearchFilter label={t('search')} value={search.q} onChange={(q) => set({ q })} />
-        <SelectFilter
-          label={t('category')}
-          value={search.category}
-          onChange={(category) => set({ category })}
-          options={categories.map((c) => ({ value: c, label: c }))}
-        />
-        <SelectFilter
-          label={t('confidence')}
-          value={search.confidence}
-          onChange={(confidence) => set({ confidence })}
-          options={Object.values(Confidence).map((c) => ({
-            value: c,
-            label: t(`common:confidenceShort.${c}`),
-          }))}
-        />
-      </FilterBar>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <QueryView query={query}>
-          {() => (
-            <DataTable
-              label={t('listTitle')}
-              columns={columns}
-              source={source}
-              getRowId={(r) => r.product.id}
-              rowName={(r) => f.pick(r.product.name, r.product.nameBn)}
-              onOpenRow={(r) => onSearch({ ...search, product: r.product.id })}
-              activeRowId={productId}
-              rowHeight={50}
-              className="h-80 xl:sticky xl:top-0 xl:h-[calc(100dvh-13rem)]"
-              empty={<p className="p-8 text-center text-muted-foreground">{t('empty')}</p>}
-            />
-          )}
-        </QueryView>
-        {productId && <ForecastDetail key={productId} productId={productId} />}
-      </div>
-      <ReasonDialog
-        open={running}
-        onClose={() => setRunning(false)}
-        title={t('runTitle')}
-        description={t('runHelp')}
-        confirmLabel={t('run')}
-        pending={run.isPending}
-        onConfirm={(reason) =>
-          run.mutate(
-            { data: { reason } },
-            {
-              onSuccess: ({ jobId }) => {
-                track(jobId)
-                setRunning(false)
-              },
-            },
           )
         }
       />
-    </>
+      <FilterBar
+        active={search.district !== undefined}
+        onClear={() => set({ district: undefined })}
+      >
+        <SelectFilter
+          label={t('product')}
+          value={String(product)}
+          onChange={(p) => set({ product: p ? Number(p) : undefined })}
+          options={products.map((p) => ({ value: String(p.skuNo), label: p.name }))}
+        />
+        <SelectFilter
+          label={t('district')}
+          value={search.district}
+          onChange={(district) => set({ district })}
+          options={districts.map((d) => ({ value: d, label: f.district(d) }))}
+        />
+        <SelectFilter
+          label={t('scenario')}
+          value={scenario}
+          onChange={(s) => set({ scenario: s })}
+          options={SCENARIOS.map((s) => ({ value: s, label: t(`scenarios.${s}`) }))}
+        />
+      </FilterBar>
+      <Panel
+        title={
+          search.district
+            ? t('oneDistrict', { district: f.district(search.district) })
+            : t('allDistricts')
+        }
+        description={search.district ? t('rangeNote') : t('sumNote')}
+      >
+        <QueryView query={rows}>
+          {() =>
+            months.length === 0 ? (
+              <p className="text-muted-foreground">{t('none')}</p>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+                <SimpleChart
+                  label={t('chartLabel')}
+                  categories={months.map((m) => monthLabel(m.month))}
+                  series={[
+                    { name: t('p50'), numberType: 'forecast', data: months.map((m) => m.p50) },
+                    ...(months.some((m) => m.p10 !== undefined)
+                      ? [
+                          { name: t('p10'), data: months.map((m) => m.p10 ?? null) },
+                          { name: t('p90'), data: months.map((m) => m.p90 ?? null) },
+                        ]
+                      : []),
+                  ]}
+                  format={(v) => f.number(v, { notation: 'compact', maximumFractionDigits: 1 })}
+                />
+                <PlainTable
+                  label={t('chartLabel')}
+                  rows={months}
+                  getRowId={(m) => m.month}
+                  columns={[
+                    { id: 'month', header: t('month'), cell: (m) => monthLabel(m.month) },
+                    {
+                      id: 'p50',
+                      header: `${t('p50')} (${unit})`,
+                      align: 'end',
+                      cell: (m) => f.number(m.p50, { maximumFractionDigits: 0 }),
+                    },
+                    {
+                      id: 'range',
+                      header: t('range'),
+                      align: 'end',
+                      cell: (m) =>
+                        m.p10 !== undefined && m.p90 !== undefined ? f.range(m.p10, m.p90) : '–',
+                    },
+                  ]}
+                />
+              </div>
+            )
+          }
+        </QueryView>
+      </Panel>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DistrictRanking product={product} month={firstMonth} scenario={scenario} />
+        <Drivers
+          product={product}
+          district={search.district}
+          month={firstMonth}
+          scenario={scenario}
+        />
+      </div>
+      <Leaderboard />
+    </div>
+  )
+}
+
+function DistrictRanking({
+  product,
+  month,
+  scenario,
+}: {
+  product: number
+  month: string | undefined
+  scenario: ForecastSearch['scenario'] & string
+}) {
+  const { t } = useTranslation('forecast')
+  const f = useFormat()
+  const query = useDistrictMap(product, month, scenario)
+  const top = [...(query.data ?? [])].sort((a, b) => b.value.value - a.value.value).slice(0, 12)
+  return (
+    <Panel title={t('ranking')} description={t('rankingNote')}>
+      {month === undefined ? (
+        <p className="text-muted-foreground">{t('none')}</p>
+      ) : (
+        <QueryView query={query}>
+          {() => (
+            <SimpleChart
+              label={t('ranking')}
+              horizontal
+              categories={top.map((d) => f.district(d.district))}
+              series={[
+                {
+                  name: t('p50'),
+                  type: 'bar',
+                  numberType: 'forecast',
+                  data: top.map((d) => d.value.value),
+                },
+              ]}
+              format={(v) => f.number(v, { notation: 'compact', maximumFractionDigits: 1 })}
+              className="h-80"
+            />
+          )}
+        </QueryView>
+      )}
+    </Panel>
+  )
+}
+
+function Drivers({
+  product,
+  district,
+  month,
+  scenario,
+}: {
+  product: number
+  district: string | undefined
+  month: string | undefined
+  scenario: ForecastSearch['scenario'] & string
+}) {
+  const { t } = useTranslation('forecast')
+  const query = useDrivers(product, district, month, scenario)
+  return (
+    <Panel title={t('drivers')} description={t('driversNote')}>
+      {district === undefined ? (
+        <p className="text-muted-foreground">{t('pickDistrict')}</p>
+      ) : (
+        <QueryView query={query}>
+          {(d) => (
+            <div className="space-y-2 text-sm">
+              <ul className="list-disc space-y-1 pl-5">
+                {d.texts.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+              {d.note && <p className="text-xs text-muted-foreground">{d.note}</p>}
+              <p className="text-xs text-muted-foreground">
+                {t('explained', { model: d.explainedModel, chosen: d.chosenModel })}
+              </p>
+            </div>
+          )}
+        </QueryView>
+      )}
+    </Panel>
+  )
+}
+
+function Leaderboard() {
+  const { t } = useTranslation('forecast')
+  const f = useFormat()
+  return (
+    <Details title={t('leaderboard')}>
+      <p className="text-sm text-muted-foreground">{t('leaderboardNote')}</p>
+      <QueryView query={useLeaderboard()}>
+        {(rows) => (
+          <PlainTable
+            label={t('leaderboard')}
+            rows={rows.filter((r) => r.horizon === 1)}
+            getRowId={(r) => `${r.dataset}-${r.horizon}-${r.model}`}
+            columns={[
+              {
+                id: 'model',
+                header: t('model'),
+                cell: (r) => (
+                  <span className={r.chosen ? 'font-semibold' : undefined}>
+                    {r.model.replaceAll('_', ' ')}
+                    {r.chosen && ` · ${t('chosen')}`}
+                  </span>
+                ),
+              },
+              {
+                id: 'error',
+                header: t('error'),
+                align: 'end',
+                cell: (r) => (r.wape === null || r.wape === undefined ? '–' : f.percent(r.wape)),
+              },
+            ]}
+          />
+        )}
+      </QueryView>
+    </Details>
   )
 }

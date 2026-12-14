@@ -5,19 +5,48 @@ import {
   useSuspenseQuery,
   type QueryClient,
 } from '@tanstack/react-query'
-import { getConfig, getGetConfigQueryKey } from '@/shared/api/generated/endpoints/config/config'
-import { getMe, useUpdateMe } from '@/shared/api/generated/endpoints/me/me'
-import type { DigitPref, Locale, Permission, User } from '@/shared/api/generated/model'
+import { me as getMe, useUpdateMe } from '@/shared/api/generated/backend/endpoints/auth/auth'
+import {
+  getConfig,
+  getGetConfigQueryKey,
+} from '@/shared/api/generated/backend/endpoints/platform/platform'
+import type { AppConfig as BackendConfig, UserOut } from '@/shared/api/generated/backend/model'
+import type { AppConfig, DigitPref, Locale, Permission, User } from '@/shared/api/generated/model'
 import { getAccessToken, NetworkError, refreshAccessToken } from '@/shared/api/http'
 import { setQueryTenant, tq } from '@/shared/api/query'
 import { hasStoredLanguage, setLanguage } from '@/shared/i18n'
 import { can, ForbiddenError, isSalesmanOnly, type Scope } from '@/shared/lib/rbac'
 import { usePrefs } from '@/shared/state/prefs'
 
+/** The backend sends roles and permissions as plain strings; the screens use the same names. */
+export const toUser = (u: UserOut): User => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  tenantId: u.tenantId,
+  roles: u.roles as User['roles'],
+  permissions: u.permissions as Permission[],
+  territoryScope: u.territoryScope,
+  locale: u.locale === 'bn' ? 'bn' : 'en',
+  digitPref: u.digitPref === 'beng' ? 'beng' : 'latn',
+})
+
+// Uploads are not served by the backend (the screen is hidden), so their limits stay empty.
+export type Config = AppConfig & { districts: string[] }
+
+const toConfig = (c: BackendConfig): Config => ({
+  businessDate: c.businessDate,
+  currentPlanVersionId: c.currentPlanId ?? '',
+  maxUploadBytes: 0,
+  maxUploadRows: 0,
+  datasets: [],
+  districts: c.districts,
+})
+
 /** The one query without a tenant prefix: it is what tells us the tenant. */
 export const meOptions = queryOptions({
   queryKey: ['me'],
-  queryFn: ({ signal }) => getMe({ signal }),
+  queryFn: async ({ signal }) => toUser(await getMe({ signal })),
   staleTime: 5 * 60_000,
 })
 
@@ -61,7 +90,7 @@ const configOptions = () =>
   tq(
     queryOptions({
       queryKey: getGetConfigQueryKey(),
-      queryFn: ({ signal }) => getConfig({ signal }),
+      queryFn: async ({ signal }) => toConfig(await getConfig({ signal })),
       staleTime: Infinity,
     }),
   )
@@ -82,7 +111,7 @@ export function useChangePreferences() {
   const client = useQueryClient()
   const save = useUpdateMe({
     mutation: {
-      onSuccess: (me) => client.setQueryData(meOptions.queryKey, me),
+      onSuccess: (me) => client.setQueryData(meOptions.queryKey, toUser(me)),
       meta: { errors: 'inline' },
     },
   })

@@ -1,37 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  getGetBeatQueryOptions,
+  getBeatMetricsQueryOptions,
+  getDeferredQueryOptions,
   getListBeatsQueryOptions,
-  getListDeferredVisitsQueryOptions,
-  getListWorkloadQueryOptions,
-  useOptimizeBeats,
-} from '@/shared/api/generated/endpoints/beats/beats'
+  useOptimize as useOptimizeMutation,
+} from '@/shared/api/generated/backend/endpoints/beats/beats'
+import { useJobTray } from '@/entities/job/job'
+import { getMyTodayQueryOptions } from '@/shared/api/generated/backend/endpoints/views/views'
 import { tq } from '@/shared/api/query'
 import { PAGE_SIZE, usePagedRows } from '@/shared/table/usePagedRows'
-import type { DeferredSearch } from './model'
 
-export { useOptimizeBeats }
+export { useTerritoryWeek as useWeek } from '@/entities/territory/territory'
 
-export const useBeats = (salesmanId: string | undefined, from: string, to: string) =>
+export const useBeatDay = (territory: string, date: string) =>
   useQuery({
-    ...tq(getListBeatsQueryOptions({ salesmanId: salesmanId ?? '', from, to })),
-    enabled: salesmanId !== undefined,
+    ...tq(getListBeatsQueryOptions({ territory, date })),
+    select: (page) => page.items[0] ?? null,
   })
 
-export const useBeat = (salesmanId: string, date: string) =>
-  useQuery(tq(getGetBeatQueryOptions(salesmanId, date)))
+export const useBeatMetrics = () => useQuery(tq(getBeatMetricsQueryOptions()))
 
-export const useWorkload = (planVersionId: string) =>
-  useQuery(tq(getListWorkloadQueryOptions({ planVersionId })))
+export const useDeferredRows = () =>
+  usePagedRows((page) => tq(getDeferredQueryOptions({ page, pageSize: PAGE_SIZE })))
 
-export const useDeferredVisits = ({ reason, salesman }: DeferredSearch) =>
-  usePagedRows((page) =>
-    tq(
-      getListDeferredVisitsQueryOptions({
-        reason,
-        salesmanId: salesman,
-        page,
-        pageSize: PAGE_SIZE,
-      }),
-    ),
-  )
+export function useOptimize() {
+  const track = useJobTray((s) => s.track)
+  return useOptimizeMutation({ mutation: { onSuccess: ({ jobId }) => track(jobId) } })
+}
+
+export const useMyToday = () => useQuery({ ...tq(getMyTodayQueryOptions()), retry: false })

@@ -64,5 +64,22 @@
     "since": "{{before}} in {{month}}",
     "chart": "{{name}}: {{from}} in {{first}}, {{to}} in {{last}}",
     "month": "Month"
-  }
+  },
+  "fairnessTitle": "Target fairness",
+  "fairnessDescription": "Each salesman's target against the potential of their shops, as a ratio to the average. Potential comes from the allocation model, not from sales.",
+  "show": "Show",
+  "flaggedOnly": "Flagged only",
+  "everyone": "Everyone",
+  "noPlan": "No plan yet.",
+  "salesman": "Salesman",
+  "district": "District",
+  "targetPieces": "Target (pieces)",
+  "potential": "Potential",
+  "ratio": "Ratio to average",
+  "verdict": "Verdict",
+  "above": "Above average",
+  "below": "Below average",
+  "fair": "Within band",
+  "source": "Source",
+  "area": "Area"
 }

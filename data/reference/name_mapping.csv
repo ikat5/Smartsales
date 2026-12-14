@@ -1,0 +1,533 @@
+dataset_district,dataset_upazila,district,upazila,match,shops
+Bagerhat,Bagerhat Sadar,Bagerhat,Bagerhat Sadar,exact,1982
+Bagerhat,Chitalmari,Bagerhat,Chitalmari,exact,555
+Bagerhat,Fakirhat,Bagerhat,Fakirhat,exact,768
+Bagerhat,Kachua,Bagerhat,Kachua,exact,399
+Bagerhat,Mollahat,Bagerhat,Mollahat,exact,505
+Bagerhat,Mongla,Bagerhat,Mongla,exact,1294
+Bagerhat,Morrelganj,Bagerhat,Morrelganj,exact,1058
+Bagerhat,Rampal,Bagerhat,Rampal,exact,657
+Bagerhat,Sarankhola,Bagerhat,Sarankhola,exact,532
+Bandarban,Bandarban Sadar,Bandarban,Bandarban Sadar,exact,579
+Bandarban,Lama,Bandarban,Lama,exact,87
+Bandarban,Naikhongchhari,Bandarban,Naikhongchhari,exact,35
+Bandarban,Rowangchhari,Bandarban,Rowangchhari,exact,147
+Barguna,Amtali,Barguna,Amtali,exact,1006
+Barguna,Bamna,Barguna,Bamna,exact,300
+Barguna,Barguna Sadar,Barguna,Barguna Sadar,exact,1057
+Barguna,Betagi,Barguna,Betagi,exact,189
+Barguna,Patharghata,Barguna,Patharghata,exact,585
+Barisal,Agailjhara,Barisal,Agailjhara,exact,512
+Barisal,Babuganj,Barisal,Babuganj,exact,461
+Barisal,Bakerganj,Barisal,Bakerganj,exact,1114
+Barisal,Banari Para,Barisal,Banari Para,exact,401
+Barisal,Barisal Sadar (Kotwali),Barisal,Barisal Sadar (Kotwali),exact,4119
+Barisal,Gaurnadi,Barisal,Gaurnadi,exact,843
+Barisal,Hizla,Barisal,Hizla,exact,388
+Barisal,Mehendiganj,Barisal,Mehendiganj,exact,920
+Barisal,Muladi,Barisal,Muladi,exact,553
+Barisal,Wazirpur,Barisal,Wazirpur,exact,1127
+Bhola,Bhola Sadar,Bhola,Bhola Sadar,exact,2727
+Bhola,Burhanuddin,Bhola,Burhanuddin,exact,1024
+Bhola,Char Fasson,Bhola,Char Fasson,exact,2033
+Bhola,Daulatkhan,Bhola,Daulatkhan,exact,420
+Bhola,Lalmohan,Bhola,Lalmohan,exact,1462
+Bhola,Manpura,Bhola,Manpura,exact,289
+Bhola,Tazumuddin,Bhola,Tazumuddin,exact,216
+Bogra,Adamdighi,Bogra,Adamdighi,exact,974
+Bogra,Bogra Sadar,Bogra,Bogra Sadar,exact,4381
+Bogra,Dhunat,Bogra,Dhunat,exact,666
+Bogra,Dhupchanchia,Bogra,Dhupchanchia,exact,967
+Bogra,Gabtali,Bogra,Gabtali,exact,1055
+Bogra,Kahaloo,Bogra,Kahaloo,exact,782
+Bogra,Nandigram,Bogra,Nandigram,exact,632
+Bogra,Sariakandi,Bogra,Sariakandi,exact,562
+Bogra,Shajahanpur,Bogra,Shajahanpur,exact,1233
+Bogra,Sherpur,Bogra,Sherpur,exact,1537
+Bogra,Shibganj,Bogra,Shibganj,exact,1835
+Bogra,Sonatola,Bogra,Sonatola,exact,667
+Brahamanbaria,Akhaura,Brahamanbaria,Akhaura,exact,862
+Brahamanbaria,Ashuganj,Brahamanbaria,Ashuganj,exact,836
+Brahamanbaria,Banchharampur,Brahamanbaria,Banchharampur,exact,926
+Brahamanbaria,Bijoynagar,Brahamanbaria,Bijoynagar,exact,782
+Brahamanbaria,Brahmanbaria Sadar,Brahamanbaria,Brahmanbaria Sadar,exact,2484
+Brahamanbaria,Kasba,Brahamanbaria,Kasba,exact,1206
+Brahamanbaria,Nabinagar,Brahamanbaria,Nabinagar,exact,1825
+Brahamanbaria,Nasirnagar,Brahamanbaria,Nasirnagar,exact,546
+Brahamanbaria,Sarail,Brahamanbaria,Sarail,exact,786
+Chandpur,Chandpur Sadar,Chandpur,Chandpur Sadar,exact,2832
+Chandpur,Faridganj,Chandpur,Faridganj,exact,1620
+Chandpur,Haim Char,Chandpur,Haim Char,exact,260
+Chandpur,Hajiganj,Chandpur,Hajiganj,exact,1189
+Chandpur,Kachua,Chandpur,Kachua,exact,1195
+Chandpur,Matlab Dakshin,Chandpur,Matlab Dakshin,exact,952
+Chandpur,Matlab Uttar,Chandpur,Matlab Uttar,exact,1064
+Chandpur,Shahrasti,Chandpur,Shahrasti,exact,1497
+Chittagong,Anowara,Chittagong,Anowara,exact,1071
+Chittagong,Bakalia,Chittagong,Bakalia,exact,1114
+Chittagong,Banshkhali,Chittagong,Banshkhali,exact,2316
+Chittagong,Bayejid Bostami,Chittagong,Bayejid Bostami,exact,1736
+Chittagong,Boalkhali,Chittagong,Boalkhali,exact,878
+Chittagong,Chandanaish,Chittagong,Chandanaish,exact,903
+Chittagong,Chandgaon,Chittagong,Chandgaon,exact,1918
+Chittagong,Chittagong Port,Chittagong,Chittagong Port,exact,1762
+Chittagong,Double Mooring,Chittagong,Double Mooring,exact,2135
+Chittagong,Fatikchhari,Chittagong,Fatikchhari,exact,1911
+Chittagong,Halishahar,Chittagong,Halishahar,exact,1237
+Chittagong,Hathazari,Chittagong,Hathazari,exact,1959
+Chittagong,Khulshi,Chittagong,Khulshi,exact,1355
+Chittagong,Kotwali,Chittagong,Kotwali,exact,2213
+Chittagong,Lohagara,Chittagong,Lohagara,exact,1592
+Chittagong,Mirsharai,Chittagong,Mirsharai,exact,2148
+Chittagong,Pahartali,Chittagong,Pahartali,exact,1232
+Chittagong,Panchlaish,Chittagong,Panchlaish,exact,1383
+Chittagong,Patenga,Chittagong,Patenga,exact,1912
+Chittagong,Patiya,Chittagong,Patiya,exact,2085
+Chittagong,Rangunia,Chittagong,Rangunia,exact,1768
+Chittagong,Raozan,Chittagong,Raozan,exact,1353
+Chittagong,Sandwip,Chittagong,Sandwip,exact,1425
+Chittagong,Satkania,Chittagong,Satkania,exact,2327
+Chittagong,Sitakunda,Chittagong,Sitakunda,exact,3128
+Chuadanga,Alamdanga,Chuadanga,Alamdanga,exact,2502
+Chuadanga,Chuadanga Sadar,Chuadanga,Chuadanga Sadar,exact,2671
+Chuadanga,Damurhuda,Chuadanga,Damurhuda,exact,1938
+Chuadanga,Jiban Nagar,Chuadanga,Jiban Nagar,exact,1246
+Comilla,Barura,Comilla,Barura,exact,824
+Comilla,Brahman Para,Comilla,Brahman Para,exact,355
+Comilla,Burichang,Comilla,Burichang,exact,1191
+Comilla,Chandina,Comilla,Chandina,exact,826
+Comilla,Chauddagram,Comilla,Chauddagram,exact,2338
+Comilla,Comilla Adarsha Sadar,Comilla,Comilla Adarsha Sadar,exact,4378
+Comilla,Comilla Sadar Dakshin,Comilla,Comilla Sadar Dakshin,exact,2054
+Comilla,Daudkandi,Comilla,Daudkandi,exact,1736
+Comilla,Debidwar,Comilla,Debidwar,exact,2422
+Comilla,Homna,Comilla,Homna,exact,875
+Comilla,Laksam,Comilla,Laksam,exact,1623
+Comilla,Manoharganj,Comilla,Manoharganj,exact,734
+Comilla,Meghna,Comilla,Meghna,exact,475
+Comilla,Muradnagar,Comilla,Muradnagar,exact,1744
+Comilla,Nangalkot,Comilla,Nangalkot,exact,1218
+Comilla,Titas,Comilla,Titas,exact,478
+Cox's Bazar,Chakaria,Cox's Bazar,Chakaria,exact,2468
+Cox's Bazar,Cox's Bazar Sadar,Cox's Bazar,Cox's Bazar Sadar,exact,3064
+Cox's Bazar,Maheshkhali,Cox's Bazar,Maheshkhali,exact,1495
+Cox's Bazar,Pekua,Cox's Bazar,Pekua,exact,689
+Cox's Bazar,Ramu,Cox's Bazar,Ramu,exact,743
+Cox's Bazar,Teknaf,Cox's Bazar,Teknaf,exact,1371
+Cox's Bazar,Ukhia,Cox's Bazar,Ukhia,exact,1535
+Dhaka,Adabor,Dhaka,Adabor,exact,898
+Dhaka,Badda,Dhaka,Badda,exact,3500
+Dhaka,Bangshal,Dhaka,Bangshal,exact,1105
+Dhaka,Biman Bandar,Dhaka,Biman Bandar,exact,495
+Dhaka,Cantonment,Dhaka,Cantonment,exact,309
+Dhaka,Chak Bazar,Dhaka,Chak Bazar,exact,964
+Dhaka,Dakshinkhan,Dhaka,Dakshinkhan,exact,1421
+Dhaka,Darus Salam,Dhaka,Darus Salam,exact,1039
+Dhaka,Demra,Dhaka,Demra,exact,1513
+Dhaka,Dhamrai,Dhaka,Dhamrai,exact,2028
+Dhaka,Dhanmondi,Dhaka,Dhanmondi,exact,553
+Dhaka,Dohar,Dhaka,Dohar,exact,1103
+Dhaka,Gendaria,Dhaka,Gendaria,exact,657
+Dhaka,Gulshan,Dhaka,Gulshan,exact,2234
+Dhaka,Hazaribagh,Dhaka,Hazaribagh,exact,1574
+Dhaka,Jatrabari,Dhaka,Jatrabari,exact,2834
+Dhaka,Kadamtali,Dhaka,Kadamtali,exact,1815
+Dhaka,Kafrul,Dhaka,Kafrul,exact,1836
+Dhaka,Kalabagan,Dhaka,Kalabagan,exact,442
+Dhaka,Kamrangir Char,Dhaka,Kamrangir Char,exact,626
+Dhaka,Keraniganj,Dhaka,Keraniganj,exact,5969
+Dhaka,Khilgaon,Dhaka,Khilgaon,exact,2049
+Dhaka,Khilkhet,Dhaka,Khilkhet,exact,1256
+Dhaka,Kotwali,Dhaka,Kotwali,exact,582
+Dhaka,Lalbagh,Dhaka,Lalbagh,exact,2062
+Dhaka,Mirpur,Dhaka,Mirpur,exact,3118
+Dhaka,Mohammadpur,Dhaka,Mohammadpur,exact,2046
+Dhaka,Motijheel,Dhaka,Motijheel,exact,1333
+Dhaka,Nawabganj,Dhaka,Nawabganj,exact,1791
+Dhaka,New Market,Dhaka,New Market,exact,411
+Dhaka,Pallabi,Dhaka,Pallabi,exact,2912
+Dhaka,Paltan,Dhaka,Paltan,exact,471
+Dhaka,Ramna,Dhaka,Ramna,exact,977
+Dhaka,Rampura,Dhaka,Rampura,exact,1093
+Dhaka,Sabujbagh,Dhaka,Sabujbagh,exact,1841
+Dhaka,Savar,Dhaka,Savar,exact,16251
+Dhaka,Shah Ali,Dhaka,Shah Ali,exact,741
+Dhaka,Shahbagh,Dhaka,Shahbagh,exact,858
+Dhaka,Sher-e-bangla Nagar,Dhaka,Sher-e-bangla Nagar,exact,601
+Dhaka,Shyampur,Dhaka,Shyampur,exact,842
+Dhaka,Sutrapur,Dhaka,Sutrapur,exact,1012
+Dhaka,Tejgaon,Dhaka,Tejgaon,exact,824
+Dhaka,Tejgaon Ind. Area,Dhaka,Tejgaon Ind. Area,exact,766
+Dhaka,Turag,Dhaka,Turag,exact,1594
+Dhaka,Uttar Khan,Dhaka,Uttar Khan,exact,1102
+Dhaka,Uttara,Dhaka,Uttara,exact,1909
+Dinajpur,Biral,Dinajpur,Biral,exact,1168
+Dinajpur,Birampur,Dinajpur,Birampur,exact,1235
+Dinajpur,Birganj,Dinajpur,Birganj,exact,1400
+Dinajpur,Bochaganj,Dinajpur,Bochaganj,exact,1255
+Dinajpur,Chirirbandar,Dinajpur,Chirirbandar,exact,1295
+Dinajpur,Dinajpur Sadar,Dinajpur,Dinajpur Sadar,exact,3083
+Dinajpur,Fulbari,Dinajpur,Fulbari,exact,1141
+Dinajpur,Ghoraghat,Dinajpur,Ghoraghat,exact,632
+Dinajpur,Hakimpur,Dinajpur,Hakimpur,exact,570
+Dinajpur,Kaharole,Dinajpur,Kaharole,exact,871
+Dinajpur,Khansama,Dinajpur,Khansama,exact,655
+Dinajpur,Nawabganj,Dinajpur,Nawabganj,exact,1203
+Dinajpur,Parbatipur,Dinajpur,Parbatipur,exact,1287
+Faridpur,Alfadanga,Faridpur,Alfadanga,exact,375
+Faridpur,Bhanga,Faridpur,Bhanga,exact,1325
+Faridpur,Boalmari,Faridpur,Boalmari,exact,1207
+Faridpur,Char Bhadrasan,Faridpur,Char Bhadrasan,exact,294
+Faridpur,Faridpur Sadar,Faridpur,Faridpur Sadar,exact,3344
+Faridpur,Madhukhali,Faridpur,Madhukhali,exact,934
+Faridpur,Nagarkanda,Faridpur,Nagarkanda,exact,975
+Faridpur,Sadarpur,Faridpur,Sadarpur,exact,794
+Faridpur,Saltha,Faridpur,Saltha,exact,488
+Feni,Chhagalnaiya,Feni,Chhagalnaiya,exact,1332
+Feni,Daganbhuiyan,Feni,Daganbhuiyan,exact,1286
+Feni,Feni Sadar,Feni,Feni Sadar,exact,3576
+Feni,Fulgazi,Feni,Fulgazi,exact,707
+Feni,Parshuram,Feni,Parshuram,exact,632
+Feni,Sonagazi,Feni,Sonagazi,exact,1247
+Gaibandha,Fulchhari,Gaibandha,Fulchhari,exact,419
+Gaibandha,Gaibandha Sadar,Gaibandha,Gaibandha Sadar,exact,2927
+Gaibandha,Gobindaganj,Gaibandha,Gobindaganj,exact,2869
+Gaibandha,Palashbari,Gaibandha,Palashbari,exact,1090
+Gaibandha,Sadullapur,Gaibandha,Sadullapur,exact,1183
+Gaibandha,Saghatta,Gaibandha,Saghatta,exact,1161
+Gaibandha,Sundarganj,Gaibandha,Sundarganj,exact,1706
+Gazipur,Gazipur Sadar,Gazipur,Gazipur Sadar,exact,20380
+Gazipur,Kaliakair,Gazipur,Kaliakair,exact,3964
+Gazipur,Kaliganj,Gazipur,Kaliganj,exact,1705
+Gazipur,Kapasia,Gazipur,Kapasia,exact,1751
+Gazipur,Sreepur,Gazipur,Sreepur,exact,4495
+Gopalganj,Gopalganj Sadar,Gopalganj,Gopalganj Sadar,exact,1960
+Gopalganj,Kashiani,Gopalganj,Kashiani,exact,851
+Gopalganj,Kotali Para,Gopalganj,Kotali Para,exact,968
+Gopalganj,Muksudpur,Gopalganj,Muksudpur,exact,1164
+Gopalganj,Tungi Para,Gopalganj,Tungi Para,exact,446
+Habiganj,Ajmiriganj,Habiganj,Ajmiriganj,exact,422
+Habiganj,Bahubal,Habiganj,Bahubal,exact,706
+Habiganj,Baniachong,Habiganj,Baniachong,exact,1107
+Habiganj,Chunarughat,Habiganj,Chunarughat,exact,1120
+Habiganj,Habiganj Sadar,Habiganj,Habiganj Sadar,exact,2018
+Habiganj,Lakhai,Habiganj,Lakhai,exact,292
+Habiganj,Madhabpur,Habiganj,Madhabpur,exact,1296
+Habiganj,Nabiganj,Habiganj,Nabiganj,exact,1698
+Jamalpur,Bakshiganj,Jamalpur,Bakshiganj,exact,1042
+Jamalpur,Dewanganj,Jamalpur,Dewanganj,exact,915
+Jamalpur,Islampur,Jamalpur,Islampur,exact,1031
+Jamalpur,Jamalpur Sadar,Jamalpur,Jamalpur Sadar,exact,3475
+Jamalpur,Madarganj,Jamalpur,Madarganj,exact,836
+Jamalpur,Melandaha,Jamalpur,Melandaha,exact,1307
+Jamalpur,Sarishabari,Jamalpur,Sarishabari,exact,2131
+Jessore,Abhaynagar,Jessore,Abhaynagar,exact,1579
+Jessore,Bagher Para,Jessore,Bagher Para,exact,1340
+Jessore,Chaugachha,Jessore,Chaugachha,exact,1025
+Jessore,Jhikargachha,Jessore,Jhikargachha,exact,1036
+Jessore,Keshabpur,Jessore,Keshabpur,exact,1006
+Jessore,Kotwali,Jessore,Kotwali,exact,5055
+Jessore,Manirampur,Jessore,Manirampur,exact,1590
+Jessore,Sharsha,Jessore,Sharsha,exact,1655
+Jhalokati,Jhalokati Sadar,Jhalokati,Jhalokati Sadar,exact,1323
+Jhalokati,Kanthalia,Jhalokati,Kanthalia,exact,472
+Jhalokati,Nalchity,Jhalokati,Nalchity,exact,863
+Jhalokati,Rajapur,Jhalokati,Rajapur,exact,504
+Jhenaidah,Harinakunda,Jhenaidah,Harinakunda,exact,835
+Jhenaidah,Jhenaidah Sadar,Jhenaidah,Jhenaidah Sadar,exact,3055
+Jhenaidah,Kaliganj,Jhenaidah,Kaliganj,exact,1288
+Jhenaidah,Kotchandpur,Jhenaidah,Kotchandpur,exact,584
+Jhenaidah,Maheshpur,Jhenaidah,Maheshpur,exact,1219
+Jhenaidah,Shailkupa,Jhenaidah,Shailkupa,exact,1560
+Joypurhat,Akkelpur,Joypurhat,Akkelpur,exact,672
+Joypurhat,Joypurhat Sadar,Joypurhat,Joypurhat Sadar,exact,1799
+Joypurhat,Kalai,Joypurhat,Kalai,exact,466
+Joypurhat,Khetlal,Joypurhat,Khetlal,exact,439
+Joypurhat,Panchbibi,Joypurhat,Panchbibi,exact,1269
+Khagrachhari,Khagrachhari Sadar,Khagrachhari,Khagrachhari Sadar,exact,674
+Khagrachhari,Mahalchhari,Khagrachhari,Mahalchhari,exact,116
+Khagrachhari,Panchhari,Khagrachhari,Panchhari,exact,223
+Khulna,Batiaghata,Khulna,Batiaghata,exact,942
+Khulna,Dacope,Khulna,Dacope,exact,66
+Khulna,Daulatpur,Khulna,Daulatpur,exact,550
+Khulna,Dighalia,Khulna,Dighalia,exact,580
+Khulna,Dumuria,Khulna,Dumuria,exact,1106
+Khulna,Khalishpur,Khulna,Khalishpur,exact,977
+Khulna,Khan Jahan Ali,Khulna,Khan Jahan Ali,exact,477
+Khulna,Khulna Sadar,Khulna,Khulna Sadar,exact,1900
+Khulna,Koyra,Khulna,Koyra,exact,342
+Khulna,Paikgachha,Khulna,Paikgachha,exact,974
+Khulna,Phultala,Khulna,Phultala,exact,473
+Khulna,Rupsa,Khulna,Rupsa,exact,1176
+Khulna,Sonadanga,Khulna,Sonadanga,exact,1214
+Khulna,Terokhada,Khulna,Terokhada,exact,363
+Kishoreganj,Austagram,Kishoreganj,Austagram,exact,370
+Kishoreganj,Bajitpur,Kishoreganj,Bajitpur,exact,812
+Kishoreganj,Bhairab,Kishoreganj,Bhairab,exact,1856
+Kishoreganj,Hossainpur,Kishoreganj,Hossainpur,exact,535
+Kishoreganj,Itna,Kishoreganj,Itna,exact,367
+Kishoreganj,Karimganj,Kishoreganj,Karimganj,exact,947
+Kishoreganj,Katiadi,Kishoreganj,Katiadi,exact,1055
+Kishoreganj,Kishoreganj Sadar,Kishoreganj,Kishoreganj Sadar,exact,1887
+Kishoreganj,Kuliar Char,Kishoreganj,Kuliar Char,exact,748
+Kishoreganj,Mithamain,Kishoreganj,Mithamain,exact,293
+Kishoreganj,Nikli,Kishoreganj,Nikli,exact,383
+Kishoreganj,Pakundia,Kishoreganj,Pakundia,exact,961
+Kishoreganj,Tarail,Kishoreganj,Tarail,exact,403
+Kurigram,Bhurungamari,Kurigram,Bhurungamari,exact,1071
+Kurigram,Char Rajibpur,Kurigram,Char Rajibpur,exact,312
+Kurigram,Chilmari,Kurigram,Chilmari,exact,431
+Kurigram,Kurigram Sadar,Kurigram,Kurigram Sadar,exact,1971
+Kurigram,Nageshwari,Kurigram,Nageshwari,exact,1545
+Kurigram,Phulbari,Kurigram,Phulbari,exact,697
+Kurigram,Rajarhat,Kurigram,Rajarhat,exact,886
+Kurigram,Raumari,Kurigram,Raumari,exact,740
+Kurigram,Ulipur,Kurigram,Ulipur,exact,1356
+Kushtia,Bheramara,Kushtia,Bheramara,exact,1147
+Kushtia,Daulatpur,Kushtia,Daulatpur,exact,2459
+Kushtia,Khoksa,Kushtia,Khoksa,exact,635
+Kushtia,Kumarkhali,Kushtia,Kumarkhali,exact,2230
+Kushtia,Kushtia Sadar,Kushtia,Kushtia Sadar,exact,3355
+Kushtia,Mirpur,Kushtia,Mirpur,exact,2270
+Lakshmipur,Kamalnagar,Lakshmipur,Kamalnagar,exact,606
+Lakshmipur,Lakshmipur Sadar,Lakshmipur,Lakshmipur Sadar,exact,2508
+Lakshmipur,Ramganj,Lakshmipur,Ramganj,exact,1292
+Lakshmipur,Ramgati,Lakshmipur,Ramgati,exact,601
+Lakshmipur,Roypur,Lakshmipur,Roypur,exact,1281
+Lalmonirhat,Aditmari,Lalmonirhat,Aditmari,exact,1280
+Lalmonirhat,Hatibandha,Lalmonirhat,Hatibandha,exact,1025
+Lalmonirhat,Kaliganj,Lalmonirhat,Kaliganj,exact,1215
+Lalmonirhat,Lalmonirhat Sadar,Lalmonirhat,Lalmonirhat Sadar,exact,1713
+Lalmonirhat,Patgram,Lalmonirhat,Patgram,exact,1131
+Madaripur,Kalkini,Madaripur,Kalkini,exact,1322
+Madaripur,Madaripur Sadar,Madaripur,Madaripur Sadar,exact,2457
+Madaripur,Rajoir,Madaripur,Rajoir,exact,855
+Madaripur,Shib Char,Madaripur,Shib Char,exact,1573
+Magura,Magura Sadar,Magura,Magura Sadar,exact,1912
+Magura,Mohammadpur,Magura,Mohammadpur,exact,482
+Magura,Shalikha,Magura,Shalikha,exact,881
+Magura,Sreepur,Magura,Sreepur,exact,644
+Manikganj,Daulatpur,Manikganj,Daulatpur,exact,252
+Manikganj,Ghior,Manikganj,Ghior,exact,670
+Manikganj,Harirampur,Manikganj,Harirampur,exact,488
+Manikganj,Manikganj Sadar,Manikganj,Manikganj Sadar,exact,1752
+Manikganj,Saturia,Manikganj,Saturia,exact,783
+Manikganj,Shibalaya,Manikganj,Shibalaya,exact,946
+Manikganj,Singair,Manikganj,Singair,exact,1353
+Maulvibazar,Barlekha,Maulvibazar,Barlekha,exact,1222
+Maulvibazar,Juri,Maulvibazar,Juri,exact,301
+Maulvibazar,Kamalganj,Maulvibazar,Kamalganj,exact,1319
+Maulvibazar,Kulaura,Maulvibazar,Kulaura,exact,1168
+Maulvibazar,Maulvi Bazar Sadar,Maulvibazar,Maulvi Bazar Sadar,exact,2075
+Maulvibazar,Rajnagar,Maulvibazar,Rajnagar,exact,884
+Maulvibazar,Sreemangal,Maulvibazar,Sreemangal,exact,1436
+Meherpur,Gangni,Meherpur,Gangni,exact,1915
+Meherpur,Meherpur Sadar,Meherpur,Meherpur Sadar,exact,1690
+Meherpur,Mujib Nagar,Meherpur,Mujib Nagar,exact,631
+Munshiganj,Gazaria,Munshiganj,Gazaria,exact,680
+Munshiganj,Lohajang,Munshiganj,Lohajang,exact,760
+Munshiganj,Munshiganj Sadar,Munshiganj,Munshiganj Sadar,exact,1996
+Munshiganj,Serajdikhan,Munshiganj,Serajdikhan,exact,1552
+Munshiganj,Sreenagar,Munshiganj,Sreenagar,exact,1402
+Munshiganj,Tongibari,Munshiganj,Tongibari,exact,738
+Mymensingh,Bhaluka,Mymensingh,Bhaluka,exact,3911
+Mymensingh,Dhobaura,Mymensingh,Dhobaura,exact,1016
+Mymensingh,Fulbaria,Mymensingh,Fulbaria,exact,1816
+Mymensingh,Gaffargaon,Mymensingh,Gaffargaon,exact,1784
+Mymensingh,Gauripur,Mymensingh,Gauripur,exact,1102
+Mymensingh,Haluaghat,Mymensingh,Haluaghat,exact,1596
+Mymensingh,Ishwarganj,Mymensingh,Ishwarganj,exact,1059
+Mymensingh,Muktagachha,Mymensingh,Muktagachha,exact,1585
+Mymensingh,Mymensingh Sadar,Mymensingh,Mymensingh Sadar,exact,5196
+Mymensingh,Nandail,Mymensingh,Nandail,exact,1328
+Mymensingh,Phulpur,Mymensingh,Phulpur,exact,2424
+Mymensingh,Trishal,Mymensingh,Trishal,exact,2442
+Naogaon,Atrai,Naogaon,Atrai,exact,709
+Naogaon,Badalgachhi,Naogaon,Badalgachhi,exact,906
+Naogaon,Dhamoirhat,Naogaon,Dhamoirhat,exact,807
+Naogaon,Mahadebpur,Naogaon,Mahadebpur,exact,1288
+Naogaon,Manda,Naogaon,Manda,exact,1491
+Naogaon,Naogaon Sadar,Naogaon,Naogaon Sadar,exact,2262
+Naogaon,Niamatpur,Naogaon,Niamatpur,exact,928
+Naogaon,Patnitala,Naogaon,Patnitala,exact,906
+Naogaon,Porsha,Naogaon,Porsha,exact,321
+Naogaon,Raninagar,Naogaon,Raninagar,exact,539
+Naogaon,Sapahar,Naogaon,Sapahar,exact,511
+Narail,Kalia,Narail,Kalia,exact,804
+Narail,Lohagara,Narail,Lohagara,exact,1055
+Narail,Narail Sadar,Narail,Narail Sadar,exact,1234
+Narayanganj,Araihazar,Narayanganj,Araihazar,exact,1224
+Narayanganj,Bandar,Narayanganj,Bandar,exact,2606
+Narayanganj,Narayanganj Sadar,Narayanganj,Narayanganj Sadar,exact,11042
+Narayanganj,Rupganj,Narayanganj,Rupganj,exact,4297
+Narayanganj,Sonargaon,Narayanganj,Sonargaon,exact,2895
+Narsingdi,Belabo,Narsingdi,Belabo,exact,887
+Narsingdi,Manohardi,Narsingdi,Manohardi,exact,1513
+Narsingdi,Narsingdi Sadar,Narsingdi,Narsingdi Sadar,exact,3866
+Narsingdi,Palash,Narsingdi,Palash,exact,1342
+Narsingdi,Roypura,Narsingdi,Roypura,exact,2158
+Narsingdi,Shibpur,Narsingdi,Shibpur,exact,1813
+Natore,Bagati Para,Natore,Bagati Para,exact,593
+Natore,Baraigram,Natore,Baraigram,exact,1358
+Natore,Gurudaspur,Natore,Gurudaspur,exact,880
+Natore,Lalpur,Natore,Lalpur,exact,1329
+Natore,Natore Sadar,Natore,Natore Sadar,exact,2493
+Natore,Singra,Natore,Singra,exact,1656
+Nawabganj,Bholahat,Nawabganj,Bholahat,exact,708
+Nawabganj,Gomastapur,Nawabganj,Gomastapur,exact,1285
+Nawabganj,Nachole,Nawabganj,Nachole,exact,707
+Nawabganj,Nawabganj Sadar,Nawabganj,Nawabganj Sadar,exact,2958
+Nawabganj,Shibganj,Nawabganj,Shibganj,exact,2140
+Netrakona,Atpara,Netrakona,Atpara,exact,233
+Netrakona,Barhatta,Netrakona,Barhatta,exact,765
+Netrakona,Durgapur,Netrakona,Durgapur,exact,1197
+Netrakona,Kalmakanda,Netrakona,Kalmakanda,exact,870
+Netrakona,Kendua,Netrakona,Kendua,exact,1017
+Netrakona,Khaliajuri,Netrakona,Khaliajuri,exact,79
+Netrakona,Madan,Netrakona,Madan,exact,433
+Netrakona,Mohanganj,Netrakona,Mohanganj,exact,478
+Netrakona,Netrokona Sadar,Netrakona,Netrokona Sadar,exact,1738
+Netrakona,Purbadhala,Netrakona,Purbadhala,exact,990
+Nilphamari,Dimla,Nilphamari,Dimla,exact,833
+Nilphamari,Domar,Nilphamari,Domar,exact,1527
+Nilphamari,Jaldhaka,Nilphamari,Jaldhaka,exact,1310
+Nilphamari,Kishoreganj,Nilphamari,Kishoreganj,exact,1065
+Nilphamari,Nilphamari Sadar,Nilphamari,Nilphamari Sadar,exact,2370
+Nilphamari,Saidpur,Nilphamari,Saidpur,exact,1221
+Noakhali,Begumganj,Noakhali,Begumganj,exact,2294
+Noakhali,Chatkhil,Noakhali,Chatkhil,exact,1524
+Noakhali,Companiganj,Noakhali,Companiganj,exact,1463
+Noakhali,Hatiya,Noakhali,Hatiya,exact,146
+Noakhali,Kabirhat,Noakhali,Kabirhat,exact,550
+Noakhali,Noakhali Sadar (Sudharam),Noakhali,Noakhali Sadar (Sudharam),exact,2614
+Noakhali,Senbagh,Noakhali,Senbagh,exact,1321
+Noakhali,Sonaimuri,Noakhali,Sonaimuri,exact,1205
+Noakhali,Subarnachar,Noakhali,Subarnachar,exact,817
+Pabna,Atgharia,Pabna,Atgharia,exact,626
+Pabna,Bera,Pabna,Bera,exact,1395
+Pabna,Bhangura,Pabna,Bhangura,exact,518
+Pabna,Chatmohar,Pabna,Chatmohar,exact,1346
+Pabna,Faridpur,Pabna,Faridpur,exact,558
+Pabna,Ishwardi,Pabna,Ishwardi,exact,2397
+Pabna,Pabna Sadar,Pabna,Pabna Sadar,exact,3723
+Pabna,Santhia,Pabna,Santhia,exact,1588
+Pabna,Sujanagar,Pabna,Sujanagar,exact,1219
+Panchagarh,Atwari,Panchagarh,Atwari,exact,502
+Panchagarh,Boda,Panchagarh,Boda,exact,913
+Panchagarh,Debiganj,Panchagarh,Debiganj,exact,900
+Panchagarh,Panchagarh Sadar,Panchagarh,Panchagarh Sadar,exact,1843
+Panchagarh,Tentulia,Panchagarh,Tentulia,exact,582
+Patuakhali,Bauphal,Patuakhali,Bauphal,exact,1377
+Patuakhali,Dashmina,Patuakhali,Dashmina,exact,587
+Patuakhali,Dumki,Patuakhali,Dumki,exact,338
+Patuakhali,Galachipa,Patuakhali,Galachipa,exact,1089
+Patuakhali,Kala Para,Patuakhali,Kala Para,exact,840
+Patuakhali,Mirzaganj,Patuakhali,Mirzaganj,exact,236
+Patuakhali,Patuakhali Sadar,Patuakhali,Patuakhali Sadar,exact,1392
+Pirojpur,Bhandaria,Pirojpur,Bhandaria,exact,716
+Pirojpur,Kawkhali,Pirojpur,Kawkhali,exact,309
+Pirojpur,Mathbaria,Pirojpur,Mathbaria,exact,1053
+Pirojpur,Nazirpur,Pirojpur,Nazirpur,exact,470
+Pirojpur,Nesarabad (Swarupkati),Pirojpur,Nesarabad (Swarupkati),exact,1329
+Pirojpur,Pirojpur Sadar,Pirojpur,Pirojpur Sadar,exact,882
+Pirojpur,Zianagar,Pirojpur,Zianagar,exact,174
+Rajbari,Balia Kandi,Rajbari,Balia Kandi,exact,1121
+Rajbari,Goalandaghat,Rajbari,Goalandaghat,exact,662
+Rajbari,Kalukhali,Rajbari,Kalukhali,exact,630
+Rajbari,Pangsha,Rajbari,Pangsha,exact,1399
+Rajbari,Rajbari Sadar,Rajbari,Rajbari Sadar,exact,1717
+Rajshahi,Bagha,Rajshahi,Bagha,exact,1018
+Rajshahi,Baghmara,Rajshahi,Baghmara,exact,1875
+Rajshahi,Boalia,Rajshahi,Boalia,exact,1721
+Rajshahi,Charghat,Rajshahi,Charghat,exact,990
+Rajshahi,Durgapur,Rajshahi,Durgapur,exact,1012
+Rajshahi,Godagari,Rajshahi,Godagari,exact,1964
+Rajshahi,Matihar,Rajshahi,Matihar,exact,498
+Rajshahi,Mohanpur,Rajshahi,Mohanpur,exact,818
+Rajshahi,Paba,Rajshahi,Paba,exact,1771
+Rajshahi,Puthia,Rajshahi,Puthia,exact,1169
+Rajshahi,Rajpara,Rajshahi,Rajpara,exact,840
+Rajshahi,Shah Makhdum,Rajshahi,Shah Makhdum,exact,303
+Rajshahi,Tanore,Rajshahi,Tanore,exact,919
+Rangamati,Barkal,Rangamati,Barkal,exact,49
+Rangamati,Belai Chhari,Rangamati,Belai Chhari,exact,30
+Rangamati,Jurai Chhari,Rangamati,Jurai Chhari,exact,5
+Rangamati,Kaptai,Rangamati,Kaptai,exact,201
+Rangamati,Kawkhali (Betbunia),Rangamati,Kawkhali (Betbunia),exact,233
+Rangamati,Rajasthali,Rangamati,Rajasthali,exact,49
+Rangamati,Rangamati Sadar,Rangamati,Rangamati Sadar,exact,962
+Rangpur,Badarganj,Rangpur,Badarganj,exact,1086
+Rangpur,Gangachara,Rangpur,Gangachara,exact,1329
+Rangpur,Kaunia,Rangpur,Kaunia,exact,1345
+Rangpur,Mitha Pukur,Rangpur,Mitha Pukur,exact,2473
+Rangpur,Pirgachha,Rangpur,Pirgachha,exact,1624
+Rangpur,Pirganj,Rangpur,Pirganj,exact,1814
+Rangpur,Rangpur Sadar,Rangpur,Rangpur Sadar,exact,5089
+Rangpur,Taraganj,Rangpur,Taraganj,exact,608
+Satkhira,Assasuni,Satkhira,Assasuni,exact,647
+Satkhira,Debhata,Satkhira,Debhata,exact,394
+Satkhira,Kalaroa,Satkhira,Kalaroa,exact,868
+Satkhira,Kaliganj,Satkhira,Kaliganj,exact,718
+Satkhira,Satkhira Sadar,Satkhira,Satkhira Sadar,exact,2258
+Satkhira,Shyamnagar,Satkhira,Shyamnagar,exact,698
+Satkhira,Tala,Satkhira,Tala,exact,1041
+Shariatpur,Bhedarganj,Shariatpur,Bhedarganj,exact,578
+Shariatpur,Damudya,Shariatpur,Damudya,exact,520
+Shariatpur,Gosairhat,Shariatpur,Gosairhat,exact,184
+Shariatpur,Naria,Shariatpur,Naria,exact,981
+Shariatpur,Shariatpur Sadar,Shariatpur,Shariatpur Sadar,exact,1304
+Shariatpur,Zanjira,Shariatpur,Zanjira,exact,578
+Sherpur,Jhenaigati,Sherpur,Jhenaigati,exact,734
+Sherpur,Nakla,Sherpur,Nakla,exact,1201
+Sherpur,Nalitabari,Sherpur,Nalitabari,exact,1254
+Sherpur,Sherpur Sadar,Sherpur,Sherpur Sadar,exact,2491
+Sherpur,Sreebardi,Sherpur,Sreebardi,exact,1000
+Sirajganj,Belkuchi,Sirajganj,Belkuchi,exact,1583
+Sirajganj,Chauhali,Sirajganj,Chauhali,exact,363
+Sirajganj,Kamarkhanda,Sirajganj,Kamarkhanda,exact,455
+Sirajganj,Kazipur,Sirajganj,Kazipur,exact,875
+Sirajganj,Royganj,Sirajganj,Royganj,exact,1096
+Sirajganj,Shahjadpur,Sirajganj,Shahjadpur,exact,2439
+Sirajganj,Sirajganj Sadar,Sirajganj,Sirajganj Sadar,exact,2972
+Sirajganj,Tarash,Sirajganj,Tarash,exact,929
+Sirajganj,Ullah Para,Sirajganj,Ullah Para,exact,2090
+Sunamganj,Bishwambarpur,Sunamganj,Bishwambarpur,exact,572
+Sunamganj,Chhatak,Sunamganj,Chhatak,exact,1431
+Sunamganj,Dakshin Sunamganj,Sunamganj,Dakshin Sunamganj,exact,366
+Sunamganj,Derai,Sunamganj,Derai,exact,619
+Sunamganj,Dharampasha,Sunamganj,Dharampasha,exact,395
+Sunamganj,Dowarabazar,Sunamganj,Dowarabazar,exact,644
+Sunamganj,Jagannathpur,Sunamganj,Jagannathpur,exact,1254
+Sunamganj,Jamalganj,Sunamganj,Jamalganj,exact,339
+Sunamganj,Sulla,Sunamganj,Sulla,exact,140
+Sunamganj,Sunamganj Sadar,Sunamganj,Sunamganj Sadar,exact,1407
+Sunamganj,Tahirpur,Sunamganj,Tahirpur,exact,656
+Sylhet,Balaganj,Sylhet,Balaganj,exact,1387
+Sylhet,Beani Bazar,Sylhet,Beani Bazar,exact,1316
+Sylhet,Bishwanath,Sylhet,Bishwanath,exact,841
+Sylhet,Companiganj,Sylhet,Companiganj,exact,373
+Sylhet,Dakshin Surma,Sylhet,Dakshin Surma,exact,804
+Sylhet,Fenchuganj,Sylhet,Fenchuganj,exact,386
+Sylhet,Golabganj,Sylhet,Golabganj,exact,985
+Sylhet,Gowainghat,Sylhet,Gowainghat,exact,808
+Sylhet,Jaintiapur,Sylhet,Jaintiapur,exact,466
+Sylhet,Kanaighat,Sylhet,Kanaighat,exact,518
+Sylhet,Sylhet Sadar,Sylhet,Sylhet Sadar,exact,4886
+Sylhet,Zakiganj,Sylhet,Zakiganj,exact,665
+Tangail,Basail,Tangail,Basail,exact,566
+Tangail,Bhuapur,Tangail,Bhuapur,exact,770
+Tangail,Delduar,Tangail,Delduar,exact,916
+Tangail,Dhanbari,Tangail,Dhanbari,exact,1135
+Tangail,Ghatail,Tangail,Ghatail,exact,2126
+Tangail,Gopalpur,Tangail,Gopalpur,exact,1211
+Tangail,Kalihati,Tangail,Kalihati,exact,1593
+Tangail,Madhupur,Tangail,Madhupur,exact,1870
+Tangail,Mirzapur,Tangail,Mirzapur,exact,2289
+Tangail,Nagarpur,Tangail,Nagarpur,exact,1199
+Tangail,Sakhipur,Tangail,Sakhipur,exact,1788
+Tangail,Tangail Sadar,Tangail,Tangail Sadar,exact,3022
+Thakurgaon,Baliadangi,Thakurgaon,Baliadangi,exact,630
+Thakurgaon,Haripur,Thakurgaon,Haripur,exact,491
+Thakurgaon,Pirganj,Thakurgaon,Pirganj,exact,1277
+Thakurgaon,Ranisankail,Thakurgaon,Ranisankail,exact,1186
+Thakurgaon,Thakurgaon Sadar,Thakurgaon,Thakurgaon Sadar,exact,3291

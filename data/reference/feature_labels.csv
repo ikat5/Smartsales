@@ -1,0 +1,21 @@
+feature,label_en,label_bn
+shop_type,Shop type,দোকানের ধরন
+shop_style,Shop style,দোকানের শৈলী
+shop_importance,Shop importance,দোকানের গুরুত্ব
+ss_importance,Sales-staff importance rating,বিক্রয়কর্মীর দেওয়া গুরুত্ব
+place_nature,Kind of location,এলাকার ধরন
+organizer,Distributor,পরিবেশক
+district,District,জেলা
+upazila,Upazila,উপজেলা
+visits_per_month,Visits per month,মাসে ভিজিটের সংখ্যা
+population_1km,People within 1 km,১ কিমির মধ্যে জনসংখ্যা
+urban,Urban area,শহর এলাকা
+gps_exact,Exact GPS location,সঠিক জিপিএস অবস্থান
+shops_250m,Shops within 250 m,২৫০ মিটারের মধ্যে দোকান
+shops_500m,Shops within 500 m,৫০০ মিটারের মধ্যে দোকান
+shops_1000m,Shops within 1 km,১ কিমির মধ্যে দোকান
+same_type_250m,Similar shops within 250 m,২৫০ মিটারের মধ্যে একই ধরনের দোকান
+same_type_500m,Similar shops within 500 m,৫০০ মিটারের মধ্যে একই ধরনের দোকান
+same_type_1000m,Similar shops within 1 km,১ কিমির মধ্যে একই ধরনের দোকান
+market_m,Distance to nearest market,নিকটতম বাজারের দূরত্ব
+main_road_m,Distance to nearest main road,নিকটতম প্রধান সড়কের দূরত্ব

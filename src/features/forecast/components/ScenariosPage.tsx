@@ -1,83 +1,80 @@
-import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Horizon, ScenarioKind, type ForecastScenario } from '@/shared/api/generated/model'
-import { NumberWithMeta } from '@/shared/components/NumberWithMeta'
+import { useConfig } from '@/entities/session/session'
+import { useCatalogue } from '@/entities/product/product'
+import { SimpleChart } from '@/shared/charts/SimpleChart'
+import { FilterBar, SelectFilter } from '@/shared/components/FilterBar'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Panel } from '@/shared/components/Panel'
-import { QueryView } from '@/shared/components/states'
-import { useFormat, useLanguage } from '@/shared/i18n/useFormat'
-import { buttonVariants } from '@/shared/ui/button'
-import { useScenarios } from '../api'
+import { SkeletonRows } from '@/shared/components/states'
+import { useFormat } from '@/shared/i18n/useFormat'
+import { monthPeriod } from '@/shared/lib/dates'
+import { PlainTable } from '@/shared/table/PlainTable'
+import { useScenarioTotals } from '../api'
+import { SCENARIOS } from '../model'
 
+/** Cold, normal and mild weather forecasts of one product side by side. */
 export function ScenariosPage() {
   const { t } = useTranslation('forecast')
+  const f = useFormat()
+  const { districts } = useConfig()
+  const products = useCatalogue().data ?? []
+  const [chosen, setProduct] = useState<number>()
+  const [district, setDistrict] = useState<string>()
+  const product = chosen ?? products[0]?.skuNo ?? 1
+  const results = useScenarioTotals(product, district)
+  const ready = results.every((r) => r.data)
+  const months = results[1]?.data?.map((m) => m.month) ?? []
+  const value = (i: number, month: string) => results[i]?.data?.find((m) => m.month === month)?.p50
+  const label = (iso: string) => f.period(monthPeriod(iso.slice(0, 7)))
   return (
-    <>
+    <div className="space-y-4">
       <PageHeader title={t('scenariosTitle')} description={t('scenariosDescription')} />
-      <QueryView query={useScenarios()}>
-        {(scenarios) => (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {Object.values(Horizon).map((month) => (
-              <MonthPanel key={month} scenarios={scenarios.filter((s) => s.month === month)} />
-            ))}
+      <FilterBar active={district !== undefined} onClear={() => setDistrict(undefined)}>
+        <SelectFilter
+          label={t('product')}
+          value={String(product)}
+          onChange={(p) => setProduct(p ? Number(p) : undefined)}
+          options={products.map((p) => ({ value: String(p.skuNo), label: p.name }))}
+        />
+        <SelectFilter
+          label={t('district')}
+          value={district}
+          onChange={setDistrict}
+          options={districts.map((d) => ({ value: d, label: f.district(d) }))}
+        />
+      </FilterBar>
+      <Panel title={t('scenariosChart')} description={t('scenariosNote')}>
+        {!ready ? (
+          <SkeletonRows />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+            <SimpleChart
+              label={t('scenariosChart')}
+              categories={months.map(label)}
+              series={SCENARIOS.map((s, i) => ({
+                name: t(`scenarios.${s}`),
+                data: months.map((m) => value(i, m) ?? null),
+              }))}
+              format={(v) => f.number(v, { notation: 'compact', maximumFractionDigits: 1 })}
+            />
+            <PlainTable
+              label={t('scenariosChart')}
+              rows={months}
+              getRowId={(m) => m}
+              columns={[
+                { id: 'month', header: t('month'), cell: label },
+                ...SCENARIOS.map((s, i) => ({
+                  id: s,
+                  header: t(`scenarios.${s}`),
+                  align: 'end' as const,
+                  cell: (m: string) => f.number(value(i, m) ?? 0, { maximumFractionDigits: 0 }),
+                })),
+              ]}
+            />
           </div>
         )}
-      </QueryView>
-    </>
-  )
-}
-
-function MonthPanel({ scenarios }: { scenarios: readonly ForecastScenario[] }) {
-  const { t } = useTranslation('forecast')
-  const f = useFormat()
-  const language = useLanguage()
-  const first = scenarios[0]
-  if (!first) return null
-  const max = Math.max(...scenarios.map((s) => s.demand.value))
-  return (
-    <Panel title={f.period(first.demand.period)} description={t('netHelp')}>
-      <div className="divide-y">
-        {Object.values(ScenarioKind).map((kind) => {
-          const s = scenarios.find((x) => x.scenario === kind)
-          if (!s) return null
-          const name = t(`scenario.${kind}`)
-          const numbers = [
-            { label: t('demand'), measure: s.demand },
-            { label: t('net'), measure: s.netRequirement },
-          ]
-          return (
-            <section key={kind} aria-label={name} className="py-4 first:pt-1 last:pb-0">
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <h3 className="font-medium">{name}</h3>
-                <Link
-                  to="/forecast/production"
-                  search={{ scenario: kind }}
-                  aria-label={t('openScenario', { name })}
-                  className={buttonVariants({ variant: 'link', size: 'sm' })}
-                >
-                  {t('openProduction')}
-                </Link>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {numbers.map(({ label, measure }) => (
-                  <div key={label}>
-                    <h4 className="text-xs text-muted-foreground">{label}</h4>
-                    <NumberWithMeta {...measure} />
-                    <span
-                      aria-hidden
-                      className="mt-2 block h-2 rounded-r-sm bg-nt-forecast"
-                      style={{ width: `${(measure.value / max) * 100}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t('assumption')}: {s.assumption[language]}
-              </p>
-            </section>
-          )
-        })}
-      </div>
-    </Panel>
+      </Panel>
+    </div>
   )
 }

@@ -23,11 +23,10 @@ function entityLink({ type, id }: AuditLogEntry['entity']): [LinkProps, Permissi
 
 interface AuditTimelineProps {
   entries: readonly AuditLogEntry[]
-  onActor: (id: string) => void
   onEntity: (id: string) => void
 }
 
-export function AuditTimeline({ entries, onActor, onEntity }: AuditTimelineProps) {
+export function AuditTimeline({ entries, onEntity }: AuditTimelineProps) {
   const f = useFormat()
   const dayOf = (e: AuditLogEntry) => e.at.slice(0, 10)
   const days = [...new Set(entries.map(dayOf))]
@@ -42,7 +41,7 @@ export function AuditTimeline({ entries, onActor, onEntity }: AuditTimelineProps
             {entries
               .filter((e) => dayOf(e) === day)
               .map((entry) => (
-                <Entry key={entry.id} entry={entry} onActor={onActor} onEntity={onEntity} />
+                <Entry key={entry.id} entry={entry} onEntity={onEntity} />
               ))}
           </ol>
         </section>
@@ -53,7 +52,7 @@ export function AuditTimeline({ entries, onActor, onEntity }: AuditTimelineProps
 
 type EntryProps = Omit<AuditTimelineProps, 'entries'> & { entry: AuditLogEntry }
 
-function Entry({ entry: e, onActor, onEntity }: EntryProps) {
+function Entry({ entry: e, onEntity }: EntryProps) {
   const { t, i18n } = useTranslation(['audit', 'common'])
   const f = useFormat()
   const can = useCan()
@@ -70,15 +69,8 @@ function Entry({ entry: e, onActor, onEntity }: EntryProps) {
       <div className="min-w-0">
         <p className="font-medium">{known(`action.${e.action}`, e.action)}</p>
         <p className="text-xs text-muted-foreground">
-          <button
-            type="button"
-            title={t('onlyPerson', { name: e.actor.name })}
-            onClick={() => onActor(e.actor.id)}
-            className="cursor-pointer underline-offset-4 hover:underline"
-          >
-            {e.actor.name}
-          </button>
-          , {t(`common:role.${e.actor.role}`)} · {known(`type.${e.entity.type}`, e.entity.type)}{' '}
+          {e.actor.name}, {t(`common:role.${e.actor.role}`)} ·{' '}
+          {known(`type.${e.entity.type}`, e.entity.type)}{' '}
           <button
             type="button"
             title={t('onlyEntity', { id: e.entity.id })}
