@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
-import { useConfig, useMe } from '@/entities/session/session'
+import { useMe } from '@/entities/session/session'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/ui/tooltip'
 import { navFor } from './nav'
 
@@ -13,7 +13,7 @@ interface SidebarNavProps {
 export function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const groups = navFor(useMe(), useConfig().businessDate)
+  const groups = navFor(useMe())
   return (
     <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-2 pb-4">
       {groups.map((group, i) => (

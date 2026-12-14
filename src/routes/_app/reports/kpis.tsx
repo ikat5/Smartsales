@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requireOffice } from '@/entities/session/session'
-import { KpisPage } from '@/features/reports/components/KpisPage'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/reports/kpis')({
-  beforeLoad: ({ context }) => requireOffice(context.user, 'target.view'),
-  component: KpisPage,
-})
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/reports/kpis')({ component: NotServed })

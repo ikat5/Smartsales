@@ -1,16 +1,17 @@
 import { useNavigate } from '@tanstack/react-router'
-import { LogOutIcon, MoonIcon, RepeatIcon, SunIcon, UserRoundIcon } from 'lucide-react'
+import { LogOutIcon, MoonIcon, SunIcon, UserRoundIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useJobTray } from '@/entities/job/job'
 import { usePlans } from '@/entities/plan/plan'
-import { usePlanMonths, useSelection } from '@/entities/plan/selection'
+import { useSelection } from '@/entities/plan/selection'
 import { DigitToggle, LanguageToggle } from '@/entities/session/LanguageToggle'
 import { useMe } from '@/entities/session/session'
 import { JobTray } from '@/features/jobs/components/JobTray'
-import { logout } from '@/shared/api/generated/endpoints/auth/auth'
+import { logout } from '@/shared/api/generated/backend/endpoints/auth/auth'
 import { setAccessToken } from '@/shared/api/http'
 import { clearCache } from '@/shared/api/query-client'
+import type { PlanStatus } from '@/shared/api/generated/model'
 import { SelectMenu } from '@/shared/components/SelectMenu'
 import { useFormat } from '@/shared/i18n/useFormat'
 import { monthPeriod } from '@/shared/lib/dates'
@@ -42,26 +43,9 @@ function PlanVersionPicker() {
       onChange={(plan) => void navigate({ to: '.', search: (s) => ({ ...s, plan }) })}
       options={plans.data.map((p) => ({
         value: p.id,
-        label: `v${f.number(p.number)} · ${p.name} · ${t(`planStatus.${p.status}`)}`,
+        label: `${p.name} · ${f.period(monthPeriod(p.period.slice(0, 7)))} · ${t(`planStatus.${p.status as PlanStatus}`)}`,
       }))}
       className="max-w-[min(24rem,100%)]"
-    />
-  )
-}
-
-function PeriodPicker() {
-  const { t } = useTranslation()
-  const f = useFormat()
-  const navigate = useNavigate()
-  const months = usePlanMonths()
-  const { month } = useSelection()
-  return (
-    <SelectMenu
-      label={t('topbar.month')}
-      hideLabel
-      value={month}
-      onChange={(next) => void navigate({ to: '.', search: (s) => ({ ...s, month: next }) })}
-      options={months.map((m) => ({ value: m, label: f.period(monthPeriod(m)) }))}
     />
   )
 }
@@ -100,12 +84,6 @@ function UserMenu() {
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
           {t('topbar.theme')}: {theme === 'dark' ? t('topbar.light') : t('topbar.dark')}
         </DropdownMenuItem>
-        {me.roles.includes('owner') && (
-          <DropdownMenuItem onClick={() => void navigate({ to: '/select-tenant' })}>
-            <RepeatIcon />
-            {t('topbar.switchCompany')}
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem onClick={() => void signOut()}>
           <LogOutIcon />
           {t('topbar.signOut')}
@@ -123,9 +101,6 @@ export function TopBar({ leading }: { leading: ReactNode }) {
       {planning && (
         <div className="order-last flex w-full min-w-0 gap-2 md:order-none md:w-auto">
           <PlanVersionPicker />
-          <div className="shrink-0">
-            <PeriodPicker />
-          </div>
         </div>
       )}
       <div className="ml-auto flex items-center gap-0.5">

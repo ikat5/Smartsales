@@ -1,0 +1,70 @@
+# Public facts about Kohinoor Chemical. Every value has a source, the date it was read and a tag.
+factory_address:
+  value: 36 Shahid Tajuddin Ahmed Sarani, Tejgaon Industrial Area, Dhaka-1208
+  source: https://www.amarstock.com/stock/KOHINOOR
+  retrieved: 2026-12-13
+  tag: VERIFIED
+  note: Published as the company address; that the factory is at this address is taken as given.
+net_sales_fy25:
+  value: 6469741882
+  unit: BDT
+  period: year ended 30 June 2025
+  source: https://www.amarstock.com/stock/KOHINOOR
+  retrieved: 2026-12-13
+  tag: VERIFIED
+  note: Read from a market-data site, not from the audited report itself.
+selling_marketing_distribution_expense_fy25:
+  value: 821533640
+  unit: BDT
+  period: year ended 30 June 2025
+  source: https://www.amarstock.com/stock/KOHINOOR
+  retrieved: 2026-12-13
+  tag: VERIFIED
+  note: Read from a market-data site, not from the audited report itself.
+products:
+  source: https://kohinoor-bd.com/www.kohinoor-bd.com/index.html
+  retrieved: 2026-12-13
+  tag: VERIFIED
+  grouping_tag: ASSUMPTION  # summer / winter / all-year grouping is ours, not the company's
+  note: No shampoo is listed on the site.
+  groups:
+    summer_care:
+      - {name: "Tibet Luxury Talcum Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/15.html"}
+      - {name: "Tibet Prickly Heat Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/16.html"}
+      - {name: "Ice Cool Prickly Heat Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/17.html"}
+    winter_care:
+      - {name: "Tibet Snow", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/5.html"}
+      - {name: "Beautina Body Lotion", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/6.html"}
+      - {name: "Tibet Petroleum Jelly", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/24.html"}
+      - {name: "Tibet Pomade", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/25.html"}
+      - {name: "Fruity Lip Balm", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/26.html"}
+      - {name: "Tibet Glycerin", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/27.html"}
+      - {name: "Tibet Lip Gel", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/28.html"}
+    all_year:
+      - {name: "Sandalina Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/1.html"}
+      - {name: "Tibet Luxury Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/2.html"}
+      - {name: "Bactrol Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/3.html"}
+      - {name: "AM.PM Tooth Paste", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/4.html"}
+      - {name: "Tibet Pumpkin Hair Oil", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/7.html"}
+      - {name: "Tibet 570 Laundry Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/8.html"}
+      - {name: "Fast Wash Detergent Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/9.html"}
+      - {name: "Tibet Ball Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/10.html"}
+      - {name: "Tibet Laundry Soap", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/11.html"}
+      - {name: "Clean Master Liquid Toilet Cleaner", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/12.html"}
+      - {name: "Tibet Detergent Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/13.html"}
+      - {name: "Xpert Dishwash Liquid, Bar & Powder", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/14.html"}
+      - {name: "Wiper Glass Cleaner", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/18.html"}
+      - {name: "Tibet Chandan Attar", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/19.html"}
+      - {name: "Beautina Face Wash", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/20.html"}
+      - {name: "Beautina Hair Oil", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/21.html"}
+      - {name: "Tibet Lather Shaving Cream", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/22.html"}
+      - {name: "Genestar Shaving Cream", url: "https://kohinoor-bd.com/www.kohinoor-bd.com/product_detail/23.html"}
+category_sales_split:
+  # PLACEHOLDER. No published split was found. Do not quote these shares.
+  value: {toilet_soap: 0.45, detergent_and_cleaner: 0.25, skin_care: 0.15, hair_care: 0.07, talc_and_prickly_heat: 0.05, other: 0.03}
+  unit: share of net sales
+  source: none
+  tag: ASSUMPTION
+outlet_count: {value: null, unit: outlets, source: not published, tag: ASSUMPTION}
+depot_count: {value: null, unit: depots, source: not published, tag: ASSUMPTION}
+sales_force_size: {value: null, unit: people, source: not published, tag: ASSUMPTION}

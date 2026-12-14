@@ -20,6 +20,8 @@ export default defineConfig(
     'public/mockServiceWorker.js',
     'playwright-report',
     'test-results',
+    '.venv',
+    '.cache',
   ]),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,

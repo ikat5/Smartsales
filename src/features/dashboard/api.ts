@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getGetOverviewQueryOptions } from '@/shared/api/generated/endpoints/reports/reports'
+import { getOverviewQueryOptions } from '@/shared/api/generated/backend/endpoints/views/views'
 import { tq } from '@/shared/api/query'
 
-export const useOverview = (selection: { planVersionId: string; month: string }) =>
-  useQuery(tq(getGetOverviewQueryOptions(selection)))
+export const useOverview = () => useQuery(tq(getOverviewQueryOptions()))

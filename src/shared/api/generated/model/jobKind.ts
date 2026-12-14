@@ -26,4 +26,6 @@ export const JobKind = {
   allocate: 'allocate',
   optimize_routes: 'optimize_routes',
   export: 'export',
+  network: 'network',
+  trucks: 'trucks',
 } as const;

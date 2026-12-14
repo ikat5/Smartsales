@@ -85,11 +85,7 @@ export function CoveragePage() {
             title={t('coverageTitle')}
             description={t('coverageDescription', { date: f.date(c.asOf) })}
             actions={
-              <Link
-                to="/data/manual-queue"
-                search={{ reason: 'missing_location' }}
-                className={buttonVariants()}
-              >
+              <Link to="/data/manual-queue" className={buttonVariants()}>
                 {t('openQueue')}
               </Link>
             }

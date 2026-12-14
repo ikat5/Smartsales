@@ -11,7 +11,9 @@
     "forecast": "Calculate forecasts",
     "allocate": "Balance territories and targets",
     "optimize_routes": "Build routes",
-    "export": "Prepare export"
+    "export": "Prepare export",
+    "network": "Compare distribution models",
+    "trucks": "Plan trucks and backhaul"
   },
   "status": {
     "queued": "Waiting to start",

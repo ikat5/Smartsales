@@ -1,17 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TerritoriesSection } from '@/features/settings/components/TerritoriesSection'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/settings/territories')({
-  component: SettingsTerritories,
-})
-
-function SettingsTerritories() {
-  const navigate = Route.useNavigate()
-  return (
-    <TerritoriesSection
-      onOpen={(territoryId) =>
-        void navigate({ to: '/territories/$territoryId', params: { territoryId } })
-      }
-    />
-  )
-}
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/settings/territories')({ component: NotServed })

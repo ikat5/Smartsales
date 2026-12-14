@@ -1,185 +1,163 @@
-import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Can } from '@/entities/session/PermissionGate'
-import type { TargetRow } from '@/shared/api/generated/model'
+import { useSelection } from '@/entities/plan/selection'
+import { useCan } from '@/entities/session/session'
+import type { TargetDetail } from '@/shared/api/generated/backend/model'
+import { ApiError } from '@/shared/api/http'
 import { Drawer } from '@/shared/components/Drawer'
-import { NumberWithMeta } from '@/shared/components/NumberWithMeta'
+import { Figure } from '@/shared/components/Figure'
+import { FormField } from '@/shared/components/FormField'
 import { QueryView } from '@/shared/components/states'
-import { StatusPill } from '@/shared/components/StatusPill'
 import { useFormat } from '@/shared/i18n/useFormat'
-import { Button, buttonVariants } from '@/shared/ui/button'
-import { ifMatch, useAcceptTarget, useOverrideTarget, useTarget } from '../api'
-import { REVIEW_TONE } from '../model'
-import { DecisionLedger } from './DecisionLedger'
-import { OverrideDialog } from './OverrideDialog'
-import { ReasonCard } from './ReasonCard'
-import { ShapBar } from './ShapBar'
-
-function Section({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
-  return (
-    <section>
-      <h3 className="font-semibold">{title}</h3>
-      {help && <p className="text-xs text-muted-foreground">{help}</p>}
-      <div className="mt-2">{children}</div>
-    </section>
-  )
-}
+import { parseWholeNumber } from '@/shared/lib/format'
+import { PlainTable } from '@/shared/table/PlainTable'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
+import { Textarea } from '@/shared/ui/textarea'
+import { useOverrideTarget, useTarget } from '../api'
+import { MIN_REASON } from '../model'
 
 export function TargetDrawer({ targetId, onClose }: { targetId: string; onClose: () => void }) {
-  const { t } = useTranslation(['targets', 'common'])
-  const f = useFormat()
-  const query = useTarget(targetId)
-  const row = query.data
+  const { t } = useTranslation('targets')
+  const { planVersionId } = useSelection()
+  const query = useTarget(planVersionId, targetId)
   return (
     <Drawer
       open
       onClose={onClose}
-      title={row ? f.pick(row.name, row.nameBn) : t('common:loading')}
-      description={
-        row && [row.code, row.territory?.name, row.salesman?.name].filter(Boolean).join(' · ')
-      }
-      footer={row?.target.level === 'shop' && <Actions row={row} />}
+      title={query.data ? `${query.data.shopCode} · SKU ${query.data.product}` : t('detail')}
+      description={query.data && `${query.data.district} · ${query.data.distributor}`}
     >
-      <QueryView query={query}>{(data) => <Details row={data} />}</QueryView>
+      <QueryView query={query}>{(d) => <Detail planId={planVersionId} d={d} />}</QueryView>
     </Drawer>
   )
 }
 
-function Details({ row: { target, similarShops, territory } }: { row: TargetRow }) {
-  const { t } = useTranslation(['targets', 'common'])
+function Detail({ planId, d }: { planId: string; d: TargetDetail }) {
+  const { t } = useTranslation('targets')
   const f = useFormat()
+  const can = useCan()
+  const total = d.ledger.reduce((n, s) => n + s.value, 0)
   return (
     <>
-      <section className="flex items-start justify-between gap-4">
-        <NumberWithMeta {...target.final} exact />
-        <StatusPill tone={REVIEW_TONE[target.reviewStatus]}>
-          {t(`common:reviewStatus.${target.reviewStatus}`)}
-        </StatusPill>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Figure m={d.target} />
+        <Figure m={d.lastSales} />
+      </div>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('why')}</h3>
+        <p className="rounded-md bg-muted/50 p-3 text-sm">{f.pick(d.cardEn, d.cardBn)}</p>
       </section>
-      {target.flags.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {target.flags.map((flag) => (
-            <li key={flag}>
-              <StatusPill tone={flag === 'infeasible' ? 'danger' : 'warning'}>
-                {t(`flag.${flag}`)}
-              </StatusPill>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('ledger')}</h3>
+        <p className="mb-2 text-xs text-muted-foreground">{t('ledgerHelp')}</p>
+        <PlainTable
+          label={t('ledger')}
+          rows={d.ledger}
+          getRowId={(s) => String(s.position)}
+          columns={[
+            {
+              id: 'step',
+              header: t('step'),
+              cell: (s) => t(`steps.${s.step as 'plan_share'}`, { defaultValue: s.step }),
+            },
+            {
+              id: 'value',
+              header: d.target.unit,
+              align: 'end',
+              cell: (s) => f.signed(s.value, { maximumFractionDigits: 1 }),
+            },
+          ]}
+        />
+        <p className="mt-1 text-right text-sm font-medium tabular-nums">
+          {t('total')}: {f.number(total, { maximumFractionDigits: 1 })}
+        </p>
+      </section>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('reasons')}</h3>
+        <p className="mb-2 text-xs text-muted-foreground">{d.reasonsNote}</p>
+        <ul className="space-y-1.5">
+          {d.reasons.map((r) => (
+            <li key={r.rank} className="flex items-center justify-between gap-3 text-sm">
+              <span>{f.pick(r.labelEn, r.labelBn)}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {f.signed(r.contribution, { maximumFractionDigits: 2 })}
+              </span>
             </li>
           ))}
         </ul>
-      )}
-      <Section title={t('detail.why')}>
-        <ReasonCard
-          text={target.reasonCard}
-          footer={
-            similarShops === undefined
-              ? undefined
-              : t('detail.similar', { n: f.number(similarShops) })
-          }
-        />
-      </Section>
-      <Section title={t('detail.before')}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {target.historical ? (
-            <NumberWithMeta {...target.historical} />
-          ) : (
-            <p className="text-muted-foreground">{t('detail.noHistory')}</p>
-          )}
-          {target.actualLastPeriod && <NumberWithMeta {...target.actualLastPeriod} />}
-        </div>
-      </Section>
-      <Section title={t('detail.ledger')} help={t('detail.ledgerHelp')}>
-        <DecisionLedger steps={target.ledger} target={target.final.value} />
-      </Section>
-      {target.shap && target.shap.length > 0 && (
-        <Section title={t('detail.shap')} help={t('detail.shapHelp')}>
-          <ShapBar items={target.shap} />
-        </Section>
-      )}
-      <Can permission="audit.view">
-        <Link
-          to="/audit"
-          search={{ entity: target.id }}
-          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'self-start' })}
-        >
-          {t('detail.history')}
-        </Link>
-      </Can>
-      {target.level !== 'shop' && (
-        <p className="text-muted-foreground">
-          {t('detail.aggregateHelp')}{' '}
-          {territory && (
-            <Link
-              to="/targets"
-              search={{ territory: territory.id }}
-              className={buttonVariants({ variant: 'link', size: 'sm' })}
-            >
-              {t('detail.openShops')}
-            </Link>
-          )}
+      </section>
+      {d.overridden && d.overrideReason && (
+        <p className="text-sm">
+          <span className="font-medium">{t('overrideReason')}:</span> {d.overrideReason}
         </p>
       )}
+      {can('target.override') && <OverrideForm planId={planId} d={d} />}
     </>
   )
 }
 
-function Actions({ row }: { row: TargetRow }) {
+function OverrideForm({ planId, d }: { planId: string; d: TargetDetail }) {
   const { t } = useTranslation('targets')
-  const f = useFormat()
-  const { target } = row
-  const [changing, setChanging] = useState(false)
-  const accept = useAcceptTarget()
   const override = useOverrideTarget()
+  const [value, setValue] = useState('')
+  const [reason, setReason] = useState('')
+  const [touched, setTouched] = useState(false)
+  const parsed = parseWholeNumber(value)
+  const valueError = parsed === null ? t('valueError') : undefined
+  const reasonError =
+    reason.trim().length < MIN_REASON ? t('reasonError', { n: MIN_REASON }) : undefined
+  const serverError =
+    override.error instanceof ApiError ? (override.error.detail ?? override.error.title) : undefined
   return (
-    <>
-      <Can
-        permission="target.override"
-        scope={{ territoryId: row.territory?.id }}
-        otherwise="disable"
+    <form
+      noValidate
+      className="space-y-3 border-t pt-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setTouched(true)
+        if (parsed === null || reasonError) return
+        override.mutate(
+          { planId, targetId: d.id, data: { value: parsed, reason: reason.trim() } },
+          {
+            onSuccess: () => {
+              toast.success(t('saved'))
+              setValue('')
+              setReason('')
+              setTouched(false)
+            },
+          },
+        )
+      }}
+    >
+      <h3 className="font-semibold">{t('override')}</h3>
+      <FormField
+        label={`${t('newValue')} (${d.target.unit})`}
+        error={touched ? valueError : undefined}
       >
-        <Button variant="outline" onClick={() => setChanging(true)}>
-          {t('detail.override')}
-        </Button>
-      </Can>
-      {target.reviewStatus === 'pending' && (
-        <Can
-          permission="target.override"
-          scope={{ territoryId: row.territory?.id }}
-          otherwise="disable"
-        >
-          <Button
-            disabled={accept.isPending}
-            onClick={() =>
-              accept.mutate(
-                { id: target.id, headers: ifMatch(target) },
-                { onSuccess: () => toast.success(t('detail.accepted')) },
-              )
-            }
-          >
-            {t('detail.accept')}
-          </Button>
-        </Can>
-      )}
-      {changing && (
-        <OverrideDialog
-          target={target}
-          name={f.pick(row.name, row.nameBn)}
-          pending={override.isPending}
-          onClose={() => setChanging(false)}
-          onSave={(data) =>
-            override.mutate(
-              { id: target.id, data, headers: ifMatch(target) },
-              {
-                onSuccess: () => {
-                  toast.success(t('override.saved'))
-                  setChanging(false)
-                },
-              },
-            )
-          }
-        />
-      )}
-    </>
+        {(props) => (
+          <Input
+            {...props}
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        )}
+      </FormField>
+      <FormField
+        label={t('reason')}
+        help={t('reasonHelp')}
+        error={touched ? reasonError : undefined}
+      >
+        {(props) => (
+          <Textarea {...props} value={reason} onChange={(e) => setReason(e.target.value)} />
+        )}
+      </FormField>
+      {serverError && <p className="text-sm text-destructive">{serverError}</p>}
+      <Button type="submit" disabled={override.isPending}>
+        {t('save')}
+      </Button>
+    </form>
   )
 }

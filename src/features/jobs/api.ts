@@ -3,21 +3,27 @@ import {
   getGetJobQueryKey,
   getListJobsQueryOptions,
   useCancelJob as useCancelJobMutation,
-} from '@/shared/api/generated/endpoints/jobs/jobs'
+} from '@/shared/api/generated/backend/endpoints/jobs/jobs'
 import { invalidatePaths, tq } from '@/shared/api/query'
 import { queryClient } from '@/shared/api/query-client'
+import { toJob } from '@/entities/job/adapt'
 import { isJobActive } from '@/entities/job/job'
+
+const noPersist = { query: { meta: { persist: false } } } as const
 
 export const useActiveJobs = () =>
   useQuery({
-    ...tq(getListJobsQueryOptions({ active: true }, { query: { meta: { persist: false } } })),
-    refetchInterval: ({ state }) => (state.data?.length ? 3000 : false),
+    ...tq(getListJobsQueryOptions({ active: true, pageSize: 100 }, noPersist)),
+    select: (page) => page.items.map(toJob),
+    refetchInterval: ({ state }) => (state.data?.items.length ? 3000 : false),
   })
 
 export const useJobs = () =>
   useQuery({
-    ...tq(getListJobsQueryOptions(undefined, { query: { meta: { persist: false } } })),
-    refetchInterval: ({ state }) => (state.data?.some((j) => isJobActive(j.status)) ? 2000 : false),
+    ...tq(getListJobsQueryOptions({ pageSize: 100 }, noPersist)),
+    select: (page) => page.items.map(toJob),
+    refetchInterval: ({ state }) =>
+      state.data?.items.some((j) => isJobActive(toJob(j).status)) ? 2000 : false,
   })
 
 export const useCancelJob = () =>

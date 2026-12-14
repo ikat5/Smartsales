@@ -14,10 +14,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SelectTenantRouteImport } from './routes/select-tenant'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
+import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppJobsRouteImport } from './routes/_app/jobs'
+import { Route as AppNetworkRouteImport } from './routes/_app/network'
+import { Route as AppParametersRouteImport } from './routes/_app/parameters'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTargetsRouteImport } from './routes/_app/targets'
+import { Route as AppTrucksRouteImport } from './routes/_app/trucks'
 import { Route as AppBeatsCalendarRouteImport } from './routes/_app/beats/calendar'
 import { Route as AppBeatsDeferredRouteImport } from './routes/_app/beats/deferred'
 import { Route as AppBeatsWorkloadRouteImport } from './routes/_app/beats/workload'
@@ -40,7 +44,7 @@ import { Route as AppTargetsTargetIdRouteImport } from './routes/_app/targets/$t
 import { Route as AppTargetsReconciliationRouteImport } from './routes/_app/targets_/reconciliation'
 import { Route as AppTerritoriesIndexRouteImport } from './routes/_app/territories/index'
 import { Route as AppTerritoriesTerritoryIdRouteImport } from './routes/_app/territories/$territoryId'
-import { Route as AppBeatsSalesmanIdDateRouteImport } from './routes/_app/beats/$salesmanId.$date'
+import { Route as AppBeatsTerritoryIdDateRouteImport } from './routes/_app/beats/$territoryId.$date'
 import { Route as AppDataUploadsIndexRouteImport } from './routes/_app/data/uploads/index'
 import { Route as AppDataUploadsUploadIdRouteImport } from './routes/_app/data/uploads/$uploadId'
 import { Route as AppPlansPlanIdApproveRouteImport } from './routes/_app/plans/$planId.approve'
@@ -70,6 +74,11 @@ const AppAuditRoute = AppAuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDatasetsRoute = AppDatasetsRouteImport.update({
+  id: '/datasets',
+  path: '/datasets',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppExportsRoute = AppExportsRouteImport.update({
   id: '/exports',
   path: '/exports',
@@ -80,6 +89,16 @@ const AppJobsRoute = AppJobsRouteImport.update({
   path: '/jobs',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNetworkRoute = AppNetworkRouteImport.update({
+  id: '/network',
+  path: '/network',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppParametersRoute = AppParametersRouteImport.update({
+  id: '/parameters',
+  path: '/parameters',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -88,6 +107,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
 const AppTargetsRoute = AppTargetsRouteImport.update({
   id: '/targets',
   path: '/targets',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTrucksRoute = AppTrucksRouteImport.update({
+  id: '/trucks',
+  path: '/trucks',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBeatsCalendarRoute = AppBeatsCalendarRouteImport.update({
@@ -202,9 +226,9 @@ const AppTerritoriesTerritoryIdRoute =
     path: '/territories/$territoryId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppBeatsSalesmanIdDateRoute = AppBeatsSalesmanIdDateRouteImport.update({
-  id: '/beats/$salesmanId/$date',
-  path: '/beats/$salesmanId/$date',
+const AppBeatsTerritoryIdDateRoute = AppBeatsTerritoryIdDateRouteImport.update({
+  id: '/beats/$territoryId/$date',
+  path: '/beats/$territoryId/$date',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDataUploadsIndexRoute = AppDataUploadsIndexRouteImport.update({
@@ -234,10 +258,14 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/select-tenant': typeof SelectTenantRoute
   '/audit': typeof AppAuditRoute
+  '/datasets': typeof AppDatasetsRoute
   '/exports': typeof AppExportsRoute
   '/jobs': typeof AppJobsRoute
+  '/network': typeof AppNetworkRoute
+  '/parameters': typeof AppParametersRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/targets': typeof AppTargetsRouteWithChildren
+  '/trucks': typeof AppTrucksRoute
   '/beats/calendar': typeof AppBeatsCalendarRoute
   '/beats/deferred': typeof AppBeatsDeferredRoute
   '/beats/workload': typeof AppBeatsWorkloadRoute
@@ -260,7 +288,7 @@ export interface FileRoutesByFullPath {
   '/forecast/': typeof AppForecastIndexRoute
   '/plans/': typeof AppPlansIndexRoute
   '/territories/': typeof AppTerritoriesIndexRoute
-  '/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/beats/$territoryId/$date': typeof AppBeatsTerritoryIdDateRoute
   '/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
   '/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
   '/data/uploads/': typeof AppDataUploadsIndexRoute
@@ -270,10 +298,14 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/select-tenant': typeof SelectTenantRoute
   '/audit': typeof AppAuditRoute
+  '/datasets': typeof AppDatasetsRoute
   '/exports': typeof AppExportsRoute
   '/jobs': typeof AppJobsRoute
+  '/network': typeof AppNetworkRoute
+  '/parameters': typeof AppParametersRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/targets': typeof AppTargetsRouteWithChildren
+  '/trucks': typeof AppTrucksRoute
   '/': typeof AppIndexRoute
   '/beats/calendar': typeof AppBeatsCalendarRoute
   '/beats/deferred': typeof AppBeatsDeferredRoute
@@ -297,7 +329,7 @@ export interface FileRoutesByTo {
   '/forecast': typeof AppForecastIndexRoute
   '/plans': typeof AppPlansIndexRoute
   '/territories': typeof AppTerritoriesIndexRoute
-  '/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/beats/$territoryId/$date': typeof AppBeatsTerritoryIdDateRoute
   '/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
   '/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
   '/data/uploads': typeof AppDataUploadsIndexRoute
@@ -309,10 +341,14 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/select-tenant': typeof SelectTenantRoute
   '/_app/audit': typeof AppAuditRoute
+  '/_app/datasets': typeof AppDatasetsRoute
   '/_app/exports': typeof AppExportsRoute
   '/_app/jobs': typeof AppJobsRoute
+  '/_app/network': typeof AppNetworkRoute
+  '/_app/parameters': typeof AppParametersRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/targets': typeof AppTargetsRouteWithChildren
+  '/_app/trucks': typeof AppTrucksRoute
   '/_app/': typeof AppIndexRoute
   '/_app/beats/calendar': typeof AppBeatsCalendarRoute
   '/_app/beats/deferred': typeof AppBeatsDeferredRoute
@@ -336,7 +372,7 @@ export interface FileRoutesById {
   '/_app/forecast/': typeof AppForecastIndexRoute
   '/_app/plans/': typeof AppPlansIndexRoute
   '/_app/territories/': typeof AppTerritoriesIndexRoute
-  '/_app/beats/$salesmanId/$date': typeof AppBeatsSalesmanIdDateRoute
+  '/_app/beats/$territoryId/$date': typeof AppBeatsTerritoryIdDateRoute
   '/_app/data/uploads/$uploadId': typeof AppDataUploadsUploadIdRoute
   '/_app/plans/$planId/approve': typeof AppPlansPlanIdApproveRoute
   '/_app/data/uploads/': typeof AppDataUploadsIndexRoute
@@ -349,10 +385,14 @@ export interface FileRouteTypes {
     | '/login'
     | '/select-tenant'
     | '/audit'
+    | '/datasets'
     | '/exports'
     | '/jobs'
+    | '/network'
+    | '/parameters'
     | '/settings'
     | '/targets'
+    | '/trucks'
     | '/beats/calendar'
     | '/beats/deferred'
     | '/beats/workload'
@@ -375,7 +415,7 @@ export interface FileRouteTypes {
     | '/forecast/'
     | '/plans/'
     | '/territories/'
-    | '/beats/$salesmanId/$date'
+    | '/beats/$territoryId/$date'
     | '/data/uploads/$uploadId'
     | '/plans/$planId/approve'
     | '/data/uploads/'
@@ -385,10 +425,14 @@ export interface FileRouteTypes {
     | '/login'
     | '/select-tenant'
     | '/audit'
+    | '/datasets'
     | '/exports'
     | '/jobs'
+    | '/network'
+    | '/parameters'
     | '/settings'
     | '/targets'
+    | '/trucks'
     | '/'
     | '/beats/calendar'
     | '/beats/deferred'
@@ -412,7 +456,7 @@ export interface FileRouteTypes {
     | '/forecast'
     | '/plans'
     | '/territories'
-    | '/beats/$salesmanId/$date'
+    | '/beats/$territoryId/$date'
     | '/data/uploads/$uploadId'
     | '/plans/$planId/approve'
     | '/data/uploads'
@@ -423,10 +467,14 @@ export interface FileRouteTypes {
     | '/login'
     | '/select-tenant'
     | '/_app/audit'
+    | '/_app/datasets'
     | '/_app/exports'
     | '/_app/jobs'
+    | '/_app/network'
+    | '/_app/parameters'
     | '/_app/settings'
     | '/_app/targets'
+    | '/_app/trucks'
     | '/_app/'
     | '/_app/beats/calendar'
     | '/_app/beats/deferred'
@@ -450,7 +498,7 @@ export interface FileRouteTypes {
     | '/_app/forecast/'
     | '/_app/plans/'
     | '/_app/territories/'
-    | '/_app/beats/$salesmanId/$date'
+    | '/_app/beats/$territoryId/$date'
     | '/_app/data/uploads/$uploadId'
     | '/_app/plans/$planId/approve'
     | '/_app/data/uploads/'
@@ -500,6 +548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/datasets': {
+      id: '/_app/datasets'
+      path: '/datasets'
+      fullPath: '/datasets'
+      preLoaderRoute: typeof AppDatasetsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/exports': {
       id: '/_app/exports'
       path: '/exports'
@@ -514,6 +569,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppJobsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/network': {
+      id: '/_app/network'
+      path: '/network'
+      fullPath: '/network'
+      preLoaderRoute: typeof AppNetworkRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parameters': {
+      id: '/_app/parameters'
+      path: '/parameters'
+      fullPath: '/parameters'
+      preLoaderRoute: typeof AppParametersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -526,6 +595,13 @@ declare module '@tanstack/react-router' {
       path: '/targets'
       fullPath: '/targets'
       preLoaderRoute: typeof AppTargetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/trucks': {
+      id: '/_app/trucks'
+      path: '/trucks'
+      fullPath: '/trucks'
+      preLoaderRoute: typeof AppTrucksRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/beats/calendar': {
@@ -682,11 +758,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTerritoriesTerritoryIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/beats/$salesmanId/$date': {
-      id: '/_app/beats/$salesmanId/$date'
-      path: '/beats/$salesmanId/$date'
-      fullPath: '/beats/$salesmanId/$date'
-      preLoaderRoute: typeof AppBeatsSalesmanIdDateRouteImport
+    '/_app/beats/$territoryId/$date': {
+      id: '/_app/beats/$territoryId/$date'
+      path: '/beats/$territoryId/$date'
+      fullPath: '/beats/$territoryId/$date'
+      preLoaderRoute: typeof AppBeatsTerritoryIdDateRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/data/uploads/': {
@@ -756,10 +832,14 @@ const AppTargetsRouteWithChildren = AppTargetsRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
+  AppDatasetsRoute: typeof AppDatasetsRoute
   AppExportsRoute: typeof AppExportsRoute
   AppJobsRoute: typeof AppJobsRoute
+  AppNetworkRoute: typeof AppNetworkRoute
+  AppParametersRoute: typeof AppParametersRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppTargetsRoute: typeof AppTargetsRouteWithChildren
+  AppTrucksRoute: typeof AppTrucksRoute
   AppIndexRoute: typeof AppIndexRoute
   AppBeatsCalendarRoute: typeof AppBeatsCalendarRoute
   AppBeatsDeferredRoute: typeof AppBeatsDeferredRoute
@@ -776,7 +856,7 @@ interface AppRouteChildren {
   AppForecastIndexRoute: typeof AppForecastIndexRoute
   AppPlansIndexRoute: typeof AppPlansIndexRoute
   AppTerritoriesIndexRoute: typeof AppTerritoriesIndexRoute
-  AppBeatsSalesmanIdDateRoute: typeof AppBeatsSalesmanIdDateRoute
+  AppBeatsTerritoryIdDateRoute: typeof AppBeatsTerritoryIdDateRoute
   AppDataUploadsUploadIdRoute: typeof AppDataUploadsUploadIdRoute
   AppPlansPlanIdApproveRoute: typeof AppPlansPlanIdApproveRoute
   AppDataUploadsIndexRoute: typeof AppDataUploadsIndexRoute
@@ -785,10 +865,14 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
+  AppDatasetsRoute: AppDatasetsRoute,
   AppExportsRoute: AppExportsRoute,
   AppJobsRoute: AppJobsRoute,
+  AppNetworkRoute: AppNetworkRoute,
+  AppParametersRoute: AppParametersRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppTargetsRoute: AppTargetsRouteWithChildren,
+  AppTrucksRoute: AppTrucksRoute,
   AppIndexRoute: AppIndexRoute,
   AppBeatsCalendarRoute: AppBeatsCalendarRoute,
   AppBeatsDeferredRoute: AppBeatsDeferredRoute,
@@ -805,7 +889,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppForecastIndexRoute: AppForecastIndexRoute,
   AppPlansIndexRoute: AppPlansIndexRoute,
   AppTerritoriesIndexRoute: AppTerritoriesIndexRoute,
-  AppBeatsSalesmanIdDateRoute: AppBeatsSalesmanIdDateRoute,
+  AppBeatsTerritoryIdDateRoute: AppBeatsTerritoryIdDateRoute,
   AppDataUploadsUploadIdRoute: AppDataUploadsUploadIdRoute,
   AppPlansPlanIdApproveRoute: AppPlansPlanIdApproveRoute,
   AppDataUploadsIndexRoute: AppDataUploadsIndexRoute,

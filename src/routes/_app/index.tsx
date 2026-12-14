@@ -6,7 +6,7 @@ export const Route = createFileRoute('/_app/')({
   beforeLoad: ({ context }) => {
     // Everyone signs in at "/", so roles without an overview continue to their own first page.
     if (isSalesmanOnly(context.user)) throw redirect({ to: '/me/today', replace: true })
-    if (!can(context.user, 'target.view')) throw redirect({ to: '/data/uploads', replace: true })
+    if (!can(context.user, 'target.view')) throw redirect({ to: '/datasets', replace: true })
   },
   component: DashboardPage,
 })

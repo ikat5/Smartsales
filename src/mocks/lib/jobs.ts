@@ -12,6 +12,8 @@ const STAGES: Record<JobKind, string[]> = {
   allocate: ['estimating', 'balancing', 'saving'],
   optimize_routes: ['grouping', 'routing', 'checking'],
   export: ['collecting', 'writing'],
+  network: ['solving'],
+  trucks: ['solving'],
 }
 
 interface Record_ {

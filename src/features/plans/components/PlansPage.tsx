@@ -1,161 +1,191 @@
-import { Link } from '@tanstack/react-router'
-import { ChevronRightIcon, PlusIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { PlusIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePlans } from '@/entities/plan/plan'
-import { Can } from '@/entities/session/PermissionGate'
-import type { PlanVersion } from '@/shared/api/generated/model'
+import { PlanStatusPill, usePlans } from '@/entities/plan/plan'
+import { useCan } from '@/entities/session/session'
+import type { PlanKpis, PlanOut } from '@/shared/api/generated/backend/model'
+import { Figure } from '@/shared/components/Figure'
+import { FormField } from '@/shared/components/FormField'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { Panel } from '@/shared/components/Panel'
+import { SelectMenu } from '@/shared/components/SelectMenu'
 import { QueryView } from '@/shared/components/states'
-import { StatusPill } from '@/shared/components/StatusPill'
 import { useFormat } from '@/shared/i18n/useFormat'
-import { Button, buttonVariants } from '@/shared/ui/button'
-import { PLAN_TONE } from '../model'
-import { formatKpi } from './KpiCompare'
-import { NewPlanDialog } from './NewPlanDialog'
-import { PlanActions } from './PlanActions'
-
-const STEPS = ['draft', 'pending_approval', 'approved', 'published'] as const
-const SHOWN = ['totalTargetUnits', 'medianDayMinutes', 'deferredVisits'] as const
+import { monthPeriod } from '@/shared/lib/dates'
+import { PlainTable } from '@/shared/table/PlainTable'
+import { Button } from '@/shared/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
+import { Input } from '@/shared/ui/input'
+import { useComparison, useCreatePlan } from '../api'
 
 export function PlansPage() {
-  const { t } = useTranslation(['plans', 'common'])
-  const query = usePlans()
+  const { t } = useTranslation('plans')
+  const f = useFormat()
+  const can = useCan()
   const [creating, setCreating] = useState(false)
   return (
-    <>
+    <div className="space-y-4">
       <PageHeader
         title={t('title')}
         description={t('description')}
         actions={
-          <Can permission="target.override">
+          can('target.override') && (
             <Button onClick={() => setCreating(true)}>
               <PlusIcon />
               {t('new')}
             </Button>
-          </Can>
+          )
         }
       />
-      <ol
-        aria-label={t('steps.label')}
-        className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1"
-      >
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex items-center gap-2">
-            {i > 0 && <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
-            <StatusPill tone={PLAN_TONE[s]}>{t(`common:planStatus.${s}`)}</StatusPill>
-            <span className="text-xs text-muted-foreground">{t(`steps.${s}`)}</span>
-          </li>
-        ))}
-      </ol>
-      <QueryView query={query}>
-        {(plans) => (
-          <>
-            <PlanTable plans={plans} />
-            {creating && <NewPlanDialog plans={plans} onClose={() => setCreating(false)} />}
-          </>
-        )}
-      </QueryView>
-    </>
-  )
-}
-
-function PlanTable({ plans }: { plans: readonly PlanVersion[] }) {
-  const { t } = useTranslation(['plans', 'common'])
-  const f = useFormat()
-  const live = plans.find((p) => p.status === 'published')
-  const th = 'px-3 py-2 text-left text-xs font-medium'
-  return (
-    <div
-      role="region"
-      aria-label={t('title')}
-      tabIndex={0}
-      className="overflow-x-auto rounded-md border bg-card"
-    >
-      <table className="w-full min-w-4xl">
-        <thead className="bg-muted">
-          <tr>
-            <th scope="col" className={th}>
-              {t('version')}
-            </th>
-            <th scope="col" className={th}>
-              {t('status')}
-            </th>
-            {SHOWN.map((k) => (
-              <th key={k} scope="col" className={`${th} text-right`}>
-                {t(`kpi.${k}`)}
-              </th>
-            ))}
-            <th scope="col" className={th}>
-              {t('madeBy')}
-            </th>
-            <th scope="col" className={`${th} text-right`}>
-              {t('actions')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {plans.map((p) => (
-            <tr key={p.id} className="border-t align-top">
-              <th scope="row" className="px-3 py-2.5 text-left font-normal">
-                <Link
-                  to="/plans/$planId/approve"
-                  params={{ planId: p.id }}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  v{f.number(p.number)} · {p.name}
-                </Link>
-                <span className="block text-xs text-muted-foreground">
-                  {p.validTo
-                    ? `${f.date(p.validFrom)} – ${f.date(p.validTo)}`
-                    : t('validFrom', { date: f.date(p.validFrom) })}
-                </span>
-              </th>
-              <td className="px-3 py-2.5">
-                <StatusPill tone={PLAN_TONE[p.status]}>
-                  {t(`common:planStatus.${p.status}`)}
-                </StatusPill>
-              </td>
-              {SHOWN.map((k) => (
-                <td key={k} className="px-3 py-2.5 text-right">
-                  {p.kpis[k] === undefined ? '–' : formatKpi(f, k, p.kpis[k])}
-                </td>
-              ))}
-              <td className="px-3 py-2.5 whitespace-nowrap">
-                {p.createdBy.name}
-                <span className="block text-xs text-muted-foreground">
-                  {f.dateTime(p.createdAt)}
-                </span>
-              </td>
-              <td className="px-3 py-2.5">
-                <div className="flex justify-end gap-2">
-                  {live && live !== p && (
-                    <Link
-                      to="/plans/$planId/compare/$otherId"
-                      params={{ planId: live.id, otherId: p.id }}
-                      aria-label={t('compareVersion', { n: f.number(p.number) })}
-                      className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                    >
-                      {t('compare')}
-                    </Link>
-                  )}
-                  {p.status === 'pending_approval' && (
+      <Panel title={t('versions')} flush>
+        <QueryView query={usePlans()}>
+          {(plans) => (
+            <PlainTable
+              label={t('versions')}
+              rows={plans}
+              getRowId={(p) => p.id}
+              columns={[
+                {
+                  id: 'name',
+                  header: t('name'),
+                  cell: (p) => (
                     <Link
                       to="/plans/$planId/approve"
                       params={{ planId: p.id }}
-                      aria-label={t('reviewVersion', { n: f.number(p.number) })}
-                      className={buttonVariants({ size: 'sm' })}
+                      className="font-medium text-primary hover:underline"
                     >
-                      {t('review')}
+                      {p.name}
                     </Link>
-                  )}
-                  <PlanActions plan={p} />
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  ),
+                },
+                {
+                  id: 'month',
+                  header: t('month'),
+                  cell: (p) => f.period(monthPeriod(p.period.slice(0, 7))),
+                },
+                {
+                  id: 'status',
+                  header: t('status'),
+                  cell: (p) => <PlanStatusPill status={p.status} />,
+                },
+                {
+                  id: 'targets',
+                  header: t('targets'),
+                  cell: (p) => (p.hasTargets ? t('targetsReady') : t('noTargets')),
+                },
+                { id: 'updated', header: t('updated'), cell: (p) => f.dateTime(p.updatedAt) },
+              ]}
+            />
+          )}
+        </QueryView>
+      </Panel>
+      {creating && <NewPlanDialog onClose={() => setCreating(false)} />}
+    </div>
+  )
+}
+
+const NONE = 'none'
+
+function NewPlanDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation('plans')
+  const { t: tc } = useTranslation()
+  const navigate = useNavigate()
+  const plans = usePlans().data ?? []
+  const create = useCreatePlan()
+  const [name, setName] = useState('')
+  const [parent, setParent] = useState<string>(plans[0]?.id ?? NONE)
+  const tooShort = name.trim().length < 3
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <form
+          noValidate
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (tooShort) return
+            create.mutate(
+              { data: { name: name.trim(), parentId: parent === NONE ? null : parent } },
+              {
+                onSuccess: (plan) =>
+                  void navigate({ to: '/plans/$planId/approve', params: { planId: plan.id } }),
+              },
+            )
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('newTitle')}</DialogTitle>
+            <DialogDescription>{t('newHelp')}</DialogDescription>
+          </DialogHeader>
+          <FormField label={t('name')} error={name && tooShort ? t('nameError') : undefined}>
+            {(props) => <Input {...props} value={name} onChange={(e) => setName(e.target.value)} />}
+          </FormField>
+          <SelectMenu
+            label={t('copyFrom')}
+            value={parent}
+            onChange={setParent}
+            options={[
+              { value: NONE, label: t('copyNone') },
+              ...plans.map((p) => ({ value: p.id, label: p.name })),
+            ]}
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {tc('cancel')}
+            </Button>
+            <Button type="submit" disabled={tooShort || create.isPending}>
+              {t('create')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Two plan versions side by side: totals, shops, overrides, flagged salesmen. */
+export function ComparePage({ planId, otherId }: { planId: string; otherId: string }) {
+  const { t } = useTranslation('plans')
+  const f = useFormat()
+  const plans = usePlans().data ?? []
+  const name = (id: string) => plans.find((p: PlanOut) => p.id === id)?.name ?? id
+  const rows: { key: string; cell: (k: PlanKpis) => ReactNode }[] = [
+    { key: 'totalUnits', cell: (k) => <Figure m={k.totalUnits} variant="cell" /> },
+    { key: 'shops', cell: (k) => f.number(k.shopsWithTarget) },
+    { key: 'overrides', cell: (k) => f.number(k.overrides) },
+    { key: 'flagged', cell: (k) => f.number(k.flaggedSalesmen) },
+  ]
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t('compareTitle')} description={t('compareDescription')} />
+      <QueryView query={useComparison(planId, otherId)}>
+        {(c) => (
+          <Panel
+            title={`${name(planId)} · ${name(otherId)}`}
+            description={t('changedTargets', { n: f.number(c.changedTargets) })}
+            flush
+          >
+            <PlainTable
+              label={t('compareTitle')}
+              rows={rows}
+              getRowId={(r) => r.key}
+              columns={[
+                { id: 'kpi', header: '', cell: (r) => t(`kpi.${r.key as 'shops'}`) },
+                { id: 'base', header: name(planId), cell: (r) => r.cell(c.base), align: 'end' },
+                { id: 'other', header: name(otherId), cell: (r) => r.cell(c.other), align: 'end' },
+              ]}
+            />
+          </Panel>
+        )}
+      </QueryView>
     </div>
   )
 }

@@ -1,0 +1,26 @@
+[project]
+name = "smartsales-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "smartsales",
+  "fastapi",
+  "uvicorn[standard]",
+  "sqlalchemy[asyncio]",
+  "asyncpg",
+  "geoalchemy2",
+  "alembic",
+  "pydantic-settings",
+  "pyjwt",
+  "pwdlib[argon2]",
+  "python-multipart",
+  "sse-starlette",
+  "honcho",
+]
+
+[tool.uv.sources]
+smartsales = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

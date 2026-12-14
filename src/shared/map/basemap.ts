@@ -1,36 +1,28 @@
 import type { StyleSpecification } from 'maplibre-gl'
-import districtsUrl from '@/shared/geo/bd-districts.json?url'
 
-const COLORS = {
-  light: { ground: '#e4ebed', land: '#fbfcfc', border: '#c3ced1' },
-  dark: { ground: '#12191b', land: '#1f2a2d', border: '#3e4d52' },
-} as const
-
-/** Self-contained: no third-party tile server sees which area a customer is planning. */
+/**
+ * OpenStreetMap street tiles, so roads, towns and rivers look real. The browser asks
+ * tile.openstreetmap.org only for pictures of the visible area; no company data is sent.
+ * shortcut: the public OSM server allows light use only; switch to a hosted tile service for real use.
+ */
 export function basemapStyle(theme: 'light' | 'dark'): StyleSpecification {
-  const c = COLORS[theme]
   return {
     version: 8,
     sources: {
-      districts: {
-        type: 'geojson',
-        data: new URL(districtsUrl, window.location.href).href,
-        attribution: 'Borders: geoBoundaries (BBS, OCHA ROAP), CC BY 3.0 IGO',
+      osm: {
+        type: 'raster',
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: '© OpenStreetMap contributors',
       },
     },
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': c.ground } },
-      { id: 'land', type: 'fill', source: 'districts', paint: { 'fill-color': c.land } },
       {
-        id: 'borders',
-        type: 'line',
-        source: 'districts',
-        paint: {
-          'line-color': c.border,
-          // The borders are simplified for the country view and look wrong up close.
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 8.5, 1, 10.5, 0],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.6, 12, 1.6],
-        },
+        id: 'osm',
+        type: 'raster',
+        source: 'osm',
+        paint: theme === 'dark' ? { 'raster-brightness-max': 0.55, 'raster-saturation': -0.4 } : {},
       },
     ],
   }

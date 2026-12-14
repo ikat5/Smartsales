@@ -31,7 +31,9 @@ export function NumberWithMeta({
     m.unit,
   )
   const unit = unitIsInValue(m.unit) ? null : t(`unit.${m.unit}`)
-  const source = `${t(`sourceKind.${m.source.kind}`)}: ${m.source.ref}`
+  // The backend's data-honesty label (SYNTHETIC, ASSUMPTION, ...) is shown as written, never translated.
+  const origin = m.source.label ?? (m.source.kind && t(`sourceKind.${m.source.kind}`))
+  const source = origin ? `${origin}: ${m.source.ref}` : m.source.ref
 
   if (variant === 'cell') {
     const meta = [t(`numberType.${m.type}`), f.period(m.period), unit, source]

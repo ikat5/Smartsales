@@ -9,3 +9,24 @@ test-results
 .DS_Store
 .vercel
 .env*
+!.env.example
+
+# Python backend
+.venv/
+__pycache__/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+/data/*
+!/data/*/
+/data/*/*
+!/data/*/.gitkeep
+!/data/reference/**
+!/data/synthetic/*sample*.csv
+/models/*
+!/models/.gitkeep
+
+# Test cache
+.schemathesis/

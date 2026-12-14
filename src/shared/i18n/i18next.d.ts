@@ -4,6 +4,7 @@ import type auth from '../../../public/locales/en/auth.json'
 import type beats from '../../../public/locales/en/beats.json'
 import type common from '../../../public/locales/en/common.json'
 import type dashboard from '../../../public/locales/en/dashboard.json'
+import type distribution from '../../../public/locales/en/distribution.json'
 import type exportsNs from '../../../public/locales/en/exports.json'
 import type forecast from '../../../public/locales/en/forecast.json'
 import type intake from '../../../public/locales/en/intake.json'
@@ -25,6 +26,7 @@ declare module 'i18next' {
       beats: typeof beats
       common: typeof common
       dashboard: typeof dashboard
+      distribution: typeof distribution
       exports: typeof exportsNs
       forecast: typeof forecast
       intake: typeof intake

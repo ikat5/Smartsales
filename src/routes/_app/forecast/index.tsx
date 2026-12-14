@@ -11,10 +11,9 @@ export const Route = createFileRoute('/_app/forecast/')({
 
 function ForecastRoute() {
   const navigate = Route.useNavigate()
-  const { q, category, confidence, product } = Route.useSearch()
   return (
     <ForecastPage
-      search={{ q, category, confidence, product }}
+      search={Route.useSearch()}
       onSearch={(next) => void navigate({ search: next, replace: true })}
     />
   )

@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { create } from 'zustand'
-import { getGetJobQueryOptions } from '@/shared/api/generated/endpoints/jobs/jobs'
+import { getGetJobQueryOptions } from '@/shared/api/generated/backend/endpoints/jobs/jobs'
 import type { Job, JobStatus } from '@/shared/api/generated/model'
 import { tq } from '@/shared/api/query'
+import { toJob } from './adapt'
 
 export const isJobActive = (status: JobStatus) =>
   status === 'queued' || status === 'running' || status === 'cancelling'
@@ -15,10 +16,13 @@ export const pollDelay = (updates: number) => (updates <= 2 ? 1000 : updates <= 
 export function useJob(id: string | undefined) {
   return useQuery({
     ...tq(getGetJobQueryOptions(id ?? '')),
+    select: toJob,
     enabled: id !== undefined,
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      state.data && !isJobActive(state.data.status) ? false : pollDelay(state.dataUpdateCount),
+      state.data && !isJobActive(state.data.status as JobStatus)
+        ? false
+        : pollDelay(state.dataUpdateCount),
   })
 }
 

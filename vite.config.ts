@@ -69,6 +69,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Same origin as the app, so the refresh cookie (path /api/v1/auth) works without CORS.
+  server: { proxy: { '/api': 'http://localhost:8000' } },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   worker: { format: 'es' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

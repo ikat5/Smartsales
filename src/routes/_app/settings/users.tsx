@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { UsersSection } from '@/features/settings/components/UsersSection'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/settings/users')({ component: UsersSection })
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/settings/users')({ component: NotServed })

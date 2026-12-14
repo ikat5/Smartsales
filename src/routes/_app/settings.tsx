@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
-import { SettingsLayout } from '@/features/settings/components/SettingsLayout'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/settings')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'settings.manage'),
-  component: SettingsLayout,
-})
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/settings')({ component: NotServed })

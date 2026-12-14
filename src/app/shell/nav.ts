@@ -2,25 +2,21 @@ import type { LinkProps } from '@tanstack/react-router'
 import {
   ActivityIcon,
   CalendarDaysIcon,
-  ChartColumnIcon,
   ClipboardListIcon,
-  DownloadIcon,
-  FactoryIcon,
+  DatabaseIcon,
   FileClockIcon,
   GitCompareArrowsIcon,
   LayoutDashboardIcon,
   LayersIcon,
   MapIcon,
-  MapPinCheckIcon,
-  MapPinOffIcon,
-  RouteIcon,
+  NetworkIcon,
   RouteOffIcon,
   ScaleIcon,
-  SettingsIcon,
+  SlidersHorizontalIcon,
   TargetIcon,
   TimerIcon,
   TrendingUpIcon,
-  UploadIcon,
+  TruckIcon,
   type LucideIcon,
 } from 'lucide-react'
 import type { Permission, User } from '@/shared/api/generated/model'
@@ -49,8 +45,11 @@ interface NavItem {
     | 'exports'
     | 'settings'
     | 'today'
-    | 'myRoute'
     | 'myTargets'
+    | 'network'
+    | 'trucks'
+    | 'parameters'
+    | 'datasets'
   link: LinkProps
   icon: LucideIcon
   permission?: Permission
@@ -61,10 +60,12 @@ interface NavItem {
 }
 
 export interface NavGroup {
-  label?: 'data' | 'field' | 'targetsGroup' | 'supply' | 'decide' | 'system'
+  label?: 'data' | 'field' | 'targetsGroup' | 'supply' | 'distribution' | 'decide' | 'system'
   items: NavItem[]
 }
 
+// Only screens the backend serves. Uploads, coverage, manual queue, reconciliation, production,
+// KPI series, exports and settings have no backend yet and are hidden (see docs/frontend_integration.md).
 const GROUPS: NavGroup[] = [
   {
     items: [
@@ -80,16 +81,10 @@ const GROUPS: NavGroup[] = [
   {
     label: 'targetsGroup',
     items: [
+      { label: 'targets', link: { to: '/targets' }, icon: TargetIcon, permission: 'target.view' },
       {
-        label: 'targets',
-        link: { to: '/targets' },
-        icon: TargetIcon,
-        permission: 'target.view',
-        except: '/targets/reconciliation',
-      },
-      {
-        label: 'reconciliation',
-        link: { to: '/targets/reconciliation' },
+        label: 'fairness',
+        link: { to: '/reports/fairness' },
         icon: ScaleIcon,
         permission: 'target.view',
       },
@@ -114,7 +109,7 @@ const GROUPS: NavGroup[] = [
         label: 'workload',
         link: { to: '/beats/workload' },
         icon: TimerIcon,
-        permission: 'territory.view',
+        permission: 'beat.optimize',
       },
       {
         label: 'deferred',
@@ -135,17 +130,18 @@ const GROUPS: NavGroup[] = [
         exact: true,
       },
       {
-        label: 'production',
-        link: { to: '/forecast/production' },
-        icon: FactoryIcon,
-        permission: 'forecast.view',
-      },
-      {
         label: 'scenarios',
         link: { to: '/forecast/scenarios' },
         icon: LayersIcon,
         permission: 'forecast.view',
       },
+    ],
+  },
+  {
+    label: 'distribution',
+    items: [
+      { label: 'network', link: { to: '/network' }, icon: NetworkIcon, permission: 'data.view' },
+      { label: 'trucks', link: { to: '/trucks' }, icon: TruckIcon, permission: 'data.view' },
     ],
   },
   {
@@ -157,41 +153,6 @@ const GROUPS: NavGroup[] = [
         icon: GitCompareArrowsIcon,
         permission: 'target.view',
       },
-      {
-        label: 'fairness',
-        link: { to: '/reports/fairness' },
-        icon: ChartColumnIcon,
-        permission: 'target.view',
-      },
-      {
-        label: 'kpis',
-        link: { to: '/reports/kpis' },
-        icon: ActivityIcon,
-        permission: 'target.view',
-      },
-    ],
-  },
-  {
-    label: 'data',
-    items: [
-      {
-        label: 'uploads',
-        link: { to: '/data/uploads' },
-        icon: UploadIcon,
-        permission: 'data.view',
-      },
-      {
-        label: 'coverage',
-        link: { to: '/data/coverage' },
-        icon: MapPinCheckIcon,
-        permission: 'data.view',
-      },
-      {
-        label: 'manualQueue',
-        link: { to: '/data/manual-queue' },
-        icon: MapPinOffIcon,
-        permission: 'data.view',
-      },
     ],
   },
   {
@@ -200,32 +161,22 @@ const GROUPS: NavGroup[] = [
       { label: 'audit', link: { to: '/audit' }, icon: FileClockIcon, permission: 'audit.view' },
       { label: 'jobs', link: { to: '/jobs' }, icon: ActivityIcon },
       {
-        label: 'exports',
-        link: { to: '/exports' },
-        icon: DownloadIcon,
-        permission: 'export.create',
+        label: 'parameters',
+        link: { to: '/parameters' },
+        icon: SlidersHorizontalIcon,
+        permission: 'data.view',
       },
-      {
-        label: 'settings',
-        link: { to: '/settings/users' },
-        icon: SettingsIcon,
-        permission: 'settings.manage',
-      },
+      { label: 'datasets', link: { to: '/datasets' }, icon: DatabaseIcon, permission: 'data.view' },
     ],
   },
 ]
 
-export function navFor(user: User, today: string): NavGroup[] {
+export function navFor(user: User): NavGroup[] {
   if (isSalesmanOnly(user)) {
     return [
       {
         items: [
           { label: 'today', link: { to: '/me/today' }, icon: ClipboardListIcon },
-          {
-            label: 'myRoute',
-            link: { to: '/beats/$salesmanId/$date', params: { salesmanId: 'me', date: today } },
-            icon: RouteIcon,
-          },
           { label: 'myTargets', link: { to: '/targets' }, icon: TargetIcon },
         ],
       },

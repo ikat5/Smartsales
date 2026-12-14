@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
-import { ExportsPage } from '@/features/exports/components/ExportsPage'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/exports')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'export.create'),
-  component: ExportsPage,
-})
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/exports')({ component: NotServed })

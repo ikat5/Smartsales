@@ -1,8 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { requirePermission } from '@/entities/session/session'
-import { CoveragePage } from '@/features/intake/components/CoveragePage'
+import { NotServed } from '@/app/NotServed'
 
-export const Route = createFileRoute('/_app/data/coverage')({
-  beforeLoad: ({ context }) => requirePermission(context.user, 'data.view'),
-  component: CoveragePage,
-})
+// No backend for this screen yet; hidden from the menu (docs/api_contract_differences.md).
+export const Route = createFileRoute('/_app/data/coverage')({ component: NotServed })
