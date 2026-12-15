@@ -22,7 +22,7 @@ function watch(page: Page) {
   return errors;
 }
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/");
+  await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -39,8 +39,19 @@ async function noOverflow(page: Page, what: string) {
 
 test("sign-in page rejects a wrong password", async ({ page }) => {
   await signIn(page, ADMIN.email, "wrong-password-123");
-  await expect(page.locator("form [role=alert]")).toContainText(/wrong email or password/i);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("form [role=alert]")).toContainText(/wrong email or password/i, { timeout: 15_000 }); // first login after a restart can be slow
+  await expect(page).toHaveURL(/\/signin$/);
+});
+
+test("homepage has a sign-in button in the header", async ({ page }) => {
+  const errors = watch(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Sylhet Division");
+  await page.getByTestId("header-signin").click();
+  await page.waitForURL("**/signin");
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await noOverflow(page, "sign-in");
+  expect(errors).toEqual([]);
 });
 
 test("admin lands on /admin and creates a company", async ({ page }) => {

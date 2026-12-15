@@ -17,7 +17,7 @@ function useGuard(role: Me["role"]) {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     const m = session.me();
-    if (!session.token() || !m) router.replace("/");
+    if (!session.token() || !m) router.replace("/signin");
     else if (m.role !== role) router.replace(homeFor(m));
     else setMe(m);
   }, [router, role]);

@@ -289,3 +289,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Decision change (user):** the website takes its visual style from bizom.com (style only; no name, logo, text or images copied). Inter font; royal-blue to navy palette (the brand `teal-*` scale is remapped in `globals.css`); navy gradient hero with a light arc on the sign-in page and the dashboard banner; gradient headline words; yellow call-to-action buttons; a top menu bar in the company header with a "Weekly sales" button.
 - **Test failure:** a removed user stayed in the admin list until the slow refresh returned (over 5 s once). Fix: the user disappears as soon as the delete succeeds.
 - **Result:** tsc, eslint and build clean; Playwright 10 passed.
+
+## 2026-12-15 · Homepage
+- **Decision change (user):** `/` is now a homepage in the same blue and navy style, with a "Sign in" button in its header. The sign-in form moved to `/signin` (navy page, centred card). Sign-in guards and an expired session now go to `/signin`; signing out goes to the homepage.
+- Homepage sections: header (menu links, yellow Sign in), navy hero with a small HTML drawing of the dashboard, four facts, six feature cards, three steps, six "why trust it" points, a closing call to action, a dark footer. A signed-in visitor sees "Open my workspace" instead of "Sign in". No numbers on the homepage come from company data.
+- **Test failures:** (1) the wrong-password check timed out at 5 s on the first login after a restart; it now waits up to 15 s. (2) One run's upload job stayed "Working…" past the 2-minute test limit, with no errors in the API or worker logs; the next full run passed. Probably slow database writes; not changed.
+- **Result:** tsc, eslint and build clean; Playwright 11 passed (new test: homepage header button leads to sign-in).

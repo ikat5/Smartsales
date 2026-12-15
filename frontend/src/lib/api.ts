@@ -56,7 +56,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const res = await fetch("/api" + path, { ...init, headers, body });
   if (res.status === 401 && browser() && !path.startsWith("/auth")) {
     session.clear();
-    window.location.href = "/";
+    window.location.href = "/signin";
   }
   const type = res.headers.get("content-type") ?? "";
   const text = await res.text(); // 204 and other empty replies have no body to parse
