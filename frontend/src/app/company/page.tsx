@@ -1,0 +1,125 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { api, waitForJob, type Job } from "@/lib/api";
+import { clearCache, useApi } from "@/lib/useApi";
+import { longDate, stamp } from "@/lib/format";
+import { Icon, type IconName } from "@/components/Icon";
+import { useSession } from "@/components/Shell";
+import { Button, Page } from "@/components/ui";
+
+type Engines = Record<string, { finished_at: string; tag: string; blocked?: unknown } | null>;
+type Upload = { id: string; kind: string; status: string; created_at: string };
+type State = "ready" | "outdated" | "notrun" | "locked" | "info";
+const t = (iso?: string) => (iso ? new Date(iso).getTime() : 0);
+
+const BOXES: { href: string; icon: IconName; title: string; question: string; engine?: string }[] = [
+  { href: "forecast", icon: "chart", title: "Demand forecast", question: "How much will we sell in the next 8 weeks, and why?", engine: "forecast" },
+  { href: "hotspots", icon: "fire", title: "Hotspots", question: "Where does each product sell best, and where are we missing sales?", engine: "hotspots" },
+  { href: "distribution", icon: "truck", title: "Distribution", question: "From the factory to every place: where to keep warehouses, and the cheapest way to serve each upazila?", engine: "distribution" },
+  { href: "targets", icon: "users", title: "Targets & salesmen", question: "What target for each shop, and how many salesmen?", engine: "targets" },
+  { href: "routes", icon: "route", title: "Route planner", question: "Each salesman's plan for the week: which areas on which day, in what order?", engine: "routes" },
+  { href: "upload", icon: "upload", title: "Upload data", question: "Add or replace your shops, products and sales (CSV)." },
+  { href: "setup", icon: "building", title: "Company & products", question: "Your company profile and product list." },
+  { href: "about", icon: "info", title: "About the data", question: "Where every number comes from, and its licence." },
+];
+
+const PILL: Record<State, [string, string]> = {
+  ready: ["Results ready", "bg-emerald-50 text-emerald-800 ring-emerald-600/20"],
+  outdated: ["Out of date: run analysis", "bg-amber-50 text-amber-800 ring-amber-600/30"],
+  notrun: ["Not analysed yet", "bg-slate-100 text-slate-700 ring-slate-400/30"],
+  locked: ["Needs your data", "bg-slate-100 text-slate-500 ring-slate-400/30"],
+  info: ["", ""],
+};
+
+export default function Dashboard() {
+  const { company } = useSession();
+  const eng = useApi<Engines>("/engines");
+  const ups = useApi<Upload[]>("/uploads");
+  const hist = useApi<{ next_week: string | null; ready_from: string | null }>("/company/sales-history").data;
+  const due = !!hist?.ready_from && t(hist.ready_from + "T00:00:00") <= Date.now();
+  const [job, setJob] = useState<Job | null>(null);
+  const loaded = new Set((ups.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
+  const hasData = ["products", "shops", "sales"].every((k) => loaded.has(k));
+  const lastLoad = Math.max(0, ...(ups.data ?? []).filter((u) => u.status === "loaded").map((u) => t(u.created_at)));
+  const runs = Object.values(eng.data ?? {}).filter(Boolean).map((r) => r!.finished_at).sort((a, b) => t(a) - t(b));
+  const missing = BOXES.filter((b) => b.engine && !eng.data?.[b.engine]).length;
+  const outdated = !!lastLoad && runs.length > 0 && t(runs[0]) < lastLoad;
+  const running = !!job && ["queued", "running"].includes(job.status);
+  const ready = !!eng.data && !!ups.data;
+
+  const state = (b: (typeof BOXES)[number]): State => {
+    if (!b.engine) return "info";
+    const r = eng.data?.[b.engine];
+    if (r) return lastLoad && t(r.finished_at) < lastLoad ? "outdated" : "ready";
+    return hasData ? "notrun" : "locked";
+  };
+
+  async function runAll() {
+    const r = await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } });
+    const j = await waitForJob(r.job_id, setJob, 3000);
+    setJob(j);
+    clearCache();
+    eng.reload();
+  }
+
+  return (
+    <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Pick a box to open it. Results come from your own uploaded data." ready={ready}>
+      {ready && (
+        <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
+          {!hasData ? (
+            <>
+              <div><div className="text-xs font-semibold uppercase tracking-wide text-teal-300">Step 1 of 2</div><div className="mt-1 text-lg font-medium">Upload your products, shops and sales to get started.</div><div className="text-sm text-slate-300">Download the templates on the Upload page; it checks every file before loading it.</div></div>
+              <Link href="/company/upload" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-teal-400"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
+            </>
+          ) : missing || outdated || running ? (
+            <>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-teal-300">Step 2 of 2</div>
+                <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
+                <div className="text-sm text-slate-300" data-testid="job-status">
+                  {job ? (job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`) : "It runs all five analyses at once, usually in 1–4 minutes."}
+                </div>
+              </div>
+              <Button testId="run-all" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {hist?.next_week && (due ? <>The week of {longDate(hist.next_week)} has ended: add its sales.</> : <>Next weekly update: the week of {longDate(hist.next_week)}, from {longDate(hist.ready_from)}.</>)}</div></div></div>
+              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-teal-500 text-slate-900 hover:bg-teal-400" : "bg-white/10 text-white hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> Add this week&apos;s sales</Link>
+            </>
+          )}
+        </section>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="boxes">
+        {BOXES.map((b) => {
+          const st = state(b);
+          const r = b.engine ? eng.data?.[b.engine] : null;
+          return (
+            <Link key={b.href} href={`/company/${b.href}`} data-testid={`box-${b.href}`} className="group flex min-h-44 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+              <div className="flex items-start justify-between">
+                <span className={`grid h-11 w-11 place-items-center rounded-xl ${st === "locked" ? "bg-slate-100 text-slate-400" : "bg-teal-50 text-teal-700"}`}><Icon name={b.icon} className="h-6 w-6" /></span>
+                <Icon name="arrow" className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-600" />
+              </div>
+              <h2 className="mt-3 font-semibold text-slate-900">{b.title}</h2>
+              <p className="mt-1 flex-1 text-sm text-slate-600">{b.question}</p>
+              {st !== "info" && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`rounded-full px-2 py-0.5 font-medium ring-1 ring-inset ${PILL[st][1]}`}>{PILL[st][0]}</span>
+                  {r && <span className="text-slate-500">{stamp(r.finished_at)}</span>}
+                </div>
+              )}
+              {b.href === "upload" && ups.data && (
+                <div className="mt-3 flex gap-1.5 text-xs">
+                  {["products", "shops", "sales"].map((k) => (
+                    <span key={k} className={`rounded-full px-2 py-0.5 ring-1 ring-inset ${loaded.has(k) ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20" : "bg-slate-50 text-slate-500 ring-slate-300"}`}>{loaded.has(k) ? "✓ " : ""}{k}</span>
+                  ))}
+                </div>
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    </Page>
+  );
+}

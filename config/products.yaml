@@ -1,0 +1,164 @@
+# Demo product range: ~12 SKUs typical of Bangladesh cosmetics/personal care.
+# Prices in BDT per selling unit. MRP = retail price; PTR = price to retailer (what the brand books as sales value);
+# COGS = brand's cost. All commercial values are estimates for the demo, tag `estimated`.
+# sensitivity: how demand responds to each driver (0 = none, + = more demand, - = less). Used by the simulator
+# (true drivers) and later as the default hotspot profile. Keys: cold, heat, humidity, festival, student,
+# affluence, rural, women, worker (tea-estate / industrial areas).
+_meta: {source: "Sylhet SmartSales team estimate from typical Bangladesh retail prices", as_of: 2026-12-15, tag: estimated}
+products:
+  - sku: LOT-200
+    name: Body lotion 200 ml
+    category: lotion_cold_cream
+    pack_type: bottle
+    mrp: 320
+    ptr: 272
+    cogs: 150
+    case_size: 24
+    weight_g: 230
+    volume_share: 0.08
+    reach: 0.9
+    annual_growth: 0.05
+    sensitivity: {cold: 1.2, heat: -0.3, humidity: -0.2, festival: 0.6, student: 0.1, affluence: 0.5, rural: -0.2, women: 0.2, worker: 0.0}
+  - sku: PJ-50
+    name: Petroleum jelly 50 ml
+    category: lotion_cold_cream
+    pack_type: jar
+    mrp: 90
+    ptr: 77
+    cogs: 38
+    case_size: 72
+    weight_g: 60
+    volume_share: 0.08
+    reach: 1.0
+    annual_growth: 0.0
+    sensitivity: {cold: 1.3, heat: -0.4, humidity: -0.2, festival: 0.2, student: 0.0, affluence: -0.1, rural: 0.2, women: 0.0, worker: 0.2}
+  - sku: CC-100
+    name: Cold cream 100 ml
+    category: lotion_cold_cream
+    pack_type: jar
+    mrp: 220
+    ptr: 187
+    cogs: 95
+    case_size: 48
+    weight_g: 120
+    volume_share: 0.05
+    reach: 0.9
+    annual_growth: 0.02
+    sensitivity: {cold: 1.1, heat: -0.3, humidity: 0.0, festival: 0.5, student: 0.1, affluence: 0.3, rural: 0.0, women: 0.3, worker: 0.0}
+  - sku: FW-100
+    name: Face wash 100 ml
+    category: face_wash_sunscreen
+    pack_type: tube
+    mrp: 280
+    ptr: 238
+    cogs: 115
+    case_size: 48
+    weight_g: 115
+    volume_share: 0.07
+    reach: 0.8
+    annual_growth: 0.10
+    sensitivity: {cold: -0.1, heat: 0.3, humidity: 0.3, festival: 0.7, student: 0.8, affluence: 0.5, rural: -0.4, women: 0.4, worker: -0.1}
+  - sku: SUN-50
+    name: Sunscreen 50 ml
+    category: face_wash_sunscreen
+    pack_type: tube
+    mrp: 450
+    ptr: 383
+    cogs: 170
+    case_size: 48
+    weight_g: 65
+    volume_share: 0.03
+    reach: 0.5
+    annual_growth: 0.15
+    sensitivity: {cold: -0.3, heat: 0.9, humidity: 0.1, festival: 0.5, student: 0.7, affluence: 0.8, rural: -0.6, women: 0.5, worker: -0.2}
+  - sku: PHP-100
+    name: Prickly heat powder 100 g
+    category: powder
+    pack_type: bottle
+    mrp: 110
+    ptr: 94
+    cogs: 45
+    case_size: 72
+    weight_g: 115
+    volume_share: 0.07
+    reach: 1.0
+    annual_growth: 0.03
+    sensitivity: {cold: -0.5, heat: 1.2, humidity: 0.8, festival: 0.1, student: 0.0, affluence: 0.0, rural: 0.2, women: 0.0, worker: 0.2}
+  - sku: TAL-100
+    name: Talcum powder 100 g
+    category: powder
+    pack_type: bottle
+    mrp: 130
+    ptr: 111
+    cogs: 52
+    case_size: 72
+    weight_g: 120
+    volume_share: 0.08
+    reach: 1.0
+    annual_growth: 0.02
+    sensitivity: {cold: -0.2, heat: 0.6, humidity: 0.4, festival: 0.3, student: 0.1, affluence: 0.1, rural: 0.0, women: 0.1, worker: 0.1}
+  - sku: SHB-180
+    name: Shampoo bottle 180 ml
+    category: hair_care
+    pack_type: bottle
+    mrp: 330
+    ptr: 281
+    cogs: 140
+    case_size: 36
+    weight_g: 200
+    volume_share: 0.05
+    reach: 0.8
+    annual_growth: 0.06
+    sensitivity: {cold: 0.0, heat: 0.1, humidity: 0.1, festival: 0.5, student: 0.3, affluence: 0.6, rural: -0.4, women: 0.2, worker: -0.3}
+  - sku: SHS-12
+    name: Shampoo sachet strip (12 x 6 ml)
+    category: sachet_soap
+    pack_type: sachet
+    mrp: 60
+    ptr: 51
+    cogs: 26
+    case_size: 40
+    weight_g: 80
+    volume_share: 0.16
+    reach: 1.0
+    annual_growth: 0.04
+    sensitivity: {cold: 0.0, heat: 0.1, humidity: 0.1, festival: 0.2, student: 0.0, affluence: -0.6, rural: 0.5, women: 0.0, worker: 0.5}
+  - sku: SOAP-100
+    name: Beauty soap 100 g
+    category: sachet_soap
+    pack_type: wrapper
+    mrp: 75
+    ptr: 64
+    cogs: 30
+    case_size: 72
+    weight_g: 110
+    volume_share: 0.18
+    reach: 1.0
+    annual_growth: 0.03
+    sensitivity: {cold: 0.0, heat: 0.2, humidity: 0.1, festival: 0.4, student: 0.0, affluence: 0.2, rural: 0.1, women: 0.2, worker: 0.2}
+  - sku: OIL-200
+    name: Coconut hair oil 200 ml
+    category: hair_care
+    pack_type: bottle
+    mrp: 190
+    ptr: 162
+    cogs: 85
+    case_size: 36
+    weight_g: 220
+    volume_share: 0.10
+    reach: 1.0
+    annual_growth: -0.02
+    sensitivity: {cold: 0.3, heat: 0.0, humidity: 0.0, festival: 0.3, student: 0.0, affluence: -0.1, rural: 0.3, women: 0.1, worker: 0.3}
+  - sku: LIP-4
+    name: Lip balm 4 g
+    category: lotion_cold_cream
+    pack_type: stick
+    mrp: 150
+    ptr: 128
+    cogs: 45
+    case_size: 144
+    weight_g: 15
+    volume_share: 0.05
+    reach: 0.8
+    annual_growth: 0.08
+    sensitivity: {cold: 1.4, heat: -0.3, humidity: -0.2, festival: 0.3, student: 0.5, affluence: 0.4, rural: -0.3, women: 0.4, worker: 0.0}

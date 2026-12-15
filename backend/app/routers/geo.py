@@ -1,0 +1,71 @@
+"""Public boundaries and unit names for maps and filters (Phase 5). No company rows.
+
+Boundaries are simplified once per ETL version and kept in data/derived/geo/<version>/<level>.json, so maps
+open without a database round trip. Tags: `geom_tag` (boundary) and `pop_tag` (population) per unit.
+"""
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import Response
+from sqlalchemy import text
+
+from app.config import DERIVED_DIR
+from app.db import get_engine
+from app.security import Principal, current_user
+from engines.data import REF_FP
+
+router = APIRouter(prefix="/geo", tags=["geo"])
+Level = Literal["division", "district", "upazila", "union_or_ward"]
+LEVEL_SQL = {"division": "level = 'division'", "district": "level = 'district'", "upazila": "level = 'upazila'",
+             "union_or_ward": "is_base_unit"}
+TOLERANCE_DEG = {"division": 0.003, "district": 0.002, "upazila": 0.001, "union_or_ward": 0.0005}  # ~50-300 m
+
+
+@lru_cache(maxsize=1)
+def _version() -> str:
+    with get_engine().connect() as c:
+        return re.sub(r"[^0-9A-Za-z]", "", str(c.execute(text(REF_FP)).scalar()))
+
+
+@lru_cache(maxsize=8)
+def _payload(level: str, geometry: bool) -> bytes:
+    d = DERIVED_DIR / "geo" / _version()
+    f = d / f"{level}{'' if geometry else '_list'}.json"
+    if f.exists():
+        return f.read_bytes()
+    geom = f"st_asgeojson(st_simplifypreservetopology(geom, {TOLERANCE_DEG[level]}), 5)" if geometry else "null"
+    with get_engine().connect() as c:
+        rows = c.execute(text(f"""select id, name, name_bn, level, district_id, upazila_id, zone, population,
+            pop_tag, geom_tag, round(st_x(centroid)::numeric, 5) lon, round(st_y(centroid)::numeric, 5) lat,
+            {geom} g from admin_units where {LEVEL_SQL[level]} order by id""")).mappings().all()
+    feats = [{"type": "Feature", "id": r["id"], "geometry": json.loads(r["g"]) if r["g"] else None,
+              "properties": {k: (float(r[k]) if k in ("lon", "lat") else r[k]) for k in r if k != "g"}} for r in rows]
+    out = json.dumps({"type": "FeatureCollection", "level": level, "features": feats}, separators=(",", ":")).encode()
+    d.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(out)
+    return out
+
+
+@lru_cache(maxsize=1)
+def _districts() -> dict:
+    out = {}
+    for lv in ("upazila", "union_or_ward"):
+        for f in json.loads(_payload(lv, False))["features"]:
+            out[f["id"]] = f["properties"]["district_id"]
+    return out
+
+
+def district_of(unit_id: str | None) -> str | None:
+    return _districts().get(unit_id)
+
+
+@router.get("/units")
+def units(level: Level = "district", geometry: bool = True, _: Principal = Depends(current_user)):
+    """GeoJSON FeatureCollection of one level; `geometry=false` gives names, parents and centroids only."""
+    return Response(_payload(level, geometry), media_type="application/json",
+                    headers={"Cache-Control": "private, max-age=86400"})

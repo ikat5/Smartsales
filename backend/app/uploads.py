@@ -1,0 +1,328 @@
+"""CSV upload: templates, quality checks (section 6.6) and loading. Demo and company data use the same tables.
+
+Flow: POST /uploads validates and stores the file -> the user reads the quality report -> POST /uploads/{id}/confirm
+queues a `load_upload` job -> the worker validates again against the current DB and loads the valid rows.
+Rows with an error are excluded and counted in the report; nothing is dropped silently.
+"""
+import io
+import re
+from dataclasses import dataclass, field
+
+import h3
+import numpy as np
+import pandas as pd
+from sqlalchemy import text
+
+from app.config import ROOT
+
+UPLOAD_DIR = ROOT / "data" / "uploads"
+MAX_BYTES = 50 * 2**20
+LOADED_TAG = "real"  # uploaded company data is the company's own record
+
+TEMPLATES = {
+    "shops": dict(required=["shop_id", "name", "lat", "lon"], optional=["shop_type", "tier", "upazila"],
+                  key=["shop_id"]),
+    "products": dict(required=["sku", "name"],
+                     optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g"], key=["sku"]),
+    "sales": dict(required=["week_start", "shop_id", "sku", "qty"], optional=["value", "stockout_flag", "promo_flag"],
+                  key=["week_start", "shop_id", "sku"]),
+    "stock": dict(required=["week_start", "shop_id", "sku", "qty_on_hand"], optional=[],
+                  key=["week_start", "shop_id", "sku"]),
+    "salesmen": dict(required=["salesman_id", "name"], optional=["base_union_or_ward_id"], key=["salesman_id"]),
+    "visits": dict(required=["salesman_id", "shop_id", "visit_ts"], optional=["productive", "lines"],
+                   key=["salesman_id", "shop_id", "visit_ts"]),
+}
+REQUIRED_FILES = ("shops", "products", "sales")
+NUMERIC = {"lat", "lon", "mrp", "ptr", "cogs", "case_size", "weight_g", "qty", "value", "qty_on_hand", "lines"}
+NON_NEGATIVE = {"mrp", "ptr", "cogs", "case_size", "weight_g", "qty_on_hand", "lines"}
+BOOL = {"stockout_flag", "promo_flag", "productive"}
+TRUE, FALSE = {"1", "true", "yes", "y", "t"}, {"0", "false", "no", "n", "f", ""}
+TIERS = {"A", "B", "C", "D"}
+BANGLA = re.compile("[ঀ-৿]")
+WARN_WEEKS, BLOCK_WEEKS = 13, 6  # under 3 months: warning; under 6 weeks: forecast blocked
+
+
+@dataclass
+class Report:
+    kind: str
+    rows_in: int
+    issues: list = field(default_factory=list)
+    stats: dict = field(default_factory=dict)
+    fatal: bool = False
+    bad: np.ndarray | None = None
+    forecast_blocked: bool | None = None
+
+    def add(self, check: str, severity: str, message: str, mask=None, exclude: bool | None = None):
+        """File-level issue when mask is None; otherwise a row-level issue (errors exclude the rows)."""
+        if mask is None:
+            self.fatal |= severity == "error"
+            self.issues.append(dict(check=check, severity=severity, rows=0, examples=[], message=message))
+            return
+        mask = np.asarray(mask, dtype=bool)
+        if not mask.any():
+            return
+        if exclude if exclude is not None else severity == "error":
+            self.bad |= mask
+        idx = np.flatnonzero(mask)
+        self.issues.append(dict(check=check, severity=severity, rows=int(len(idx)),
+                                examples=[int(i) + 2 for i in idx[:5]],  # CSV line numbers (header is line 1)
+                                message=message))
+
+    def as_dict(self) -> dict:
+        valid = 0 if self.fatal or self.bad is None else int((~self.bad).sum())
+        return dict(kind=self.kind, rows_in=self.rows_in, rows_valid=valid, rows_excluded=self.rows_in - valid,
+                    can_load=not self.fatal and valid > 0, forecast_blocked=self.forecast_blocked,
+                    issues=self.issues, stats=self.stats)
+
+
+def read_csv(raw: bytes, kind: str) -> tuple[pd.DataFrame | None, Report]:
+    rep = Report(kind, 0)
+    try:
+        txt = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        rep.add("encoding", "error", f"The file is not UTF-8 (bad byte at position {e.start}). "
+                                     "Save it as 'CSV UTF-8' and upload again; Bangla text needs UTF-8.")
+        return None, rep
+    try:
+        df = pd.read_csv(io.StringIO(txt), dtype=str, keep_default_na=False)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+        rep.add("csv_format", "error", f"Could not read the CSV: {e}")
+        return None, rep
+    df.columns = [str(c).strip().lower() for c in df.columns]
+    df = df.apply(lambda s: s.str.strip())
+    rep.rows_in = len(df)
+    rep.bad = np.zeros(len(df), dtype=bool)
+    if df.empty:
+        rep.add("empty", "error", "The file has a header but no rows.")
+    return df, rep
+
+
+def validate(kind: str, df: pd.DataFrame, rep: Report, conn, company_id) -> pd.DataFrame:
+    """Run every check, record issues in `rep`, and return the valid rows, typed (empty if the file is rejected)."""
+    t = TEMPLATES[kind]
+    if kind == "sales" and "week_start" not in df.columns and "date" in df.columns:
+        df = df.rename(columns={"date": "week_start"})  # daily sales: summed into Monday weeks below
+        rep.stats["daily_rows_aggregated"] = True
+    missing = [c for c in t["required"] if c not in df.columns]
+    if missing:
+        rep.add("columns", "error", f"Missing required columns: {', '.join(missing)}. "
+                                    f"Download the {kind}.csv template.")
+    if rep.fatal:
+        return df.iloc[0:0]
+    extra = [c for c in df.columns if c not in t["required"] + t["optional"]]
+    if extra:
+        rep.add("columns", "warning", f"Ignored unknown columns: {', '.join(extra)}.")
+    for c in t["optional"]:
+        if c not in df.columns:
+            df[c] = ""
+    df = df[t["required"] + t["optional"]].copy()
+
+    for c in t["required"]:
+        if c not in ("lat", "lon"):  # missing GPS has its own rule
+            rep.add("blank", "error", f"`{c}` is blank.", df[c] == "")
+    out = df.copy()
+    for c in NUMERIC & set(df.columns):
+        out[c] = pd.to_numeric(df[c], errors="coerce")
+        rep.add("number", "error", f"`{c}` is not a number.", (df[c] != "") & out[c].isna())
+        if c in NON_NEGATIVE:
+            rep.add("negative", "error", f"`{c}` is negative.", out[c] < 0)
+    for c in BOOL & set(df.columns):
+        low = df[c].str.lower()
+        rep.add("boolean", "error", f"`{c}` must be yes/no, true/false or 1/0.", ~low.isin(TRUE | FALSE))
+        out[c] = low.isin(TRUE)
+    if "week_start" in df.columns:
+        out["week_start"] = pd.to_datetime(df["week_start"], format="%Y-%m-%d", errors="coerce")
+        rep.add("date", "error", "`week_start` is not a date in YYYY-MM-DD form.",
+                (df["week_start"] != "") & out["week_start"].isna())
+    if "visit_ts" in df.columns:
+        ts = pd.to_datetime(df["visit_ts"], format="ISO8601", errors="coerce", utc=False)
+        rep.add("date", "error", "`visit_ts` is not an ISO date-time (YYYY-MM-DD HH:MM).",
+                (df["visit_ts"] != "") & ts.isna())
+        out["visit_ts"] = ts
+    rep.add("duplicate", "error", f"Duplicate row for the same {' + '.join(t['key'])}; the first one is kept.",
+            df.duplicated(t["key"], keep="first"))
+    rep.stats["bangla_text_rows"] = int(df.apply(lambda s: s.str.contains(BANGLA)).any(axis=1).sum())
+
+    out = CHECKS[kind](out, rep, conn, company_id)
+    return out[~rep.bad].copy()
+
+
+def _check_shops(df, rep, conn, company_id):
+    no_gps = df.lat.isna() | df.lon.isna()
+    ups = pd.read_sql(text("""select lower(name) k, st_x(st_pointonsurface(geom)) lon, st_y(st_pointonsurface(geom)) lat
+                              from admin_units where level = 'upazila' union all
+                              select lower(name_bn), st_x(st_pointonsurface(geom)), st_y(st_pointonsurface(geom))
+                              from admin_units where level = 'upazila' and name_bn is not null"""), conn)
+    ups = ups.drop_duplicates("k").set_index("k")
+    key = df.upazila.str.lower()
+    can_impute = no_gps & key.isin(ups.index)
+    rep.add("gps_missing", "error", "No GPS and no known `upazila` to place the shop.", no_gps & ~can_impute)
+    rep.add("gps_missing", "warning", "No GPS: placed at the upazila centre and flagged gps_imputed.", can_impute)
+    df["gps_imputed"] = can_impute
+    if can_impute.any():  # (an empty assignment fails on the float columns in pandas 3)
+        df.loc[can_impute, "lon"] = key[can_impute].map(ups.lon).values
+        df.loc[can_impute, "lat"] = key[can_impute].map(ups.lat).values
+    has = df.lat.notna() & df.lon.notna() & df.lat.between(-90, 90) & df.lon.between(-180, 180)
+    df["union_or_ward_id"], df["upazila_id"] = None, None
+    if has.any():
+        loc = pd.read_sql(text("""select p.i, u.id uow, u.upazila_id from unnest(cast(:lon as float8[]),
+                                  cast(:lat as float8[])) with ordinality p(lon, lat, i)
+                                  left join lateral (select id, upazila_id from admin_units where is_base_unit and
+                                  st_intersects(geom, st_setsrid(st_point(p.lon, p.lat), 4326)) limit 1) u on true
+                                  order by p.i"""), conn,
+                          params={"lon": df.lon[has].tolist(), "lat": df.lat[has].tolist()})
+        df.loc[has, "union_or_ward_id"] = loc.uow.values
+        df.loc[has, "upazila_id"] = loc.upazila_id.values
+    rep.add("outside_sylhet", "error", "The shop is outside Sylhet Division (check lat/lon order).",
+            ~no_gps & df.union_or_ward_id.isna())
+    bad_tier = (df.tier != "") & ~df.tier.str.upper().isin(TIERS)
+    rep.add("tier", "warning", "Unknown tier (use A, B, C or D); left empty.", bad_tier)
+    df["tier"] = df.tier.str.upper().where(~bad_tier & (df.tier != ""), None)
+    df["h3"] = [h3.latlng_to_cell(la, lo, 8) if pd.notna(u) else None
+                for la, lo, u in zip(df.lat, df.lon, df.union_or_ward_id)]
+    rep.stats["shops_gps_imputed"] = int((can_impute & ~rep.bad).sum())
+    return df
+
+
+def _check_products(df, rep, conn, company_id):
+    rep.add("price", "warning", "`ptr` is above `mrp`.", df.ptr > df.mrp)
+    return df
+
+
+def _known(conn, sql: str, company_id) -> set:
+    return set(conn.execute(text(sql), {"cid": company_id}).scalars())
+
+
+def _check_weekly(df, rep, conn, company_id):
+    skus = _known(conn, "select sku from products where company_id = :cid", company_id)
+    shops = _known(conn, "select ext_id from shops where company_id = :cid", company_id)
+    rep.add("unknown_product", "error", "Unknown `sku`: upload products.csv first.", ~df.sku.isin(skus))
+    rep.add("unknown_shop", "error", "Unknown `shop_id`: upload shops.csv first.", ~df.shop_id.isin(shops))
+    ws = df.week_start.dt.normalize() - pd.to_timedelta(df.week_start.dt.day_of_week, unit="D")
+    moved = df.week_start.notna() & (ws != df.week_start) & (not rep.stats.get("daily_rows_aggregated"))
+    rep.add("week_start", "warning", "Not a Monday: moved to the Monday that starts its week.", moved)
+    df["week_start"] = ws
+    ok = df.week_start[~rep.bad]
+    weeks = int((ok.max() - ok.min()).days // 7 + 1) if len(ok) else 0
+    rep.stats.update(history_weeks=weeks, first_week=str(ok.min().date()) if len(ok) else None,
+                     last_week=str(ok.max().date()) if len(ok) else None)
+    return df, weeks
+
+
+def _check_sales(df, rep, conn, company_id):
+    df, weeks = _check_weekly(df, rep, conn, company_id)
+    rep.add("returns", "warning", "Negative `qty`: kept and treated as returns.", df.qty < 0)
+    # a weekly top-up is added to the stored history: count the weeks of both together
+    have = {d.isoformat() for d in conn.execute(text("select distinct week_start from sales_weekly where company_id = :cid"),
+                                                {"cid": company_id}).scalars()}
+    ok = df.week_start[~rep.bad]
+    if have and len(ok):
+        mine = {str(d.date()) for d in ok.unique()}
+        first, last = min(min(have), min(mine)), max(max(have), max(mine))
+        weeks = (pd.Timestamp(last) - pd.Timestamp(first)).days // 7 + 1
+        rep.stats.update(stored_weeks=len(have), new_weeks=len(mine - have), updated_weeks=len(mine & have),
+                         history_weeks=weeks, first_week=first, last_week=last)
+    rep.forecast_blocked = weeks < BLOCK_WEEKS
+    if weeks < BLOCK_WEEKS:
+        rep.add("history", "warning", f"Only {weeks} weeks of sales: the forecast stays blocked until there are "
+                                      f"at least {BLOCK_WEEKS}.")
+    elif weeks < WARN_WEEKS:
+        rep.add("history", "warning", f"Only {weeks} weeks of sales (under 3 months): forecasts will be rough.")
+    return df
+
+
+def _check_stock(df, rep, conn, company_id):
+    return _check_weekly(df, rep, conn, company_id)[0]
+
+
+def _check_salesmen(df, rep, conn, company_id):
+    units = set(conn.execute(text("select id from admin_units where is_base_unit")).scalars())
+    bad = (df.base_union_or_ward_id != "") & ~df.base_union_or_ward_id.isin(units)
+    rep.add("unknown_unit", "warning", "Unknown `base_union_or_ward_id`; left empty.", bad)
+    df["base_union_or_ward_id"] = df.base_union_or_ward_id.where(~bad & (df.base_union_or_ward_id != ""), None)
+    return df
+
+
+def _check_visits(df, rep, conn, company_id):
+    men = _known(conn, "select ext_id from salesmen where company_id = :cid", company_id)
+    shops = _known(conn, "select ext_id from shops where company_id = :cid", company_id)
+    rep.add("unknown_salesman", "error", "Unknown `salesman_id`: upload salesmen.csv first.", ~df.salesman_id.isin(men))
+    rep.add("unknown_shop", "error", "Unknown `shop_id`: upload shops.csv first.", ~df.shop_id.isin(shops))
+    ts = df.visit_ts  # naive times are Bangladesh local time
+    df["visit_ts"] = ts.dt.tz_localize("Asia/Dhaka") if ts.dt.tz is None else ts
+    return df
+
+
+CHECKS = {"shops": _check_shops, "products": _check_products, "sales": _check_sales, "stock": _check_stock,
+          "salesmen": _check_salesmen, "visits": _check_visits}
+
+
+# ---------- Loading ----------
+# Product by sku and shop by ext_id, both inside the caller's company.
+_BY_KEYS = """from products pr, shops s where pr.company_id = :cid and pr.sku = :sku
+              and s.id = (select id from shops where company_id = :cid and ext_id = :shop_id limit 1)"""
+
+
+def load(kind: str, df: pd.DataFrame, conn, company_id) -> dict:
+    """Write valid rows (tag `real`). Upserts on natural keys, so loading the same file twice changes nothing."""
+    p = dict(cid=company_id, tag=LOADED_TAG)
+    rows = [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
+    if kind == "products":
+        conn.execute(text("""insert into products (company_id, sku, name, category, pack_type, mrp, ptr, cogs,
+            case_size, weight_g, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
+            nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g, '{}', :tag)
+            on conflict (company_id, sku) do update set name=excluded.name, category=excluded.category,
+            pack_type=excluded.pack_type, mrp=excluded.mrp, ptr=excluded.ptr, cogs=excluded.cogs,
+            case_size=excluded.case_size, weight_g=excluded.weight_g, source_tag=excluded.source_tag"""), rows)
+    elif kind == "shops":
+        conn.execute(text("""insert into shops (company_id, source, ext_id, name, shop_type, tier, union_or_ward_id,
+            upazila_id, h3, gps_imputed, attrs, source_tag, geom) values (:cid, 'upload', :shop_id, :name,
+            nullif(:shop_type, ''), :tier, :union_or_ward_id, :upazila_id, :h3, :gps_imputed, '{}', :tag,
+            st_setsrid(st_point(:lon, :lat), 4326))
+            on conflict (company_id, source, ext_id) do update set name=excluded.name, shop_type=excluded.shop_type,
+            tier=excluded.tier, union_or_ward_id=excluded.union_or_ward_id, upazila_id=excluded.upazila_id,
+            h3=excluded.h3, gps_imputed=excluded.gps_imputed, source_tag=excluded.source_tag, geom=excluded.geom"""),
+                     rows)
+    elif kind == "sales":
+        g = df.groupby(["week_start", "shop_id", "sku"], as_index=False).agg(
+            qty=("qty", "sum"), value=("value", lambda v: v.sum(min_count=1)),
+            stockout_flag=("stockout_flag", "any"), promo_flag=("promo_flag", "any"))
+        rows = [{**p, **r} for r in g.replace({np.nan: None}).to_dict("records")]
+        conn.execute(text(f"""insert into sales_weekly (company_id, shop_id, product_id, week_start, qty, value,
+            stockout_flag, promo_flag, source_tag) select :cid, s.id, pr.id, :week_start, :qty,
+            coalesce(:value, :qty * pr.ptr), :stockout_flag, :promo_flag, :tag {_BY_KEYS}
+            on conflict (company_id, shop_id, product_id, week_start) do update set qty=excluded.qty,
+            value=excluded.value, stockout_flag=excluded.stockout_flag, promo_flag=excluded.promo_flag,
+            source_tag=excluded.source_tag"""), rows)
+        return {"rows_written": len(rows)}
+    elif kind == "stock":
+        df = df.drop_duplicates(["week_start", "shop_id", "sku"], keep="last")  # several days in one week: last wins
+        rows = [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
+        conn.execute(text(f"""insert into stock_weekly (company_id, shop_id, product_id, week_start, qty_on_hand,
+            source_tag) select :cid, s.id, pr.id, :week_start, :qty_on_hand, :tag {_BY_KEYS}
+            on conflict (company_id, shop_id, product_id, week_start) do update set qty_on_hand=excluded.qty_on_hand,
+            source_tag=excluded.source_tag"""), rows)
+        return {"rows_written": len(rows)}
+    elif kind == "salesmen":
+        conn.execute(text("""insert into salesmen (company_id, ext_id, name, base_union_or_ward_id, attrs, source_tag)
+            values (:cid, :salesman_id, :name, :base_union_or_ward_id, '{}', :tag)
+            on conflict (company_id, ext_id) do update set name=excluded.name,
+            base_union_or_ward_id=excluded.base_union_or_ward_id, source_tag=excluded.source_tag"""), rows)
+    elif kind == "visits":
+        # Visits have no natural key: replace this upload's salesmen x time window, then insert.
+        conn.execute(text("""delete from visits v using salesmen m where v.company_id = :cid and m.company_id = :cid
+            and v.salesman_id = m.id and m.ext_id = any(:men) and v.visit_ts between :t0 and :t1"""),
+                     dict(cid=company_id, men=df.salesman_id.unique().tolist(),
+                          t0=df.visit_ts.min().to_pydatetime(), t1=df.visit_ts.max().to_pydatetime()))
+        for r in rows:
+            r["visit_ts"] = r["visit_ts"].to_pydatetime()
+        conn.execute(text("""insert into visits (company_id, salesman_id, shop_id, visit_ts, productive, lines,
+            source_tag) select :cid, m.id, s.id, :visit_ts, :productive, :lines, :tag
+            from salesmen m, shops s where m.company_id = :cid and m.ext_id = :salesman_id
+            and s.id = (select id from shops where company_id = :cid and ext_id = :shop_id limit 1)"""), rows)
+    return {"rows_written": len(rows)}
+
+
+def template_csv(kind: str) -> str:
+    t = TEMPLATES[kind]
+    return ",".join(t["required"] + t["optional"]) + "\n"

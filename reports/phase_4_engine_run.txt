@@ -1,0 +1,75 @@
+2026-12-15 12:42:19,554 engines INFO forecast for 6cee5487-bbb4-41cd-b947-725c64dd7999: 34.0 s (load 0.0 s)
+2026-12-15 12:42:23,659 engines INFO hotspots for 6cee5487-bbb4-41cd-b947-725c64dd7999: 2.8 s (load 0.0 s)
+2026-12-15 12:42:25,207 engines INFO distribution for 6cee5487-bbb4-41cd-b947-725c64dd7999: 0.3 s (load 0.0 s)
+2026-12-15 12:42:41,942 engines INFO targets for 6cee5487-bbb4-41cd-b947-725c64dd7999: 15.4 s (load 0.0 s)
+2026-12-15 12:43:50,671 engines INFO routes for 6cee5487-bbb4-41cd-b947-725c64dd7999: 67.4 s (load 0.0 s)
+{
+ "forecast": {
+  "engine": "forecast",
+  "run_id": "346cdaf2-862d-42da-b18e-8165d06312a4",
+  "seconds": 34.0,
+  "load_seconds": 0.0,
+  "tables": {
+   "series": 194672,
+   "agg": 185946,
+   "drivers": 260,
+   "backtest": 96
+  },
+  "status": "succeeded"
+ },
+ "hotspots": {
+  "engine": "hotspots",
+  "run_id": "0893141f-4d1b-4d87-aa00-5b2105e11b2c",
+  "seconds": 2.8,
+  "load_seconds": 0.0,
+  "tables": {
+   "cells": 188820,
+   "units": 5160,
+   "top": 360,
+   "clusters": 568
+  },
+  "status": "succeeded"
+ },
+ "distribution": {
+  "engine": "distribution",
+  "run_id": "36150f7a-38d7-4aa2-9f52-deaf1d007af9",
+  "seconds": 0.3,
+  "load_seconds": 0.0,
+  "tables": {
+   "lines": 186,
+   "totals": 28,
+   "sensitivity": 25
+  },
+  "status": "succeeded"
+ },
+ "targets": {
+  "engine": "targets",
+  "run_id": "fdba6c87-7ed3-47d0-91ec-6434de04beb7",
+  "seconds": 15.4,
+  "load_seconds": 0.0,
+  "tables": {
+   "shops": 2999,
+   "series": 24334,
+   "headcount": 435,
+   "territories": 10,
+   "groups": 504
+  },
+  "status": "succeeded"
+ },
+ "routes": {
+  "engine": "routes",
+  "run_id": "f4dcf2ba-d9c5-49b5-bd42-da7757c92f0c",
+  "seconds": 67.4,
+  "load_seconds": 0.0,
+  "tables": {
+   "beats": 2563,
+   "routes": 180,
+   "legs": 3291
+  },
+  "status": "succeeded"
+ }
+}
+
+real	2m18.544s
+user	8m34.400s
+sys	0m11.001s

@@ -1,0 +1,76 @@
+# Dataset attributions shown on the "About the data" page (rule 8).
+sources:
+  cod_ab_bgd:
+    title: "Bangladesh - Subnational Administrative Boundaries (COD-AB, adm0-adm3, 2025)"
+    publisher: "OCHA / Bangladesh Bureau of Statistics via HDX"
+    url: https://data.humdata.org/dataset/cod-ab-bgd
+    licence: CC BY-IGO
+    as_of: 2025-06-01
+    use: "Division, district, upazila and SCC boundaries"
+  geoboundaries_adm4:
+    title: "geoBoundaries Bangladesh ADM4 (unions/wards, 2020 BBS/OCHA)"
+    publisher: "geoBoundaries (William & Mary GeoLab); source BBS, OCHA ROAP"
+    url: https://www.geoboundaries.org/api/current/gbOpen/BGD/ADM4/
+    licence: CC BY 3.0 IGO
+    as_of: 2020-11-13
+    use: "Union, pourashava and SCC ward 1-27 polygons (not official COD; reconciled by name to BBS codes)"
+  cod_ps_bgd:
+    title: "Bangladesh - Subnational Population Statistics 2022 (COD-PS) and admin tabular data (ADM4 BBS geocodes)"
+    publisher: "OCHA / BBS via HDX"
+    url: https://data.humdata.org/dataset/cod-ps-bgd
+    licence: CC BY-IGO
+    as_of: 2022-12-31
+    use: "Upazila population by sex/age (BBS Census 2022); union/ward BBS geocodes"
+  bbs_census_2022_admin2:
+    title: "Bangladesh: Population and Housing Census 2022 dataset, Admin 2"
+    publisher: "Bangladesh Bureau of Statistics via HDX"
+    url: https://data.humdata.org/dataset/populationa-and-housing-census-dataset
+    licence: CC0
+    as_of: 2022-12-31
+    use: "District indicators: students, housing, internet, banking"
+  meta_hrsl:
+    title: "Bangladesh: High Resolution Population Density Maps + Demographic Estimates (v1.5, 2020)"
+    publisher: "Meta (Data for Good) / CIESIN via HDX"
+    url: https://data.humdata.org/dataset/bangladesh-high-resolution-population-density-maps-demographic-estimates
+    licence: CC BY 4.0
+    as_of: 2020-01-01
+    use: "Population, women, men, youth 15-24, women 15-49 per H3 cell; spreads upazila census totals to unions"
+  flowminder_poverty:
+    title: "Bangladesh 1km poverty estimates: 2013 household income (USD) per grid square"
+    publisher: "Flowminder / WorldPop via HDX"
+    url: https://data.humdata.org/dataset/bangladesh-1km-resolution-poverty-estimates-mapping-poverty-using-mobile-phone-and-satellite-data
+    licence: CC BY 4.0
+    as_of: 2017-02-10
+    use: "Affluence index (within-division percentile rank of modelled income)"
+  osm_geofabrik:
+    title: "OpenStreetMap Bangladesh extract"
+    publisher: "OpenStreetMap contributors via Geofabrik"
+    url: https://download.geofabrik.de/asia/bangladesh.html
+    licence: ODbL 1.0
+    use: "POIs, localities, ghats, roads (OSRM), SCC 2021 extent"
+  mendeley_retail:
+    title: "Comprehensive Retail Network Dataset for Bangladesh"
+    publisher: "Mendeley Data, DOI 10.17632/mgzvngzng2.1"
+    url: https://data.mendeley.com/datasets/mgzvngzng2/1
+    licence: CC BY 4.0
+    as_of: 2024-10-03
+    use: "Shop universe and (anonymised) shop types"
+  nasa_power:
+    title: "NASA POWER daily point data"
+    publisher: "NASA Langley Research Center POWER Project"
+    url: https://power.larc.nasa.gov/
+    licence: Public domain
+    use: "Daily tmin, tmax, humidity, rain, solar per upazila"
+  unosat_flood_2022:
+    title: "Satellite detected water extent, Sylhet/Sunamganj and wider divisions, May-June 2022 (FL20220525BGD)"
+    publisher: "UNOSAT via HDX"
+    url: https://data.humdata.org/dataset/water-extent-over-sylhet-mymensingh-dhaka-and-chattogram-divisions-bangladesh-as-of-19-jun
+    licence: CC BY-SA (share-alike; derived flood layers must carry the same licence)
+    as_of: 2022-06-19
+    use: "Monsoon routing, haor/flood flag"
+  kaggle_fmcg:
+    title: "FMCG daily sales data 2022-2024 (synthetic)"
+    publisher: "Kaggle: beatafaron/fmcg-daily-sales-data-to-2022-2024"
+    url: https://www.kaggle.com/datasets/beatafaron/fmcg-daily-sales-data-to-2022-2024
+    licence: "See Kaggle dataset page"
+    use: "Pipeline smoke test only (benchmark, never shown as Sylhet sales)"

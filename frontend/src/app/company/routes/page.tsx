@@ -1,0 +1,157 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import { useApi } from "@/lib/useApi";
+import { bdt, longDate, minutesToClock, num } from "@/lib/format";
+import Link from "next/link";
+import { Legend, MapView, fitTo, setLayer } from "@/components/MapView";
+import { Num } from "@/components/Tag";
+import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Select, Stat, Toggle } from "@/components/ui";
+
+const addDays = (iso: string, n: number) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }; // UTC both ways: no time-zone shift
+
+type Net = "normal" | "monsoon";
+type Route = { territory_id: string; week: number; day: number; planned: number; visited: number; dropped: number[]; km: number; day_min: number; bdt: number; baseline_km: number; baseline_day_min: number; baseline_bdt: number; km_saved: number; bdt_saved: number; boat_legs: number; unreachable_legs: number; status: string; areas?: string[]; upazilas?: string[] };
+type Leg = { seq: number; shop_id: number | null; lon: number; lat: number; arrive_min: number; leg_min: number | null; leg_km: number | null; boat_leg: boolean };
+type Resp = {
+  tag: string; baseline: string; cost_tags: { salesman: string; motorbike: string }; finished_at: string;
+  totals: { network: string; planned: number; visited: number; km: number; baseline_km: number; bdt: number; baseline_bdt: number; boat_legs: number }[];
+  territories: { territory_id: string; zone: string; name: string; shops: number }[];
+  routes: Route[];
+  day: { base: { lon: number; lat: number }; after: Leg[]; before: Leg[]; dropped: { shop_id: number; lon: number; lat: number; tier: string; value_week: number }[] } | null;
+};
+const DAYS = [1, 2, 3, 4, 5, 6].map((d) => `Day ${d}`); // the beat has 6 working days; no weekday is assumed
+
+export default function RoutesPage() {
+  const [net, setNet] = useState<Net>("normal");
+  const all = useApi<Resp>(`/engines/routes?network=${net}`);
+  const hist = useApi<{ next_week: string | null }>("/company/sales-history").data;
+  const [terr, setTerr] = useState<string>("");
+  const [week, setWeek] = useState(1);
+  const [day, setDay] = useState(1);
+  const t = terr || all.data?.territories[0]?.territory_id || "";
+  const weeks = useMemo(() => [...new Set((all.data?.routes ?? []).filter((r) => r.territory_id === t).map((r) => r.week))].sort(), [all.data, t]);
+  const w = weeks.includes(week) ? week : (weeks[0] ?? 1);
+  const one = useApi<Resp>(t ? `/engines/routes?network=${net}&territory_id=${t}&week=${w}&day=${day}` : null);
+  const [map, setMap] = useState<MLMap | null>(null);
+  const d = one.data?.day;
+  const weekRows = (all.data?.routes ?? []).filter((x) => x.territory_id === t && x.week === w).sort((a, b) => a.day - b.day);
+  // week 1 of the plan is the week after the last week of sales; the plan is redone after each weekly update
+  const weekStart = hist?.next_week ? addDays(hist.next_week, 7 * (w - 1)) : null;
+  const tName = all.data?.territories.find((x) => x.territory_id === t)?.name;
+  const r = one.data?.routes[0];
+
+  useEffect(() => {
+    if (!map || !d) return;
+    const line = (legs: Leg[]) => [[d.base.lon, d.base.lat], ...legs.map((l) => [l.lon, l.lat])];
+    const after = line(d.after);
+    const boats = d.after.map((l, i) => (l.boat_leg ? [after[i], after[i + 1]] : null)).filter(Boolean) as number[][][];
+    const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+    setLayer(map, "before", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: line(d.before) }, properties: {} }]),
+      [{ id: "before-l", type: "line", paint: { "line-color": "#94a3b8", "line-width": 2, "line-dasharray": [2, 2] } }]);
+    setLayer(map, "after", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: after }, properties: {} }]),
+      [{ id: "after-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }]);
+    setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
+      [{ id: "boats-l", type: "line", paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1] } }]);
+    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_id, at: minutesToClock(l.arrive_min) } }))),
+      [{ id: "stops-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#0f766e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
+    setLayer(map, "dropped", fc(d.dropped.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.lon, x.lat] }, properties: { shop: x.shop_id, tier: x.tier, v: Math.round(x.value_week) } }))),
+      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#e11d48", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
+    setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
+      [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": "#111827", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
+    fitTo(map, [...after, ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
+  }, [map, d]);
+
+  const onReady = useCallback((m: MLMap) => {
+    setMap(m);
+    m.on("click", (e: MapMouseEvent) => {
+      const f = m.queryRenderedFeatures(e.point, { layers: ["stops-c", "dropped-c", "base-c"].filter((l) => m.getLayer(l)) })[0];
+      if (!f) return;
+      const p = f.properties as Record<string, unknown>;
+      const html = f.layer.id === "stops-c" ? `<b>Stop ${p.seq}</b> · shop ${p.shop}<br/>Arrives ${p.at}` : f.layer.id === "dropped-c" ? `<b>Dropped today</b> · shop ${p.shop} (tier ${p.tier})<br/>Lowest value per minute: ${bdt(Number(p.v))}/week` : "<b>Salesman base</b>";
+      import("maplibre-gl").then(({ Popup }) => new Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(html).addTo(m));
+    });
+  }, []);
+
+  const tags = one.data?.cost_tags;
+  const tot = all.data?.totals.find((x) => x.network === net);
+  const src = "OR-Tools route on the road network; costs from salary and motorbike cost items";
+  if (all.notFound) return <Page title="Route planner" back={DASH} icon="route"><NeedsAnalysis what="routes" /></Page>;
+
+  return (
+    <Page
+      title="Route planner"
+      back={DASH}
+      icon="route"
+      intro="Each salesman's plan for the coming week: which areas he visits on which day, and the best order of shops. The plan covers 7 days; after the week, add its sales on the weekly update page and the plan is made again. Switch to Monsoon to see flooded roads removed and boat trips added."
+      ready={!!one.data || !!one.error}
+      summary={tot && (
+        <>
+          <p>Across all salesmen, the planned routes drive <b>{num(tot.km)} km</b> instead of {num(tot.baseline_km)} km {net === "monsoon" ? "in a monsoon week" : "over a 2-week beat"}. {tot.baseline_km - tot.km >= 0
+            ? <>That saves <b>{num(tot.baseline_km - tot.km)} km and {bdt(tot.baseline_bdt - tot.bdt)}</b>.</>
+            : <>That is <b>{num(tot.km - tot.baseline_km)} km and {bdt(tot.bdt - tot.baseline_bdt)} more</b> than simply going to the nearest next shop, so there is no saving with this data.</>}</p>
+          <p>{num(tot.visited)} of {num(tot.planned)} planned visits fit into the working day{tot.planned > tot.visited ? "; the rest are the lowest-value shops, moved to another day" : ""}.</p>
+          {r && <p>Selected: <b>{t}</b>, {weekStart ? `week of ${longDate(weekStart)}` : `week ${w}`}, day {day}: {(r.areas ?? []).join(", ") || "no visits"}. {num(r.km, 1)} km, about {num(r.day_min / 60, 1)} hours, {r.visited} shops.</p>}
+        </>
+      )}
+    >
+      <Card>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Select label="Salesman (territory)" value={t} onChange={setTerr} options={(all.data?.territories ?? []).map((x) => ({ value: x.territory_id, label: `${x.territory_id} · ${x.name}` }))} testId="territory" />
+          <Select label="Week" value={w} onChange={setWeek} options={weeks.map((x) => ({ value: x, label: hist?.next_week ? `Week of ${longDate(addDays(hist.next_week, 7 * (x - 1)))}` : `Week ${x}` }))} />
+          <Select label="Day" value={day} onChange={setDay} options={DAYS.map((x, i) => ({ value: i + 1, label: x }))} testId="day" />
+          <div><div className="mb-1 text-sm font-medium text-slate-700">Season</div><Toggle value={net} onChange={setNet} options={[{ value: "normal", label: "Normal roads" }, { value: "monsoon", label: "Monsoon" }]} testId="network" /></div>
+        </div>
+      </Card>
+      {weekRows.length > 0 && (
+        <Card title={`${t}${tName ? ` · ${tName}` : ""}: plan for the ${weekStart ? `week of ${longDate(weekStart)}` : `week ${w}`}`} aside={<Link href="/company/weekly" className="text-teal-800 underline">Next update: add this week&apos;s sales</Link>}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="week-plan">
+              <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500"><th className="px-2 py-2">Day</th><th className="px-2 py-2">Areas visited (union / ward, in visit order)</th><th className="px-2 py-2">Upazila</th><th className="px-2 py-2 text-right">Shops</th><th className="px-2 py-2 text-right">Km</th><th className="px-2 py-2 text-right">Hours</th><th className="px-2 py-2 text-right">Cost</th></tr></thead>
+              <tbody>
+                {weekRows.map((x) => (
+                  <tr key={x.day} onClick={() => setDay(x.day)} className={`cursor-pointer border-b border-slate-100 align-top hover:bg-teal-50 ${x.day === day ? "bg-teal-50 font-medium" : ""}`} data-testid={`plan-day-${x.day}`}>
+                    <td className="whitespace-nowrap px-2 py-2">Day {x.day}</td>
+                    <td className="px-2 py-2">{(x.areas ?? []).join(" → ") || <span className="text-slate-400">no visits</span>}</td>
+                    <td className="px-2 py-2 text-slate-600">{(x.upazilas ?? []).join(", ")}</td>
+                    <td className="px-2 py-2 text-right">{x.visited}{x.planned > x.visited ? ` of ${x.planned}` : ""}</td>
+                    <td className="px-2 py-2 text-right"><Num tag={tags?.motorbike ?? all.data?.cost_tags.motorbike} source={src}>{num(x.km, 1)}</Num></td>
+                    <td className="px-2 py-2 text-right">{num(x.day_min / 60, 1)}</td>
+                    <td className="px-2 py-2 text-right"><Num tag={tags?.salesman ?? all.data?.cost_tags.salesman} source={src}>{bdt(x.bdt)}</Num></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Click a day to see its route on the map below. Shops visited every week (tier A) appear in both weeks; tier B shops every second week.</p>
+        </Card>
+      )}
+      {(all.error || one.error) && <ErrorBox error={(all.error || one.error)!} />}
+      {!one.data && !one.error && <Loading what="Loading route" />}
+      {r && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="route-cards">
+          <Stat label="Kilometres" value={<Num tag={tags?.motorbike} source={src}>{num(r.km, 1)} km</Num>} sub={<>before {num(r.baseline_km, 1)} km · saved <b>{num(r.km_saved, 1)} km</b></>} />
+          <Stat label="Working time" value={<Num tag="estimated" source="Road speeds + 12 min per visit">{num(r.day_min / 60, 1)} h</Num>} sub={`before ${num(r.baseline_day_min / 60, 1)} h of an 8-hour shift`} />
+          <Stat label="Cost of the day" value={<Num tag={tags?.salesman} source={src}>{bdt(r.bdt)}</Num>} sub={<>before {bdt(r.baseline_bdt)} · saved <b>{bdt(r.bdt_saved)}</b></>} />
+          <Stat label="Visits" value={`${r.visited} of ${r.planned}`} sub={`${r.dropped.length} dropped (lowest value first)${r.boat_legs ? ` · ${r.boat_legs} boat legs` : ""}`} />
+        </div>
+      )}
+      <Card title="Before and after" aside={one.data?.baseline}>
+        <MapView onReady={onReady} className="h-[460px]" />
+        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#94a3b8", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, { color: "#111827", label: "Base" }]} />
+        <p className="mt-1 text-xs text-slate-500">Lines join stops in visit order; distances and times come from the road network ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
+      </Card>
+      {tot && (
+        <Card title={`All salesmen, ${net === "monsoon" ? "a monsoon week" : "a 2-week beat cycle"}`}>
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            <div><div className="text-xs text-slate-500">Visits fitted</div>{num(tot.visited)} of {num(tot.planned)}</div>
+            <div><div className="text-xs text-slate-500">Kilometres</div><Num tag={tags?.motorbike} source={src}>{num(tot.km)} km</Num> (before {num(tot.baseline_km)})</div>
+            <div><div className="text-xs text-slate-500">Cost</div><Num tag={tags?.salesman} source={src}>{bdt(tot.bdt)}</Num> (before {bdt(tot.baseline_bdt)})</div>
+            <div><div className="text-xs text-slate-500">{tot.baseline_bdt >= tot.bdt ? "Saved" : "Extra cost"}</div><b>{bdt(Math.abs(tot.baseline_bdt - tot.bdt))}</b>{tot.boat_legs ? ` · ${tot.boat_legs} boat legs` : ""}</div>
+          </div>
+          {net === "monsoon" && <Notice kind="warn">In the monsoon many haor roads are cut. Visits that cannot be reached in the shift are dropped, lowest value first.</Notice>}
+        </Card>
+      )}
+    </Page>
+  );
+}

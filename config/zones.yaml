@@ -1,0 +1,8 @@
+# Logistics zones. A district maps to a zone; upazila overrides (by COD-AB adm3 name) win.
+_meta: {source: "Master prompt v3 section 3 (business definition)", as_of: 2026-12-15, tag: estimated}
+zones:
+  A: {label: "Sylhet Metro and nearby upazilas", districts: [Sylhet]}
+  B: {label: "Moulvibazar and Sreemangal", districts: [Moulvibazar]}
+  C: {label: "Habiganj", districts: [Habiganj]}
+  D: {label: "Sunamganj and haor", districts: [Sunamganj]}
+upazila_overrides: {}

@@ -1,0 +1,43 @@
+# Bangladesh-observed calendar. 2026-2027 checked against Bangladesh news and the government 2027 holiday list;
+# 2022-2025 from records (re-check once). Moon-dependent future dates are `expected` and can shift by a day.
+_meta:
+  source: "Master prompt v3 calendar (Bangladesh news, Govt. of Bangladesh 2027 holiday list)"
+  as_of: 2026-12-15
+  tag: real          # observed dates; `expected` rows are loaded as estimated
+  years: [2022, 2027]
+eid_ul_fitr:
+  - {date: 2022-05-03, status: observed}
+  - {date: 2023-04-22, status: observed}
+  - {date: 2024-04-11, status: observed}
+  - {date: 2025-03-31, status: observed}
+  - {date: 2026-03-21, status: observed}
+  - {date: 2027-03-10, status: expected}
+eid_ul_adha:
+  - {date: 2022-07-10, status: observed}
+  - {date: 2023-06-29, status: observed}
+  - {date: 2024-06-17, status: observed}
+  - {date: 2025-06-07, status: observed}
+  - {date: 2026-05-28, status: observed}
+  - {date: 2027-05-17, status: expected}
+durga_puja_bijoya_dashami:
+  - {date: 2022-10-05, status: observed}
+  - {date: 2023-10-24, status: observed}
+  - {date: 2024-10-13, status: observed}
+  - {date: 2025-10-02, status: observed}
+  - {date: 2026-10-21, status: observed}
+  - {date: 2027-10-10, status: expected}
+pohela_boishakh: {month_day: "04-14"}
+seasons:
+  winter_wedding: {start: "12-01", end: "02-28"}
+  haor_boro_harvest: {start: "04-01", end: "05-31"}
+  monsoon_flood: {start: "05-15", end: "09-15"}
+  winter_dry_skin: {start: "11-15", end: "02-28"}
+  summer_heat: {start: "04-01", end: "09-30"}
+# 30-day shopping run-up ending the day before each Eid-ul-Fitr.
+ramadan_run_up: {days_before: 30, anchor: eid_ul_fitr}
+# Public-university exam and vacation months: rough pattern, not an official calendar.
+academic:
+  _meta: {source: "Sylhet SmartSales team estimate (SUST / public-university pattern)", as_of: 2026-12-15, tag: estimated}
+  university_exams_1: {start: "06-01", end: "06-30"}
+  university_exams_2: {start: "12-01", end: "12-31"}
+  university_vacation_winter: {start: "01-01", end: "01-20"}

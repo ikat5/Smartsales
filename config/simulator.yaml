@@ -1,0 +1,47 @@
+# Sales simulator settings (Phase 2). Every value here is an assumption of the demo: tag `simulated`.
+# Plain-English explanation: SIMULATOR_ASSUMPTIONS.md.
+_meta: {source: "Sylhet SmartSales simulator assumptions", as_of: 2026-12-15, tag: simulated}
+seed: 20260101
+company: {slug: demo, name: "Demo Cosmetics Ltd (simulated)", factory_city: Dhaka}
+start_week: 2023-01-02          # a Monday
+end_week: auto                  # last full Mon-Sun week covered by weather data
+scale_units_per_day: 3000       # division-wide expected demand, all SKUs (mid-size brand)
+coverage_shops: 3000            # shops the demo brand sells to
+max_rows: 2500000               # refuse to write more sales rows than this (Neon size guard)
+
+tiers:                           # latent "true" tier of each shop (the engines must rediscover it)
+  # P(tier | Mendeley shop_importance code); codes are anonymised in the source, so this is an assumption.
+  prob_by_importance:
+    shpi_1: {A: 0.50, B: 0.40, C: 0.10}
+    shpi_2: {A: 0.15, B: 0.45, C: 0.40}
+    shpi_3: {A: 0.05, B: 0.35, C: 0.60}
+    default: {A: 0.15, B: 0.40, C: 0.45}
+  base: {A: 1.00, B: 0.45, C: 0.18}          # relative weekly demand of a shop
+  coverage_weight: {A: 3.0, B: 2.0, C: 1.0}   # chance a shop is in the brand's coverage
+  carry_prob: {A: 0.95, B: 0.75, C: 0.50}     # chance a covered shop stocks a SKU (times the SKU's reach)
+  max_purchase_prob: {A: 0.70, B: 0.50, C: 0.30}
+  typical_order: {A: 3.0, B: 2.0, C: 1.5}     # units; purchase prob = max_p * (1 - exp(-mean / typical_order))
+shop_potential_sigma: 0.35        # lognormal shop-to-shop spread inside a tier
+shop_type_multiplier: {default: 1.0}
+nb_dispersion: 2.0                # negative binomial size parameter for quantity when a purchase occurs
+
+area:                             # area multiplier = exp(gamma * sum(sensitivity_k * z_k)), clipped
+  gamma: 0.35
+  clip: [0.3, 3.0]
+weather:                          # weather effect = exp(sum(sensitivity_k * beta_k * index_k)), clipped
+  cold: {beta: 0.5, ref_tmin_c: 18, scale_c: 6}      # index = max(0, (ref - weekly mean tmin) / scale)
+  heat: {beta: 0.35, ref_tmax_c: 30, scale_c: 4}     # index = max(0, (weekly mean tmax - ref) / scale)
+  humidity: {beta: 0.25, ref_pct: 75, scale_pct: 10} # index = max(0, (weekly mean RH - ref) / scale)
+  clip: [0.4, 3.0]
+festival:                         # daily intensity windows (days relative to event day); lift = 1 + sens * weekly mean
+  eid_ul_fitr: [{from: -30, to: -15, intensity: 0.4}, {from: -14, to: -1, intensity: 1.0}, {from: 0, to: 2, intensity: 0.2}]
+  eid_ul_adha: [{from: -10, to: -1, intensity: 0.5}]
+  durga_puja_bijoya_dashami: [{from: -10, to: 0, intensity: 0.4}]
+  pohela_boishakh: [{from: -7, to: 0, intensity: 0.3}]
+  winter_wedding: [{season: true, intensity: 0.15}]
+monsoon_access: {multiplier: 0.70, months: [6, 7, 8]}   # haor/flood-prone cells lose access Jun-Aug
+promo: {per_year_per_district_product: 2, weeks: 2, lift: 1.35}
+stockout: {rate_min: 0.03, rate_max: 0.05, sold_fraction_max: 0.5}  # censored: sells part of demand, then flag
+topup:                            # synthetic shops where Mendeley is thin (tag simulated)
+  percentile: 25                  # top units up to this percentile of shops per 1,000 people
+  max_per_unit: 40

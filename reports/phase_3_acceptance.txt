@@ -1,0 +1,79 @@
+# Phase 3 acceptance: 2026-12-15 06:54 +06
+# Command: cd backend && .venv/bin/pytest -v
+# alembic: 0003 (head)
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /home/ikat5/Documents/sylhet_smart_sales/backend/.venv/bin/python
+rootdir: /home/ikat5/Documents/sylhet_smart_sales/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, typeguard-4.7.0, platformdirs-4.15.0
+collecting ... collected 53 items
+tests/test_api.py::test_health_lists_extensions PASSED                   [  1%]
+tests/test_api.py::test_about_data_lists_licences PASSED                 [  3%]
+tests/test_auth.py::test_password_hash_roundtrip PASSED                  [  5%]
+tests/test_auth.py::test_login_and_me PASSED                             [  7%]
+tests/test_auth.py::test_protected_routes_need_a_valid_token PASSED      [  9%]
+tests/test_auth.py::test_admin_routes_are_admin_only PASSED              [ 11%]
+tests/test_auth.py::test_demo_login_reads_demo_but_cannot_write PASSED   [ 13%]
+tests/test_calendar.py::test_calendar_loaded_with_statuses PASSED        [ 15%]
+tests/test_calendar.py::test_ramadan_run_up_is_30_days_before_eid PASSED [ 16%]
+tests/test_calendar.py::test_wrapping_season_crosses_year PASSED         [ 18%]
+tests/test_costs.py::test_cost_items_have_unit_source_as_of_tag PASSED   [ 20%]
+tests/test_costs.py::test_validate_rejects_bad_items PASSED              [ 22%]
+tests/test_costs_api.py::test_costs_list_has_tags_and_quote_needed PASSED [ 24%]
+tests/test_costs_api.py::test_vendors_listed PASSED                      [ 26%]
+tests/test_costs_api.py::test_vendor_quote_replaces_cost_for_one_company PASSED [ 28%]
+tests/test_costs_api.py::test_admin_edits_platform_seed_and_validates PASSED [ 30%]
+tests/test_h3_features.py::test_h3_required_features_have_no_nulls PASSED [ 32%]
+tests/test_h3_features.py::test_h3_cells_assigned_to_units PASSED        [ 33%]
+tests/test_h3_features.py::test_h3_feature_tags_valid PASSED             [ 35%]
+tests/test_h3_features.py::test_h3_population_consistent_with_units PASSED [ 37%]
+tests/test_invariants.py::test_invariants_pass PASSED                    [ 39%]
+tests/test_invariants.py::test_check_invariants_detects_missing_upazila PASSED [ 41%]
+tests/test_invariants.py::test_hierarchy_counts PASSED                   [ 43%]
+tests/test_invariants.py::test_unions_and_wards_have_codes_and_population PASSED [ 45%]
+tests/test_invariants.py::test_base_population_matches_census_district_totals PASSED [ 47%]
+tests/test_invariants.py::test_base_units_partition_division PASSED      [ 49%]
+tests/test_invariants.py::test_union_match_report_exists PASSED          [ 50%]
+tests/test_kaggle.py::test_kaggle_fetch_fails_gracefully_with_bad_token PASSED [ 52%]
+tests/test_kaggle.py::test_kaggle_status_recorded PASSED                 [ 54%]
+tests/test_shops_osm.py::test_mendeley_shops_loaded_inside_units PASSED  [ 56%]
+tests/test_shops_osm.py::test_localities_at_least_60_named PASSED        [ 58%]
+tests/test_shops_osm.py::test_pois_have_student_and_beauty_categories PASSED [ 60%]
+tests/test_simulator.py::test_same_seed_identical_output PASSED          [ 62%]
+tests/test_simulator.py::test_different_seed_differs PASSED              [ 64%]
+tests/test_simulator.py::test_expected_scaled_and_demand_unbiased PASSED [ 66%]
+tests/test_simulator.py::test_full_run_reproducible_from_db PASSED       [ 67%]
+tests/test_simulator.py::test_demo_data_in_db PASSED                     [ 69%]
+tests/test_simulator.py::test_statistical_shape PASSED                   [ 71%]
+tests/test_tenancy.py::test_products_are_isolated PASSED                 [ 73%]
+tests/test_tenancy.py::test_company_param_cannot_cross_tenants PASSED    [ 75%]
+tests/test_tenancy.py::test_uploads_and_jobs_are_isolated PASSED         [ 77%]
+tests/test_tenancy.py::test_cost_overrides_are_isolated PASSED           [ 79%]
+tests/test_tenancy.py::test_delete_my_data_touches_only_my_company PASSED [ 81%]
+tests/test_uploads.py::test_templates PASSED                             [ 83%]
+tests/test_uploads.py::test_rejects_non_utf8_and_missing_columns PASSED  [ 84%]
+tests/test_uploads.py::test_shops_checks_and_load PASSED                 [ 86%]
+tests/test_uploads.py::test_products_load PASSED                         [ 88%]
+tests/test_uploads.py::test_sales_checks_and_load PASSED                 [ 90%]
+tests/test_uploads.py::test_daily_sales_are_summed_into_weeks PASSED     [ 92%]
+tests/test_uploads.py::test_salesmen_and_visits PASSED                   [ 94%]
+tests/test_uploads.py::test_failed_load_marks_upload_failed PASSED       [ 96%]
+tests/test_weather.py::test_weather_covers_41_upazilas PASSED            [ 98%]
+tests/test_weather.py::test_weather_series_complete PASSED               [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 53 passed, 1 warning in 433.39s (0:07:13) ===================
+
+# Checklist (master prompt Phase 3: "Tests: tenancy isolation, upload validation, auth")
+PASS  auth: tests/test_auth.py (5): scrypt hashes, login, bad/expired/forged JWT -> 401, admin-only -> 403, demo login read-only
+PASS  tenancy isolation: tests/test_tenancy.py (5): products, uploads, jobs, cost overrides, company_id param, delete-my-data
+PASS  upload validation: tests/test_uploads.py (8): UTF-8, columns, blanks, numbers, dates, duplicates, missing GPS,
+      outside Sylhet, unknown products/shops, returns, history < 6 weeks / < 3 months, daily -> weekly, load job, failed job
+PASS  costs + vendor quotes, admin-only editing: tests/test_costs_api.py (4)
+PASS  earlier phases still pass (31 tests)
+PASS  live smoke (uvicorn): /health 200; /products without token 401; /uploads/templates/shops.csv served;
+      /auth/demo 503 "JWT_SECRET is missing from .env" (expected until JWT_SECRET is set); worker `python -m app.jobs --once` runs
+PASS  test data cleaned up: 0 test companies, 0 test users, 0 platform quotes, 0 admin-edited seeds left in Neon

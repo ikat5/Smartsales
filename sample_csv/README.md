@@ -1,0 +1,1 @@
+Test-only files (SIMULATED): cut from the demo simulator's output. The browser tests upload them into a throwaway company and delete that company afterwards. Never upload them as a real company's data.

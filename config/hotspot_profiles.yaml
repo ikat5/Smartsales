@@ -1,0 +1,33 @@
+# Hotspot potential weights per product category (spec 6.2). Editable in the UI (a run can pass its own weights).
+# Potential = sum(weight x standardised feature) / sum(|weight|), then ranked 0-100 across populated H3 cells.
+# A negative weight means "less is better". Features are computed by engines/hotspots.py from h3_cells and weather.
+_meta: {source: "Sylhet SmartSales team assumption from the master prompt's examples", as_of: 2026-12-15, tag: estimated}
+features:
+  cold: "Cold winters (Dec-Feb night temperature)"
+  heat: "Hot summers (Apr-Sep day temperature)"
+  humidity: "Humid summers"
+  affluence: "Household income"
+  women_15_49: "Share of women aged 15-49"
+  youth: "Share of young people 15-24"
+  women: "Share of women"
+  pop_density: "Population and household density"
+  near_university: "Close to universities"
+  near_college: "Close to colleges"
+  near_girls_hostel: "Close to girls' hostels"
+  near_beauty_parlour: "Close to beauty parlours"
+  near_market: "Close to markets and bazars"
+  pharmacy_density: "Pharmacies nearby"
+  cosmetics_density: "Cosmetics shops and parlours nearby"
+  shop_density: "Retail shops nearby"
+  market_density: "Markets nearby"
+  worker_areas: "Tea-estate and industrial worker areas"
+  rural: "Rural area"
+  students: "Students (district share)"
+profiles:
+  lotion_cold_cream: {cold: 0.30, affluence: 0.20, pharmacy_density: 0.15, cosmetics_density: 0.10, pop_density: 0.25}
+  face_wash_sunscreen: {women_15_49: 0.15, youth: 0.15, near_university: 0.15, near_college: 0.10, near_girls_hostel: 0.05,
+                        near_beauty_parlour: 0.05, affluence: 0.15, pop_density: 0.20}
+  powder: {heat: 0.25, humidity: 0.20, pop_density: 0.35, market_density: 0.20}
+  hair_care: {affluence: 0.25, women: 0.15, pop_density: 0.35, shop_density: 0.25}
+  sachet_soap: {pop_density: 0.35, worker_areas: 0.20, market_density: 0.15, rural: 0.15, affluence: -0.15}
+  default: {pop_density: 0.50, shop_density: 0.30, affluence: 0.20}

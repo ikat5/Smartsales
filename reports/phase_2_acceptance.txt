@@ -1,0 +1,122 @@
+Sylhet SmartSales - Phase 2 acceptance run - 2026-12-15T04:57:30+06:00
+
+===== Full test suite (pytest -v) =====
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /home/ikat5/Documents/sylhet_smart_sales/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/ikat5/Documents/sylhet_smart_sales/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, typeguard-4.7.0, platformdirs-4.15.0
+collecting ... collected 31 items
+
+tests/test_api.py::test_health_lists_extensions PASSED                   [  3%]
+tests/test_api.py::test_about_data_lists_licences PASSED                 [  6%]
+tests/test_calendar.py::test_calendar_loaded_with_statuses PASSED        [  9%]
+tests/test_calendar.py::test_ramadan_run_up_is_30_days_before_eid PASSED [ 12%]
+tests/test_calendar.py::test_wrapping_season_crosses_year PASSED         [ 16%]
+tests/test_costs.py::test_cost_items_have_unit_source_as_of_tag PASSED   [ 19%]
+tests/test_costs.py::test_validate_rejects_bad_items PASSED              [ 22%]
+tests/test_h3_features.py::test_h3_required_features_have_no_nulls PASSED [ 25%]
+tests/test_h3_features.py::test_h3_cells_assigned_to_units PASSED        [ 29%]
+tests/test_h3_features.py::test_h3_feature_tags_valid PASSED             [ 32%]
+tests/test_h3_features.py::test_h3_population_consistent_with_units PASSED [ 35%]
+tests/test_invariants.py::test_invariants_pass PASSED                    [ 38%]
+tests/test_invariants.py::test_check_invariants_detects_missing_upazila PASSED [ 41%]
+tests/test_invariants.py::test_hierarchy_counts PASSED                   [ 45%]
+tests/test_invariants.py::test_unions_and_wards_have_codes_and_population PASSED [ 48%]
+tests/test_invariants.py::test_base_population_matches_census_district_totals PASSED [ 51%]
+tests/test_invariants.py::test_base_units_partition_division PASSED      [ 54%]
+tests/test_invariants.py::test_union_match_report_exists PASSED          [ 58%]
+tests/test_kaggle.py::test_kaggle_fetch_fails_gracefully_with_bad_token PASSED [ 61%]
+tests/test_kaggle.py::test_kaggle_status_recorded PASSED                 [ 64%]
+tests/test_shops_osm.py::test_mendeley_shops_loaded_inside_units PASSED  [ 67%]
+tests/test_shops_osm.py::test_localities_at_least_60_named PASSED        [ 70%]
+tests/test_shops_osm.py::test_pois_have_student_and_beauty_categories PASSED [ 74%]
+tests/test_simulator.py::test_same_seed_identical_output PASSED          [ 77%]
+tests/test_simulator.py::test_different_seed_differs PASSED              [ 80%]
+tests/test_simulator.py::test_expected_scaled_and_demand_unbiased PASSED [ 83%]
+tests/test_simulator.py::test_full_run_reproducible_from_db PASSED       [ 87%]
+tests/test_simulator.py::test_demo_data_in_db PASSED                     [ 90%]
+tests/test_simulator.py::test_statistical_shape PASSED                   [ 93%]
+tests/test_weather.py::test_weather_covers_41_upazilas PASSED            [ 96%]
+tests/test_weather.py::test_weather_series_complete PASSED               [100%]
+
+======================== 31 passed in 97.25s (0:01:37) =========================
+
+===== Simulator summary =====
+{
+ "sales_rows": 955546,
+ "checksum": "9e3d88c407c18052",
+ "topup": {
+  "target_shops_per_1000": 1.803,
+  "units_topped_up": 98,
+  "shops_added": 2095,
+  "load": {
+   "updated": 2095,
+   "inserted": 0,
+   "deleted": 0
+  }
+ },
+ "summary": {
+  "weeks": 205,
+  "first_week": "2023-01-02",
+  "last_week": "2026-11-30",
+  "covered_shops": 3000,
+  "carried_series": 24334,
+  "rows": 955546,
+  "tier_counts": {
+   "B": 1469,
+   "A": 904,
+   "C": 627
+  },
+  "expected_units_per_day": 3000.0,
+  "demand_units_per_day": 2997.3,
+  "sold_units_per_day": 2897.0,
+  "zero_week_share_median": 0.8683,
+  "series_selling_in_15pct_of_weeks": 0.4299,
+  "stockout_share_series_weeks": 0.04,
+  "promo_share_series_weeks": 0.0743
+ }
+}
+{
+ "files": {
+  "zero_share": "phase2_zero_share.png",
+  "seasonality": "phase2_seasonality.png",
+  "eid_peaks": "phase2_eid_peaks.png",
+  "pack_mix": "phase2_pack_mix.png"
+ },
+ "stats": {
+  "zero_share_median_by_tier": {
+   "A": 0.78,
+   "B": 0.893,
+   "C": 0.961
+  },
+  "eid_peak_index_weeks_-2_to_-1": {
+   "face_wash_sunscreen": 1.515,
+   "hair_care": 1.229,
+   "lotion_cold_cream": 1.075,
+   "powder": 1.205,
+   "sachet_soap": 1.265
+  },
+  "eid_post_index_weeks_1_to_2": {
+   "face_wash_sunscreen": 0.969,
+   "hair_care": 0.957,
+   "lotion_cold_cream": 0.821,
+   "powder": 1.046,
+   "sachet_soap": 0.971
+  },
+  "sachet_share_by_affluence_quintile": {
+   "1": 0.884,
+   "2": 0.827,
+   "3": 0.779,
+   "4": 0.697,
+   "5": 0.588
+  }
+ }
+}
+
+===== Acceptance checklist =====
+PASS  Plots of zero share, seasonality and Eid peaks in reports/ (shape checks)
+PASS  Same seed gives identical output (in-memory)
+PASS  Same seed reproduces the loaded demo data from the DB

@@ -1,0 +1,54 @@
+# Phase 5 acceptance: 2026-12-15 13:48 +0600
+# Backend: cd backend && .venv/bin/python -m pytest -q  |  uvx ruff check app engines tests --select F,E9
+# Frontend: cd frontend && npm run typecheck && npx eslint src e2e && npm run build && npx playwright test
+
+## Backend pytest
+........................................................................ [ 82%]
+...............                                                          [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ikat5/Documents/sylhet_smart_sales/backend/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+87 passed, 1 warning in 377.85s (0:06:17)
+
+## ruff
+All checks passed!
+
+## Frontend
+## npm run typecheck
+tsc exit=0 (no type errors)
+## npm run lint
+(no output = clean)
+## npm audit
+found 0 vulnerabilities
+## playwright
+  ✓  1 e2e/smoke.spec.ts:17:5 › desktop › every page loads, carries source badges, fits the screen and logs no errors (14.0s)
+  ✓  2 e2e/smoke.spec.ts:17:5 › mobile › every page loads, carries source badges, fits the screen and logs no errors (12.3s)
+  ✓  3 e2e/smoke.spec.ts:45:1 › badge tooltip names the source (4.3s)
+  ✓  4 e2e/smoke.spec.ts:55:1 › routes: monsoon toggle and before/after numbers (5.5s)
+  ✓  5 e2e/smoke.spec.ts:65:1 › targets: SFA export downloads a CSV (3.5s)
+  ✓  6 e2e/smoke.spec.ts:73:1 › distribution: what-if recalculates (5.9s)
+  ✓  7 e2e/smoke.spec.ts:83:1 › demo company is read-only on upload (5.5s)
+  7 passed (54.5s)
+
+## Production build (npm run build), route sizes
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    3.56 kB         106 kB
+├ ○ /_not-found                            993 B         104 kB
+├ ○ /about                               5.63 kB         237 kB
+├ ○ /distribution                        4.22 kB         250 kB
+├ ○ /forecast                            12.5 kB         249 kB
+├ ○ /hotspots                            68.4 kB         179 kB
+├ ○ /routes                              7.53 kB         110 kB
+├ ○ /setup                                7.3 kB         114 kB
+├ ○ /targets                              5.1 kB         112 kB
+└ ○ /upload                              7.31 kB         114 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/255-73938ce8a8eac1ad.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          1.97 kB
+
+
+○  (Static)  prerendered as static content

@@ -1,0 +1,18 @@
+# Phase 1: Redis for the job queue, OSRM as a placeholder (graphs are built in Phase 4).
+services:
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+    restart: unless-stopped
+  osrm-normal:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: ["osrm"]   # placeholder: start with `--profile osrm` once Phase 4 builds the graph
+    command: osrm-routed --algorithm mld /data/normal/sylhet.osrm
+    volumes: ["./osrm:/data"]
+    ports: ["5000:5000"]
+  osrm-monsoon:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: ["osrm"]
+    command: osrm-routed --algorithm mld /data/monsoon/sylhet.osrm
+    volumes: ["./osrm:/data"]
+    ports: ["5001:5000"]

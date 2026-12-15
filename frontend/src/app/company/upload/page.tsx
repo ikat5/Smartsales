@@ -1,0 +1,184 @@
+"use client";
+import { useState } from "react";
+import { api, download, waitForJob, type Job } from "@/lib/api";
+import { clearCache, useApi } from "@/lib/useApi";
+import { num, stamp } from "@/lib/format";
+import { Button, Card, DASH, ErrorBox, Field, Page, Table, inputCls } from "@/components/ui";
+
+type Templates = { required_files: string[]; templates: Record<string, { required: string[]; optional: string[]; key: string[] }>; rules: Record<string, string> };
+type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; message: string };
+type Report = { kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
+type UploadOut = { upload_id: string; status: string; report: Report };
+type UploadRow = { id: string; kind: string; filename: string; rows: number; status: string; created_at: string };
+
+function JobLine({ job }: { job: Job | null }) {
+  if (!job) return null;
+  const ok = job.status === "succeeded";
+  return (
+    <p className={`text-sm ${ok ? "text-emerald-700" : ["queued", "running"].includes(job.status) ? "text-slate-600" : "text-rose-700"}`} data-testid="job-status">
+      {{ queued: "Waiting for the background worker to start…", running: "Working…", succeeded: "Done.", failed: "Failed" }[job.status] ?? job.status}{job.error ? `: ${job.error}` : ""}
+    </p>
+  );
+}
+
+export default function UploadPage() {
+  const readOnly = false;
+  const ORDER = ["products", "shops", "sales"];
+  const tpl = useApi<Templates>("/uploads/templates").data;
+  const history = useApi<UploadRow[]>("/uploads");
+  const [kind, setKind] = useState("products");
+  const [file, setFile] = useState<File | null>(null);
+  const [res, setRes] = useState<UploadOut | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loadJob, setLoadJob] = useState<Job | null>(null);
+  const [runJob, setRunJob] = useState<Job | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleted, setDeleted] = useState<string | null>(null);
+  const loadedKinds = new Set((history.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
+
+  return (
+    <Page
+      title="Upload data"
+      back={DASH}
+      icon="upload"
+      intro="Upload your products, shops and sales as CSV files, in that order. Each file is checked first and you see a quality report; nothing is saved until you press Confirm. Then run the analysis."
+      ready={!!tpl}
+      summary={history.data && (
+        <div className="flex flex-wrap gap-2" data-testid="upload-progress">
+          {ORDER.map((k, i) => {
+            const done = loadedKinds.has(k);
+            return <span key={k} className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${done ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20" : "bg-white text-slate-600 ring-slate-300"}`}>{done ? "✓" : i + 1}. {k}.csv {done ? "loaded" : "not loaded yet"}</span>;
+          })}
+          {ORDER.every((k) => loadedKinds.has(k)) && <span className="rounded-full bg-teal-700 px-3 py-1 text-sm text-white">All three are in: run the analysis (step 3)</span>}
+        </div>
+      )}
+    >
+      <Card title="1. Templates" aside={tpl ? `Required: ${tpl.required_files.join(", ")}` : ""}>
+        {tpl && (
+          <Table
+            testId="templates"
+            head={["File", "Required columns", "Optional columns", ""]}
+            rows={Object.entries(tpl.templates).map(([k, v]) => [
+              <b key="k">{k}.csv</b>,
+              <span key="r" className="font-mono text-xs">{v.required.join(", ")}</span>,
+              <span key="o" className="font-mono text-xs text-slate-500">{v.optional.join(", ") || "–"}</span>,
+              <button key="d" className="text-xs text-teal-800 underline" onClick={() => download(`/uploads/templates/${k}.csv`, `${k}.csv`)}>Download</button>,
+            ])}
+          />
+        )}
+        {tpl && <ul className="mt-2 list-disc pl-5 text-xs text-slate-600">{Object.entries(tpl.rules).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>}
+      </Card>
+      <Card title="2. Upload and check">
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!file) return;
+            setErr(null);
+            setRes(null);
+            setLoadJob(null);
+            const fd = new FormData();
+            fd.append("kind", kind);
+            fd.append("file", file);
+            try {
+              setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd }));
+              history.reload();
+            } catch (x) {
+              setErr((x as Error).message);
+            }
+          }}
+        >
+          <div className="w-40">
+            <Field label="File type">
+              <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)} disabled={readOnly}>
+                {Object.keys(tpl?.templates ?? { shops: 1 }).map((k) => <option key={k}>{k}</option>)}
+              </select>
+            </Field>
+          </div>
+          <Field label="CSV file (UTF-8)">
+            <input type="file" accept=".csv,text/csv" disabled={readOnly} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          </Field>
+          <Button type="submit" disabled={readOnly || !file}>Check file</Button>
+        </form>
+        {err && <div className="mt-3"><ErrorBox error={err} /></div>}
+        {res && (
+          <div className="mt-4 space-y-3" data-testid="quality-report">
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+              <div><div className="text-xs text-slate-500">Rows in file</div>{num(res.report.rows_in)}</div>
+              <div><div className="text-xs text-slate-500">Valid rows</div>{num(res.report.rows_valid)}</div>
+              <div><div className="text-xs text-slate-500">Excluded rows</div>{num(res.report.rows_excluded)}</div>
+              <div><div className="text-xs text-slate-500">Forecast</div>{res.report.forecast_blocked ? <b className="text-rose-700">blocked (under 6 weeks)</b> : res.report.forecast_blocked === false ? "OK" : "–"}</div>
+            </div>
+            {res.report.issues.length ? (
+              <Table
+                head={["Check", "Severity", "Rows", "What it means"]}
+                rows={res.report.issues.map((i) => [i.check, <span key="s" className={i.severity === "error" ? "text-rose-700" : i.severity === "warning" ? "text-amber-700" : "text-slate-600"}>{i.severity}</span>, num(i.rows), i.message])}
+              />
+            ) : (
+              <p className="text-sm text-emerald-700">No problems found.</p>
+            )}
+            <div className="flex items-center gap-3">
+              <Button
+                testId="confirm-upload"
+                disabled={!res.report.can_load || !!loadJob}
+                onClick={async () => {
+                  const r = await api<{ job_id: string }>(`/uploads/${res.upload_id}/confirm`, { method: "POST" });
+                  const j = await waitForJob(r.job_id, setLoadJob);
+                  setLoadJob(j);
+                  history.reload();
+                  const next = ORDER[ORDER.indexOf(kind) + 1];
+                  if (j.status === "succeeded" && next) { setKind(next); setFile(null); }
+                }}
+              >
+                Confirm and load {num(res.report.rows_valid)} rows
+              </Button>
+              {!res.report.can_load && <span className="text-sm text-rose-700">This file cannot be loaded. Fix the errors and upload again.</span>}
+            </div>
+            <JobLine job={loadJob} />
+          </div>
+        )}
+      </Card>
+      <Card title="3. Run the analysis" aside="Forecast, hotspots, distribution, targets and routes, all from your data">
+        <div className="flex items-center gap-3">
+          <Button
+            testId="rerun-all"
+            disabled={readOnly || (!!runJob && ["queued", "running"].includes(runJob.status))}
+            onClick={async () => {
+              const r = await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } });
+              const j = await waitForJob(r.job_id, setRunJob, 3000);
+              setRunJob(j);
+              clearCache();
+            }}
+          >
+            Run analysis
+          </Button>
+          <span className="text-xs text-slate-500">Usually 1–4 minutes. You can also start it from the dashboard.</span>
+        </div>
+        <JobLine job={runJob} />
+      </Card>
+      <Card title="Upload history">
+        <Table head={["When", "File", "Type", "Rows", "Status"]} rows={(history.data ?? []).map((u) => [stamp(u.created_at), u.filename, u.kind, num(u.rows), u.status])} />
+        {history.data && !history.data.length && <p className="text-sm text-slate-500">No uploads yet.</p>}
+      </Card>
+      <Card title="Delete all my data">
+        <p className="text-sm text-slate-700">This deletes every shop, product, sales row, upload and engine result of your company. Your user account stays. It cannot be undone.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className={`${inputCls} w-48`} placeholder="Type DELETE" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} disabled={readOnly} aria-label="Type DELETE to confirm" />
+          <Button
+            kind="danger"
+            disabled={readOnly || confirmText !== "DELETE"}
+            onClick={async () => {
+              const r = await api<{ deleted: Record<string, number> }>("/company/data", { method: "DELETE" });
+              clearCache();
+              setConfirmText("");
+              setDeleted(Object.entries(r.deleted).filter(([, n]) => n).map(([t, n]) => `${t} ${num(n)}`).join(", ") || "nothing to delete");
+            }}
+          >
+            Delete all my data
+          </Button>
+        </div>
+        {deleted && <p className="mt-2 text-sm text-slate-700">Deleted: {deleted}.</p>}
+      </Card>
+    </Page>
+  );
+}

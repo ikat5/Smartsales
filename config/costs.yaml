@@ -1,0 +1,52 @@
+# Seed cost values (master prompt v3 section 4.4). Every item: key, value (or value_min/value_max), unit, source, as_of, tag.
+# A real vendor quote entered in the admin UI replaces the seed and changes the tag to `real`.
+_defaults: {as_of: 2026-12-15}
+items:
+  # --- Courier, outside Dhaka (small direct orders to Sylhet shops) ---
+  - {key: courier.paperfly.first_kg, value: 130, unit: BDT/parcel, tag: real, source: "Paperfly published rate card (VAT incl.)"}
+  - {key: courier.paperfly.extra_kg, value: 20, unit: BDT/kg, tag: real, source: "Paperfly published rate card"}
+  - {key: courier.paperfly.cod_pct, value: 1, unit: pct, tag: real, source: "Paperfly published rate card"}
+  - {key: courier.pathao.first_kg, value: 140, value_min: 130, value_max: 140, unit: BDT/parcel, tag: estimated, source: "Pathao Courier help page (shows 140; verify)"}
+  - {key: courier.pathao.extra_kg, value: 25, unit: BDT/kg, tag: estimated, source: "Pathao Courier help page", notes: "Charged after 2 kg"}
+  - {key: courier.pathao.cod_pct, value: 1, unit: pct, tag: estimated, source: "Pathao Courier help page"}
+  - {key: courier.redx.first_kg, value: 120, unit: BDT/parcel, tag: estimated, source: "User-provided; verify"}
+  - {key: courier.redx.extra_kg, value: null, unit: BDT/kg, tag: quote_needed, source: "Not known; verify with RedX"}
+  - {key: courier.redx.cod_pct, value: 1, unit: pct, tag: estimated, source: "User-provided; verify"}
+  - {key: courier.steadfast.first_kg, value: 135, unit: BDT/parcel, tag: estimated, source: "User-provided; verify"}
+  - {key: courier.steadfast.extra_kg, value: 20, unit: BDT/kg, tag: estimated, source: "User-provided; verify"}
+  - {key: courier.steadfast.cod_pct, value: 1, unit: pct, tag: estimated, source: "User-provided; verify", notes: "VAT excluded"}
+  - {key: courier.epns.first_kg, value: 130, unit: BDT/parcel, tag: estimated, source: "Express Pick N Safe, user-provided; verify"}
+  - {key: courier.epns.extra_kg, value: null, unit: BDT/kg, tag: quote_needed, source: "Not known; verify with Express Pick N Safe"}
+  - {key: courier.epns.cod_pct, value: 1, unit: pct, tag: estimated, source: "Express Pick N Safe, user-provided; verify"}
+  # --- Truck and covered van (line-haul) ---
+  - {key: linehaul.dhaka_sylhet.covered_van_5t, value: 22500, unit: BDT/trip, tag: estimated, source: "Truck Lagbe / TruckBD71 / Truckola seed"}
+  - {key: linehaul.dhaka_sylhet.covered_van_3t, value: 16000, unit: BDT/trip, tag: estimated, source: "Truck Lagbe / TruckBD71 / Truckola seed"}
+  - {key: linehaul.waiting_free_hours, value: 6, unit: hours, tag: estimated, source: "Truck Lagbe / TruckBD71 / Truckola seed", notes: "Waiting charges apply after this"}
+  - {key: linehaul.detention_per_12h, value: 2500, unit: BDT/12h, tag: estimated, source: "Truck Lagbe / TruckBD71 / Truckola seed"}
+  - {key: labour.loading_factory, value: 12, unit: BDT/case, tag: estimated, source: "Master prompt v3 seed"}
+  - {key: labour.unloading_depot, value: 14, unit: BDT/case, tag: estimated, source: "Master prompt v3 seed"}
+  # --- Warehousing and 3PL: quote_needed until real quotes arrive ---
+  - {key: warehouse.shared_3pl.storage_per_pallet_month, value: null, value_min: 400, value_max: 700, unit: BDT/pallet/month, tag: quote_needed, source: "Placeholder range, not a vendor quote. Quote from Nuport, Express Pick N Safe, Continental Courier, APS Logistics, Uniworld Logistics"}
+  - {key: warehouse.shared_3pl.handling_per_case, value: null, value_min: 8, value_max: 15, unit: BDT/case, tag: quote_needed, source: "Placeholder range, not a vendor quote. Quote from the 3PL vendors in vendors.yaml"}
+  - {key: warehouse.rented_godown.rent_per_sqft_month, value: null, value_min: 13.5, value_max: 16, unit: BDT/sqft/month, tag: quote_needed, source: "Bikroy.com and BDHousing listings (Dakshin Surma, Kazitula, Sylhet Sadar, Moulvibazar); seed estimate"}
+  - {key: warehouse.rented_godown.deposit_months, value: null, value_min: 6, value_max: 10, unit: months, tag: quote_needed, source: "Bikroy.com and BDHousing listings; seed estimate"}
+  - {key: warehouse.own.build_per_sqft, value: 2200, unit: BDT/sqft, tag: quote_needed, source: "Turnkey pre-engineered building suppliers; seed estimate"}
+  - {key: warehouse.own.land_footprint_factor, value: 1.5, unit: ratio, tag: quote_needed, source: "Seed estimate: land = 1.5x building footprint"}
+  - {key: warehouse.own.registration_pct, value: 10, unit: pct, tag: quote_needed, source: "Seed estimate: land registration cost"}
+  - {key: distributor.effective_margin_pct, value: null, value_min: 8.5, value_max: 10.5, unit: pct, tag: quote_needed, source: "Field interviews; seed estimate"}
+  # --- Added in Phase 4 for the distribution and route engines (seed estimates; replace with quotes) ---
+  - {key: warehouse.own.land_per_sqft, value: null, value_min: 700, value_max: 2300, unit: BDT/sqft, tag: quote_needed, source: "Seed estimate for land near Sylhet city (BDT 3-10 lakh per decimal); verify with listings"}
+  - {key: warehouse.staff_monthly_cost, value: 18000, unit: BDT/month, tag: estimated, source: "Sylhet SmartSales seed estimate (storekeeper/loader, fully loaded)"}
+  - {key: lastmile.van_per_day, value: 3500, unit: BDT/day, tag: estimated, source: "Sylhet SmartSales seed estimate (pickup van with driver and fuel, within a zone)"}
+  - {key: lastmile.3pl_per_drop, value: null, value_min: 40, value_max: 80, unit: BDT/drop, tag: quote_needed, source: "Placeholder range, not a vendor quote. Quote from the 3PL vendors in vendors.yaml"}
+  - {key: hub.crossdock_per_case, value: null, value_min: 6, value_max: 14, unit: BDT/case, tag: quote_needed, source: "Placeholder range, not a vendor quote"}
+  - {key: returns.damage_pct_courier, value: 1.5, unit: pct, tag: estimated, source: "Sylhet SmartSales seed estimate (share of value damaged or returned)"}
+  - {key: returns.damage_pct_warehouse, value: 0.5, unit: pct, tag: estimated, source: "Sylhet SmartSales seed estimate"}
+  - {key: returns.damage_pct_distributor, value: 0.3, unit: pct, tag: estimated, source: "Sylhet SmartSales seed estimate"}
+  - {key: boat.haor_per_case, value: 15, unit: BDT/case, tag: estimated, source: "Sylhet SmartSales seed estimate for monsoon boat delivery in the haor"}
+  # --- Finance and field force ---
+  - {key: finance.sme_loan_rate_pct, value: 13.5, unit: pct/year, tag: estimated, source: "Master prompt v3 seed"}
+  - {key: finance.bb_refinance_rate_pct, value: 9, unit: pct/year, tag: estimated, source: "Bangladesh Bank refinance scheme; seed"}
+  - {key: field.salesman_monthly_cost, value: 36000, unit: BDT/month, tag: estimated, source: "Master prompt v3 seed (fully loaded)"}
+  - {key: field.supervisor_monthly_cost, value: 62500, unit: BDT/month, tag: estimated, source: "Master prompt v3 seed"}
+  - {key: field.motorbike_running_per_km, value: 6.5, unit: BDT/km, tag: estimated, source: "Master prompt v3 seed"}

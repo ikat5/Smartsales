@@ -1,0 +1,17 @@
+{
+  "shops_total_sylhet": 38314,
+  "mendeley_rows_total": 832881,
+  "mendeley_rows_missing_gps": 113064,
+  "share_dropped_missing_gps_all_rows": 0.1358,
+  "share_dropped_missing_gps_sylhet_labelled": 0.0,
+  "union_ward_polygons_matched": 379,
+  "union_ward_polygons_total": 379,
+  "union_ward_match_rate": 1.0,
+  "bbs_codes_without_polygon": 0,
+  "match_status_counts": {
+    "matched": 379,
+    "scc_new_ward_estimated": 15
+  },
+  "base_units_with_zero_shops": 13,
+  "base_units": 394
+}

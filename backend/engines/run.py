@@ -1,0 +1,297 @@
+"""Engine runner: inputs -> pure engine -> cached results + an `engine_runs` record (rule 4). Same code for demo
+(simulated) and uploaded (real) data; only the company id changes.
+
+  python -m engines.run roads                      # build the road graph once (platform level)
+  python -m engines.run all --company demo         # forecast, hotspots, distribution, targets, routes
+  python -m engines.run forecast --company <slug or uuid>
+Results: data/derived/engine_cache/<company_id>/results/<engine>/ (parquet tables + summary.json).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import logging
+import shutil
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sqlalchemy import text
+
+from app.config import CONFIG_DIR
+from app.db import get_engine
+from engines import data as D
+
+L = logging.getLogger("engines")
+ENGINES = ("forecast", "hotspots", "distribution", "targets", "routes")
+DEPENDS = {"forecast": [], "hotspots": [], "distribution": ["forecast", "hotspots"], "targets": ["forecast", "hotspots"],
+           "routes": ["targets"]}
+HERE = Path(__file__).resolve().parent
+
+
+def code_version() -> str:
+    h = hashlib.sha256()
+    for p in sorted(HERE.glob("*.py")) + [CONFIG_DIR / n for n in ("engines.yaml", "hotspot_profiles.yaml")]:
+        h.update(p.read_bytes())
+    return "sha256:" + h.hexdigest()[:16]
+
+
+def result_dir(company_id, engine: str) -> Path:
+    return D.CACHE / str(company_id) / "results" / engine
+
+
+def _json_default(o):
+    if isinstance(o, (np.integer, np.floating, np.bool_)):
+        return o.item()
+    if isinstance(o, (pd.Timestamp, datetime)):
+        return o.isoformat()
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    return str(o)
+
+
+def save(company_id, engine: str, tables: dict[str, pd.DataFrame], summary: dict) -> Path:
+    d = result_dir(company_id, engine)
+    tmp = d.with_name(d.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    for name, df in tables.items():
+        df = df.copy()
+        for c in df.columns:  # lists/dicts -> JSON text so parquet keeps them intact
+            if df[c].dtype == object and df[c].map(lambda v: isinstance(v, (list, dict))).any():
+                df[c] = df[c].map(lambda v: json.dumps(v, default=_json_default))
+        df.to_parquet(tmp / f"{name}.parquet", index=False)
+    (tmp / "summary.json").write_text(json.dumps(summary, default=_json_default, indent=1))
+    shutil.rmtree(d, ignore_errors=True)
+    tmp.rename(d)
+    return d
+
+
+def load_result(company_id, engine: str, tables: tuple[str, ...] = ()) -> dict | None:
+    d = result_dir(company_id, engine)
+    if not (d / "summary.json").exists():
+        return None
+    out = {"summary": json.loads((d / "summary.json").read_text())}
+    for t in tables:
+        out[t] = pd.read_parquet(d / f"{t}.parquet")
+    return out
+
+
+def _hierarchy(units: pd.DataFrame) -> pd.DataFrame:
+    div = units[units.level == "division"].id.iloc[0]
+    return (units[units.is_base_unit][["id", "upazila_id", "district_id", "zone"]]
+            .rename(columns={"id": "union_or_ward_id"}).assign(division_id=div))
+
+
+def _cfg():
+    cfg = D.load_yaml("engines.yaml")
+    return cfg, cfg["seed"]
+
+
+def run_forecast(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import demo_truth, forecast as F
+    cfg, seed = _cfg()
+    ref, units = snap.ref, snap.ref["units"]
+    wmap = D.weather_upazila(units, ref["weather"])
+    hier = _hierarchy(units)
+    inp = F.ForecastInput(snap.sales, snap.products, snap.shops, ref["cells"], ref["weather"], wmap, ref["events"],
+                          hier, dict(cfg["forecast"], seed=seed), snap.data_tag)
+    r = F.run(inp)
+    if r.blocked:
+        return {}, {"blocked": r.blocked, "tag": snap.data_tag}
+    summary = {"tag": snap.data_tag, "metrics": r.metrics, **r.meta}
+    if snap.slug == "demo" and demo_truth.available():
+        summary["vs_simulator_truth"] = demo_truth.compare(
+            r.backtest_series, snap.products.set_index("product_id").sku.to_dict(), wmap, D.load_yaml("simulator.yaml"),
+            hier.set_index("union_or_ward_id"), snap.shops.union_or_ward_id)
+    return {"series": r.series, "agg": r.agg, "drivers": r.drivers, "backtest": r.backtest}, summary
+
+
+def run_hotspots(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import hotspots as HS
+    cfg, seed = _cfg()
+    ref = snap.ref
+    fc = None
+    if params.get("sales_basis") == "forecast":
+        f = load_result(snap.company_id, "forecast", ("series",))
+        if f:
+            s = f["series"]
+            ptr = snap.products.set_index("product_id").ptr.astype(float)
+            fc = s.assign(qty=s.p50, value=s.p50 * s.product_id.map(ptr))
+    inp = HS.HotspotInput(ref["cells"], ref["weather"], D.weather_upazila(ref["units"], ref["weather"]), ref["units"],
+                          ref["localities"], snap.shops.reset_index(drop=True), snap.sales, snap.products,
+                          D.load_yaml("hotspot_profiles.yaml"), dict(cfg["hotspots"], seed=seed),
+                          weights=params.get("weights"), forecast=fc, tag=snap.data_tag)
+    r = HS.run(inp)
+    return ({"cells": r.cells, "units": r.units, "top": r.top, "clusters": r.clusters, "features": r.features},
+            {"tag": snap.data_tag, **r.meta,
+             "product_category": {str(k): v for k, v in snap.products.set_index("product_id").category.items()}})
+
+
+def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import distribution as DI
+    cfg, _ = _cfg()
+    dc = cfg["distribution"]
+    fc = load_result(snap.company_id, "forecast", ("agg",))
+    hs = load_result(snap.company_id, "hotspots", ("units", "top")) or {}
+    city = snap.profile.get("factory_city") or dc["default_factory_city"]
+    factory = tuple(dc["factory_cities"][city])
+    places, unserved = DI.place_inputs(fc["agg"], snap.products, snap.sales, snap.shops, snap.ref["cells"],
+                                       snap.ref["units"], dc, factory, hs.get("units"), hs.get("top"))
+    km, src = DI.road_km(np.array([p.lon for p in places]), np.array([p.lat for p in places]),
+                         json.dumps(cfg["roads"]), dc["road_detour"])
+    r = DI.run(places, km, snap.costs, dc, snap.profile, snap.data_tag, unserved)
+    if len(unserved) and len(r.sites):   # how far each unserved hotspot place is from the nearest chosen warehouse
+        from engines.roads import haversine_km
+        d = haversine_km(unserved.lon.values[:, None], unserved.lat.values[:, None],
+                         r.sites.lon.values[None, :], r.sites.lat.values[None, :]) * dc["road_detour"]
+        r.meta["unserved"] = [dict(u, nearest_site=r.sites.name.iloc[int(np.argmin(d[i]))],
+                                   nearest_site_km=round(float(d[i].min())))
+                              for i, u in enumerate(unserved.to_dict("records"))]
+    r.meta["unserved"] = [{k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in u.items()}
+                          for u in r.meta["unserved"]]
+    summary = dict(tag=snap.data_tag, plan=r.plan.__dict__, totals=r.totals, savings=r.savings, banner=r.banner,
+                   factory=dict(city=city, lon=factory[0], lat=factory[1]), distance_source=src,
+                   places_input=[p.__dict__ for p in places], km=np.round(km, 2).tolist(), profile=snap.profile,
+                   **r.meta)
+    return {"places": r.places, "sites": r.sites, "lines": r.lines, "sensitivity": r.sensitivity}, summary
+
+
+def _times_fn(cfg):
+    from engines import roads
+    try:
+        net = roads.network("normal", json.dumps(cfg["roads"]))
+    except FileNotFoundError:
+        return None, "straight line x 1.3 at 20 km/h"
+    return (lambda a, b, c, d: net.times(a, b, c, d, limit=cfg["roads"]["limit_minutes"])), "road graph (normal)"
+
+
+def run_targets(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import targets as TG
+    cfg, _ = _cfg()
+    fc = load_result(snap.company_id, "forecast", ("agg",))
+    hs = load_result(snap.company_id, "hotspots", ("cells",))
+    times, src = _times_fn(cfg)
+    ref = snap.ref
+    inp = TG.TargetInput(snap.sales, snap.shops.reset_index(drop=True), snap.products, ref["cells"],
+                         hs["cells"][["h3", "product_id", "potential"]], fc["agg"], _hierarchy(ref["units"]),
+                         ref["units"], ref["localities"], snap.costs, cfg["targets"], times, snap.data_tag)
+    r = TG.run(inp)
+    return ({"shops": r.shops, "series": r.series, "headcount": r.headcount, "territories": r.territories,
+             "groups": r.groups}, {"tag": snap.data_tag, "travel_times": src, **r.meta})
+
+
+def run_routes(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import routes as R
+    cfg, _ = _cfg()
+    tg = load_result(snap.company_id, "targets", ("shops", "territories"))
+    sc = D.cost(snap.costs, "field.salesman_monthly_cost")[0] / (cfg["targets"]["days_per_month"] * cfg["targets"]["shift_minutes"])
+    bike = D.cost(snap.costs, "field.motorbike_running_per_km")[0]
+    rc = dict(cfg["routes"], visit_minutes=cfg["targets"]["visit_minutes"], shift_minutes=cfg["targets"]["shift_minutes"])
+    beats, routes, legs = R.run(tg["shops"], tg["territories"], snap.ref["ghats"], rc, cfg["roads"],
+                                {"salesman_bdt_per_min": sc, "bike_bdt_per_km": bike}, params.get("workers"))
+    tot = routes.groupby("network")[["planned", "visited", "km", "baseline_km", "bdt", "baseline_bdt", "boat_legs"]].sum()
+    return ({"beats": beats, "routes": routes, "legs": legs},
+            {"tag": snap.data_tag, "baseline": "estimated baseline (nearest neighbour)",
+             "totals": tot.reset_index().to_dict("records"),
+             "cost_tags": {"salesman": snap.costs["field.salesman_monthly_cost"]["tag"],
+                           "motorbike": snap.costs["field.motorbike_running_per_km"]["tag"]}})
+
+
+RUNNERS = {"forecast": run_forecast, "hotspots": run_hotspots, "distribution": run_distribution,
+           "targets": run_targets, "routes": run_routes}
+
+
+def _record(company_id, engine, params, inputs, outputs, status, started) -> str:
+    cfg, seed = _cfg()
+    with get_engine().begin() as c:
+        return str(c.execute(text("""insert into engine_runs (id, company_id, engine, code_version, seed, params, inputs,
+            outputs, status, started_at, finished_at) values (gen_random_uuid(), :cid, :e, :cv, :seed,
+            cast(:p as jsonb), cast(:i as jsonb), cast(:o as jsonb), :s, :t0, now()) returning id"""),
+            dict(cid=str(company_id) if company_id else None, e=f"engine.{engine}", cv=code_version(), seed=seed,
+                 p=json.dumps(params, default=_json_default), i=json.dumps(inputs, default=_json_default),
+                 o=json.dumps(outputs, default=_json_default), s=status, t0=started)).scalar())
+
+
+def run_engine(company_id, engine: str, params: dict | None = None, snap: D.Snapshot | None = None) -> dict:
+    """Run one engine (or `all`) for a company; dependencies without a cached result run first."""
+    params = params or {}
+    if engine == "all":
+        snap = snap or D.load(company_id)
+        return {e: run_engine(company_id, e, params.get(e, {}), snap) for e in ENGINES}
+    if engine not in RUNNERS:
+        raise ValueError(f"unknown engine {engine}; one of {ENGINES} or all")
+    t0 = time.time()
+    snap = snap or D.load(company_id)
+    t_load = time.time() - t0
+    for dep in DEPENDS[engine]:
+        if load_result(company_id, dep) is None:
+            run_engine(company_id, dep, {}, snap)
+        blocked = load_result(company_id, dep)["summary"].get("blocked")
+        if blocked:
+            raise ValueError(f"{engine} needs {dep}, which is blocked: {blocked}")
+    started = datetime.now(timezone.utc)
+    inputs = {"fingerprint": snap.fingerprint, "sales_rows": len(snap.sales), "sales_tag": snap.sales_tag,
+              "depends_on": {d: (load_result(company_id, d) or {}).get("summary", {}).get("run_id") for d in DEPENDS[engine]}}
+    try:
+        t1 = time.time()
+        tables, summary = RUNNERS[engine](snap, params)
+        secs = round(time.time() - t1, 1)
+    except Exception as e:
+        _record(company_id, engine, params, inputs, {"error": f"{type(e).__name__}: {e}"[:2000]}, "failed", started)
+        raise
+    summary.update(engine=engine, seconds=secs, load_seconds=round(t_load, 1), fingerprint=snap.fingerprint,
+                   finished_at=datetime.now(timezone.utc).isoformat(), code_version=code_version(), params=params)
+    out = {k: v for k, v in summary.items() if k not in ("zones",)}
+    out["tables"] = {k: len(v) for k, v in tables.items()}
+    run_id = _record(company_id, engine, params, inputs, out, "succeeded" if tables else "blocked", started)
+    summary["run_id"] = run_id
+    save(company_id, engine, tables, summary)
+    L.info("%s for %s: %.1f s (load %.1f s)", engine, company_id, secs, t_load)
+    return {"engine": engine, "run_id": run_id, "seconds": secs, "load_seconds": round(t_load, 1),
+            "tables": out["tables"], "status": "succeeded" if tables else "blocked"}
+
+
+def job_handler(job) -> dict:
+    """jobs.HANDLERS['engine_run']: params {engine, params}."""
+    return run_engine(job.company_id, job.params["engine"], job.params.get("params") or {})
+
+
+def build_roads() -> dict:
+    from engines import roads
+    cfg = D.load_yaml("engines.yaml")["roads"]
+    etl = D.load_yaml("etl.yaml")
+    x0, y0, x1, y1 = etl["bbox"]
+    p = cfg["bbox_pad_deg"]
+    ref = D.reference()
+    t0 = datetime.now(timezone.utc)
+    out = roads.build([x0 - p, y0 - p, x1 + p, y1 + p], list(cfg["speeds_kmh"]), ref["cells"]["flood_share_2022"].to_dict())
+    _record(None, "roads", {"bbox_pad_deg": p}, {"pbf": str(roads.PBF)}, out, "succeeded", t0)
+    return out
+
+
+def company_id(slug_or_id: str) -> str:
+    with get_engine().connect() as c:
+        cid = c.execute(text("select id from companies where slug = :s or id::text = :s"), {"s": slug_or_id}).scalar()
+    if cid is None:
+        raise SystemExit(f"company {slug_or_id} not found")
+    return str(cid)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("engine", choices=("roads", "all") + ENGINES)
+    ap.add_argument("--company", default="demo")
+    a = ap.parse_args()
+    if a.engine == "roads":
+        print(json.dumps(build_roads(), indent=1))
+        return
+    print(json.dumps(run_engine(company_id(a.company), a.engine), indent=1, default=_json_default))
+
+
+if __name__ == "__main__":
+    main()

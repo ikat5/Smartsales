@@ -1,0 +1,119 @@
+# Phase 4 acceptance: 2026-12-15 12:46 +0600
+# Command: cd backend && .venv/bin/pytest -v
+# alembic: 0003 (head)
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /home/ikat5/Documents/sylhet_smart_sales/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/ikat5/Documents/sylhet_smart_sales/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, typeguard-4.7.0, platformdirs-4.15.0
+collecting ... collected 82 items
+
+tests/test_api.py::test_health_lists_extensions PASSED                   [  1%]
+tests/test_api.py::test_about_data_lists_licences PASSED                 [  2%]
+tests/test_auth.py::test_password_hash_roundtrip PASSED                  [  3%]
+tests/test_auth.py::test_login_and_me PASSED                             [  4%]
+tests/test_auth.py::test_protected_routes_need_a_valid_token PASSED      [  6%]
+tests/test_auth.py::test_admin_routes_are_admin_only PASSED              [  7%]
+tests/test_auth.py::test_demo_login_reads_demo_but_cannot_write PASSED   [  8%]
+tests/test_calendar.py::test_calendar_loaded_with_statuses PASSED        [  9%]
+tests/test_calendar.py::test_ramadan_run_up_is_30_days_before_eid PASSED [ 10%]
+tests/test_calendar.py::test_wrapping_season_crosses_year PASSED         [ 12%]
+tests/test_costs.py::test_cost_items_have_unit_source_as_of_tag PASSED   [ 13%]
+tests/test_costs.py::test_validate_rejects_bad_items PASSED              [ 14%]
+tests/test_costs_api.py::test_costs_list_has_tags_and_quote_needed PASSED [ 15%]
+tests/test_costs_api.py::test_vendors_listed PASSED                      [ 17%]
+tests/test_costs_api.py::test_vendor_quote_replaces_cost_for_one_company PASSED [ 18%]
+tests/test_costs_api.py::test_admin_edits_platform_seed_and_validates PASSED [ 19%]
+tests/test_engines_api.py::test_results_are_isolated PASSED              [ 20%]
+tests/test_engines_api.py::test_run_is_a_job_for_own_company PASSED      [ 21%]
+tests/test_engines_api.py::test_demo_results_are_tagged_simulated PASSED [ 23%]
+tests/test_engines_api.py::test_engine_code_has_no_place_names PASSED    [ 24%]
+tests/test_engines_api.py::test_engine_config_has_no_winners PASSED      [ 25%]
+tests/test_engines_api.py::test_delete_my_data_removes_engine_results PASSED [ 26%]
+tests/test_engines_golden.py::test_forecast_shapes_and_quantile_order PASSED [ 28%]
+tests/test_engines_golden.py::test_forecast_adds_up_the_hierarchy PASSED [ 29%]
+tests/test_engines_golden.py::test_forecast_beats_seasonal_naive_on_a_patterned_world PASSED [ 30%]
+tests/test_engines_golden.py::test_forecast_drivers_are_plain_words PASSED [ 31%]
+tests/test_engines_golden.py::test_croston_and_adida_recover_the_demand_rate PASSED [ 32%]
+tests/test_engines_golden.py::test_seasonal_naive_repeats_last_year PASSED [ 34%]
+tests/test_engines_golden.py::test_short_history_is_blocked PASSED       [ 35%]
+tests/test_engines_golden.py::test_gi_star_finds_a_planted_cluster PASSED [ 36%]
+tests/test_engines_golden.py::test_hotspots_named_from_input_tables_and_potential_only_without_sales PASSED [ 37%]
+tests/test_engines_golden.py::test_hotspot_weight_override_changes_potential PASSED [ 39%]
+tests/test_engines_golden.py::test_milp_matches_exact_enumeration PASSED [ 40%]
+tests/test_engines_golden.py::test_zero_capex_budget_rules_out_capex_options PASSED [ 41%]
+tests/test_engines_golden.py::test_budget_too_low_is_reported_not_hidden PASSED [ 42%]
+tests/test_engines_golden.py::test_line_tags_are_known_and_banner_follows_quote_needed PASSED [ 43%]
+tests/test_engines_golden.py::test_dcf_verdict_flips_at_the_break_even_rent PASSED [ 45%]
+tests/test_engines_golden.py::test_water_fill_is_exact_and_bounded PASSED [ 46%]
+tests/test_engines_golden.py::test_eb_shrinks_short_histories_more PASSED [ 47%]
+tests/test_engines_golden.py::test_headcount_formula PASSED              [ 48%]
+tests/test_engines_golden.py::test_territories_balance_and_never_cross_a_river PASSED [ 50%]
+tests/test_engines_golden.py::test_vrptw_orders_a_line_and_drops_lowest_value_when_short PASSED [ 51%]
+tests/test_engines_golden.py::test_nearest_neighbour_baseline_is_greedy PASSED [ 52%]
+tests/test_engines_golden.py::test_beat_plan_visits_a_weekly_and_b_fortnightly PASSED [ 53%]
+tests/test_engines_golden.py::test_network_times_and_unreachable PASSED  [ 54%]
+tests/test_h3_features.py::test_h3_required_features_have_no_nulls PASSED [ 56%]
+tests/test_h3_features.py::test_h3_cells_assigned_to_units PASSED        [ 57%]
+tests/test_h3_features.py::test_h3_feature_tags_valid PASSED             [ 58%]
+tests/test_h3_features.py::test_h3_population_consistent_with_units PASSED [ 59%]
+tests/test_invariants.py::test_invariants_pass PASSED                    [ 60%]
+tests/test_invariants.py::test_check_invariants_detects_missing_upazila PASSED [ 62%]
+tests/test_invariants.py::test_hierarchy_counts PASSED                   [ 63%]
+tests/test_invariants.py::test_unions_and_wards_have_codes_and_population PASSED [ 64%]
+tests/test_invariants.py::test_base_population_matches_census_district_totals PASSED [ 65%]
+tests/test_invariants.py::test_base_units_partition_division PASSED      [ 67%]
+tests/test_invariants.py::test_union_match_report_exists PASSED          [ 68%]
+tests/test_kaggle.py::test_kaggle_fetch_fails_gracefully_with_bad_token PASSED [ 69%]
+tests/test_kaggle.py::test_kaggle_status_recorded PASSED                 [ 70%]
+tests/test_shops_osm.py::test_mendeley_shops_loaded_inside_units PASSED  [ 71%]
+tests/test_shops_osm.py::test_localities_at_least_60_named PASSED        [ 73%]
+tests/test_shops_osm.py::test_pois_have_student_and_beauty_categories PASSED [ 74%]
+tests/test_simulator.py::test_same_seed_identical_output PASSED          [ 75%]
+tests/test_simulator.py::test_different_seed_differs PASSED              [ 76%]
+tests/test_simulator.py::test_expected_scaled_and_demand_unbiased PASSED [ 78%]
+tests/test_simulator.py::test_full_run_reproducible_from_db PASSED       [ 79%]
+tests/test_simulator.py::test_demo_data_in_db PASSED                     [ 80%]
+tests/test_simulator.py::test_statistical_shape PASSED                   [ 81%]
+tests/test_tenancy.py::test_products_are_isolated PASSED                 [ 82%]
+tests/test_tenancy.py::test_company_param_cannot_cross_tenants PASSED    [ 84%]
+tests/test_tenancy.py::test_uploads_and_jobs_are_isolated PASSED         [ 85%]
+tests/test_tenancy.py::test_cost_overrides_are_isolated PASSED           [ 86%]
+tests/test_tenancy.py::test_delete_my_data_touches_only_my_company PASSED [ 87%]
+tests/test_uploads.py::test_templates PASSED                             [ 89%]
+tests/test_uploads.py::test_rejects_non_utf8_and_missing_columns PASSED  [ 90%]
+tests/test_uploads.py::test_shops_checks_and_load PASSED                 [ 91%]
+tests/test_uploads.py::test_products_load PASSED                         [ 92%]
+tests/test_uploads.py::test_sales_checks_and_load PASSED                 [ 93%]
+tests/test_uploads.py::test_daily_sales_are_summed_into_weeks PASSED     [ 95%]
+tests/test_uploads.py::test_salesmen_and_visits PASSED                   [ 96%]
+tests/test_uploads.py::test_failed_load_marks_upload_failed PASSED       [ 97%]
+tests/test_weather.py::test_weather_covers_41_upazilas PASSED            [ 98%]
+tests/test_weather.py::test_weather_series_complete PASSED               [100%]
+
+======================== 82 passed in 512.42s (0:08:32) ========================
+
+# Checklist (master prompt Phase 4 acceptance)
+PASS  each engine runs on company `demo` in under 2 minutes, results precomputed and cached
+      (`python -m engines.run all --company demo`, reports/phase_4_engine_run.txt, cached snapshot):
+      forecast 34.0 s, hotspots 2.8 s, distribution 0.3 s, targets 15.4 s, routes 67.4 s; all five 2 m 18 s wall.
+      Caveat: the first ever (uncached) read of demo sales from Neon takes ~170 s once; later loads ~14 s.
+PASS  forecast beats SeasonalNaive in the 8-week backtest, reported honestly (GET /engines/forecast/metrics):
+      division x product x week WAPE 0.110 vs SeasonalNaive 0.122 (MA8 0.116); upazila x product x week 0.318 vs 0.419;
+      series 1.544 vs 1.644. Sparse series: ADIDA 1.836 vs SeasonalNaive 1.840, but MA8 1.820 is better (reported).
+PASS  no hardcoded place names: tests/test_engines_api.py::test_engine_code_has_no_place_names checks every string
+      literal and identifier in backend/engines/*.py against all locality and admin-unit names in the DB.
+PASS  golden-dataset unit tests for every engine: tests/test_engines_golden.py (23)
+PASS  API endpoints + tenancy: tests/test_engines_api.py (6): B cannot read A's results (404 own / 403 with
+      company_id), runs are 202 jobs, demo is read-only, demo results tagged, delete-my-data removes engine caches
+PASS  Kaggle FMCG smoke test through the upload validator and forecast engine (reports/phase_4_kaggle_smoke.json):
+      series WAPE 0.290 vs SeasonalNaive 0.404; stored in `benchmarks` with tag `benchmark`; temp company deleted.
+      M5 not run (competition rules not accepted).
+PASS  live smoke (uvicorn :8765): /auth/demo 200 (JWT_SECRET set); 10 GET /engines/* + /benchmarks routes 200;
+      POST /engines/forecast/run as demo user 403; POST /engines/targets/new-shop 200; worker ran an engine_run job.
+PASS  earlier phases still pass (53 tests); ruff (F, E9) clean
+PASS  dependency versions pinned (requirements.txt + requirements.lock.txt; `uv pip install --dry-run` = no changes)
+PASS  test data cleaned up: 0 test companies, 0 test users, 0 platform quotes, 0 admin-edited seeds left in Neon

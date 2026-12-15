@@ -1,0 +1,128 @@
+"""Admin console (Phase 5 rework): company status, users and data, for platform admins only.
+
+Companies marked `profile.simulated` (the demo) are hidden from every admin list.
+"""
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from app.db import get_engine
+from app.routers.company import delete_company_data
+from app.security import MIN_PASSWORD, Principal, clear_auth_cache, create_user, hash_password, require_admin
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+REAL = "coalesce((c.profile->>'simulated')::boolean, false) = false"
+STATS = f"""select c.id, c.slug, c.name, c.created_at,
+    (select count(*) from users u where u.company_id = c.id) users,
+    (select count(*) from shops s where s.company_id = c.id) shops,
+    (select count(*) from products p where p.company_id = c.id) products,
+    (select count(*) from sales_weekly w where w.company_id = c.id) sales_rows,
+    (select count(distinct week_start) from sales_weekly w where w.company_id = c.id) sales_weeks,
+    (select max(created_at) from uploads x where x.company_id = c.id) last_upload,
+    (select count(distinct engine) from engine_runs r where r.company_id = c.id and r.status = 'succeeded') engines_done,
+    (select max(finished_at) from engine_runs r where r.company_id = c.id and r.status = 'succeeded') last_run
+    from companies c where {REAL}"""
+
+
+def _company_row(conn, cid: UUID) -> dict:
+    r = conn.execute(text(STATS + " and c.id = :id"), {"id": cid}).mappings().first()
+    if r is None:
+        raise HTTPException(404, "Company not found.")
+    return {**r, "id": str(r["id"])}
+
+
+@router.get("/overview")
+def overview(_: Principal = Depends(require_admin)):
+    with get_engine().connect() as conn:
+        rows = [{**r, "id": str(r["id"])} for r in conn.execute(text(STATS + " order by c.name")).mappings()]
+        admins = conn.execute(text("select count(*) from users where role = 'admin'")).scalar()
+    return {"companies": rows, "totals": {"companies": len(rows), "users": sum(r["users"] for r in rows), "admins": admins,
+                                          "with_data": sum(1 for r in rows if r["sales_rows"]),
+                                          "analysed": sum(1 for r in rows if r["engines_done"] >= 5)}}
+
+
+@router.get("/companies/{cid}")
+def company_detail(cid: UUID, _: Principal = Depends(require_admin)):
+    # one round trip: Neon is 0.3-0.7 s away, and four separate queries made this page slow
+    q = f"""select row_to_json(s) company,
+        coalesce((select json_agg(u order by u.email) from (select id, email, role, created_at from users
+                  where company_id = s.id) u), '[]') users,
+        coalesce((select json_agg(x) from (select kind, filename, rows, status, created_at from uploads
+                  where company_id = s.id order by created_at desc limit 20) x), '[]') uploads,
+        coalesce((select json_agg(r) from (select distinct on (engine) engine, status, finished_at from engine_runs
+                  where company_id = s.id order by engine, started_at desc) r), '[]') engines
+        from ({STATS} and c.id = :id) s"""
+    with get_engine().connect() as conn:
+        r = conn.execute(text(q), {"id": cid}).mappings().first()
+    if r is None:
+        raise HTTPException(404, "Company not found.")
+    return dict(r)
+
+
+class UserIn(BaseModel):
+    email: str
+    password: str
+
+
+@router.post("/companies/{cid}/users", status_code=201)
+def add_user(cid: UUID, body: UserIn, _: Principal = Depends(require_admin)):
+    try:
+        with get_engine().begin() as conn:
+            _company_row(conn, cid)
+            uid = create_user(conn, body.email, body.password, "company_user", cid)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except IntegrityError:
+        raise HTTPException(409, "A user with that email already exists.")
+    return {"user_id": str(uid)}
+
+
+def _company_user(conn, uid: UUID):
+    r = conn.execute(text(f"""select u.id from users u join companies c on c.id = u.company_id
+                              where u.id = :id and u.role = 'company_user' and {REAL}"""), {"id": uid}).first()
+    if r is None:
+        raise HTTPException(404, "Company user not found.")
+
+
+class PasswordIn(BaseModel):
+    password: str
+
+
+@router.post("/users/{uid}/password")
+def reset_password(uid: UUID, body: PasswordIn, _: Principal = Depends(require_admin)):
+    if len(body.password) < MIN_PASSWORD:
+        raise HTTPException(422, f"password must have at least {MIN_PASSWORD} characters")
+    with get_engine().begin() as conn:
+        _company_user(conn, uid)
+        conn.execute(text("update users set password_hash = :h where id = :id"), {"h": hash_password(body.password), "id": uid})
+    return {"ok": True}
+
+
+@router.delete("/users/{uid}", status_code=204)
+def remove_user(uid: UUID, _: Principal = Depends(require_admin)):
+    with get_engine().begin() as conn:
+        _company_user(conn, uid)
+        conn.execute(text("delete from users where id = :id"), {"id": uid})
+    clear_auth_cache()  # a removed user's token stops working at once
+
+
+@router.delete("/companies/{cid}/data")
+def delete_data(cid: UUID, _: Principal = Depends(require_admin)):
+    with get_engine().connect() as conn:
+        _company_row(conn, cid)
+    return {"deleted": delete_company_data(cid)}
+
+
+@router.delete("/companies/{cid}", status_code=204)
+def delete_company(cid: UUID, _: Principal = Depends(require_admin)):
+    """Delete a company completely: its data, files, users and the company itself."""
+    with get_engine().connect() as conn:
+        _company_row(conn, cid)
+    delete_company_data(cid)
+    with get_engine().begin() as conn:
+        conn.execute(text("delete from users where company_id = :id"), {"id": cid})
+        conn.execute(text("delete from companies where id = :id"), {"id": cid})
+    clear_auth_cache()

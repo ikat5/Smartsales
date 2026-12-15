@@ -1,0 +1,71 @@
+{
+  "company_id": "6cee5487-bbb4-41cd-b947-725c64dd7999",
+  "topup": {
+    "target_shops_per_1000": 1.803,
+    "units_topped_up": 98,
+    "shops_added": 2095,
+    "load": {
+      "updated": 2095,
+      "inserted": 0,
+      "deleted": 0
+    }
+  },
+  "sales_rows": 955546,
+  "checksum": "9e3d88c407c18052",
+  "summary": {
+    "weeks": 205,
+    "first_week": "2023-01-02",
+    "last_week": "2026-11-30",
+    "covered_shops": 3000,
+    "carried_series": 24334,
+    "rows": 955546,
+    "tier_counts": {
+      "B": 1469,
+      "A": 904,
+      "C": 627
+    },
+    "expected_units_per_day": 3000.0,
+    "demand_units_per_day": 2997.3,
+    "sold_units_per_day": 2897.0,
+    "zero_week_share_median": 0.8683,
+    "series_selling_in_15pct_of_weeks": 0.4299,
+    "stockout_share_series_weeks": 0.04,
+    "promo_share_series_weeks": 0.0743
+  },
+  "plots": {
+    "files": {
+      "zero_share": "phase2_zero_share.png",
+      "seasonality": "phase2_seasonality.png",
+      "eid_peaks": "phase2_eid_peaks.png",
+      "pack_mix": "phase2_pack_mix.png"
+    },
+    "stats": {
+      "zero_share_median_by_tier": {
+        "A": 0.78,
+        "B": 0.893,
+        "C": 0.961
+      },
+      "eid_peak_index_weeks_-2_to_-1": {
+        "face_wash_sunscreen": 1.515,
+        "hair_care": 1.229,
+        "lotion_cold_cream": 1.075,
+        "powder": 1.205,
+        "sachet_soap": 1.265
+      },
+      "eid_post_index_weeks_1_to_2": {
+        "face_wash_sunscreen": 0.969,
+        "hair_care": 0.957,
+        "lotion_cold_cream": 0.821,
+        "powder": 1.046,
+        "sachet_soap": 0.971
+      },
+      "sachet_share_by_affluence_quintile": {
+        "1": 0.884,
+        "2": 0.827,
+        "3": 0.779,
+        "4": 0.697,
+        "5": 0.588
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "rows_total": 832881,
+  "rows_missing_gps": 113064,
+  "share_missing_gps_all": 0.1358,
+  "rows_labelled_sylhet": 38322,
+  "share_missing_gps_labelled_sylhet": 0.0,
+  "rows_inside_sylhet_units": 38314,
+  "labelled_sylhet_but_outside": 8,
+  "inside_but_labelled_other": 0,
+  "load": {
+    "updated": 0,
+    "inserted": 38314,
+    "deleted": 0
+  }
+}

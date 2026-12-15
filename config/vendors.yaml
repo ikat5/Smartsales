@@ -1,0 +1,18 @@
+# Vendors to quote. Quotes entered in the admin UI go to `vendor_quotes`.
+_meta: {source: "Master prompt v3 section 4.4", as_of: 2026-12-15, tag: estimated}
+vendors:
+  - {name: Paperfly, kind: courier, cost_prefix: courier.paperfly, quote_status: published_rate_card}
+  - {name: Pathao Courier, kind: courier, cost_prefix: courier.pathao, quote_status: verify}
+  - {name: RedX, kind: courier, cost_prefix: courier.redx, quote_status: verify}
+  - {name: Steadfast, kind: courier, cost_prefix: courier.steadfast, quote_status: verify}
+  - {name: Express Pick N Safe, kind: [courier, 3pl], cost_prefix: courier.epns, quote_status: verify}
+  - {name: Truck Lagbe, kind: linehaul, cost_prefix: linehaul, quote_status: verify}
+  - {name: TruckBD71, kind: linehaul, cost_prefix: linehaul, quote_status: verify}
+  - {name: Truckola, kind: linehaul, cost_prefix: linehaul, quote_status: verify}
+  - {name: Nuport, kind: 3pl, cost_prefix: warehouse.shared_3pl, contact: "nuport.io (WhatsApp quote)", quote_status: needed}
+  - {name: Continental Courier, kind: 3pl, cost_prefix: warehouse.shared_3pl, quote_status: needed}
+  - {name: APS Logistics, kind: 3pl, cost_prefix: warehouse.shared_3pl, quote_status: needed}
+  - {name: Uniworld Logistics, kind: 3pl, cost_prefix: warehouse.shared_3pl, quote_status: needed}
+  - {name: Bikroy.com / BDHousing listings, kind: godown_rent, cost_prefix: warehouse.rented_godown, quote_status: needed}
+  - {name: Turnkey PEB suppliers, kind: warehouse_build, cost_prefix: warehouse.own, quote_status: needed}
+  - {name: Local distributors (field interviews), kind: distributor, cost_prefix: distributor, quote_status: needed}

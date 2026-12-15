@@ -1,0 +1,62 @@
+Sylhet SmartSales - Phase 1 acceptance run - 2026-12-15T04:34:55+06:00
+Python 3.12.16; DB: Neon (DATABASE_URL)
+
+===== Full test suite (pytest -v) =====
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /home/ikat5/Documents/sylhet_smart_sales/backend/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/ikat5/Documents/sylhet_smart_sales/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, typeguard-4.7.0, platformdirs-4.15.0
+collecting ... collected 25 items
+
+tests/test_api.py::test_health_lists_extensions PASSED                   [  4%]
+tests/test_api.py::test_about_data_lists_licences PASSED                 [  8%]
+tests/test_calendar.py::test_calendar_loaded_with_statuses PASSED        [ 12%]
+tests/test_calendar.py::test_ramadan_run_up_is_30_days_before_eid PASSED [ 16%]
+tests/test_calendar.py::test_wrapping_season_crosses_year PASSED         [ 20%]
+tests/test_costs.py::test_cost_items_have_unit_source_as_of_tag PASSED   [ 24%]
+tests/test_costs.py::test_validate_rejects_bad_items PASSED              [ 28%]
+tests/test_h3_features.py::test_h3_required_features_have_no_nulls PASSED [ 32%]
+tests/test_h3_features.py::test_h3_cells_assigned_to_units PASSED        [ 36%]
+tests/test_h3_features.py::test_h3_feature_tags_valid PASSED             [ 40%]
+tests/test_h3_features.py::test_h3_population_consistent_with_units PASSED [ 44%]
+tests/test_invariants.py::test_invariants_pass PASSED                    [ 48%]
+tests/test_invariants.py::test_check_invariants_detects_missing_upazila PASSED [ 52%]
+tests/test_invariants.py::test_hierarchy_counts PASSED                   [ 56%]
+tests/test_invariants.py::test_unions_and_wards_have_codes_and_population PASSED [ 60%]
+tests/test_invariants.py::test_base_population_matches_census_district_totals PASSED [ 64%]
+tests/test_invariants.py::test_base_units_partition_division PASSED      [ 68%]
+tests/test_invariants.py::test_union_match_report_exists PASSED          [ 72%]
+tests/test_kaggle.py::test_kaggle_fetch_fails_gracefully_with_bad_token PASSED [ 76%]
+tests/test_kaggle.py::test_kaggle_status_recorded PASSED                 [ 80%]
+tests/test_shops_osm.py::test_mendeley_shops_loaded_inside_units PASSED  [ 84%]
+tests/test_shops_osm.py::test_localities_at_least_60_named PASSED        [ 88%]
+tests/test_shops_osm.py::test_pois_have_student_and_beauty_categories PASSED [ 92%]
+tests/test_weather.py::test_weather_covers_41_upazilas PASSED            [ 96%]
+tests/test_weather.py::test_weather_series_complete PASSED               [100%]
+
+============================= 25 passed in 37.48s ==============================
+
+===== Step 3 report =====
+=== Summary ===
+shops_total_sylhet: 38314
+mendeley_rows_total: 832881
+mendeley_rows_missing_gps: 113064
+share_dropped_missing_gps_all_rows: 0.1358
+share_dropped_missing_gps_sylhet_labelled: 0.0
+union_ward_polygons_matched: 379
+union_ward_polygons_total: 379
+union_ward_match_rate: 1.0
+bbs_codes_without_polygon: 0
+match_status_counts: {'matched': 379, 'scc_new_ward_estimated': 15}
+base_units_with_zero_shops: 13
+base_units: 394
+
+===== Acceptance checklist =====
+PASS  Invariant test passes; unions/wards load with BBS codes and population
+PASS  H3 features have no nulls in required columns
+PASS  Weather covers 41 upazilas
+PASS  Calendar loads with statuses
+PASS  Kaggle fetch succeeds, or fails gracefully

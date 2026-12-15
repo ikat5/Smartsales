@@ -1,0 +1,90 @@
+{
+ "dataset": "beatafaron/fmcg-daily-sales-data-to-2022-2024",
+ "tag": "benchmark",
+ "label": "public retail benchmark, not Sylhet data",
+ "status": "ok",
+ "crashed": false,
+ "steps": {
+  "shops": {
+   "report": {
+    "rows_in": 9,
+    "rows_valid": 9,
+    "rows_excluded": 0,
+    "forecast_blocked": null
+   },
+   "issues": [],
+   "rows_written": 9
+  },
+  "products": {
+   "report": {
+    "rows_in": 30,
+    "rows_valid": 30,
+    "rows_excluded": 0,
+    "forecast_blocked": null
+   },
+   "issues": [],
+   "rows_written": 30
+  },
+  "sales": {
+   "report": {
+    "rows_in": 190757,
+    "rows_valid": 190757,
+    "rows_excluded": 0,
+    "forecast_blocked": false
+   },
+   "issues": [
+    {
+     "check": "returns",
+     "severity": "warning",
+     "rows": 3,
+     "message": "Negative `qty`: kept and treated as returns."
+    }
+   ],
+   "rows_written": 32377
+  }
+ },
+ "forecast_run": {
+  "engine": "forecast",
+  "run_id": "85ed631a-8103-45cf-94d0-a383837ae270",
+  "seconds": 5.4,
+  "load_seconds": 10.2,
+  "tables": {
+   "series": 2160,
+   "agg": 14756,
+   "drivers": 248,
+   "backtest": 240
+  },
+  "status": "succeeded"
+ },
+ "tag_seen": "benchmark",
+ "metrics": {
+  "series": {
+   "wape_model": 0.2899,
+   "wape_seasonal_naive": 0.4043,
+   "wape_moving_average_8": 0.3456,
+   "beats_seasonal_naive": true
+  },
+  "upazila_product_week": {
+   "wape_model": 0.2067,
+   "wape_seasonal_naive": 0.2764,
+   "wape_moving_average_8": 0.2533,
+   "beats_seasonal_naive": true
+  },
+  "division_product_week": {
+   "wape_model": 0.1804,
+   "wape_seasonal_naive": 0.2357,
+   "wape_moving_average_8": 0.2298,
+   "beats_seasonal_naive": true
+  },
+  "series_dense_lightgbm": {
+   "wape_model": 0.2899,
+   "wape_seasonal_naive": 0.4043,
+   "wape_moving_average_8": 0.3456
+  },
+  "series_sparse": null,
+  "sparse_model": "croston",
+  "n_series": 270,
+  "history_weeks": 155
+ },
+ "seconds": 43.3
+}

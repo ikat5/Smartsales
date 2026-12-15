@@ -1,0 +1,103 @@
+# ETL settings. Values here are parameters, not data; data values carry tags in their own files.
+seed: 42
+division: {name: Sylhet, cod_pcode: BGD.008}
+bbox: [90.85, 23.90, 92.60, 25.30]   # lon_min, lat_min, lon_max, lat_max (download/clip filter only)
+h3_resolution: 8
+# Spelling differences between BBS/COD-PS 2022 tables and COD-AB 2025.
+district_aliases: {Maulvibazar: Moulvibazar, "Maulvi Bazar": Moulvibazar}
+invariants:
+  upazilas_per_district: {Sylhet: 13, Sunamganj: 12, Habiganj: 9, Moulvibazar: 7}
+  must_have_upazilas: [Osmaninagar, Madhyanagar, Shayestaganj, Shantiganj]
+  scc_wards: 42
+  scc_new_wards: [28, 42]
+union_match:
+  min_score: 85                # rapidfuzz token_sort_ratio on normalised names
+  absorbed_share: 0.95         # a union with >= this share inside the SCC is treated as absorbed
+weather:
+  start: 2022-01-01
+  parameters: {T2M_MIN: tmin_c, T2M_MAX: tmax_c, RH2M: humidity_pct, PRECTOTCORR: rain_mm, ALLSKY_SFC_SW_DWN: solar_kwh_m2}
+  community: AG
+localities:
+  min_count: 60
+  place_tags: [city, town, suburb, village, neighbourhood, quarter]
+# District indicators from BBS Census 2022 (Admin 2). share = num/den; pct = value as published (0-100).
+census:
+  sheet: Merged_All_Table
+  indicators:
+    students_5_29_share: {num: ["Total_Male_Student_5-29 years_#", "Total_Female_Student_5-29 years_#"], den: Population_Total}
+    urban_share: {num: ["Population by Sex, Dist & Loca_Population_Urban_Total_#"], den: Population_Total}
+    remittance_hh_share: {num: ["Foreign Remittance Recipient_Total_HH #"], den: Household_Total}
+    pucca_wall_share: {num: ["Household by Wall Material_#Wall_Cement/Concrete/Brick/Terracotta"], den: "Household by Wall Material_#Wall_Total"}
+    financial_account_pct: {pct: "%_Have financial account_Overall"}
+    mobile_phone_pct: {pct: "%_Mobile Phone_Total_5year+"}
+    grid_electricity_pct: {pct: "Main Source of Electricity_National Grid_%"}
+    internet_15plus_pct: {pct: "%_Inernet_Total_15 year+"}
+    mobile_banking_pct: {pct: "%_Mobile Bank Account_Overall"}
+    literacy_7plus_pct: {pct: "Literacy Rate_7year+_Overall"}
+  population_total: Population_Total
+  population_male: "Population by Sex, Dist & Loca_Population_Male_#"
+  population_female: "Population by Sex, Dist & Loca_Population_Female_#"
+# OSM extraction rules (Geofabrik PBF). A POI's category is the first rule that matches.
+# name_regex rules are matched case-insensitively on name / name:en / name:bn.
+osm:
+  pbf_url: https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
+  poi_rules:
+    - {category: university, tags: {amenity: [university]}}
+    - {category: college, tags: {amenity: [college]}}
+    - {category: school, tags: {amenity: [school]}}
+    - {category: girls_hostel, tags: {amenity: [dormitory], tourism: [hostel]}, name_regex: "girl|ladies|women|mohila|chhatri|chatri|ছাত্রী|মহিলা"}
+    - {category: hostel, tags: {amenity: [dormitory], tourism: [hostel]}}
+    - {category: beauty_parlour, tags: {shop: [beauty]}}
+    - {category: hairdresser, tags: {shop: [hairdresser]}}
+    - {category: cosmetics_shop, tags: {shop: [cosmetics, perfumery]}}
+    - {category: pharmacy, tags: {amenity: [pharmacy], shop: [chemist], healthcare: [pharmacy]}}
+    - {category: mall, tags: {shop: [mall, department_store]}}
+    - {category: supermarket, tags: {shop: [supermarket]}}
+    - {category: grocery, tags: {shop: [convenience, general, variety_store, grocery]}}
+    - {category: market, tags: {amenity: [marketplace]}}
+    - {category: ghat, tags: {amenity: [ferry_terminal], man_made: [pier]}}
+    - {category: ghat, tags: {place: [locality, village, hamlet, neighbourhood]}, name_regex: "\\bghat\\b|ঘাট"}
+    - {category: tea_estate, tags: {landuse: [farmland, orchard, plantation]}, name_regex: "tea|চা বাগান"}
+    - {category: tea_estate, tags: {crop: [tea], trees: [tea_plants]}}
+    - {category: industrial, tags: {landuse: [industrial]}}
+    - {category: bus_station, tags: {amenity: [bus_station]}}
+  # Localities are named points used only to NAME computed results.
+  locality_rules:
+    - {kind: town_centre, tags: {place: [city, town]}}
+    - {kind: suburb, tags: {place: [suburb, quarter, neighbourhood]}}
+    - {kind: bazar, tags: {amenity: [marketplace]}}
+    - {kind: bazar, tags: {place: [village, hamlet, locality]}, name_regex: "bazar|bazaar|hat\\b|বাজার"}
+    - {kind: university_area, tags: {amenity: [university]}}
+    - {kind: tea_estate, from_poi: tea_estate}
+    - {kind: industrial_park, from_poi: industrial, name_regex: "industrial|epz|bscic|economic zone|park|শিল্প"}
+    - {kind: ghat, from_poi: ghat}
+    - {kind: village, tags: {place: [village]}}
+h3_features:
+  # Every cell must have a non-null value for each of these (acceptance check).
+  required: [pop_total, pop_women, pop_men, pop_youth_15_24, pop_women_15_49, pop_density_km2, women_share,
+             youth_share, women_15_49_share, affluence_index, n_shops_mendeley, n_university, n_college,
+             n_girls_hostel, n_beauty_parlour, n_cosmetics_shop, n_pharmacy, n_market, n_mall, n_ghat,
+             dist_university_km, dist_college_km, dist_girls_hostel_km, dist_beauty_parlour_km, dist_market_km,
+             flood_share_2022, haor_flag]
+  count_categories: [university, college, school, girls_hostel, hostel, beauty_parlour, hairdresser, cosmetics_shop,
+                     pharmacy, mall, supermarket, grocery, market, ghat, tea_estate, industrial, bus_station]
+  distance_categories: [university, college, girls_hostel, beauty_parlour, market, pharmacy, ghat]
+  haor_flood_share_min: 0.5   # a cell is flagged haor/flood-prone when >= this share was under water in 2022
+  flood_raster_deg: 0.0005     # ~50 m grid used to measure flood share per cell
+  flood_child_res: 10          # sample points: res-10 children (49 per res-8 cell)
+# Post-2021 SCC extent, used only when no boundary file (COD-AB, OSM) carries it. The 27-ward city is grown by a
+# uniform buffer to this area, clipped to the upazilas it touches; wards 28-42 are then split from the new ring.
+scc_extension:
+  value: 79.5
+  unit: km2
+  source: "News reports on the 2021 Sylhet City Corporation extension (27 to 42 wards); verify against the gazette"
+  as_of: 2021-11-01
+  tag: estimated
+flood:
+  url: https://unosat-maps.web.cern.ch/BD/FL20220525BGD/FL20220525BGD_SHP.zip
+  event: sylhet_flood_2022
+  # FloodExtent = flood water only (UNOSAT excludes normal/permanent water), so rivers with bridges are not removed.
+  layers:
+    - {file: RCM1_20220619_FloodExtent_NE, date: 2022-06-19}
+    - {file: RCM1_20220618_FloodExtent_Sylhet, date: 2022-06-18}
+  min_part_km2: 0.01

@@ -1,0 +1,15 @@
+.env
+data/raw/
+data/derived/
+**/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+data/uploads/
+frontend/test-results/
+frontend/playwright-report/
+frontend/public/maplibre-gl-worker.mjs
+*.tsbuildinfo
+reports/*.log

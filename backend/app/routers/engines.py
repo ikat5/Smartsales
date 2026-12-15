@@ -1,0 +1,369 @@
+"""Engine endpoints (Phase 4). Results are precomputed and cached per company; runs are jobs (202 + job id).
+
+Tenancy: every route gets its company only from the `company` / `writable_company` dependencies, and reads only
+that company's result folder. Every response carries source tags (`tag`, per-line `tag`).
+"""
+from __future__ import annotations
+
+import io
+import json
+from typing import Literal
+
+import h3
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+
+from app import jobs
+from app.db import get_engine
+from app.routers.costs import _costs
+from app.security import CompanyCtx, Principal, company, current_user, writable_company
+from engines.run import ENGINES, load_result
+
+router = APIRouter(prefix="/engines", tags=["engines"])
+bench = APIRouter(tags=["engines"])
+Engine = Literal[ENGINES]
+
+
+def _maybe_json(v):
+    if isinstance(v, str) and v[:1] in "[{":
+        try:
+            return json.loads(v)
+        except ValueError:  # text that only starts with a bracket
+            return v
+    return v
+
+
+def _records(df: pd.DataFrame) -> list[dict]:
+    """JSON-safe rows: NaN -> null, JSON-text columns back to lists/dicts, timestamps -> ISO dates."""
+    df = df.copy()
+    for c in df.columns:
+        if pd.api.types.is_datetime64_any_dtype(df[c]):
+            df[c] = df[c].dt.strftime("%Y-%m-%d")
+        elif (df[c].dtype == object or pd.api.types.is_string_dtype(df[c])) and \
+                df[c].map(lambda v: isinstance(v, str) and v[:1] in "[{").any():
+            df[c] = df[c].map(_maybe_json)
+    df = df.astype(object).where(df.notna(), None)
+    return df.to_dict("records")
+
+
+def _need(c: CompanyCtx, engine: str, tables: tuple[str, ...] = ()) -> dict:
+    try:
+        r = load_result(c.id, engine, tables)
+    except FileNotFoundError:  # results saved by an older engine version lack a table: same as no results
+        raise HTTPException(404, f"The {engine} results are from an older version. Run the analysis again.")
+    if r is None:
+        raise HTTPException(404, f"No {engine} results yet for this company. Run POST /engines/{engine}/run.")
+    if r["summary"].get("blocked"):
+        raise HTTPException(409, r["summary"]["blocked"])
+    return r
+
+
+class RunIn(BaseModel):
+    params: dict = Field(default_factory=dict, description="hotspots: {weights: {category: {feature: w}}, "
+                                                           "sales_basis: recent|forecast}")
+
+
+@router.post("/{engine}/run", status_code=202)
+def run(engine: Engine | Literal["all"], body: RunIn | None = None, c: CompanyCtx = Depends(writable_company)):
+    with get_engine().begin() as conn:
+        job_id = jobs.enqueue(conn, c.id, "engine_run", {"engine": engine, "params": (body.params if body else {})})
+    return {"job_id": job_id, "engine": engine, "status": "queued"}
+
+
+@router.get("")
+def status(c: CompanyCtx = Depends(company)):
+    """Which engines have cached results for this company."""
+    out = {}
+    for e in ENGINES:
+        r = load_result(c.id, e)
+        s = r["summary"] if r else None
+        out[e] = None if s is None else {k: s.get(k) for k in ("run_id", "finished_at", "seconds", "tag", "blocked",
+                                                               "code_version", "fingerprint")}
+    return out
+
+
+@router.get("/runs")
+def runs(c: CompanyCtx = Depends(company), limit: int = Query(50, le=200)):
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""select id, engine, code_version, seed, params, inputs, status, started_at,
+            finished_at from engine_runs where company_id = :cid and engine like 'engine.%'
+            order by started_at desc limit :n"""), {"cid": c.id, "n": limit}).mappings().all()
+    return [{**r, "id": str(r["id"])} for r in rows]
+
+
+# ---------- forecast ----------
+@router.get("/forecast")
+def forecast(c: CompanyCtx = Depends(company),
+             level: Literal["union_or_ward", "upazila", "district", "zone", "division"] = "division",
+             unit_id: str | None = None, product_id: int = Query(0, description="0 = all products (units and BDT)")):
+    r = _need(c, "forecast", ("agg", "drivers"))
+    a = r["agg"]
+    a = a[(a.level == level) & (a.product_id == product_id)]
+    if unit_id is None:
+        if a.unit_id.nunique() > 1:
+            raise HTTPException(400, f"Pass unit_id for level {level}.")
+        unit_id = a.unit_id.iloc[0] if len(a) else None
+    a = a[a.unit_id == unit_id].sort_values(["kind", "week_start"])
+    if a.empty:
+        raise HTTPException(404, "No forecast for this unit and product.")
+    d = r["drivers"]
+    lvl, did = (level, unit_id) if level in ("district", "division") else ("district", None)
+    if did is None:  # below district: show the district's drivers
+        from app.routers.geo import district_of
+        did = district_of(unit_id)
+    d = d[(d.level == lvl) & (d.unit_id == did) & (d.product_id == product_id)] if len(d) else d
+    s = r["summary"]
+    return {"tag": s["tag"], "level": level, "unit_id": unit_id, "product_id": product_id,
+            "weeks": s.get("weeks"), "rows": _records(a), "drivers": _records(d.sort_values("rank")) if len(d) else [],
+            "drivers_level": {"level": lvl, "unit_id": did},
+            "accuracy": {k: s["metrics"].get(k) for k in ("series", "upazila_product_week", "division_product_week",
+                                                          "sparse_model", "backtest_weeks")},
+            "vs_simulator_truth": s.get("vs_simulator_truth"), "notes": {
+                "intervals": s["metrics"].get("interval_method"), "future_promotions": s["metrics"].get("future_promotions"),
+                "units": "units per week; value_p50 in BDT at price to retailer"}}
+
+
+@router.get("/forecast/metrics")
+def forecast_metrics(c: CompanyCtx = Depends(company)):
+    r = _need(c, "forecast", ("backtest",))
+    s = r["summary"]
+    return {"tag": s["tag"], "metrics": s["metrics"], "vs_simulator_truth": s.get("vs_simulator_truth"),
+            "backtest_by_product_week": _records(r["backtest"])}
+
+
+@router.get("/forecast/shops/{shop_id}")
+def forecast_shop(shop_id: int, c: CompanyCtx = Depends(company)):
+    r = _need(c, "forecast", ("series",))
+    s = r["series"]
+    s = s[s.shop_id == shop_id]
+    if s.empty:
+        raise HTTPException(404, "No forecast for this shop.")
+    return {"tag": r["summary"]["tag"], "rows": _records(s)}
+
+
+# ---------- hotspots ----------
+@router.get("/hotspots")
+def hotspots(product_id: int, c: CompanyCtx = Depends(company),
+             layer: Literal["cell", "union_or_ward", "upazila"] = "cell"):
+    """Map layer (cells as columns: h3, potential, sales_pct, combined, gi, opportunity, wholesale_outlier),
+    top 20 hotspots, top 10 opportunities, clusters and the weights used."""
+    from engines.data import load_yaml
+    r = _need(c, "hotspots", ("cells", "units", "top", "clusters"))
+    if layer == "cell":
+        m = r["cells"][r["cells"].product_id == product_id]
+        m = m[(m.potential > 0) | (m.sales_value > 0)]
+        cols = ["h3", "potential", "sales_value", "sales_pct", "combined", "gi", "opportunity", "wholesale_outlier"]
+        layer_out = {k: m[k].tolist() for k in cols}
+    else:
+        m = r["units"][(r["units"].product_id == product_id) & (r["units"].level == layer)]
+        layer_out = _records(m)
+    top = r["top"][r["top"].product_id == product_id]
+    s = r["summary"]
+    cl = r["clusters"]
+    prof = load_yaml("hotspot_profiles.yaml")
+    cat = s.get("product_category", {}).get(str(product_id))
+    cat = cat if cat in prof["profiles"] else "default"
+    return {"tag_potential": s["tag_potential"], "tag_sales": s["tag_sales"], "sales_basis": s["sales_basis"],
+            "finished_at": s.get("finished_at"), "layer": layer, "data": layer_out,
+            "hotspots": _records(top[top.kind == "hotspot"]), "opportunities": _records(top[top.kind == "opportunity"]),
+            "clusters": _records(cl[cl.product_id == product_id]) if len(cl) else [],
+            "category": cat, "weights": s["weights"].get(cat, prof["profiles"][cat]),
+            "default_weights": prof["profiles"][cat], "feature_labels": prof["features"],
+            "pack_mix_source": s["pack_mix_source"]}
+
+
+class WeightsIn(BaseModel):
+    product_id: int
+    weights: dict[str, float] = Field(description="feature -> weight, as in hotspot_profiles.yaml (negative = less "
+                                                  "is better)")
+
+
+@router.post("/hotspots/preview")
+def hotspots_preview(body: WeightsIn, c: CompanyCtx = Depends(company)):
+    """Potential with edited weights, computed now and not saved. Gi*, clusters and the top lists need a run."""
+    from engines.hotspots import potential_score
+    r = _need(c, "hotspots", ("features",))
+    z = r["features"]
+    unknown = sorted(set(body.weights) - set(z.columns) - {"h3", "populated"})
+    if unknown:
+        raise HTTPException(422, f"Unknown features: {unknown}")
+    pot = potential_score(z, z.populated.values, body.weights)
+    keep = z.populated.values
+    return {"tag": "estimated", "product_id": body.product_id, "weights": body.weights,
+            "h3": z.h3[keep].tolist(), "potential": [round(float(x), 1) for x in pot[keep]],
+            "note": "Preview of potential only. Run hotspots to recompute hot spots, clusters and the top lists."}
+
+
+# ---------- distribution ----------
+@router.get("/distribution")
+def distribution(c: CompanyCtx = Depends(company)):
+    r = _need(c, "distribution", ("places", "sites", "lines", "sensitivity"))
+    s = r["summary"]
+    if "places_input" not in s:  # results from the zone model (before 2026-12-15): ask for a rerun
+        raise HTTPException(404, "Distribution results are from an older version. Run the analysis again.")
+    return {"tag": s["tag"], "plan": s["plan"], "totals": s["totals"], "savings": s["savings"], "banner": s["banner"],
+            "factory": s["factory"], "distance_source": s["distance_source"], "places": _records(r["places"]),
+            "sites": _records(r["sites"]), "lines": _records(r["lines"]), "sensitivity": _records(r["sensitivity"]),
+            "unserved": s.get("unserved", []), "simplifications": s["simplifications"]}
+
+
+class WhatIf(BaseModel):
+    units_per_day: float | None = Field(None, ge=300, le=35000)
+    fuel_price_factor: float = Field(1.0, gt=0, le=5, description="1.0 = today's fuel price")
+    interest_rate_pct: float | None = Field(None, ge=0, le=40)
+
+
+@router.post("/distribution/what-if")
+def what_if(body: WhatIf, c: CompanyCtx = Depends(company)):
+    """Sensitivity: volume, fuel price and interest rate, re-solved now on the cached places and distances."""
+    import numpy as np
+    from engines import distribution as DI
+    from engines.data import load_yaml
+    r = _need(c, "distribution")
+    s = r["summary"]
+    if "places_input" not in s:
+        raise HTTPException(404, "Distribution results are from an older version. Run the analysis again.")
+    places = [DI.Place(**p) for p in s["places_input"]]
+    if body.units_per_day:
+        places = DI.scale(places, body.units_per_day / sum(p.units_day_p50 for p in places))
+    with get_engine().connect() as conn:
+        costs = {x["key"]: x for x in _costs(conn, c.id)}
+        profile = conn.execute(text("select profile from companies where id = :id"), {"id": c.id}).scalar() or {}
+    cfg = load_yaml("engines.yaml")["distribution"]
+    plan, pr, sr, _, tot, _ = DI.evaluate(places, np.array(s["km"]), costs, cfg, dict(profile, _data_tag=s["tag"]),
+                                          body.fuel_price_factor, body.interest_rate_pct)
+    return {"tag": s["tag"], "inputs": body.model_dump(), "plan": plan.__dict__, "totals": tot,
+            "places": _records(pr), "sites": _records(sr)}
+
+
+# ---------- targets ----------
+@router.get("/targets")
+def targets(c: CompanyCtx = Depends(company), zone: str | None = None, territory_id: str | None = None,
+            page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=5000)):
+    r = _need(c, "targets", ("shops", "headcount", "territories"))
+    sh = r["shops"]
+    if zone:
+        sh = sh[sh.zone == zone]
+    if territory_id:
+        sh = sh[sh.territory_id == territory_id]
+    sh = sh.sort_values("target_value", ascending=False)
+    s = r["summary"]
+    keys = ("tier_counts", "salesmen", "supervisors", "field_cost_month_bdt", "revenue_month_bdt",
+            "field_cost_pct_of_revenue", "allocation_status", "territory", "kpi_source", "travel_times")
+    return {"tag": s["tag"], "summary": {k: s.get(k) for k in keys},
+            "headcount": _records(r["headcount"]), "territories": _records(r["territories"]),
+            "shops": {"items": _records(sh.iloc[(page - 1) * page_size: page * page_size]), "total": len(sh),
+                      "page": page, "page_size": page_size},
+            "units": {"target_units": "units per month", "target_value": "BDT per month at price to retailer"}}
+
+
+class NewShop(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    shop_type: str | None = None
+
+
+@router.post("/targets/new-shop")
+def new_shop(body: NewShop, c: CompanyCtx = Depends(company)):
+    """Target for a shop not yet served: 10 nearest similar shops x hotspot factor, ramped over 3 months."""
+    from engines import targets as TG
+    from engines.data import load_yaml
+    r = _need(c, "targets", ("shops", "series"))
+    hs = _need(c, "hotspots", ("cells",))
+    cell = h3.latlng_to_cell(body.lat, body.lon, 8)
+    if not (hs["cells"].h3 == cell).any():  # the hotspot grid covers every H3 cell of the division
+        raise HTTPException(422, "This point is outside Sylhet Division (check lat/lon order).")
+    out = TG.new_shop(body.lat, body.lon, body.shop_type, r["shops"], r["series"],
+                      hs["cells"][["h3", "product_id", "potential"]], cell, load_yaml("engines.yaml")["targets"])
+    return {"tag": "estimated", "h3": cell, "units": "units per month by product_id", **out}
+
+
+@router.get("/targets/export.csv", response_class=PlainTextResponse)
+def export_csv(c: CompanyCtx = Depends(company)):
+    """Territories, beats and shop targets for the company's SFA (one row per shop)."""
+    r = _need(c, "targets", ("shops", "territories"))
+    sh = r["shops"]
+    rt = load_result(c.id, "routes", ("beats",))
+    beats = (rt["beats"].assign(b=lambda d: "W" + d.week.astype(str) + "D" + d.day.astype(str))
+             .groupby("shop_id").b.agg(";".join)) if rt else pd.Series(dtype=str)
+    names = r["territories"].set_index("territory_id").name if len(r["territories"]) else pd.Series(dtype=str)
+    sug = sh.suggested_lines.map(lambda v: ";".join(x["sku"] for x in (json.loads(v) if isinstance(v, str) else v or [])))
+    out = pd.DataFrame({"shop_id": sh.shop_id, "tier": sh.tier, "zone": sh.zone, "territory_id": sh.territory_id,
+                        "territory_name": sh.territory_id.map(names), "visits_per_month": sh.visits_per_month,
+                        "beat_days": sh.shop_id.map(beats), "target_units_month": sh.target_units.round(1),
+                        "target_value_bdt_month": sh.target_value.round(0), "suggested_skus": sug,
+                        "source_tag": r["summary"]["tag"]})
+    buf = io.StringIO()
+    out.to_csv(buf, index=False)
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"Content-Disposition": 'attachment; filename="sfa_export.csv"'})
+
+
+# ---------- routes ----------
+def _with_areas(cid, ro: pd.DataFrame, lg: pd.DataFrame) -> pd.DataFrame:
+    """Each day's visited areas in visit order: unions/wards and upazilas (names from the admin units)."""
+    from engines.data import reference
+    shops = load_result(cid, "targets", ("shops",))
+    if shops is None or not len(ro):
+        return ro
+    sh = shops["shops"].set_index("shop_id")
+    name = reference()["units"].set_index("id").name
+    opt = lg[lg.kind == "optimised"] if "kind" in lg else lg
+    out = {}
+    for key, g in opt.sort_values("seq").groupby(["territory_id", "week", "day"]):
+        ids = g.shop_id.map(sh.union_or_ward_id).dropna()
+        ups = g.shop_id.map(sh.upazila_id).dropna()
+        out[key] = (list(dict.fromkeys(name.get(i, i) for i in ids)), list(dict.fromkeys(name.get(i, i) for i in ups)))
+    keys = list(zip(ro.territory_id, ro.week, ro.day))
+    return ro.assign(areas=[out.get(k, ([], []))[0] for k in keys], upazilas=[out.get(k, ([], []))[1] for k in keys])
+
+
+
+@router.get("/routes")
+def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, week: int | None = None,
+           day: int | None = None, network: Literal["normal", "monsoon"] = "normal"):
+    """Day summaries; with territory_id, week and day also the stops in both orders (before = baseline)."""
+    r = _need(c, "routes", ("routes", "legs"))
+    tg = load_result(c.id, "targets", ("territories",))
+    ro = r["routes"][r["routes"].network == network]
+    lg = r["legs"][r["legs"].network == network]
+    for col, v in (("territory_id", territory_id), ("week", week), ("day", day)):
+        if v is not None:
+            ro, lg = ro[ro[col] == v], lg[lg[col] == v]
+    s = r["summary"]
+    ro = _with_areas(c.id, ro, lg)
+    one = None not in (territory_id, week, day)
+    day_out = None
+    if one:
+        if not len(ro):
+            raise HTTPException(404, "No route for this salesman, week and day.")
+        if "kind" not in lg:  # results from before baseline legs were stored
+            lg = lg.assign(kind="optimised")
+        d0 = ro.dropped.iloc[0]
+        dropped = [int(x) for x in (json.loads(d0) if isinstance(d0, str) else d0)]
+        shops = load_result(c.id, "targets", ("shops",))["shops"].set_index("shop_id")
+        t = tg["territories"].set_index("territory_id").loc[territory_id] if tg else None
+        day_out = {"base": None if t is None else {"lon": float(t.base_lon), "lat": float(t.base_lat)},
+                   "after": _records(lg[lg.kind == "optimised"].sort_values("seq")),
+                   "before": _records(lg[lg.kind == "baseline"].sort_values("seq")),
+                   "dropped": [{"shop_id": d, "lon": float(shops.lon[d]), "lat": float(shops.lat[d]),
+                                "tier": shops.tier[d], "value_week": float(shops.recent_value_week[d])}
+                               for d in dropped if d in shops.index]}
+    terr = [] if not tg else _records(tg["territories"][["territory_id", "zone", "name", "shops"]])
+    return {"tag": s["tag"], "baseline": s["baseline"], "cost_tags": s["cost_tags"], "network": network,
+            "finished_at": s.get("finished_at"), "totals": s.get("totals"), "territories": terr,
+            "routes": _records(ro), "day": day_out,
+            "note": None if one else "Pass territory_id, week and day for the stop-by-stop route."}
+
+
+# ---------- benchmark (6.7) ----------
+@bench.get("/benchmarks")
+def benchmarks(_: Principal = Depends(current_user)):
+    """Public retail benchmarks: method checks on public data, never Sylhet sales."""
+    with get_engine().connect() as conn:
+        rows = conn.execute(text("""select id, name, dataset, metric, value, baseline_value, details, source_tag,
+            created_at from benchmarks order by created_at desc""")).mappings().all()
+    return {"label": "public retail benchmark, not Sylhet data", "items": [dict(r) for r in rows]}
