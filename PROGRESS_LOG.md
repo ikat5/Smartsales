@@ -283,3 +283,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Test failure:** the demo API test read old-format demo results. Fix: reran the demo distribution step.
 - **Result:** backend 95 passed (MILP equals brute force on 3 volumes), ruff clean; tsc, eslint, build clean; Playwright 10 passed, including the weekly add-and-update flow.
 - **Open:** Test Company keeps 70 weeks (the weekly sample was tested on a throwaway company only). Factory km is straight line × 1.3. Vendor quotes are still needed for 3PL prices.
+
+## 2026-12-15 · GitHub repository and new visual style
+- **Done:** created the private repository github.com/ikat5/sylhet-smart-sales and pushed the project. Not pushed: `.env`, `data/` (raw, derived, uploads), virtual envs, node_modules, build output. The old create-next-app `frontend/.git` was moved out of the project so the frontend is part of the main repository.
+- **Decision change (user):** the website takes its visual style from bizom.com (style only; no name, logo, text or images copied). Inter font; royal-blue to navy palette (the brand `teal-*` scale is remapped in `globals.css`); navy gradient hero with a light arc on the sign-in page and the dashboard banner; gradient headline words; yellow call-to-action buttons; a top menu bar in the company header with a "Weekly sales" button.
+- **Test failure:** a removed user stayed in the admin list until the slow refresh returned (over 5 s once). Fix: the user disappears as soon as the delete succeeds.
+- **Result:** tsc, eslint and build clean; Playwright 10 passed.

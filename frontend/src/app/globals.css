@@ -1,7 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Bengali", sans-serif;
+  --font-sans: var(--font-inter), "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Brand palette: royal blue to deep navy. The app's `teal-*` classes are the brand colour, so they draw in these. */
+  --color-teal-50: #eef3ff;
+  --color-teal-100: #dce6fe;
+  --color-teal-200: #b9cdfd;
+  --color-teal-300: #8eaefa;
+  --color-teal-400: #5f8af2;
+  --color-teal-500: #3c6ee9;
+  --color-teal-600: #2f5fdc;
+  --color-teal-700: #1d4ed8;
+  --color-teal-800: #0b2a9c;
+  --color-teal-900: #061a78;
+  --color-teal-950: #020a3f;
 }
 
 html {
@@ -10,6 +22,48 @@ html {
 
 body {
   font-family: var(--font-sans);
+}
+
+/* Navy hero: deep navy into royal blue, a soft glow from below and a thin light arc. */
+.hero-navy {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 120%, rgba(59, 130, 246, 0.75) 0%, transparent 70%),
+    linear-gradient(160deg, #020a3f 0%, #04157a 55%, #1546c9 100%);
+}
+.hero-navy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -15%;
+  right: -15%;
+  top: 18%;
+  height: 160%;
+  border-radius: 50%;
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.hero-navy::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -10%;
+  right: -10%;
+  bottom: -55%;
+  height: 80%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+/* Headline words in a blue-to-violet gradient. */
+.text-gradient {
+  background: linear-gradient(90deg, #93b4ff 0%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .maplibregl-popup-content {

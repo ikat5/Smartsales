@@ -28,6 +28,7 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [gone, setGone] = useState<Set<string>>(new Set()); // removed users disappear at once, before the refresh returns
 
   if (error) return <Page title="Company" back={{ href: "/admin", label: "All companies" }}><ErrorBox error={error} /></Page>;
   if (!data) return <Page title="Company" ready={false} back={{ href: "/admin", label: "All companies" }}><Loading /></Page>;
@@ -51,16 +52,16 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
         <Card title="Users" aside="Company users sign in and see only this company">
           {cred && <div className="mb-3"><Credentials email={cred.email} password={cred.password} onClose={() => setCred(null)} /></div>}
           <ul className="divide-y divide-slate-100" data-testid="users">
-            {data.users.map((u) => (
+            {data.users.filter((u) => !gone.has(u.id)).map((u) => (
               <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <div><div className="font-medium">{u.email}</div><div className="text-xs text-slate-500">Company user · added {stamp(u.created_at)}</div></div>
                 <div className="flex gap-2">
                   <Button kind="secondary" onClick={() => act(async () => { const p = newPassword(); await api(`/admin/users/${u.id}/password`, { method: "POST", json: { password: p } }); setCred({ email: u.email, password: p }); })}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
-                  <Button kind="secondary" onClick={() => act(() => api(`/admin/users/${u.id}`, { method: "DELETE" }))}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
+                  <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/users/${u.id}`, { method: "DELETE" }); setGone((g) => new Set(g).add(u.id)); })}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
                 </div>
               </li>
             ))}
-            {!data.users.length && <li className="py-2 text-sm text-slate-500">No users. Add one below.</li>}
+            {!data.users.filter((u) => !gone.has(u.id)).length && <li className="py-2 text-sm text-slate-500">No users. Add one below.</li>}
           </ul>
           <form
             className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"

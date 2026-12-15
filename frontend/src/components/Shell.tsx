@@ -35,7 +35,7 @@ function Brand({ sub }: { sub: string }) {
     <div className="flex items-center gap-2.5">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-700 text-white"><Icon name="chart" /></span>
       <span className="leading-tight">
-        <span className="block font-semibold text-slate-900">Sylhet SmartSales</span>
+        <span className="block font-bold tracking-tight text-teal-800">Sylhet SmartSales</span>
         <span className="block text-xs text-slate-500">{sub}</span>
       </span>
     </div>
@@ -45,7 +45,7 @@ function Brand({ sub }: { sub: string }) {
 function UserBox({ me }: { me: Me }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden text-right text-xs sm:block">
+      <div className="hidden text-right text-xs 2xl:block">
         <div className="font-medium text-slate-800">{me.email}</div>
         <div className="text-slate-500">{me.role === "admin" ? "Administrator" : "Company user"}</div>
       </div>
@@ -56,18 +56,44 @@ function UserBox({ me }: { me: Me }) {
   );
 }
 
+const COMPANY_NAV = [
+  { href: "/company", label: "Dashboard" },
+  { href: "/company/forecast", label: "Forecast" },
+  { href: "/company/hotspots", label: "Hotspots" },
+  { href: "/company/distribution", label: "Distribution" },
+  { href: "/company/targets", label: "Targets" },
+  { href: "/company/routes", label: "Routes" },
+  { href: "/company/upload", label: "Data" },
+];
+
 export function CompanyShell({ children }: { children: React.ReactNode }) {
   const me = useGuard("company_user");
+  const path = usePathname();
   const { data: company, reload } = useApi<Company>(me ? "/company" : null);
   if (!me) return null;
   return (
     <C.Provider value={{ me, company, readOnly: false, reloadCompany: reload }}>
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen">
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link href="/company"><Brand sub={company?.name ?? "Your company"} /></Link>
-            <UserBox me={me} />
+            <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+              {COMPANY_NAV.map((n) => {
+                const on = n.href === "/company" ? path === "/company" : path.startsWith(n.href);
+                return <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm font-medium ${on ? "text-teal-800 underline decoration-2 underline-offset-[10px]" : "text-slate-700 hover:text-teal-700"}`}>{n.label}</Link>;
+              })}
+            </nav>
+            <div className="flex items-center gap-2">
+              <Link href="/company/weekly" className="hidden items-center gap-1.5 rounded-md bg-yellow-400 px-3.5 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300 md:inline-flex"><Icon name="plus" className="h-4 w-4" /> Weekly sales</Link>
+              <UserBox me={me} />
+            </div>
           </div>
+          <nav className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-1.5 lg:hidden" aria-label="Main (small screens)">
+            {COMPANY_NAV.map((n) => {
+              const on = n.href === "/company" ? path === "/company" : path.startsWith(n.href);
+              return <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${on ? "bg-teal-50 font-medium text-teal-800" : "text-slate-600"}`}>{n.label}</Link>;
+            })}
+          </nav>
         </header>
         <main>{children}</main>
         <footer className="mx-auto max-w-7xl px-4 pb-8 pt-4 text-xs text-slate-500 sm:px-6">
@@ -89,8 +115,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (!me) return null;
   return (
     <C.Provider value={{ me, company: undefined, readOnly: true, reloadCompany: () => {} }}>
-      <div className="min-h-screen bg-slate-100">
-        <header className="sticky top-0 z-40 bg-slate-900 text-white">
+      <div className="min-h-screen">
+        <header className="sticky top-0 z-40 bg-[#020a3f] text-white shadow-md">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link href="/admin" className="flex items-center gap-2.5">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-slate-900"><Icon name="shield" /></span>
@@ -98,7 +124,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Link>
             <div className="flex items-center gap-3">
               <span className="hidden text-xs text-slate-300 sm:block">{me.email}</span>
-              <button onClick={signOut} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 ring-1 ring-slate-600 hover:bg-slate-800" data-testid="sign-out">
+              <button onClick={signOut} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 ring-1 ring-white/25 hover:bg-white/10" data-testid="sign-out">
                 <Icon name="logout" className="h-4 w-4" /> Sign out
               </button>
             </div>

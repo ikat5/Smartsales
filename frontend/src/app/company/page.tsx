@@ -66,16 +66,16 @@ export default function Dashboard() {
   return (
     <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Pick a box to open it. Results come from your own uploaded data." ready={ready}>
       {ready && (
-        <section className="flex flex-col gap-3 rounded-2xl bg-slate-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
+        <section className="flex flex-col gap-3 hero-navy rounded-2xl p-6 text-white shadow-lg shadow-blue-900/20 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
           {!hasData ? (
             <>
-              <div><div className="text-xs font-semibold uppercase tracking-wide text-teal-300">Step 1 of 2</div><div className="mt-1 text-lg font-medium">Upload your products, shops and sales to get started.</div><div className="text-sm text-slate-300">Download the templates on the Upload page; it checks every file before loading it.</div></div>
-              <Link href="/company/upload" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-teal-400"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
+              <div><div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 1 of 2</div><div className="mt-1 text-lg font-medium">Upload your products, shops and sales to get started.</div><div className="text-sm text-slate-300">Download the templates on the Upload page; it checks every file before loading it.</div></div>
+              <Link href="/company/upload" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
             </>
           ) : missing || outdated || running ? (
             <>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-teal-300">Step 2 of 2</div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 2 of 2</div>
                 <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
                 <div className="text-sm text-slate-300" data-testid="job-status">
                   {job ? (job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`) : "It runs all five analyses at once, usually in 1–4 minutes."}
@@ -86,7 +86,7 @@ export default function Dashboard() {
           ) : (
             <>
               <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {hist?.next_week && (due ? <>The week of {longDate(hist.next_week)} has ended: add its sales.</> : <>Next weekly update: the week of {longDate(hist.next_week)}, from {longDate(hist.ready_from)}.</>)}</div></div></div>
-              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-teal-500 text-slate-900 hover:bg-teal-400" : "bg-white/10 text-white hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> Add this week&apos;s sales</Link>
+              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-yellow-400 text-slate-900 hover:bg-yellow-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> Add this week&apos;s sales</Link>
             </>
           )}
         </section>

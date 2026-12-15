@@ -8,9 +8,9 @@ import { inputCls } from "@/components/ui";
 const FEATURES: { icon: IconName; text: string }[] = [
   { icon: "chart", text: "Demand forecast for the next 8 weeks, with a likely range" },
   { icon: "fire", text: "Where each product sells best, down to union and ward" },
-  { icon: "truck", text: "The cheapest way to distribute to each zone" },
+  { icon: "truck", text: "Where to keep warehouses and the cheapest way to each upazila" },
   { icon: "users", text: "Shop targets, salesman headcount and territories" },
-  { icon: "route", text: "Daily routes that save kilometres and taka" },
+  { icon: "route", text: "Weekly route plans: which areas each salesman visits, day by day" },
 ];
 
 export default function SignIn() {
@@ -41,14 +41,14 @@ export default function SignIn() {
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-600 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden hero-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15"><Icon name="chart" className="h-6 w-6" /></span>
           <span className="text-lg font-semibold">Sylhet SmartSales</span>
         </div>
         <div className="max-w-lg">
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight">Plan where, what and how much to sell across Sylhet Division.</h1>
-          <p className="mt-4 text-teal-50/90">Upload your shops, products and sales as CSV files. The app does the rest and explains every result in plain words.</p>
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">Plan where, what and how much to sell across <span className="text-gradient font-bold">Sylhet Division</span>.</h1>
+          <p className="mt-4 text-blue-100/90">Upload your shops, products and sales as CSV files. The app does the rest and explains every result in plain words.</p>
           <ul className="mt-8 space-y-3">
             {FEATURES.map((f) => (
               <li key={f.text} className="flex items-center gap-3 text-[15px]">
@@ -58,7 +58,7 @@ export default function SignIn() {
             ))}
           </ul>
         </div>
-        <p className="text-sm text-teal-50/80">Each company sees only its own data.</p>
+        <p className="text-sm text-blue-100/80">Each company sees only its own data.</p>
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10" aria-hidden />
         <div className="pointer-events-none absolute -bottom-32 right-24 h-72 w-72 rounded-full bg-emerald-300/20" aria-hidden />
       </section>
