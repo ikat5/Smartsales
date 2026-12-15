@@ -367,3 +367,154 @@ def benchmarks(_: Principal = Depends(current_user)):
         rows = conn.execute(text("""select id, name, dataset, metric, value, baseline_value, details, source_tag,
             created_at from benchmarks order by created_at desc""")).mappings().all()
     return {"label": "public retail benchmark, not Sylhet data", "items": [dict(r) for r in rows]}
+
+
+# ---------- inventory (shop stock, stock-out risk, overstock, product range) ----------
+INV_TABLES = ("items", "shops", "assortment", "transfers")
+NEED = ("out_of_stock", "at_risk", "reorder")
+TOO_MUCH = ("overstock", "slow")
+InvStatus = Literal["out_of_stock", "at_risk", "reorder", "ok", "overstock", "slow", "no_stock_count", "not_needed"]
+INV_UNITS = {"on_hand": "units", "forecast_week": "units per week", "min": "units", "max": "units",
+             "reorder_point": "units", "replenish": "units", "replenish_value": "BDT at price to retailer",
+             "excess_value": "BDT at cost", "holding_cost_month": "BDT per month", "stockout_risk": "probability 0-1",
+             "cover_weeks": "weeks of forecast sales", "lead_days": "days", "review_days": "days"}
+
+
+def _inv(c: CompanyCtx) -> dict:
+    from engines.data import reference
+    r = _need(c, "inventory", INV_TABLES)
+    up = reference()["units"].set_index("id").name
+    for t in ("items", "shops"):
+        r[t]["upazila"] = r[t].upazila_id.map(up)
+    return r
+
+
+def _page(df: pd.DataFrame, page: int, page_size: int) -> dict:
+    return {"items": _records(df.iloc[(page - 1) * page_size: page * page_size]), "total": len(df), "page": page,
+            "page_size": page_size}
+
+
+def _inv_filter(df, shop_id=None, product_id=None, q=None):
+    if shop_id is not None:
+        df = df[df.shop_id == shop_id]
+    if product_id is not None:
+        df = df[df.product_id == product_id]
+    if q:
+        hay = (df.get("shop_name", pd.Series("", index=df.index)).fillna("") + " " + df.sku.fillna("") + " " +
+               df["product"].fillna("")).str.lower()
+        df = df[hay.str.contains(q.lower(), regex=False)]
+    return df
+
+
+def _transfer_rows(r) -> pd.DataFrame:
+    t = r["transfers"]
+    if not len(t):
+        return t
+    names = r["shops"].set_index("shop_id").name
+    sku = r["items"].drop_duplicates("product_id").set_index("product_id").sku
+    return t.assign(from_name=t.from_shop.map(names), to_name=t.to_shop.map(names), sku=t.product_id.map(sku))
+
+
+@router.get("/inventory")
+def inventory(c: CompanyCtx = Depends(company), assortment: Literal["expand", "reduce", "swap", "keep"] | None = None,
+              q: str | None = None, sort: Literal["urgent", "excess", "replenish"] = "urgent",
+              page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=1000)):
+    """Summary and one row per shop: lines out of stock or at risk, excess stock, range advice."""
+    r = _inv(c)
+    sh = r["shops"]
+    if assortment:
+        sh = sh[sh.assortment == assortment]
+    if q:
+        sh = sh[sh.name.fillna("").str.lower().str.contains(q.lower(), regex=False)]
+    key = {"urgent": ["out_of_stock", "at_risk"], "excess": ["excess_value"], "replenish": ["replenish_value"]}[sort]
+    sh = sh.sort_values(key, ascending=False)
+    s = r["summary"]
+    keys = ("as_of", "last_sales_week", "stock_count_week", "shops", "shops_with_stock", "items", "stock_status",
+            "totals", "holding_pct_year", "holding_cost_items", "lead_times", "stock_tag", "finished_at")
+    return {"tag": s["tag"], "summary": {k: s.get(k) for k in keys}, "shops": _page(sh, page, page_size),
+            "units": INV_UNITS}
+
+
+@router.get("/inventory/items")
+def inventory_items(c: CompanyCtx = Depends(company), shop_id: int | None = None, product_id: int | None = None,
+                    status: list[InvStatus] | None = Query(None), q: str | None = None,
+                    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=5000)):
+    """Shop x product rows: recommended min, reorder point and max, stock, action and the reasons (`why`)."""
+    r = _inv(c)
+    it = _inv_filter(r["items"], shop_id, product_id, q)
+    if status:
+        it = it[it.status.isin(status)]
+    order = {"out_of_stock": 0, "at_risk": 1, "reorder": 2, "overstock": 3, "slow": 4, "no_stock_count": 5, "ok": 6,
+             "not_needed": 7}
+    it = it.assign(_o=it.status.map(order)).sort_values(["_o", "stockout_risk", "excess_value"],
+                                                        ascending=[True, False, False]).drop(columns="_o")
+    return {"tag": r["summary"]["tag"], **_page(it, page, page_size), "units": INV_UNITS}
+
+
+@router.get("/inventory/stockout-risk")
+def inventory_stockout(c: CompanyCtx = Depends(company), shop_id: int | None = None, product_id: int | None = None,
+                       min_risk: float = Query(0.0, ge=0, le=1), q: str | None = None,
+                       page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=5000)):
+    """Lines that need stock: out of stock, at risk or at the reorder point; highest risk and soonest date first."""
+    r = _inv(c)
+    it = _inv_filter(r["items"], shop_id, product_id, q)
+    it = it[it.status.isin(NEED) & (it.stockout_risk.fillna(0) >= min_risk)]
+    it = it.sort_values(["stockout_risk", "days_left"], ascending=[False, True])
+    return {"tag": r["summary"]["tag"], **_page(it, page, page_size), "units": INV_UNITS}
+
+
+@router.get("/inventory/overstock")
+def inventory_overstock(c: CompanyCtx = Depends(company), shop_id: int | None = None, product_id: int | None = None,
+                        q: str | None = None, page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=5000)):
+    """Lines holding too much (or lines that stopped selling), largest excess value first, and suggested moves."""
+    r = _inv(c)
+    it = _inv_filter(r["items"], shop_id, product_id, q)
+    it = it[it.status.isin(TOO_MUCH)].sort_values("excess_value", ascending=False)
+    t = _transfer_rows(r)
+    if shop_id is not None and len(t):
+        t = t[(t.from_shop == shop_id) | (t.to_shop == shop_id)]
+    return {"tag": r["summary"]["tag"], **_page(it, page, page_size), "transfers": _records(t), "units": INV_UNITS}
+
+
+@router.get("/inventory/assortment")
+def inventory_assortment(c: CompanyCtx = Depends(company), shop_id: int | None = None,
+                         change: Literal["add", "remove"] | None = None, q: str | None = None,
+                         page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=5000)):
+    """Products to add (carried by similar shops, with expected demand) or to drop (stopped selling), with reasons."""
+    r = _inv(c)
+    a = _inv_filter(r["assortment"], shop_id, None, q)
+    if change:
+        a = a[a.change == change]
+    a = a.sort_values(["change", "expected_value_month"], ascending=[True, False])
+    return {"tag": r["summary"]["tag"], **_page(a, page, page_size),
+            "units": {"expected_week": "units per week", "expected_value_month": "BDT per month at price to retailer",
+                      "start_qty": "units"}}
+
+
+@router.get("/inventory/shops/{shop_id}")
+def inventory_shop(shop_id: int, c: CompanyCtx = Depends(company)):
+    """One shop: its summary, every product line, range changes and stock moves in or out."""
+    r = _inv(c)
+    sh = r["shops"][r["shops"].shop_id == shop_id]
+    if sh.empty:
+        raise HTTPException(404, "No inventory results for this shop.")
+    t = _transfer_rows(r)
+    if len(t):
+        t = t[(t.from_shop == shop_id) | (t.to_shop == shop_id)]
+    return {"tag": r["summary"]["tag"], "shop": _records(sh)[0],
+            "items": _records(r["items"][r["items"].shop_id == shop_id]),
+            "assortment": _records(r["assortment"][r["assortment"].shop_id == shop_id]),
+            "transfers": _records(t), "units": INV_UNITS}
+
+
+@router.get("/inventory/export.csv", response_class=PlainTextResponse)
+def inventory_export(c: CompanyCtx = Depends(company)):
+    """Order list per shop and product: stock levels, order quantity and action (one row per line)."""
+    r = _inv(c)
+    cols = ["shop_id", "shop_name", "upazila", "tier", "sku", "product", "status", "on_hand", "on_order", "min",
+            "reorder_point", "max", "replenish", "stockout_risk", "stockout_date", "excess", "excess_value",
+            "holding_cost_month", "action", "tag"]
+    buf = io.StringIO()
+    r["items"][cols].to_csv(buf, index=False)
+    return PlainTextResponse(buf.getvalue(), media_type="text/csv",
+                             headers={"Content-Disposition": 'attachment; filename="shop_stock_plan.csv"'})

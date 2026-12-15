@@ -7,7 +7,7 @@ const ADMIN = { email: process.env.E2E_ADMIN_EMAIL ?? "", password: process.env.
 const FIX = path.join(__dirname, "fixtures");
 const TAG = Date.now().toString(36);
 const CO = { name: `E2E Test ${TAG}`, slug: `e2e-${TAG}`, email: `owner-${TAG}@e2e.local` };
-const FEATURES = ["forecast", "hotspots", "distribution", "targets", "routes", "upload", "setup", "about"];
+const FEATURES = ["forecast", "hotspots", "distribution", "targets", "routes", "inventory", "upload", "setup", "about"];
 let coPassword = "";
 let coId = "";
 
@@ -80,11 +80,12 @@ test("admin lands on /admin and creates a company", async ({ page }) => {
 });
 
 test("company user: empty dashboard, then uploads three files", async ({ page }) => {
+  test.setTimeout(600_000);                                       // three load jobs; the database can be slow
   const errors = watch(page);
   await signIn(page, CO.email, coPassword);
   await page.waitForURL("**/company");
   await ready(page);
-  await expect(page.getByTestId("boxes").locator("a")).toHaveCount(8);
+  await expect(page.getByTestId("boxes").locator("a")).toHaveCount(9);
   await expect(page.getByTestId("next-step")).toContainText("Upload your products, shops and sales");
   await page.goto("/admin");                                      // company users cannot open the admin area
   await page.waitForURL("**/company");
@@ -101,7 +102,7 @@ test("company user: empty dashboard, then uploads three files", async ({ page })
     await page.getByTestId("confirm-upload").click();
     await expect(page.getByTestId("job-status").first()).toContainText("Done.", { timeout: 180_000 });
   }
-  await expect(page.getByTestId("upload-progress")).toContainText("All three are in");
+  await expect(page.getByTestId("upload-progress")).toContainText("All three are in", { timeout: 30_000 });  // the upload list refreshes after the job ends
   expect(errors).toEqual([]);
 });
 
@@ -113,7 +114,7 @@ test("company user runs the analysis from the dashboard", async ({ page }) => {
   await page.getByTestId("run-all").click();
   await expect(page.getByTestId("job-status")).not.toContainText("Waiting for the background worker", { timeout: 60_000 });
   await expect(page.getByTestId("next-step")).toContainText("All results are up to date", { timeout: 840_000 });
-  for (const b of ["forecast", "hotspots", "distribution", "targets", "routes"])
+  for (const b of ["forecast", "hotspots", "distribution", "targets", "routes", "inventory"])
     await expect(page.getByTestId(`box-${b}`)).toContainText("Results ready");
 });
 
@@ -130,7 +131,7 @@ for (const [name, viewport] of [["desktop", { width: 1366, height: 900 }], ["mob
       await page.waitForURL(`**/company/${f}`);
       await ready(page);
       await expect(page.getByTestId("empty")).toHaveCount(0);
-      if (["forecast", "hotspots", "distribution", "targets", "routes"].includes(f)) {
+      if (["forecast", "hotspots", "distribution", "targets", "routes", "inventory"].includes(f)) {
         await expect(page.getByTestId("summary"), `${f} summary`).toBeVisible();
         expect(await page.locator("[data-tag]").count(), `${f} badges`).toBeGreaterThan(0);
         await expect(page.locator("[data-tag='simulated']")).toHaveCount(0);
@@ -188,6 +189,42 @@ test("feature actions: what-if, new shop, SFA export, monsoon routes", async ({ 
   await expect(page.getByTestId("day")).toHaveValue("2");
   await page.getByTestId("network").getByRole("radio", { name: "Monsoon" }).click();
   await expect(page.getByText(/haor roads are cut/)).toBeVisible({ timeout: 20_000 });
+});
+
+test("stock: upload a stock count, recalculate, and read why", async ({ page }) => {
+  test.setTimeout(600_000);
+  const errors = watch(page);
+  await signIn(page, CO.email, coPassword);
+  await page.waitForURL("**/company");
+  await page.goto("/company/inventory");
+  await ready(page);
+  await expect(page.getByTestId("summary")).toContainText("No shop stock counts yet");
+  await page.goto("/company/upload");
+  await ready(page);
+  await page.locator("select").first().selectOption("stock");
+  await page.locator("input[type=file]").setInputFiles(path.join(FIX, "stock.csv"));
+  await page.getByRole("button", { name: "Check file" }).click();
+  await expect(page.getByTestId("quality-report")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("confirm-upload").click();
+  await expect(page.getByTestId("job-status").first()).toContainText("Done.", { timeout: 180_000 });
+  await page.goto("/company/inventory");
+  await ready(page);
+  await page.getByTestId("inv-recalc").click();
+  await expect(page.getByTestId("inv-recalc-status")).toHaveText("Updated.", { timeout: 300_000 });
+  await expect(page.getByTestId("summary")).toContainText("out of stock");
+  await expect(page.getByTestId("inv-risk").getByTestId("why-row").first()).toBeVisible();
+  await page.getByTestId("inv-risk").getByTestId("why-row").first().click();
+  await expect(page.getByTestId("why").first()).toContainText("Delivery takes about");
+  for (const [tab, id] of [["Too much", "inv-over"], ["Add / drop products", "inv-range"], ["By shop", "inv-shops"], ["All lines", "inv-all"]]) {
+    await page.getByTestId("inv-tabs").getByRole("radio", { name: tab }).click();
+    await expect(page.getByTestId(id).getByTestId("why-row").first()).toBeVisible({ timeout: 20_000 });
+  }
+  await page.getByTestId("inv-all").getByRole("button").first().click();
+  await expect(page.getByTestId("inv-shop")).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("inv-export").click()]);
+  expect(dl.suggestedFilename()).toBe("shop_stock_plan.csv");
+  await noOverflow(page, "inventory");
+  expect(errors, errors.join("\n")).toEqual([]);
 });
 
 test("weekly update: one more week is added to the history and everything is updated", async ({ page }) => {

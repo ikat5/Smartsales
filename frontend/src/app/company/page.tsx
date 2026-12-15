@@ -18,6 +18,7 @@ const BOXES: { href: string; icon: IconName; title: string; question: string; en
   { href: "hotspots", icon: "fire", title: "Hotspots", question: "Where does each product sell best, and where are we missing sales?", engine: "hotspots" },
   { href: "distribution", icon: "truck", title: "Distribution", question: "From the factory to every place: where to keep warehouses, and the cheapest way to serve each upazila?", engine: "distribution" },
   { href: "targets", icon: "users", title: "Targets & salesmen", question: "What target for each shop, and how many salesmen?", engine: "targets" },
+  { href: "inventory", icon: "box", title: "Shop stock & range", question: "Which shops will run out, which hold too much, and which products should each shop add or drop?", engine: "inventory" },
   { href: "routes", icon: "route", title: "Route planner", question: "Each salesman's plan for the week: which areas on which day, in what order?", engine: "routes" },
   { href: "upload", icon: "upload", title: "Upload data", question: "Add or replace your shops, products and sales (CSV)." },
   { href: "setup", icon: "building", title: "Company & products", question: "Your company profile and product list." },
@@ -41,17 +42,20 @@ export default function Dashboard() {
   const [job, setJob] = useState<Job | null>(null);
   const loaded = new Set((ups.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
   const hasData = ["products", "shops", "sales"].every((k) => loaded.has(k));
-  const lastLoad = Math.max(0, ...(ups.data ?? []).filter((u) => u.status === "loaded").map((u) => t(u.created_at)));
+  // New products, shops or sales make every result outdated; a new stock count only the stock plan.
+  const loadedAt = (kinds: string[]) => Math.max(0, ...(ups.data ?? []).filter((u) => u.status === "loaded" && kinds.includes(u.kind)).map((u) => t(u.created_at)));
+  const lastLoad = loadedAt(["products", "shops", "sales"]);
+  const lastFor = (engine: string) => (engine === "inventory" ? Math.max(lastLoad, loadedAt(["stock"])) : lastLoad);
   const runs = Object.values(eng.data ?? {}).filter(Boolean).map((r) => r!.finished_at).sort((a, b) => t(a) - t(b));
   const missing = BOXES.filter((b) => b.engine && !eng.data?.[b.engine]).length;
-  const outdated = !!lastLoad && runs.length > 0 && t(runs[0]) < lastLoad;
+  const outdated = BOXES.some((b) => b.engine && eng.data?.[b.engine] && t(eng.data[b.engine]!.finished_at) < lastFor(b.engine));
   const running = !!job && ["queued", "running"].includes(job.status);
   const ready = !!eng.data && !!ups.data;
 
   const state = (b: (typeof BOXES)[number]): State => {
     if (!b.engine) return "info";
     const r = eng.data?.[b.engine];
-    if (r) return lastLoad && t(r.finished_at) < lastLoad ? "outdated" : "ready";
+    if (r) return t(r.finished_at) < lastFor(b.engine) ? "outdated" : "ready";
     return hasData ? "notrun" : "locked";
   };
 
@@ -78,7 +82,7 @@ export default function Dashboard() {
                 <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 2 of 2</div>
                 <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
                 <div className="text-sm text-slate-300" data-testid="job-status">
-                  {job ? (job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`) : "It runs all five analyses at once, usually in 1–4 minutes."}
+                  {job ? (job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`) : "It runs all six analyses at once, usually in 1–4 minutes."}
                 </div>
               </div>
               <Button testId="run-all" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>

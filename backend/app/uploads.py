@@ -26,15 +26,15 @@ TEMPLATES = {
                      optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g"], key=["sku"]),
     "sales": dict(required=["week_start", "shop_id", "sku", "qty"], optional=["value", "stockout_flag", "promo_flag"],
                   key=["week_start", "shop_id", "sku"]),
-    "stock": dict(required=["week_start", "shop_id", "sku", "qty_on_hand"], optional=[],
+    "stock": dict(required=["week_start", "shop_id", "sku", "qty_on_hand"], optional=["qty_on_order"],
                   key=["week_start", "shop_id", "sku"]),
     "salesmen": dict(required=["salesman_id", "name"], optional=["base_union_or_ward_id"], key=["salesman_id"]),
     "visits": dict(required=["salesman_id", "shop_id", "visit_ts"], optional=["productive", "lines"],
                    key=["salesman_id", "shop_id", "visit_ts"]),
 }
 REQUIRED_FILES = ("shops", "products", "sales")
-NUMERIC = {"lat", "lon", "mrp", "ptr", "cogs", "case_size", "weight_g", "qty", "value", "qty_on_hand", "lines"}
-NON_NEGATIVE = {"mrp", "ptr", "cogs", "case_size", "weight_g", "qty_on_hand", "lines"}
+NUMERIC = {"lat", "lon", "mrp", "ptr", "cogs", "case_size", "weight_g", "qty", "value", "qty_on_hand", "qty_on_order", "lines"}
+NON_NEGATIVE = {"mrp", "ptr", "cogs", "case_size", "weight_g", "qty_on_hand", "qty_on_order", "lines"}
 BOOL = {"stockout_flag", "promo_flag", "productive"}
 TRUE, FALSE = {"1", "true", "yes", "y", "t"}, {"0", "false", "no", "n", "f", ""}
 TIERS = {"A", "B", "C", "D"}
@@ -298,10 +298,11 @@ def load(kind: str, df: pd.DataFrame, conn, company_id) -> dict:
     elif kind == "stock":
         df = df.drop_duplicates(["week_start", "shop_id", "sku"], keep="last")  # several days in one week: last wins
         rows = [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
+        rows = [{"qty_on_order": None, **r} for r in rows]
         conn.execute(text(f"""insert into stock_weekly (company_id, shop_id, product_id, week_start, qty_on_hand,
-            source_tag) select :cid, s.id, pr.id, :week_start, :qty_on_hand, :tag {_BY_KEYS}
+            qty_on_order, source_tag) select :cid, s.id, pr.id, :week_start, :qty_on_hand, :qty_on_order, :tag {_BY_KEYS}
             on conflict (company_id, shop_id, product_id, week_start) do update set qty_on_hand=excluded.qty_on_hand,
-            source_tag=excluded.source_tag"""), rows)
+            qty_on_order=excluded.qty_on_order, source_tag=excluded.source_tag"""), rows)
         return {"rows_written": len(rows)}
     elif kind == "salesmen":
         conn.execute(text("""insert into salesmen (company_id, ext_id, name, base_union_or_ward_id, attrs, source_tag)

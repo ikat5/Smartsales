@@ -236,6 +236,7 @@ class StockWeekly(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
     week_start: Mapped[date] = mapped_column(Date, primary_key=True)
     qty_on_hand: Mapped[float] = mapped_column(Float)
+    qty_on_order: Mapped[float | None] = mapped_column(Float)  # ordered, not yet delivered
     source_tag: Mapped[str] = _tag()
 
 

@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 
 from app import uploads
 from app.db import get_engine
@@ -91,8 +92,12 @@ def main() -> None:
         L.info("ran %d jobs", run_pending())
         return
     while True:
-        if not run_one():
-            time.sleep(2)
+        try:
+            if not run_one():
+                time.sleep(2)
+        except OperationalError as e:  # database unreachable for a while (network, Neon): wait, then try again
+            L.warning("database unreachable, retrying in 15 s: %s", str(e).splitlines()[0])
+            time.sleep(15)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: "truck", title: "Distribution network", text: "Which few places get a warehouse, rent or build, and the cheapest way from the factory to every upazila." },
   { icon: "users", title: "Targets and salesmen", text: "A fair monthly target for every shop, how many salesmen and supervisors you need, and balanced territories." },
   { icon: "route", title: "Weekly routes", text: "Each salesman's plan for the week: which areas on which day, in the best order, in normal season and monsoon." },
-  { icon: "shield", title: "Admin console", text: "Create company workspaces, add users and reset passwords. Every company sees only its own data." },
+  { icon: "box", title: "Shop stock and range", text: "How much each shop should keep, what will run out and when, what is too much, and which products to add or drop." },
 ];
 
 const TRUST: { icon: IconName; title: string; text: string }[] = [
@@ -24,13 +24,13 @@ const TRUST: { icon: IconName; title: string; text: string }[] = [
 
 const STEPS = [
   { n: "1", title: "Upload three files", text: "Products, shops and weekly sales as CSV. Each file is checked and you see a quality report before anything is saved." },
-  { n: "2", title: "Run the analysis", text: "One click runs all five analyses on your own data, usually in one to four minutes." },
+  { n: "2", title: "Run the analysis", text: "One click runs all six analyses on your own data, usually in one to four minutes." },
   { n: "3", title: "Act, then add next week", text: "Use the plans in the field. After 7 days add that week's sales and every result is refreshed." },
 ];
 
 const FACTS = [
   { v: "3", l: "CSV files to start" },
-  { v: "5", l: "analyses from one click" },
+  { v: "6", l: "analyses from one click" },
   { v: "8 weeks", l: "forecast, with a likely range" },
   { v: "7 days", l: "between plan updates" },
 ];
@@ -120,7 +120,7 @@ export default function Home() {
       <section id="features" className="scroll-mt-20 bg-[#f4f6fb] px-4 py-20 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <h2 className="text-center text-3xl font-normal tracking-tight text-teal-900 sm:text-4xl">One place for every <b className="font-extrabold text-teal-700">sales planning</b> decision</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">Five analyses work together: the forecast feeds hotspots, distribution and targets; targets feed the weekly routes.</p>
+          <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">Six analyses work together: the forecast feeds hotspots, distribution, targets and shop stock; targets feed the weekly routes.</p>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f) => (
               <div key={f.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg">

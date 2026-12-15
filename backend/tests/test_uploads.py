@@ -155,3 +155,17 @@ def test_failed_load_marks_upload_failed(clean_a, eng):
     job = clean_a["client"].get(f"/jobs/{r.json()['job_id']}", headers=clean_a["h_a"]).json()
     assert job["status"] == "failed" and job["error"]
     assert clean_a["client"].get(f"/uploads/{up['upload_id']}", headers=clean_a["h_a"]).json()["status"] == "failed"
+
+
+def test_stock_counts_with_on_order(clean_a, eng):
+    up = _up(clean_a, "stock", _csv(["week_start", "shop_id", "sku", "qty_on_hand", "qty_on_order"],
+                                     [[MON, "S1", "P1", 12, 4], [MON, "S1", "P2", 3, ""], [MON, "S1", "P1", -1, ""],
+                                      [MON, "S1", "P2", 5, -2]]))
+    rep = up["report"]
+    assert rep["rows_valid"] == 2 and "negative" in " ".join(i["check"] for i in rep["issues"])
+    assert _load(clean_a, up)["rows_written"] == 2
+    with eng.connect() as c:
+        rows = {r.sku: (r.qty_on_hand, r.qty_on_order) for r in c.execute(text(
+            """select p.sku, s.qty_on_hand, s.qty_on_order from stock_weekly s join products p on p.id = s.product_id
+               where s.company_id = :a"""), {"a": clean_a["a"]})}
+    assert rows == {"P1": (12, 4), "P2": (3, None)}

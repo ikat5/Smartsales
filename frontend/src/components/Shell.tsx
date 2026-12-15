@@ -63,6 +63,7 @@ const COMPANY_NAV = [
   { href: "/company/distribution", label: "Distribution" },
   { href: "/company/targets", label: "Targets" },
   { href: "/company/routes", label: "Routes" },
+  { href: "/company/inventory", label: "Stock" },
   { href: "/company/upload", label: "Data" },
 ];
 

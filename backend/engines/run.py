@@ -26,9 +26,9 @@ from app.db import get_engine
 from engines import data as D
 
 L = logging.getLogger("engines")
-ENGINES = ("forecast", "hotspots", "distribution", "targets", "routes")
+ENGINES = ("forecast", "hotspots", "distribution", "targets", "routes", "inventory")
 DEPENDS = {"forecast": [], "hotspots": [], "distribution": ["forecast", "hotspots"], "targets": ["forecast", "hotspots"],
-           "routes": ["targets"]}
+           "routes": ["targets"], "inventory": ["forecast", "targets"]}
 HERE = Path(__file__).resolve().parent
 
 
@@ -201,8 +201,35 @@ def run_routes(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                            "motorbike": snap.costs["field.motorbike_running_per_km"]["tag"]}})
 
 
+HOLDING_COSTS = ("finance.sme_loan_rate_pct", "inventory.storage_pct_year", "inventory.shrinkage_pct_year")
+
+
+def run_inventory(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
+    from engines import inventory as IV
+    cfg, _ = _cfg()
+    fc = load_result(snap.company_id, "forecast", ("series",))
+    tg = load_result(snap.company_id, "targets", ("shops",))
+    try:  # the delivery plan sets lead times; without it every shop gets the default lead time
+        di = load_result(snap.company_id, "distribution", ("places",))
+    except FileNotFoundError:
+        di = None
+    lead_mode = dict(zip(di["places"].place_id, di["places"]["mode"])) if di else {}
+    shops = tg["shops"].copy()
+    shops["suggested_lines"] = shops.suggested_lines.map(lambda v: json.loads(v) if isinstance(v, str) else v)
+    stock, stock_tag, names = D.stock(snap.company_id, shops.shop_id)
+    shops["name"] = shops.shop_id.map(names)
+    hold = [D.cost(snap.costs, k) for k in HOLDING_COSTS]
+    tag = D.derived_tag([snap.data_tag] + ([stock_tag] if stock_tag else []))
+    r = IV.run(IV.InventoryInput(fc["series"], stock, snap.sales, snap.products, shops, lead_mode,
+                                 sum(h[0] for h in hold), cfg["inventory"], tag))
+    return ({"items": r.items, "shops": r.shops, "assortment": r.assortment, "transfers": r.transfers},
+            {"tag": tag, "stock_tag": stock_tag, "lead_times": "delivery plan" if di else "default (no delivery plan)",
+             "holding_cost_items": {k: {"value": h[0], "tag": h[1], "unit": h[2]} for k, h in zip(HOLDING_COSTS, hold)},
+             **r.meta})
+
+
 RUNNERS = {"forecast": run_forecast, "hotspots": run_hotspots, "distribution": run_distribution,
-           "targets": run_targets, "routes": run_routes}
+           "targets": run_targets, "routes": run_routes, "inventory": run_inventory}
 
 
 def _record(company_id, engine, params, inputs, outputs, status, started) -> str:

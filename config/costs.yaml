@@ -46,6 +46,8 @@ items:
   - {key: boat.haor_per_case, value: 15, unit: BDT/case, tag: estimated, source: "Sylhet SmartSales seed estimate for monsoon boat delivery in the haor"}
   # --- Finance and field force ---
   - {key: finance.sme_loan_rate_pct, value: 13.5, unit: pct/year, tag: estimated, source: "Master prompt v3 seed"}
+  - {key: inventory.storage_pct_year, value: 6, unit: pct/year, tag: estimated, source: "Assumption: shop shelf space and handling, % of stock value; verify"}
+  - {key: inventory.shrinkage_pct_year, value: 4, unit: pct/year, tag: estimated, source: "Assumption: expiry, damage and theft of cosmetics at shops, % of stock value; verify"}
   - {key: finance.bb_refinance_rate_pct, value: 9, unit: pct/year, tag: estimated, source: "Bangladesh Bank refinance scheme; seed"}
   - {key: field.salesman_monthly_cost, value: 36000, unit: BDT/month, tag: estimated, source: "Master prompt v3 seed (fully loaded)"}
   - {key: field.supervisor_monthly_cost, value: 62500, unit: BDT/month, tag: estimated, source: "Master prompt v3 seed"}

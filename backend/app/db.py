@@ -17,6 +17,8 @@ def get_engine() -> Engine:
         pool_size=5,
         pool_recycle=240,
         pool_timeout=20,
+        # Keepalives find a dead connection in about a minute. No tcp_user_timeout: it also cut healthy bulk loads
+        # while Neon was busy (it counts the time the server is not reading).
         connect_args={"connect_timeout": 10, "keepalives": 1, "keepalives_idle": 30,
-                      "keepalives_interval": 10, "keepalives_count": 3, "tcp_user_timeout": 30000},
+                      "keepalives_interval": 10, "keepalives_count": 3},
     )

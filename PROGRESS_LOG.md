@@ -300,3 +300,36 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Failure:** after the test run, the API process stayed alive but answered nothing (a health check hung for 2 minutes). The website's `/api` proxy then answered 500 on login. Most likely cause: Neon closes idle connections, and a pooled connection waited forever on the dead socket. `pool_pre_ping` alone does not help, because the ping itself has no timeout.
 - **Fix (`backend/app/db.py`):** a connect timeout of 10 s; TCP keepalives; `tcp_user_timeout` of 30 s; `pool_recycle` of 240 s; `pool_timeout` of 20 s. API and worker restarted; login through the website answers 200.
 - Not yet proven: that this stops the hang after a long idle period.
+
+## 2026-12-16 · Shop stock and product range (inventory module)
+- **Decision change (user):** new module for shop-level stock, stock-out risk, overstock and product range. It extends the system and fits no second forecast: it reads the forecast `series` (shop × product × week, P10/P50/P90), the targets `shops` (tier, visits, suggested lines) and the distribution `places` (delivery way per upazila → lead time).
+- **Engine `engines/inventory.py`** (pure, runs after targets; `ENGINES` now ends with `inventory`, depends on forecast + targets). Policy: periodic review at each salesman visit, order up to max.
+  - Review days by tier: A 7, B 14, C 30. Lead days by delivery way, with a spread of 30%.
+  - Safety stock = z(service level by tier) × spread over lead + review days. Spread = forecast (P90 − P10) / 2.563 per week, plus lead-time spread.
+  - min = safety stock; reorder point = demand over lead time + safety; max = demand over lead + review days + safety.
+  - Stock-out risk = P(demand over the lead time > stock + on order), i.e. the chance of running out before a delivery ordered today arrives. Expected stock-out date from the cumulative P50 forecast.
+  - Overstock = above max × 1.25 and more than 8 weeks of sales, or a line with no sale in 12 weeks. Holding cost = loan rate + storage + shrinkage (23.5% a year; storage and shrinkage are new cost items tagged `estimated`).
+  - Moves of excess to shops within 15 km that need the same product.
+  - Range: add lines carried by at least half of similar shops (targets' suggested lines), using the median forecast of shops that carry them; drop lines that stopped selling. Shop verdict: expand, reduce, swap or keep.
+  - Every row has an action and its reasons (`why`).
+- **Edge cases:** no stock file (levels are shown, risk is not: status `no_stock_count`); stock counts older than the last sales week are rolled forward with the sales since then; zero or near-zero demand (`not_needed` or `slow`); seasonal and festival demand through the forecast; longer or unknown lead times (default 4 days when there is no delivery plan).
+- **Data:** migration 0004 adds `stock_weekly.qty_on_order` (expected supply). The stock upload accepts the optional `qty_on_order` (not negative). New simulated sample `sample_csv/stock.csv` (also in the e2e fixtures).
+- **API:**
+  - `GET /engines/inventory` (summary + shops)
+  - `/inventory/items`, `/inventory/stockout-risk`, `/inventory/overstock` (+ moves), `/inventory/assortment`
+  - `/inventory/shops/{id}`, `/inventory/export.csv`
+  - Runs with `POST /engines/inventory/run` or `all`. Lists use `{items,total,page,page_size}`; every response carries a tag.
+- **UI:**
+  - New page `/company/inventory`: In short summary, 4 stats, 5 tabs (will run out, too much, add/drop products, by shop, all lines), search and product filter, rows that open to show "why", shop view, order list CSV, and a "Recalculate with the latest stock count" button.
+  - Dashboard box, "Stock" menu item; the homepage now says six analyses.
+- **Test failures and fixes:**
+  - (1) Two of my unit-test expectations were wrong (they missed the safety stock from the lead-time spread, and "never sold" versus "stopped selling"); the engine was right.
+  - (2) Empty stock or sales frames were untyped: rounding failed; they are now float.
+  - (3) The first risk definition (over lead + review days with no new order) flagged 354 of 1,045 lines; changed to lead time only: 52.
+  - (4) The sample stock had 32 rows for 5 shops that the shop upload rejects; kept, since the upload check handles them.
+  - (5) Upload load failed with "Connection timed out": the `tcp_user_timeout` added for the login hang also cut healthy bulk loads while Neon was busy; removed (keepalives stay).
+  - (6) The worker exited when Neon was unreachable for a while; it now waits 15 s and retries.
+  - (7) After a stock upload the dashboard called every result outdated and hid the weekly button; now only the stock plan is dated by stock uploads.
+- **Checks:** backend 107 passed, 0 skipped (9 inventory unit tests, 2 API tests, a stock upload test; the demo company now has inventory results too). Ruff, tsc, eslint and build clean. Playwright 12 passed, including the new stock test (upload a stock count, recalculate, open "why", every tab, shop view, CSV).
+- **More test failures (timing):** the upload-progress check waited only 5 s for the list to refresh (now 30 s), and the three-upload test had a 120 s limit that the slow database exceeded (now 10 min).
+- **Not verified:** lead times, service levels, storage and shrinkage rates are estimates; no real stock data yet (only the simulated sample in Test Company).

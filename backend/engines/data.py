@@ -142,6 +142,21 @@ def load(company_id) -> Snapshot:
                     costs=costs, ref=ref, fingerprint=fp)
 
 
+def stock(company_id, shop_ids) -> tuple[pd.DataFrame, str | None, dict]:
+    """Shop stock counts of the last 26 weeks, their tag (None if there are none) and shop names by id."""
+    with get_engine().connect() as c:
+        st = pd.read_sql(text("""select shop_id, product_id, week_start, qty_on_hand, qty_on_order, source_tag
+            from stock_weekly where company_id = :cid
+            and week_start >= (select max(week_start) from stock_weekly where company_id = :cid) - 182"""),
+                         c, params={"cid": str(company_id)})
+        names = dict(c.execute(text("select id, coalesce(name, ext_id) from shops where id = any(:ids)"),
+                               {"ids": [int(i) for i in shop_ids]}).all())
+    st["week_start"] = pd.to_datetime(st.week_start)
+    tags = sorted(set(st.source_tag))
+    tag = None if not tags else (tags[0] if len(tags) == 1 else derived_tag(tags))
+    return st.drop(columns="source_tag"), tag, names
+
+
 def cost(costs: dict, key: str) -> tuple[float, str, str]:
     """(value, tag, unit) of a cost item; a range with no value uses its midpoint (the tag still says so)."""
     item = costs.get(key)
