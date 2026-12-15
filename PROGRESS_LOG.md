@@ -295,3 +295,8 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - Homepage sections: header (menu links, yellow Sign in), navy hero with a small HTML drawing of the dashboard, four facts, six feature cards, three steps, six "why trust it" points, a closing call to action, a dark footer. A signed-in visitor sees "Open my workspace" instead of "Sign in". No numbers on the homepage come from company data.
 - **Test failures:** (1) the wrong-password check timed out at 5 s on the first login after a restart; it now waits up to 15 s. (2) One run's upload job stayed "Working…" past the 2-minute test limit, with no errors in the API or worker logs; the next full run passed. Probably slow database writes; not changed.
 - **Result:** tsc, eslint and build clean; Playwright 11 passed (new test: homepage header button leads to sign-in).
+
+## 2026-12-15 · Login gave "Request failed (500)"
+- **Failure:** after the test run, the API process stayed alive but answered nothing (a health check hung for 2 minutes). The website's `/api` proxy then answered 500 on login. Most likely cause: Neon closes idle connections, and a pooled connection waited forever on the dead socket. `pool_pre_ping` alone does not help, because the ping itself has no timeout.
+- **Fix (`backend/app/db.py`):** a connect timeout of 10 s; TCP keepalives; `tcp_user_timeout` of 30 s; `pool_recycle` of 240 s; `pool_timeout` of 20 s. API and worker restarted; login through the website answers 200.
+- Not yet proven: that this stops the hang after a long idle period.
