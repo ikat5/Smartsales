@@ -358,3 +358,33 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
   - The Playwright weekly test now meets the 7-day lock (its company loads data at setup); it needs an admin reopen step. The full Playwright suite was not run.
   - The Data page (first setup and corrections) is not locked; its loads only restart the count.
   - If a load fails after the update is accepted, the company stays locked until the admin reopens.
+
+## 2026-12-18 · Render deployment, results in Neon, G-Squad company, live end-to-end tests (commits d580028, 8bebe20)
+- **Requests (user):** (1) deploy the project to Render as new services for the `Smartsales` repo; (2) check that the live site works; (3) keep analysis results in Neon instead of on disk; (4) show a normal company called G-Squad instead of the demo; (5) an end-to-end test that checks every feature gives output; (6) after Render hit its memory limit and Hugging Face Docker turned out to need a paid plan: keep Render free and fix memory.
+- **Render (free, Ohio, next to Neon us-east-2):** `smartsales-api` (root `backend`, health `/health`) and `smartsales-web` (root `frontend`, `API_URL` = the API URL, used by the Next.js rewrites at build time). Both redeploy on push to `Smartsales` `main`. The user added `DATABASE_URL` and `JWT_SECRET` in the dashboard.
+- **Results in the database (`app/blobs.py`, migration `0005`, table `blobs(key, data, updated_at)`):**
+  - Render wipes its disk on every deploy, so the first live check found every analysis empty.
+  - `engines.run.save` also writes each result folder to `results/<company>/<engine>/…`. `load_result` pulls it back when the disk copy is missing (first read about 15 s from here, then from disk).
+  - The road graph (`roads/graph.npz`, 4 MB, built from the 2 GB OSM file that is not on Render) and uploaded CSVs (`uploads/<company>/<id>.csv`) are stored the same way, so any machine's worker can use them.
+  - Deleting a company's data deletes its blobs. Existing results were copied in (16 MB); 5 sets of deleted companies were removed.
+- **G-Squad Cosmetics Ltd (slug `g-squad`):** a normal company, not the hidden simulated demo (that stays hidden by the earlier decision). It was loaded through the upload checks from `sample_csv/` (12 products, 133 shops, 12,974 sales rows, 911 stock rows; simulated sample data) and all six analyses ran. Its login was generated and kept in a local file outside the repo, not here.
+- **Memory (Render free = 512 MB):** API plus worker reached about 840 MB when the website loads pages in parallel, and a full analysis needs about 606 MB.
+  - Start command: `MALLOC_ARENA_MAX=2 ARROW_DEFAULT_MEMORY_POOL=system API_THREADS=1 API_JOB_KINDS=load_upload uvicorn …`.
+  - `API_JOB_KINDS` runs upload jobs on a thread inside the API (no second process).
+  - `API_THREADS=1` serves one request at a time; `/health` is async so it still answers.
+  - The allocator settings give freed memory back. Local peak 735 → 443 MB.
+  - The analysis runs on another machine on the same database: `python -m app.jobs --kinds engine_run`.
+- **End-to-end (`frontend/e2e/live.spec.ts`, read-only):** homepage and sign-in, dashboard, every page on desktop and mobile, the shared product filter, hotspot layers, distribution what-if, targets export, week plan and monsoon routes, every stock tab and export, the data update page, every analysis API. `E2E_BASE_URL` points Playwright at a deployed site. `app.spec.ts`'s weekly test now has the admin reopen the upload window first.
+- **Problems found and fixed:**
+  - (1) The first memory fix seemed not to work: the push deployed before the start command changed. A manual deploy fixed it.
+  - (2) Hugging Face Docker Spaces need a PRO plan to create, so that option was dropped. The user could not open an Oracle Cloud account.
+- **Checks:**
+  - Live load test: 17 endpoints in sequence, then 4 at a time (34/34 OK), 0 restarts.
+  - Live end-to-end: 10 passed on Render (run by the user) and 10 passed locally.
+  - Backend: `test_blobs.py` new and passing. Upload, window, admin and auth tests pass. `test_admin_deletes_one_company_data_only` and `test_tenancy.py::test_products_are_isolated` fail only in a full run and pass alone (shared test database; the Render API also polls the same jobs table).
+  - tsc and eslint clean.
+- **Not done / known limits:**
+  - "Run analysis" and data updates on the live site wait until a worker runs on a bigger machine (the user's laptop).
+  - Uploading on the live site was not tested there (tested locally with the same settings).
+  - One request at a time makes pages slower under load. The free service sleeps when idle (first visit about 1 min).
+  - The full admin journey (`app.spec.ts`) was not run.
