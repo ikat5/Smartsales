@@ -2,88 +2,147 @@
 import { useState } from "react";
 import { api, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
-import { longDate, num } from "@/lib/format";
-import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Table, Empty, LinkButton } from "@/components/ui";
+import { longDate, num, stamp, timeLeft } from "@/lib/format";
+import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Table, Empty, LinkButton, inputCls } from "@/components/ui";
 
-type History = { first_week: string | null; last_week: string | null; weeks: number; rows: number; next_week: string | null; ready_from: string | null };
+type Window = { interval_days: number; last_update_at: string | null; next_update_at: string | null; open: boolean; seconds_left: number };
+type History = { first_week: string | null; last_week: string | null; weeks: number; rows: number; next_week: string | null; ready_from: string | null; window: Window };
 type Issue = { check: string; severity: string; rows: number; message: string };
 type Report = { rows_in: number; rows_valid: number; can_load: boolean; issues: Issue[]; stats: { first_week?: string; last_week?: string; new_weeks?: number; updated_weeks?: number; history_weeks?: number } };
-type UploadOut = { upload_id: string; report: Report };
+type UploadOut = { upload_id: string; report: Report; filename: string };
 
-const STEP: Record<string, string> = { check: "Checking the file…", load: "Adding the rows to your sales history…", run: "Updating forecast, hotspots, distribution, targets and routes (1–4 minutes)…", done: "Done. Every result now includes the new week.", failed: "Failed" };
+// Every kind of data a company can send in an update. The server loads them master data first.
+const KINDS: { kind: string; label: string; what: string }[] = [
+  { kind: "sales", label: "Sales", what: "week_start (or date), shop_id, sku, qty, value" },
+  { kind: "stock", label: "Shop stock", what: "week_start, shop_id, sku, qty_on_hand, qty_on_order" },
+  { kind: "shops", label: "New or changed shops", what: "shop_id, name, lat, lon, shop_type, tier, upazila" },
+  { kind: "products", label: "New or changed products", what: "sku, name and the product columns" },
+  { kind: "salesmen", label: "Salesmen", what: "salesman_id, name, base_union_or_ward_id" },
+  { kind: "visits", label: "Salesman visits", what: "salesman_id, shop_id, visit_ts, productive, lines" },
+];
+const LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
+const STEP: Record<string, string> = { check: "Checking the file…", load: "Adding the rows to your data…", run: "Updating forecast, hotspots, distribution, targets, routes and stock (1–4 minutes)…", done: "Done. Every result now includes your new data.", failed: "Failed" };
 
 export default function Weekly() {
   const hist = useApi<History>("/company/sales-history");
+  const [kind, setKind] = useState("sales");
   const [file, setFile] = useState<File | null>(null);
-  const [res, setRes] = useState<UploadOut | null>(null);
+  const [inputKey, setInputKey] = useState(0); // a new key empties the file input
+  const [ready, setReady] = useState<Record<string, UploadOut>>({}); // checked files, one per kind
+  const [shown, setShown] = useState<string | null>(null); // kind whose check report is open
+  const [wait, setWait] = useState(false); // "Check file" was pressed while updates are locked
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [, setJob] = useState<Job | null>(null);
   const h = hist.data;
-  if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, add one week of sales here every 7 days.</Empty>;
-  const due = h?.ready_from ? new Date(h.ready_from + "T00:00:00").getTime() <= Date.now() : false;
-  const st = res?.report.stats;
+  if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, send an update here every {h.window.interval_days} days.</Empty>;
+  const w = h?.window;
+  const locked = !!w && !w.open; // unknown while loading: neither open nor locked
   const busy = step === "check" || step === "load" || step === "run";
+  const list = KINDS.filter((k) => ready[k.kind]).map((k) => ready[k.kind]);
+  const canAdd = !!w?.open && list.length > 0 && list.every((r) => r.report.can_load);
+  const rep = shown ? ready[shown] : null;
+  const st = rep?.report.stats;
+  const lockMsg = w && <>Your last upload was on <b>{stamp(w.last_update_at)}</b>. You can upload new data once every {w.interval_days} days, so <b>{timeLeft(w.seconds_left)} left</b>: the next upload opens on <b>{stamp(w.next_update_at)}</b>.</>;
 
   async function check() {
     if (!file) return;
-    setErr(null); setRes(null); setStep("check");
-    const fd = new FormData();
-    fd.append("kind", "sales");
-    fd.append("file", file);
-    try { setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd })); setStep(null); }
-    catch (x) { setErr((x as Error).message); setStep(null); }
+    setErr(null);
+    if (locked) { setWait(true); return; } // nothing can be added yet: say when, instead of checking
+    setStep("check");
+    try {
+      const fd = new FormData();
+      fd.append("kind", kind);
+      fd.append("file", file);
+      const r = await api<UploadOut>("/uploads", { method: "POST", body: fd });
+      setReady({ ...ready, [kind]: { ...r, filename: file.name } });
+      setShown(kind); setFile(null); setInputKey((k) => k + 1); setStep(null);
+    } catch (x) { setErr((x as Error).message); setStep(null); }
   }
 
   async function addAndUpdate() {
-    if (!res) return;
     setErr(null); setStep("load");
-    const l = await waitForJob((await api<{ job_id: string }>(`/uploads/${res.upload_id}/confirm`, { method: "POST" })).job_id, setJob);
-    if (l.status !== "succeeded") { setStep("failed"); setErr(l.error ?? "Loading failed"); return; }
-    setStep("run");
-    const r = await waitForJob((await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } })).job_id, setJob, 3000);
-    clearCache();
-    hist.reload();
-    if (r.status !== "succeeded") { setStep("failed"); setErr(r.error ?? "The analysis failed"); return; }
-    setStep("done"); setRes(null); setFile(null);
+    try {
+      const { job_ids } = await api<{ job_ids: string[] }>("/company/weekly-update", { method: "POST", json: { upload_ids: list.map((r) => r.upload_id) } });
+      for (const id of job_ids) { // one after another, in the order the server queued them
+        const l = await waitForJob(id, setJob);
+        if (l.status !== "succeeded") { setStep("failed"); setErr(l.error ?? "Loading failed"); hist.reload(); return; }
+      }
+      setStep("run");
+      const r = await waitForJob((await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } })).job_id, setJob, 3000);
+      clearCache();
+      hist.reload();
+      if (r.status !== "succeeded") { setStep("failed"); setErr(r.error ?? "The analysis failed"); return; }
+      setStep("done"); setReady({}); setShown(null);
+    } catch (x) { setStep("failed"); setErr((x as Error).message); hist.reload(); }
   }
 
   return (
     <Page
-      title="Weekly sales update"
+      title="Data update"
       back={DASH}
       icon="upload"
       ready={!!h}
-      intro="Every 7 days, add the sales of the week that just ended. They are added to your sales history (nothing is replaced), and the forecast, hotspots, distribution, targets and routes are updated automatically. Each week of real sales makes the forecast more accurate."
-      summary={h && (
+      intro={`Once every ${w?.interval_days ?? 7} days, upload what changed: usually the sales of the last week, and if you have them, shop stock, new shops or products, salesmen and visits. All results are then updated automatically.`}
+      summary={h && w && (
         <>
-          <p>Your sales history runs from <b>{longDate(h.first_week)}</b> to the week of <b>{longDate(h.last_week)}</b>: {num(h.weeks)} weeks.</p>
-          <p>{due ? <>The week of <b>{longDate(h.next_week)}</b> has ended: <b>add its sales now.</b></> : <>Next: the week of <b>{longDate(h.next_week)}</b>. Add it from <b>{longDate(h.ready_from)}</b>, once the week has ended.</>}</p>
+          {locked
+            ? <p data-testid="window-closed">{lockMsg}</p>
+            : <p data-testid="window-open"><b>You can upload new data now.</b> After you upload, the next upload opens {w.interval_days} days later.</p>}
+          <p>Your sales history runs from <b>{longDate(h.first_week)}</b> to the week of <b>{longDate(h.last_week)}</b> ({num(h.weeks)} weeks). The next sales week to add starts on <b>{longDate(h.next_week)}</b>.</p>
         </>
       )}
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Weeks of sales stored" value={num(h?.weeks)} sub={`${num(h?.rows)} rows`} />
-        <Stat label="Last week in your data" value={longDate(h?.last_week)} />
-        <Stat label="Next week to add" value={longDate(h?.next_week)} sub={due ? "Ready to add" : `From ${longDate(h?.ready_from)}`} />
+        <Stat label="Last upload" value={!w ? "–" : w.last_update_at ? stamp(w.last_update_at) : "Not yet"} sub={`One upload every ${w?.interval_days ?? 7} days`} />
+        <Stat label="Next upload" value={!w ? "–" : locked ? `${timeLeft(w.seconds_left)} left` : "Open now"} sub={!w ? "" : locked ? `Opens ${stamp(w.next_update_at)}` : "You can upload now"} />
       </div>
-      <Card title="Add one week of sales" aside="Same columns as sales.csv: week_start (or date), shop_id, sku, qty, value">
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label="This week's sales (CSV)">
-            <input data-testid="weekly-file" type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setRes(null); setStep(null); }} className="text-sm" />
+      <Card title="Upload a file" aside="Choose what the file holds, then check it">
+        <div className="grid items-end gap-3 sm:grid-cols-[16rem_1fr_auto]">
+          <Field label="What are you uploading?">
+            <select data-testid="weekly-kind" className={inputCls} value={kind} onChange={(e) => { setKind(e.target.value); setWait(false); }}>
+              {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}{ready[k.kind] ? " (checked)" : ""}</option>)}
+            </select>
+          </Field>
+          <Field label="CSV file" hint={`Columns: ${KINDS.find((k) => k.kind === kind)?.what}`}>
+            <input key={inputKey} data-testid="weekly-file" type="file" accept=".csv,text/csv" className="text-sm" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setWait(false); setStep(null); }} />
           </Field>
           <Button testId="weekly-check" onClick={check} disabled={!file || busy}>Check file</Button>
         </div>
+        {wait && locked && <div className="mt-3" data-testid="weekly-wait"><Notice kind="warn">{lockMsg} Please upload this file then.</Notice></div>}
         {err && <div className="mt-3"><ErrorBox error={err} /></div>}
-        {res && (
-          <div className="mt-4 space-y-3" data-testid="weekly-report">
-            <p className="text-sm">
-              {num(res.report.rows_valid)} of {num(res.report.rows_in)} rows are valid. This file covers {st?.first_week === st?.last_week ? <>the week of <b>{longDate(st?.first_week)}</b></> : <>the weeks of <b>{longDate(st?.first_week)}</b> to <b>{longDate(st?.last_week)}</b></>}:
-              {" "}<b>{num(st?.new_weeks ?? 0)} new</b> week(s){st?.updated_weeks ? <>, and <b>{num(st.updated_weeks)}</b> week(s) you already had, whose rows will be replaced by this file</> : null}. After this you will have {num(st?.history_weeks)} weeks.
-            </p>
-            {!!res.report.issues.length && <Table head={["Check", "Severity", "Rows", "What it means"]} rows={res.report.issues.map((i) => [i.check, i.severity, num(i.rows), i.message])} />}
-            <Button testId="weekly-add" disabled={!res.report.can_load || busy} onClick={addAndUpdate}>Add to my sales and update everything</Button>
-            {!res.report.can_load && <Notice kind="warn">This file cannot be added. Fix the errors above and check it again.</Notice>}
+        {list.length > 0 && (
+          <div className="mt-5 border-t border-slate-100 pt-4" data-testid="weekly-report">
+            <div className="mb-2 text-sm font-semibold text-slate-800">Ready to add</div>
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {list.map((r) => {
+                const k = Object.keys(ready).find((x) => ready[x] === r)!;
+                return (
+                  <li key={k} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                    <b className="w-48">{LABEL[k]}</b>
+                    <span className="text-slate-600">{r.filename}</span>
+                    <span className={r.report.can_load ? "text-emerald-700" : "text-rose-700"}>{r.report.can_load ? `${num(r.report.rows_valid)} of ${num(r.report.rows_in)} rows valid` : "Cannot be added"}</span>
+                    <span className="ml-auto flex gap-3 text-xs">
+                      {r.report.issues.length > 0 && <button className="text-teal-800 underline" onClick={() => setShown(shown === k ? null : k)}>{shown === k ? "Hide" : "Show"} problems</button>}
+                      <button className="text-slate-500 underline" onClick={() => { const n = { ...ready }; delete n[k]; setReady(n); if (shown === k) setShown(null); }}>Remove</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {rep && shown === "sales" && (
+              <p className="mt-3 text-sm">
+                This sales file covers {st?.first_week === st?.last_week ? <>the week of <b>{longDate(st?.first_week)}</b></> : <>the weeks of <b>{longDate(st?.first_week)}</b> to <b>{longDate(st?.last_week)}</b></>}:
+                {" "}<b>{num(st?.new_weeks ?? 0)} new</b> week(s){st?.updated_weeks ? <>, and <b>{num(st.updated_weeks)}</b> week(s) you already had, whose rows will be replaced</> : null}. After this you will have {num(st?.history_weeks)} weeks.
+              </p>
+            )}
+            {rep && rep.report.issues.length > 0 && <div className="mt-3"><Table head={["Check", "Severity", "Rows", "What it means"]} rows={rep.report.issues.map((i) => [i.check, i.severity, num(i.rows), i.message])} /></div>}
+            {list.some((r) => !r.report.can_load) && <div className="mt-3"><Notice kind="warn">A file cannot be added. Remove it, fix it and check it again.</Notice></div>}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button testId="weekly-add" disabled={!canAdd || busy} onClick={addAndUpdate}>Add {list.length > 1 ? `these ${list.length} files` : "this file"} and update everything</Button>
+              <span className="text-xs text-slate-500">To add another kind of data too, choose it above and check its file first.</span>
+            </div>
           </div>
         )}
         {step && <p className={`mt-3 text-sm ${step === "done" ? "text-emerald-700" : step === "failed" ? "text-rose-700" : "text-slate-600"}`} data-testid="weekly-status">{STEP[step]}</p>}

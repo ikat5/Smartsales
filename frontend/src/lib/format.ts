@@ -30,3 +30,12 @@ export const OPTION_LABEL: Record<string, string> = {
 
 export const longDate = (iso?: string | null) =>
   iso ? new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "–";
+
+/** "6 days 3 hours", "5 hours 10 minutes", "12 minutes": time left until an update opens. */
+export function timeLeft(seconds: number) {
+  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.ceil((seconds % 3600) / 60);
+  const p = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (d) return h ? `${p(d, "day")} ${p(h, "hour")}` : p(d, "day");
+  if (h) return m ? `${p(h, "hour")} ${p(m, "minute")}` : p(h, "hour");
+  return p(Math.max(1, m), "minute");
+}

@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { api, download } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { colourFor } from "@/lib/palette";
 import { bdt, num, pct } from "@/lib/format";
 import { Legend, MapView, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
-import { Bar, Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Select, Stat, Table } from "@/components/ui";
+import { Bar, Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
 
 type Shop = { shop_id: number; tier: string; zone: string; territory_id: string | null; target_units: number; target_value: number; recent_value_week: number; visits_per_month: number; skus: number; suggested_lines: { product_id: number; sku: string; peer_carry_pct: number }[]; lon: number; lat: number; shop_type: string; union_or_ward_id: string };
 type Terr = { territory_id: string; zone: string; name: string; shops: number; shops_A: number; shops_B: number; visits_month: number; work_minutes: number; travel_minutes: number; target_value_month: number; workload_pct_of_month: number; productive_call_pct: number; productive_call_pct_target: number; lines_per_call: number; lines_per_call_target: number; base_lon: number; base_lat: number };
@@ -17,13 +18,18 @@ type Targets = {
   tag: string;
   summary: { tier_counts: Record<string, number>; salesmen: number; supervisors: number; field_cost_month_bdt: number; revenue_month_bdt: number; field_cost_pct_of_revenue: number; allocation_status: Record<string, number>; territory: Record<string, { status: string; max_dev_from_mean_pct: number; tolerance: number }>; kpi_source: string; travel_times: string };
   headcount: HC[]; territories: Terr[]; shops: { items: Shop[]; total: number };
+  product: { product_id: number; shops: number; target_units_month: number; target_value_month: number; by_territory: Record<string, number> } | null;
+  tiers: Tier[];
 };
+type Tier = { tier: string; name: string; visits_per_month: number; rule: string; action: string };
+const TIER_STYLE: Record<string, string> = { A: "bg-blue-100 text-blue-900", B: "bg-sky-50 text-sky-800", C: "bg-slate-100 text-slate-600" };
 type NewShopOut = { neighbours: number[]; neighbour_km_max: number; full_month_units: Record<string, number>; ramp: { month: number; share: number; units: Record<string, number> }[]; hotspot_factor?: Record<string, number> };
 
 const PAGE = 25;
 
 export default function TargetsPage() {
-  const { data, error, notFound } = useApi<Targets>("/engines/targets?page_size=5000");
+  const [pid] = useProduct();
+  const { data, error, notFound } = useApi<Targets>(`/engines/targets?page_size=5000${pid ? `&product_id=${pid}` : ""}`);
   const products = useApi<{ id: number; name: string }[]>("/products").data;
   const zn = zoneNames(useUnits("district").data);
   const [terr, setTerr] = useState<string>("all");
@@ -77,6 +83,9 @@ export default function TargetsPage() {
   const zonesHC = data.headcount.filter((h) => h.level === "zone");
   const div = data.headcount.find((h) => h.level === "division");
   const rows = shops.slice((page - 1) * PAGE, page * PAGE);
+  const tierOf = Object.fromEntries((data.tiers ?? []).map((t) => [t.tier, t]));
+  const terrName = Object.fromEntries(data.territories.map((t) => [t.territory_id, t.name]));
+  const prodName = pid ? pname[String(pid)] : null;
 
   return (
     <Page
@@ -92,10 +101,18 @@ export default function TargetsPage() {
         </>
       }
     >
+      <Card>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-64"><ProductPicker /></div>
+          <p className="pb-2 text-xs text-slate-500">{data.product && prodName
+            ? <><b>{prodName}</b>: {num(data.product.shops)} shops should sell <b>{num(data.product.target_units_month)} units</b> ({bdt(data.product.target_value_month)}) a month. The shop table below shows each shop&apos;s target for this product only.</>
+            : "Targets for all products together. Choose a product to see each shop's target for that product."}</p>
+        </div>
+      </Card>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Salesmen needed" value={<Num tag={tag} source="ceil((4·A + 2·B) / (26 × calls per day)) per zone">{s.salesmen}</Num>} sub={`${s.supervisors} supervisors (1 per 9 salesmen)`} />
         <Stat label="Field cost per month" value={<Num tag="estimated" source="Salary + motorbike cost items">{bdt(s.field_cost_month_bdt)}</Num>} sub={<>{pct(s.field_cost_pct_of_revenue)} of revenue ({bdt(s.revenue_month_bdt)}) <TagBadge tag={tag} source={src} /></>} />
-        <Stat label="Shops by tier" value={<>A {num(s.tier_counts.A)} · B {num(s.tier_counts.B)} · C {num(s.tier_counts.C)}</>} sub="A weekly visit, B fortnightly, C through a wholesaler" />
+        <Stat label="Shops by size (tier)" value={<>A {num(s.tier_counts.A)} · B {num(s.tier_counts.B)} · C {num(s.tier_counts.C)}</>} sub="A key shops: weekly visit · B regular: every 2 weeks · C small: via a wholesaler" />
         <Stat label="Territory balance" value={`within ±${Math.round(Math.max(...Object.values(s.territory).map((z) => z.tolerance)) * 100)}%`} sub={Object.entries(s.territory).map(([z, v]) => `${z}: ${v.status}`).join(" · ")} />
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -174,8 +191,20 @@ export default function TargetsPage() {
           </div>
         )}
       </Card>
+      <Card title="How to read the shop targets" aside="Every shop gets a tier and a territory">
+        <div className="grid gap-3 md:grid-cols-3" data-testid="tier-help">
+          {(data.tiers ?? []).map((t) => (
+            <div key={t.tier} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-sm font-bold ${TIER_STYLE[t.tier]}`}>Tier {t.tier}</span><b className="text-sm">{t.name}</b><span className="ml-auto text-xs text-slate-500">{num(s.tier_counts[t.tier] ?? 0)} shops</span></div>
+              <p className="mt-2 text-xs text-slate-700">{t.rule}</p>
+              <p className="mt-1 text-xs font-medium text-slate-900">{t.action}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-600"><b>Territory</b> is the area one salesman covers. In <b>A-01</b>, the letter is the zone ({Object.entries(zn).sort().map(([z, n]) => `${z} = ${n.replace(/^Zone [A-Z] /, "")}`).join(", ")}) and the number is the salesman in that zone: A-01 is salesman 1 of zone A. &ldquo;Wholesaler&rdquo; means no salesman visits that shop. <b>Target</b> is what the shop should buy from you in a month; <b>suggested lines</b> are products most similar shops sell but this one does not yet.</p>
+      </Card>
       <Card
-        title={`Shop targets (${num(shops.length)} shops)`}
+        title={`Shop targets${prodName ? ` for ${prodName}` : ""} (${num(shops.length)} shops)`}
         aside={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <select aria-label="Territory" className="w-full min-w-0 max-w-full rounded border border-slate-300 px-2 py-1 text-xs sm:max-w-xs" value={terr} onChange={(e) => { setTerr(e.target.value); setPage(1); }}>
@@ -188,9 +217,12 @@ export default function TargetsPage() {
       >
         <Table
           testId="shop-targets"
-          head={["Shop", "Tier", "Territory", "Visits / month", "Target units / month", "Target value / month", "Suggested lines to add"]}
+          head={["Shop", "Shop size (tier)", "Salesman territory", "Visits / month", "Target units / month", "Target value / month", "Suggested products to add"]}
           rows={rows.map((r) => [
-            r.shop_id, r.tier, r.territory_id ?? "wholesaler", r.visits_per_month,
+            r.shop_id,
+            <span key="t" title={tierOf[r.tier]?.rule} className={`whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${TIER_STYLE[r.tier] ?? ""}`}>{r.tier} · {tierOf[r.tier]?.name ?? ""}</span>,
+            r.territory_id ? <span key="r" title={terrName[r.territory_id]} className="whitespace-nowrap"><b>{r.territory_id}</b><span className="block text-[11px] text-slate-500">Zone {r.territory_id.split("-")[0]} · salesman {Number(r.territory_id.split("-")[1])}</span></span> : <span key="r" className="text-slate-500">Wholesaler (no visit)</span>,
+            r.visits_per_month ? `${r.visits_per_month} (${r.visits_per_month >= 4 ? "weekly" : "every 2 weeks"})` : "0",
             <Num key="u" tag={tag} source={src}>{num(r.target_units)}</Num>,
             <Num key="v" tag={tag} source={src}>{bdt(r.target_value)}</Num>,
             r.suggested_lines?.length ? <span key="s" className="text-xs">{r.suggested_lines.map((l) => `${l.sku} (${l.peer_carry_pct}% of peers)`).join(", ")}</span> : <span key="s" className="text-xs text-slate-400">none</span>,

@@ -4,11 +4,12 @@ import { cellToBoundary } from "h3-js";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { api, waitForJob } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { useUnits } from "@/lib/geo";
 import { bdt, num } from "@/lib/format";
 import { Legend, MapView, RAMP, ramp100, setLayer, fitTo } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
-import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Select, Table, Toggle } from "@/components/ui";
+import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Table, Toggle } from "@/components/ui";
 
 type Cells = { h3: string[]; potential: number[]; sales_value: number[]; sales_pct: number[]; combined: number[]; gi: string[]; opportunity: boolean[]; wholesale_outlier: boolean[] };
 type UnitRow = { unit_id: string; pop: number; sales_value: number; opportunity_cells: number; hot_cells: number; potential: number; sales_pct: number };
@@ -45,10 +46,10 @@ function legend(mode: Mode) {
 
 export default function HotspotsPage() {
     const products = useApi<{ id: number; name: string }[]>("/products").data;
-  const [pid, setPid] = useState<number | null>(null);
+  const [pid] = useProduct(); // 0 = all: hotspots are per product, so the first product is shown
   const [layer, setLayerKind] = useState<Layer>("cell");
   const [mode, setMode] = useState<Mode>("potential");
-  const product = pid ?? products?.[0]?.id ?? null;
+  const product = (pid && products?.some((p) => p.id === pid) ? pid : products?.[0]?.id) ?? null;
   const { data, error, reload, notFound } = useApi<Hot>(product ? `/engines/hotspots?product_id=${product}&layer=${layer}` : null);
   const unitGeo = useUnits(layer === "upazila" ? "upazila" : "union_or_ward", true).data;
   const [map, setMap] = useState<MLMap | null>(null);
@@ -172,7 +173,7 @@ export default function HotspotsPage() {
     >
       <Card>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="w-64"><Select label="Product" value={product ?? 0} onChange={(v) => setPid(v)} options={(products ?? []).map((p) => ({ value: p.id, label: p.name }))} testId="product" /></div>
+          <div className="w-64"><ProductPicker allowAll={false} /></div>
           <div><div className="mb-1 text-sm font-medium text-slate-700">View by</div><Toggle value={layer} onChange={setLayerKind} options={[{ value: "cell", label: "Small hexagons" }, { value: "union_or_ward", label: "Union / ward" }, { value: "upazila", label: "Upazila" }]} testId="layer" /></div>
           <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle value={mode} onChange={setMode} options={layer === "cell" ? MODES : MODES.filter((m) => m.value !== "sales_pct" && m.value !== "combined")} testId="mode" /></div>
         </div>

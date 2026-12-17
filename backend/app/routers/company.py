@@ -1,10 +1,11 @@
 """Company profile and "delete all my data"."""
 import json
 import shutil
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
@@ -66,7 +67,9 @@ def delete_company_data(cid) -> dict:
     with get_engine().begin() as conn:
         for t in COMPANY_TABLES:
             deleted[t] = conn.execute(text(f"delete from {t} where company_id = :id"), {"id": cid}).rowcount
-        conn.execute(text("update companies set profile = '{}'::jsonb where id = :id"), {"id": cid})
+        # the admin's update interval is a platform setting, not company data: it survives
+        conn.execute(text("update companies set profile = jsonb_strip_nulls(jsonb_build_object("
+                          "'update_interval_days', profile->'update_interval_days')) where id = :id"), {"id": cid})
     shutil.rmtree(uploads.UPLOAD_DIR / str(cid), ignore_errors=True)
     shutil.rmtree(DERIVED_DIR / "engine_cache" / str(cid), ignore_errors=True)  # cached engine inputs and results
     return deleted
@@ -78,15 +81,84 @@ def delete_all_data(c: CompanyCtx = Depends(writable_company)):
     return {"deleted": delete_company_data(c.id)}
 
 
+DEFAULT_UPDATE_DAYS = 7
+# load order: master data before the rows that point at it
+UPDATE_ORDER = ("shops", "products", "salesmen", "sales", "stock", "visits")
+
+
+def update_window(profile: dict, last_load: datetime | None = None) -> dict:
+    """The company may load new data once every `update_interval_days` (set by the admin, default 7), counted
+    from its last data load: an update sent here or a file loaded on the Data page. An admin reopen wins."""
+    days = int(profile.get("update_interval_days") or DEFAULT_UPDATE_DAYS)
+    times = [datetime.fromisoformat(profile["last_update_at"])] if profile.get("last_update_at") else []
+    times += [last_load] if last_load else []
+    last = max(times) if times else None
+    reopened = profile.get("reopened_at")
+    if last and reopened and datetime.fromisoformat(reopened) >= last:
+        last = None
+    now = datetime.now(timezone.utc)
+    nxt = last + timedelta(days=days) if last else None
+    left = max(0.0, (nxt - now).total_seconds()) if nxt else 0.0
+    return {"interval_days": days, "last_update_at": last.isoformat() if last else None,
+            "next_update_at": nxt.isoformat() if nxt else None, "open": left == 0,
+            "seconds_left": round(left)}
+
+
+def last_load(conn, cid) -> datetime | None:
+    """When this company last loaded data (any kind), or None."""
+    return conn.execute(text("select max(created_at) from uploads where company_id = :id "
+                             "and status in ('queued', 'loaded')"), {"id": cid}).scalar()
+
+
+def window_of(conn, cid, lock: bool = False) -> dict:
+    p = conn.execute(text("select profile from companies where id = :id" + (" for update" if lock else "")),
+                     {"id": cid}).scalar() or {}
+    return update_window(p, last_load(conn, cid))
+
+
 @router.get("/sales-history")
 def sales_history(c: CompanyCtx = Depends(company)):
-    """Stored sales weeks, and the next week to add (weekly top-up: one week of sales every 7 days)."""
+    """Stored sales weeks, the next week to add, and when the next data update is allowed."""
     with get_engine().connect() as conn:
         r = conn.execute(text("""select min(week_start) first_week, max(week_start) last_week,
             count(distinct week_start) weeks, count(*) rows from sales_weekly where company_id = :cid"""),
                          {"cid": c.id}).mappings().one()
+        window = window_of(conn, c.id)
     if r["last_week"] is None:
-        return {"first_week": None, "last_week": None, "weeks": 0, "rows": 0, "next_week": None, "ready_from": None}
+        return {"first_week": None, "last_week": None, "weeks": 0, "rows": 0, "next_week": None, "ready_from": None,
+                "window": window}
     nxt = r["last_week"] + timedelta(days=7)
     return {"first_week": r["first_week"].isoformat(), "last_week": r["last_week"].isoformat(), "weeks": r["weeks"],
-            "rows": r["rows"], "next_week": nxt.isoformat(), "ready_from": (nxt + timedelta(days=7)).isoformat()}
+            "rows": r["rows"], "next_week": nxt.isoformat(), "ready_from": (nxt + timedelta(days=7)).isoformat(),
+            "window": window}
+
+
+class UpdateIn(BaseModel):
+    upload_ids: list[UUID] = Field(min_length=1, max_length=len(UPDATE_ORDER))
+
+
+@router.post("/weekly-update", status_code=202)
+def weekly_update(body: UpdateIn, c: CompanyCtx = Depends(writable_company)):
+    """Load a set of checked files (any kinds, one per kind) as this period's update. Allowed once per window."""
+    from app.routers.uploads import confirm
+    with get_engine().begin() as conn:
+        w = window_of(conn, c.id, lock=True)
+        if not w["open"]:
+            raise HTTPException(409, f"Your next update is allowed from {w['next_update_at']} "
+                                     f"(one update every {w['interval_days']} days).")
+        ups = conn.execute(text("select id, kind, status from uploads where company_id = :cid and id = any(:ids)"),
+                           {"cid": c.id, "ids": body.upload_ids}).mappings().all()
+        if len(ups) != len(set(body.upload_ids)):
+            raise HTTPException(404, "Upload not found.")
+        kinds = [u["kind"] for u in ups]
+        if len(set(kinds)) != len(kinds):
+            raise HTTPException(422, "Send at most one file of each kind.")
+        if bad := [u["kind"] for u in ups if u["status"] != "validated"]:
+            raise HTTPException(409, f"These files are not checked and valid: {', '.join(bad)}.")
+        conn.execute(text("update companies set profile = coalesce(profile, '{}'::jsonb) || "
+                          "jsonb_build_object('last_update_at', cast(:t as text)) where id = :id"),
+                     {"t": datetime.now(timezone.utc).isoformat(), "id": c.id})
+    # one transaction per file, so jobs get increasing created_at and the worker loads them in this order
+    jobs = [confirm(u["id"], c)["job_id"] for u in sorted(ups, key=lambda u: UPDATE_ORDER.index(u["kind"]))]
+    with get_engine().connect() as conn:
+        return {"job_ids": jobs, "window": window_of(conn, c.id)}

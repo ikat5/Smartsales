@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
-import { longDate, stamp } from "@/lib/format";
+import { longDate, stamp, timeLeft } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
 import { useSession } from "@/components/Shell";
 import { Button, Page } from "@/components/ui";
@@ -37,8 +37,9 @@ export default function Dashboard() {
   const { company } = useSession();
   const eng = useApi<Engines>("/engines");
   const ups = useApi<Upload[]>("/uploads");
-  const hist = useApi<{ next_week: string | null; ready_from: string | null }>("/company/sales-history").data;
-  const due = !!hist?.ready_from && t(hist.ready_from + "T00:00:00") <= Date.now();
+  const hist = useApi<{ next_week: string | null; window: { open: boolean; next_update_at: string | null; seconds_left: number; interval_days: number } }>("/company/sales-history").data;
+  const locked = !!hist?.window && !hist.window.open;
+  const due = !!hist?.window?.open;
   const [job, setJob] = useState<Job | null>(null);
   const loaded = new Set((ups.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
   const hasData = ["products", "shops", "sales"].every((k) => loaded.has(k));
@@ -89,8 +90,8 @@ export default function Dashboard() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {hist?.next_week && (due ? <>The week of {longDate(hist.next_week)} has ended: add its sales.</> : <>Next weekly update: the week of {longDate(hist.next_week)}, from {longDate(hist.ready_from)}.</>)}</div></div></div>
-              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-yellow-400 text-slate-900 hover:bg-yellow-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> Add this week&apos;s sales</Link>
+              <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {locked ? <>Next data upload in <b className="text-white">{timeLeft(hist!.window.seconds_left)}</b> (opens {stamp(hist!.window.next_update_at)}).</> : due && hist?.next_week ? <>You can upload new data now, starting with the sales of the week of {longDate(hist.next_week)}.</> : null}</div></div></div>
+              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-yellow-400 text-slate-900 hover:bg-yellow-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> {locked ? "See when" : "Upload new data"}</Link>
             </>
           )}
         </section>

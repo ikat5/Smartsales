@@ -15,6 +15,7 @@ type Detail = {
   users: { id: string; email: string; role: string; created_at: string }[];
   uploads: { kind: string; filename: string; rows: number; status: string; created_at: string }[];
   engines: { engine: string; status: string; finished_at: string | null }[];
+  window: { interval_days: number; last_update_at: string | null; next_update_at: string | null; open: boolean };
 };
 const ENGINE_LABEL: Record<string, string> = { "engine.forecast": "Demand forecast", "engine.hotspots": "Hotspots", "engine.distribution": "Distribution", "engine.targets": "Targets & salesmen", "engine.routes": "Route planner" };
 
@@ -29,6 +30,7 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   const [confirm, setConfirm] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [gone, setGone] = useState<Set<string>>(new Set()); // removed users disappear at once, before the refresh returns
+  const [days, setDays] = useState<number | null>(null);
 
   if (error) return <Page title="Company" back={{ href: "/admin", label: "All companies" }}><ErrorBox error={error} /></Page>;
   if (!data) return <Page title="Company" ready={false} back={{ href: "/admin", label: "All companies" }}><Loading /></Page>;
@@ -88,6 +90,20 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
           <p className="mt-2 text-xs text-slate-500">The company runs the analysis itself after uploading, from its dashboard.</p>
         </Card>
       </div>
+      <Card title="Data update window" aside="How often this company may send new data">
+        <p className="text-sm text-slate-700" data-testid="window">
+          One update every <b>{data.window.interval_days} days</b>. {data.window.last_update_at ? <>Last update {stamp(data.window.last_update_at)}; </> : <>No update sent yet; </>}
+          {data.window.open ? <b className="text-emerald-700">the company can update now.</b> : <>next update allowed after <b>{stamp(data.window.next_update_at)}</b>.</>}
+        </p>
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); act(() => api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: days ?? data.window.interval_days } })); }}
+        >
+          <Field label="Days between updates"><input className={`${inputCls} w-32`} type="number" min={1} max={90} value={days ?? data.window.interval_days} onChange={(e) => setDays(Number(e.target.value))} required /></Field>
+          <Button type="submit" testId="save-window">Save interval</Button>
+          {!data.window.open && <Button kind="secondary" onClick={() => act(() => api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: data.window.interval_days, reopen: true } }))}>Allow an update now</Button>}
+        </form>
+      </Card>
       <Card title="Uploads">
         {data.uploads.length ? <Table head={["When", "File", "Type", "Rows", "Status"]} rows={data.uploads.map((u) => [stamp(u.created_at), u.filename, u.kind, num(u.rows), u.status])} /> : <p className="text-sm text-slate-500">Nothing uploaded yet.</p>}
       </Card>

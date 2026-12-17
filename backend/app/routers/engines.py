@@ -198,16 +198,43 @@ def hotspots_preview(body: WeightsIn, c: CompanyCtx = Depends(company)):
 
 
 # ---------- distribution ----------
+def _product_share(c: CompanyCtx, product_id: int) -> pd.DataFrame:
+    """Per upazila: the product's forecast units a day and its share of all units there (P50, forecast weeks)."""
+    fa = _need(c, "forecast", ("agg",))["agg"]
+    fa = fa[(fa.kind == "forecast") & (fa.level == "upazila") & (fa.product_id != 0)]
+    wk = fa.week_start.nunique() or 1
+    allp = fa.groupby("unit_id").p50.sum()
+    one = fa[fa.product_id == product_id].groupby("unit_id").p50.sum()
+    return pd.DataFrame({"units_day": one / (7 * wk), "share": one / allp.reindex(one.index)}).fillna(0)
+
+
 @router.get("/distribution")
-def distribution(c: CompanyCtx = Depends(company)):
+def distribution(c: CompanyCtx = Depends(company), product_id: int = Query(0, description="0 = all products")):
     r = _need(c, "distribution", ("places", "sites", "lines", "sensitivity"))
     s = r["summary"]
     if "places_input" not in s:  # results from the zone model (before 2026-12-15): ask for a rerun
         raise HTTPException(404, "Distribution results are from an older version. Run the analysis again.")
+    product = None
+    if product_id:
+        # The network is shared by all products; one product's part is its volume share of each place's cost.
+        pl = r["places"].set_index("place_id")
+        p = _product_share(c, product_id).reindex(pl.index).fillna(0)
+        cost = pl.monthly_bdt * p.share
+        units_month = p.units_day * 30.4
+        rows = pd.DataFrame({"place_id": pl.index, "units_day": p.units_day.round(2), "share": p.share.round(4),
+                             "monthly_bdt": cost.round(0),
+                             "bdt_per_unit": (cost / units_month.where(units_month > 0)).round(2)})
+        tot_units, tot_cost = float(p.units_day.sum()), float(cost.sum())
+        product = {"product_id": product_id, "units_day": round(tot_units, 1), "monthly_bdt": round(tot_cost),
+                   "share_of_units": round(tot_units / max(float(s["totals"]["units_day"]), 1e-9), 4),
+                   "bdt_per_unit": round(tot_cost / (tot_units * 30.4), 2) if tot_units else None,
+                   "places_selling": int((p.units_day > 0).sum()), "places": _records(rows),
+                   "method": "Warehouses and vans are shared by all products. This product's cost in each place is "
+                             "the place's monthly cost × the product's share of the units forecast there."}
     return {"tag": s["tag"], "plan": s["plan"], "totals": s["totals"], "savings": s["savings"], "banner": s["banner"],
             "factory": s["factory"], "distance_source": s["distance_source"], "places": _records(r["places"]),
             "sites": _records(r["sites"]), "lines": _records(r["lines"]), "sensitivity": _records(r["sensitivity"]),
-            "unserved": s.get("unserved", []), "simplifications": s["simplifications"]}
+            "unserved": s.get("unserved", []), "simplifications": s["simplifications"], "product": product}
 
 
 class WhatIf(BaseModel):
@@ -240,11 +267,39 @@ def what_if(body: WhatIf, c: CompanyCtx = Depends(company)):
 
 
 # ---------- targets ----------
+def _tiers() -> list[dict]:
+    """Plain-language meaning of the shop tiers, from the same settings the targets engine uses."""
+    from engines.data import load_yaml
+    t = load_yaml("engines.yaml")["targets"]
+    a, b = t["tier_value_share"]["A"], t["tier_value_share"]["B"]
+    v = t["visits_per_month"]
+    return [{"tier": "A", "name": "Key shop", "visits_per_month": v["A"],
+             "rule": f"The biggest shops: together they make the first {a:.0%} of your sales value.",
+             "action": f"A salesman visits every week ({v['A']} times a month)."},
+            {"tier": "B", "name": "Regular shop", "visits_per_month": v["B"],
+             "rule": f"Middle shops: the next {b:.0%} of your sales value.",
+             "action": f"A salesman visits every two weeks ({v['B']} times a month)."},
+            {"tier": "C", "name": "Small shop", "visits_per_month": v["C"],
+             "rule": f"The many small shops that make the last {1 - a - b:.0%} of sales value, or have no sales yet.",
+             "action": "No salesman visit: they buy from a wholesaler."}]
+
+
 @router.get("/targets")
 def targets(c: CompanyCtx = Depends(company), zone: str | None = None, territory_id: str | None = None,
-            page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=5000)):
-    r = _need(c, "targets", ("shops", "headcount", "territories"))
+            page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=5000),
+            product_id: int = Query(0, description="0 = all products; else each shop's target for this product")):
+    r = _need(c, "targets", ("shops", "headcount", "territories", "series"))
     sh = r["shops"]
+    product = None
+    if product_id:
+        se = r["series"][r["series"].product_id == product_id].set_index("shop_id")
+        sh = sh[sh.shop_id.isin(se.index[se.target_units > 0])]
+        sh = sh.assign(target_units=sh.shop_id.map(se.target_units), target_value=sh.shop_id.map(se.target_value),
+                       recent_units_month=sh.shop_id.map(se.recent_month))
+        product = {"product_id": product_id, "shops": len(sh), "target_units_month": round(float(sh.target_units.sum())),
+                   "target_value_month": round(float(sh.target_value.sum())),
+                   "by_territory": {str(k): round(float(v)) for k, v in
+                                    sh.groupby(sh.territory_id.fillna("wholesaler")).target_value.sum().items()}}
     if zone:
         sh = sh[sh.zone == zone]
     if territory_id:
@@ -257,7 +312,8 @@ def targets(c: CompanyCtx = Depends(company), zone: str | None = None, territory
             "headcount": _records(r["headcount"]), "territories": _records(r["territories"]),
             "shops": {"items": _records(sh.iloc[(page - 1) * page_size: page * page_size]), "total": len(sh),
                       "page": page, "page_size": page_size},
-            "units": {"target_units": "units per month", "target_value": "BDT per month at price to retailer"}}
+            "product": product, "tiers": _tiers(),
+            "units":{"target_units": "units per month", "target_value": "BDT per month at price to retailer"}}
 
 
 class NewShop(BaseModel):
@@ -324,7 +380,8 @@ def _with_areas(cid, ro: pd.DataFrame, lg: pd.DataFrame) -> pd.DataFrame:
 
 @router.get("/routes")
 def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, week: int | None = None,
-           day: int | None = None, network: Literal["normal", "monsoon"] = "normal"):
+           day: int | None = None, network: Literal["normal", "monsoon"] = "normal",
+           product_id: int = Query(0, description="0 = all products; else mark each stop's target for this product")):
     """Day summaries; with territory_id, week and day also the stops in both orders (before = baseline)."""
     r = _need(c, "routes", ("routes", "legs"))
     tg = load_result(c.id, "targets", ("territories",))
@@ -346,8 +403,13 @@ def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, we
         dropped = [int(x) for x in (json.loads(d0) if isinstance(d0, str) else d0)]
         shops = load_result(c.id, "targets", ("shops",))["shops"].set_index("shop_id")
         t = tg["territories"].set_index("territory_id").loc[territory_id] if tg else None
+        after = lg[lg.kind == "optimised"].sort_values("seq")
+        if product_id:  # a route visits shops, not products: show what each stop should take of this product
+            se = load_result(c.id, "targets", ("series",))["series"]
+            se = se[se.product_id == product_id].set_index("shop_id").target_units
+            after = after.assign(product_units_month=after.shop_id.map(se).fillna(0).round(1))
         day_out = {"base": None if t is None else {"lon": float(t.base_lon), "lat": float(t.base_lat)},
-                   "after": _records(lg[lg.kind == "optimised"].sort_values("seq")),
+                   "after": _records(after),
                    "before": _records(lg[lg.kind == "baseline"].sort_values("seq")),
                    "dropped": [{"shop_id": d, "lon": float(shops.lon[d]), "lat": float(shops.lat[d]),
                                 "tier": shops.tier[d], "value_week": float(shops.recent_value_week[d])}

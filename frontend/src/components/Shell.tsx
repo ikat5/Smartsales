@@ -85,7 +85,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
             <div className="flex items-center gap-2">
-              <Link href="/company/weekly" className="hidden items-center gap-1.5 rounded-md bg-yellow-400 px-3.5 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300 md:inline-flex"><Icon name="plus" className="h-4 w-4" /> Weekly sales</Link>
+              <Link href="/company/weekly" className="hidden items-center gap-1.5 rounded-md bg-yellow-400 px-3.5 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300 md:inline-flex"><Icon name="plus" className="h-4 w-4" /> Data update</Link>
               <UserBox me={me} />
             </div>
           </div>

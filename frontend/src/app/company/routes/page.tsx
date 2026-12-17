@@ -2,17 +2,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { bdt, longDate, minutesToClock, num } from "@/lib/format";
 import Link from "next/link";
 import { Legend, MapView, fitTo, setLayer } from "@/components/MapView";
 import { Num } from "@/components/Tag";
-import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Select, Stat, Toggle } from "@/components/ui";
+import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Toggle } from "@/components/ui";
 
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }; // UTC both ways: no time-zone shift
 
 type Net = "normal" | "monsoon";
 type Route = { territory_id: string; week: number; day: number; planned: number; visited: number; dropped: number[]; km: number; day_min: number; bdt: number; baseline_km: number; baseline_day_min: number; baseline_bdt: number; km_saved: number; bdt_saved: number; boat_legs: number; unreachable_legs: number; status: string; areas?: string[]; upazilas?: string[] };
-type Leg = { seq: number; shop_id: number | null; lon: number; lat: number; arrive_min: number; leg_min: number | null; leg_km: number | null; boat_leg: boolean };
+type Leg = { seq: number; shop_id: number | null; lon: number; lat: number; arrive_min: number; leg_min: number | null; leg_km: number | null; boat_leg: boolean; product_units_month?: number };
 type Resp = {
   tag: string; baseline: string; cost_tags: { salesman: string; motorbike: string }; finished_at: string;
   totals: { network: string; planned: number; visited: number; km: number; baseline_km: number; bdt: number; baseline_bdt: number; boat_legs: number }[];
@@ -32,7 +33,9 @@ export default function RoutesPage() {
   const t = terr || all.data?.territories[0]?.territory_id || "";
   const weeks = useMemo(() => [...new Set((all.data?.routes ?? []).filter((r) => r.territory_id === t).map((r) => r.week))].sort(), [all.data, t]);
   const w = weeks.includes(week) ? week : (weeks[0] ?? 1);
-  const one = useApi<Resp>(t ? `/engines/routes?network=${net}&territory_id=${t}&week=${w}&day=${day}` : null);
+  const [pid] = useProduct();
+  const pname = useApi<{ id: number; name: string }[]>("/products").data?.find((p) => p.id === pid)?.name;
+  const one = useApi<Resp>(t ? `/engines/routes?network=${net}&territory_id=${t}&week=${w}&day=${day}${pid ? `&product_id=${pid}` : ""}` : null);
   const [map, setMap] = useState<MLMap | null>(null);
   const d = one.data?.day;
   const weekRows = (all.data?.routes ?? []).filter((x) => x.territory_id === t && x.week === w).sort((a, b) => a.day - b.day);
@@ -53,8 +56,8 @@ export default function RoutesPage() {
       [{ id: "after-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }]);
     setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
       [{ id: "boats-l", type: "line", paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1] } }]);
-    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_id, at: minutesToClock(l.arrive_min) } }))),
-      [{ id: "stops-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#0f766e", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
+    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_id, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? "#0f766e" : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
+      [{ id: "stops-c", type: "circle", paint: { "circle-radius": 5, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
     setLayer(map, "dropped", fc(d.dropped.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.lon, x.lat] }, properties: { shop: x.shop_id, tier: x.tier, v: Math.round(x.value_week) } }))),
       [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#e11d48", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
     setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
@@ -68,12 +71,13 @@ export default function RoutesPage() {
       const f = m.queryRenderedFeatures(e.point, { layers: ["stops-c", "dropped-c", "base-c"].filter((l) => m.getLayer(l)) })[0];
       if (!f) return;
       const p = f.properties as Record<string, unknown>;
-      const html = f.layer.id === "stops-c" ? `<b>Stop ${p.seq}</b> · shop ${p.shop}<br/>Arrives ${p.at}` : f.layer.id === "dropped-c" ? `<b>Dropped today</b> · shop ${p.shop} (tier ${p.tier})<br/>Lowest value per minute: ${bdt(Number(p.v))}/week` : "<b>Salesman base</b>";
+      const html = f.layer.id === "stops-c" ? `<b>Stop ${p.seq}</b> · shop ${p.shop}<br/>Arrives ${p.at}${Number(p.pu) >= 0 ? `<br/>Target for the chosen product: ${num(Number(p.pu), 1)} units/month` : ""}` : f.layer.id === "dropped-c" ? `<b>Dropped today</b> · shop ${p.shop} (tier ${p.tier})<br/>Lowest value per minute: ${bdt(Number(p.v))}/week` : "<b>Salesman base</b>";
       import("maplibre-gl").then(({ Popup }) => new Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(html).addTo(m));
     });
   }, []);
 
   const tags = one.data?.cost_tags;
+  const pStops = pid && d ? d.after.filter((l) => l.shop_id && (l.product_units_month ?? 0) > 0) : null;
   const tot = all.data?.totals.find((x) => x.network === net);
   const src = "OR-Tools route on the road network; costs from salary and motorbike cost items";
   if (all.notFound) return <Page title="Route planner" back={DASH} icon="route"><NeedsAnalysis what="routes" /></Page>;
@@ -96,10 +100,11 @@ export default function RoutesPage() {
       )}
     >
       <Card>
-        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Select label="Salesman (territory)" value={t} onChange={setTerr} options={(all.data?.territories ?? []).map((x) => ({ value: x.territory_id, label: `${x.territory_id} · ${x.name}` }))} testId="territory" />
           <Select label="Week" value={w} onChange={setWeek} options={weeks.map((x) => ({ value: x, label: hist?.next_week ? `Week of ${longDate(addDays(hist.next_week, 7 * (x - 1)))}` : `Week ${x}` }))} />
           <Select label="Day" value={day} onChange={setDay} options={DAYS.map((x, i) => ({ value: i + 1, label: x }))} testId="day" />
+          <ProductPicker />
           <div><div className="mb-1 text-sm font-medium text-slate-700">Season</div><Toggle value={net} onChange={setNet} options={[{ value: "normal", label: "Normal roads" }, { value: "monsoon", label: "Monsoon" }]} testId="network" /></div>
         </div>
       </Card>
@@ -136,9 +141,14 @@ export default function RoutesPage() {
           <Stat label="Visits" value={`${r.visited} of ${r.planned}`} sub={`${r.dropped.length} dropped (lowest value first)${r.boat_legs ? ` · ${r.boat_legs} boat legs` : ""}`} />
         </div>
       )}
+      {pStops && pname && (
+        <Notice>
+          A route visits shops, not products. On this day <b>{pStops.length} of {d!.after.filter((l) => l.shop_id).length} stops</b> should take <b>{pname}</b> ({num(pStops.reduce((a, l) => a + (l.product_units_month ?? 0), 0), 1)} units a month in total){pStops.length ? <>: stops {pStops.map((l) => l.seq).join(", ")}. They are orange on the map.</> : "."}
+        </Notice>
+      )}
       <Card title="Before and after" aside={one.data?.baseline}>
         <MapView onReady={onReady} className="h-[460px]" />
-        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#94a3b8", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, { color: "#111827", label: "Base" }]} />
+        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#94a3b8", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base" }]} />
         <p className="mt-1 text-xs text-slate-500">Lines join stops in visit order; distances and times come from the road network ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
       </Card>
       {tot && (

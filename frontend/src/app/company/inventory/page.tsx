@@ -2,6 +2,7 @@
 import { Fragment, useState } from "react";
 import { api, download, waitForJob } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { bdt, longDate, num } from "@/lib/format";
 import { Num } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, LinkButton, Loading, NeedsAnalysis, Notice, Page, Stat, Toggle, inputCls } from "@/components/ui";
@@ -106,7 +107,7 @@ function Pager({ page, total, set }: { page: number; total: number; set: (p: num
 export default function InventoryPage() {
   const [tab, setTab] = useState<Tab>("risk");
   const [q, setQ] = useState("");
-  const [product, setProduct] = useState<number | "">("");
+  const [product, setProduct] = useProduct();
   const [page, setPage] = useState(1);
   const [shop, setShop] = useState<number | null>(null);
   const [run, setRun] = useState<string | null>(null);
@@ -190,8 +191,8 @@ export default function InventoryPage() {
             { value: "shops", label: "By shop" }, { value: "all", label: "All lines" }]} />
           <div className="w-full sm:w-56"><input className={inputCls} placeholder="Search shop or product" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search shop or product" /></div>
           {tab !== "shops" && (
-            <div className="w-full sm:w-56"><select className={inputCls} value={product} onChange={(e) => { setProduct(e.target.value ? Number(e.target.value) : ""); setPage(1); }} aria-label="Product">
-              <option value="">All products</option>
+            <div className="w-full sm:w-56"><select className={inputCls} value={product} onChange={(e) => { setProduct(Number(e.target.value) || 0); setPage(1); }} aria-label="Product">
+              <option value="0">All products</option>
               {(products ?? []).map((p) => <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>)}
             </select></div>
           )}

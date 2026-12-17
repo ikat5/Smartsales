@@ -4,10 +4,11 @@ import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { OPTION_LABEL, bdt, num, pct } from "@/lib/format";
 import { Legend, MapView, fitTo, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
-import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Stat, Table } from "@/components/ui";
+import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
 type PlaceRow = { place_id: string; name: string; district: string; lon: number; lat: number; units_day: number; shops: number; haor_share: number; potential: number | null; hotspot: string | null; factory_km: number; mode: string; site_id: string | null; site_name: string | null; lastmile_km: number | null; monthly_bdt: number; bdt_per_unit: number; direct_bdt: number | null; distributor_bdt: number | null; tag: string; quote_needed: boolean };
 type Site = { site_id: string; name: string; district: string; lon: number; lat: number; kind: string; sqft: number; staff: number; places: number; place_names: string; units_day: number; factory_km: number; monthly_bdt: number; capex_bdt: number; tag: string; npv_own_minus_rent_bdt: number; irr_pct: number | null; break_even_rent: number; own_or_rent: string; dcf_sqft: number; dcf_capex_bdt: number; dcf_tag: string };
@@ -19,7 +20,9 @@ type Dist = {
   tag: string; plan: Plan; totals: Totals; banner: string | null; factory: { city: string; lon: number; lat: number }; distance_source: string;
   savings: { compared_with: string; compared_with_is_current: boolean; baseline_monthly_bdt: number | null; monthly_saving_bdt: number | null; saving_pct: number | null };
   places: PlaceRow[]; sites: Site[]; lines: Line[]; sensitivity: { units_day: number; bdt_per_unit: number; sites: number }[]; unserved: Unserved[]; simplifications: string;
+  product: ProductPart | null;
 };
+type ProductPart = { product_id: number; units_day: number; monthly_bdt: number; share_of_units: number; bdt_per_unit: number | null; places_selling: number; method: string; places: { place_id: string; units_day: number; share: number; monthly_bdt: number; bdt_per_unit: number | null }[] };
 type WhatIf = { plan: Plan; totals: Totals; places: PlaceRow[]; sites: Site[] };
 type Cost = { key: string; value: number | null; value_min: number | null; value_max: number | null; unit: string; source: string; as_of: string; tag: string };
 type Vendors = { vendors: { name: string; kind: string | string[]; quote_status: string; last_quote: unknown }[] };
@@ -40,7 +43,9 @@ function Route({ p, factory, siteKm }: { p: PlaceRow; factory: string; siteKm?: 
 }
 
 export default function DistributionPage() {
-  const { data, error, notFound } = useApi<Dist>("/engines/distribution");
+  const [pid] = useProduct();
+  const pname = useApi<{ id: number; name: string }[]>("/products").data?.find((p) => p.id === pid)?.name;
+  const { data, error, notFound } = useApi<Dist>(`/engines/distribution${pid ? `?product_id=${pid}` : ""}`);
   const costs = useApi<{ items: Cost[] }>("/costs").data;
   const vendors = useApi<Vendors>("/vendors").data;
   const [open, setOpen] = useState<string | null>(null);
@@ -126,6 +131,28 @@ export default function DistributionPage() {
         </>
       }
     >
+      <Card><div className="flex flex-wrap items-end gap-3"><div className="w-64"><ProductPicker /></div><p className="pb-2 text-xs text-slate-500">The warehouses and vans are shared by all products. Choose a product to see its volume and its part of the cost in each place.</p></div></Card>
+      {data.product && pname && (() => {
+        const pp = data.product;
+        const name = Object.fromEntries(data.places.map((p) => [p.place_id, p]));
+        return (
+          <Card title={`${pname} in this network`} aside={<TagBadge tag={data.tag} source={pp.method} />}>
+            <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="product-part">
+              <Stat label="Units a day" value={num(pp.units_day, 1)} sub={`${pct(pp.share_of_units * 100)} of all units`} />
+              <Stat label="Its part of the monthly cost" value={bdt(pp.monthly_bdt)} sub={`of ${bdt(data.totals.monthly_bdt)} for all products`} />
+              <Stat label="Cost per unit" value={pp.bdt_per_unit == null ? "–" : `৳${num(pp.bdt_per_unit, 2)}`} sub="to get one unit to the shop" />
+              <Stat label="Places selling it" value={`${pp.places_selling} of ${data.places.length}`} />
+            </div>
+            <Table
+              head={["Place", "Best way", "Units/day", "Share of place volume", "Its cost / month", "Per unit"]}
+              rows={pp.places.filter((x) => x.units_day > 0).sort((a, b) => b.units_day - a.units_day).map((x) => [
+                <b key="n">{name[x.place_id]?.name ?? x.place_id}</b>, label(name[x.place_id]?.mode ?? ""), num(x.units_day, 1), pct(x.share * 100), bdt(x.monthly_bdt), x.bdt_per_unit == null ? "–" : `৳${num(x.bdt_per_unit, 2)}`,
+              ])}
+            />
+            <p className="mt-2 text-xs text-slate-500">{pp.method}</p>
+          </Card>
+        );
+      })()}
       {data.banner && <Notice kind="warn"><b>Confirm with real quotes.</b> {data.banner.replace(/^Confirm with real quotes:\s*/, "")}</Notice>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={whatIf ? "What-if monthly cost" : "Cheapest plan, per month"} value={<Num tag={data.tag} source={src}>{bdt(tot.monthly_bdt)}</Num>} sub={`${view.plan.status === "optimal" ? "Best possible plan found" : view.plan.status}`} />

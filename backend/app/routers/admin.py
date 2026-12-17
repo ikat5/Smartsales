@@ -2,15 +2,16 @@
 
 Companies marked `profile.simulated` (the demo) are hidden from every admin list.
 """
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine
-from app.routers.company import delete_company_data
+from app.routers.company import delete_company_data, window_of
 from app.security import MIN_PASSWORD, Principal, clear_auth_cache, create_user, hash_password, require_admin
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -59,7 +60,26 @@ def company_detail(cid: UUID, _: Principal = Depends(require_admin)):
         r = conn.execute(text(q), {"id": cid}).mappings().first()
     if r is None:
         raise HTTPException(404, "Company not found.")
-    return dict(r)
+    with get_engine().connect() as conn:
+        return {**r, "window": window_of(conn, cid)}
+
+
+class WindowIn(BaseModel):
+    interval_days: int = Field(ge=1, le=90, description="days between two data updates of this company")
+    reopen: bool = Field(False, description="allow the next update now, whatever the last update time")
+
+
+@router.put("/companies/{cid}/update-window")
+def set_update_window(cid: UUID, body: WindowIn, _: Principal = Depends(require_admin)):
+    with get_engine().begin() as conn:
+        _company_row(conn, cid)
+        conn.execute(text("""update companies set profile = coalesce(profile, '{}'::jsonb)
+                             || jsonb_build_object('update_interval_days', cast(:d as int))
+                             || (case when :reopen then jsonb_build_object('reopened_at', cast(:t as text))
+                                 else '{}'::jsonb end) where id = :id"""),
+                     {"d": body.interval_days, "reopen": body.reopen, "t": datetime.now(timezone.utc).isoformat(),
+                      "id": cid})
+        return window_of(conn, cid)
 
 
 class UserIn(BaseModel):

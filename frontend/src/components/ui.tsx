@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./Icon";
+import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 
 /**
  * Page frame. `back` adds a link to the dashboard; `summary` is the plain-language answer shown first ("In short").
@@ -211,3 +213,14 @@ export function NeedsAnalysis({ what }: { what: string }) {
 }
 
 export const DASH = { href: "/company", label: "Dashboard" };
+
+/** The product chosen on any page applies to every page. Pages that need one product use the first when "all" is chosen. */
+export function ProductPicker({ allowAll = true, testId = "product" }: { allowAll?: boolean; testId?: string }) {
+  const list = useApi<{ id: number; name: string }[]>("/products").data;
+  const products = list ?? [];
+  const [pid, setPid] = useProduct();
+  // a choice left over from another company (same browser) is not one of these products: back to all
+  useEffect(() => { if (list && pid && !list.some((p) => p.id === pid)) setPid(0); }, [list, pid, setPid]);
+  const value = allowAll || pid ? pid : (products[0]?.id ?? 0);
+  return <Select label="Product" value={value} onChange={setPid} testId={testId} options={[...(allowAll ? [{ value: 0, label: "All products" }] : []), ...products.map((p) => ({ value: p.id, label: p.name }))]} />;
+}

@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useApi } from "@/lib/useApi";
+import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { bdt, num, pct, shortDate, wapePct } from "@/lib/format";
 import { Num, TagBadge } from "@/components/Tag";
-import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Select, Stat, Table } from "@/components/ui";
+import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
 
 type Level = "division" | "zone" | "district" | "upazila" | "union_or_ward";
 type Row = { kind: "actual" | "forecast"; week_start: string; p10: number | null; p50: number; p90: number | null; value_p50: number };
@@ -21,7 +22,6 @@ type Forecast = {
   notes: { intervals: string; future_promotions: string };
 };
 type Metrics = { metrics: { series_dense_lightgbm: Acc; series_sparse: Acc | null; dense_series: number; sparse_series: number; by_horizon_series: number[]; first_week: string; last_week: string; history_weeks?: number } };
-type Product = { id: number; name: string };
 
 const LEVELS: { value: Level; label: string }[] = [
   { value: "division", label: "Whole division" },
@@ -34,8 +34,7 @@ const LEVELS: { value: Level; label: string }[] = [
 export default function ForecastPage() {
   const [level, setLevel] = useState<Level>("division");
   const [unit, setUnit] = useState<string>("");
-  const [product, setProduct] = useState<number>(0);
-  const products = useApi<Product[]>("/products").data;
+  const [product] = useProduct();
   const districts = useUnits("district").data;
   const listLevel = level === "zone" || level === "division" ? null : level;
   const units = useApi<{ features: { properties: { id: string; name: string; district_id: string | null } }[] }>(listLevel ? `/geo/units?level=${listLevel}&geometry=false` : null).data;
@@ -93,7 +92,7 @@ export default function ForecastPage() {
         <div className="grid gap-3 sm:grid-cols-3">
           <Select label="Area level" value={level} onChange={(v) => { setLevel(v); setUnit(""); }} options={LEVELS} testId="level" />
           <Select label="Area" value={chosen} onChange={setUnit} disabled={level === "division"} options={level === "division" ? [{ value: "", label: "Sylhet Division (all)" }] : unitOptions} testId="unit" />
-          <Select label="Product" value={product} onChange={setProduct} options={[{ value: 0, label: "All products" }, ...(products ?? []).map((p) => ({ value: p.id, label: p.name }))]} testId="product" />
+          <ProductPicker />
         </div>
       </Card>
       {error && <ErrorBox error={error} />}
