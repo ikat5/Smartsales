@@ -4,7 +4,8 @@
   python -m engines.run roads                      # build the road graph once (platform level)
   python -m engines.run all --company demo         # forecast, hotspots, distribution, targets, routes
   python -m engines.run forecast --company <slug or uuid>
-Results: data/derived/engine_cache/<company_id>/results/<engine>/ (parquet tables + summary.json).
+Results: data/derived/engine_cache/<company_id>/results/<engine>/ (parquet tables + summary.json), also kept in the
+database (app.blobs, key results/<company_id>/<engine>) so they survive a host whose disk is wiped on deploy.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
+from app import blobs
 from app.config import CONFIG_DIR
 from app.db import get_engine
 from engines import data as D
@@ -41,6 +43,10 @@ def code_version() -> str:
 
 def result_dir(company_id, engine: str) -> Path:
     return D.CACHE / str(company_id) / "results" / engine
+
+
+def _key(company_id, engine: str) -> str:
+    return f"results/{company_id}/{engine}"
 
 
 def _json_default(o):
@@ -65,6 +71,7 @@ def save(company_id, engine: str, tables: dict[str, pd.DataFrame], summary: dict
                 df[c] = df[c].map(lambda v: json.dumps(v, default=_json_default))
         df.to_parquet(tmp / f"{name}.parquet", index=False)
     (tmp / "summary.json").write_text(json.dumps(summary, default=_json_default, indent=1))
+    blobs.put_dir(_key(company_id, engine), tmp)
     shutil.rmtree(d, ignore_errors=True)
     tmp.rename(d)
     return d
@@ -72,7 +79,7 @@ def save(company_id, engine: str, tables: dict[str, pd.DataFrame], summary: dict
 
 def load_result(company_id, engine: str, tables: tuple[str, ...] = ()) -> dict | None:
     d = result_dir(company_id, engine)
-    if not (d / "summary.json").exists():
+    if not (d / "summary.json").exists() and not blobs.get_dir(_key(company_id, engine), d):
         return None
     out = {"summary": json.loads((d / "summary.json").read_text())}
     for t in tables:

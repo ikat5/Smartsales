@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
-    BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text,
+    BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text,
     UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -352,3 +352,11 @@ class Benchmark(Base):
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
     source_tag: Mapped[str] = _tag()
     created_at: Mapped[datetime] = _created()
+
+
+class Blob(Base):
+    """Engine results and the road graph (engines.run, engines.roads): files a host with a throwaway disk keeps."""
+    __tablename__ = "blobs"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

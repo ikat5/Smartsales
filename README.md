@@ -116,6 +116,17 @@ cd frontend && npx tsc --noEmit && npx eslint src
 cd frontend && npx playwright test           # starts the servers if they are not running
 ```
 
+`e2e/app.spec.ts` is the full journey (needs `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD`; it creates a company and
+deletes it). `e2e/live.spec.ts` only reads: it signs in as a company that already has results and checks every page,
+the product filter, the exports and the API. Point it at the deployed site with `E2E_BASE_URL`:
+
+```bash
+E2E_BASE_URL=https://smartsales-web.onrender.com E2E_EMAIL=... E2E_PASSWORD=... npx playwright test live
+```
+
+Analysis results and the road graph are also stored in the database (table `blobs`), so a host whose disk is wiped
+on every deploy, like Render, still has them.
+
 ## Known limits
 
 - The demo company's sales are **simulated** (see [`SIMULATOR_ASSUMPTIONS.md`](SIMULATOR_ASSUMPTIONS.md)).
@@ -124,5 +135,7 @@ cd frontend && npx playwright test           # starts the servers if they are no
 - Union and ward population is the census district total spread by population density (`estimated`).
 - English only; place names show their Bangla form where the map data has one.
 - The basemap uses OpenStreetMap tiles, so maps need internet.
+- A full analysis needs about 600 MB of memory; a 512 MB host (Render free) can show saved results but should
+  not run the analysis.
 
 Maps and road data © OpenStreetMap contributors.

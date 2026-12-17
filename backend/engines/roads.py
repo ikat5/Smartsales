@@ -1,7 +1,7 @@
 """Road network for travel times: a stand-in for OSRM, which needs Docker (not available on the dev machine).
 
 `build()` scans the Geofabrik PBF once for drivable `highway` ways inside the Sylhet bbox and collapses them to a
-junction graph (data/derived/roads/graph.npz). Travel time = length / speed for the road class (config/engines.yaml,
+junction graph (data/derived/roads/graph.npz, also kept in the database as blob roads/graph.npz). Travel time = length / speed for the road class (config/engines.yaml,
 tag `estimated`). Two networks, like the two OSRM graphs in the spec:
   normal  : every road edge
   monsoon : road edges mostly inside cells flooded in 2022 are removed, and boat edges join ghats within reach
@@ -20,6 +20,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
+from app import blobs
 from app.config import DERIVED_DIR, RAW_DIR
 
 GRAPH = DERIVED_DIR / "roads" / "graph.npz"
@@ -88,6 +89,7 @@ def build(bbox: list[float], classes: list[str], flood_share: dict[str, float], 
              classes=np.array(json.dumps(classes)), bbox=np.array(bbox))
     GRAPH.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(GRAPH, **g)
+    blobs.put_dir("roads", GRAPH.parent)
     load_graph.cache_clear()
     return {"nodes": len(ids), "edges": len(eu), "ways": len(ways),
             "km_total": round(float(np.sum(ekm)), 1)}
@@ -95,7 +97,7 @@ def build(bbox: list[float], classes: list[str], flood_share: dict[str, float], 
 
 @lru_cache(maxsize=1)
 def load_graph() -> dict:
-    if not GRAPH.exists():
+    if not GRAPH.exists() and not blobs.get_dir("roads", GRAPH.parent):
         raise FileNotFoundError(f"{GRAPH} is missing: run `python -m engines.run roads` first")
     with np.load(GRAPH) as z:
         return {k: z[k] for k in z.files}

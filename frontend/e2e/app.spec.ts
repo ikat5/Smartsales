@@ -230,6 +230,10 @@ test("stock: upload a stock count, recalculate, and read why", async ({ page }) 
 test("weekly update: one more week is added to the history and everything is updated", async ({ page }) => {
   test.setTimeout(900_000);
   const errors = watch(page);
+  // the upload window is closed for 7 days after the first files: the admin opens it now
+  const t = (await (await page.request.post("/api/auth/login", { data: ADMIN })).json()).access_token;
+  const open = await page.request.put(`/api/admin/companies/${coId}/update-window`, { headers: { Authorization: `Bearer ${t}` }, data: { interval_days: 7, reopen: true } });
+  expect(open.status()).toBe(200);
   await signIn(page, CO.email, coPassword);
   await page.waitForURL("**/company");
   await ready(page);

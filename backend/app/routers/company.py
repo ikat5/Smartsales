@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
-from app import uploads
+from app import blobs, uploads
 from app.config import DERIVED_DIR
 from app.db import get_engine
 from app.security import CompanyCtx, company, writable_company
@@ -72,6 +72,7 @@ def delete_company_data(cid) -> dict:
                           "'update_interval_days', profile->'update_interval_days')) where id = :id"), {"id": cid})
     shutil.rmtree(uploads.UPLOAD_DIR / str(cid), ignore_errors=True)
     shutil.rmtree(DERIVED_DIR / "engine_cache" / str(cid), ignore_errors=True)  # cached engine inputs and results
+    blobs.delete(f"results/{cid}")
     return deleted
 
 
