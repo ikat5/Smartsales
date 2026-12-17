@@ -13,6 +13,10 @@ each in plain words, with the method and the source of every number:
 | **Weekly routes** | Each salesman's week: which areas on which day, in the best order, in normal season and monsoon. |
 | **Shop stock & range** | How much each shop should keep, what will run out and when, what is too much, which products to add or drop. |
 
+**Live site:** https://smartsales-web.onrender.com (free Render plan: the first visit after a quiet spell takes
+about a minute to wake up). The sample company **G-Squad Cosmetics Ltd** has every analysis ready; ask the owner
+for its sign-in.
+
 Every figure carries a source badge: `real` (your data or a vendor quote), `estimated` (a model or a public
 proxy), `simulated` (the demo company) or `quote_needed` (a cost still waiting for a vendor quote).
 
@@ -101,8 +105,8 @@ PostGIS and H3 (a free [Neon](https://neon.tech) project works).
    For a production build, use `npm run build && npm run start`. The website forwards `/api/*` to the API
    (`API_URL`, default `http://127.0.0.1:8000`).
 
-4. **Accounts.** "Use demo company" on the sign-in page opens the read-only demo. To manage real companies,
-   create an admin, then create companies and their users from the admin pages:
+4. **Accounts.** Create an admin, then create companies and their users from the admin pages (the simulated
+   demo company is used by the tests and is never shown on the website):
    ```bash
    cd backend
    SMARTSALES_PASSWORD='choose-a-strong-one' .venv/bin/python -m app.manage create-user you@example.com --role admin
@@ -124,8 +128,34 @@ the product filter, the exports and the API. Point it at the deployed site with 
 E2E_BASE_URL=https://smartsales-web.onrender.com E2E_EMAIL=... E2E_PASSWORD=... npx playwright test live
 ```
 
-Analysis results and the road graph are also stored in the database (table `blobs`), so a host whose disk is wiped
-on every deploy, like Render, still has them.
+## Deploy (Render, free)
+
+Two web services from this repo, in the region nearest the database, and the Neon database:
+
+| Service | Root | Build | Start |
+|---|---|---|---|
+| API | `backend` | `pip install -r requirements.lock.txt` | see below |
+| Website | `frontend` | `npm ci && npm run build` | `npx next start -p $PORT` |
+
+- **API environment:** `DATABASE_URL`, `JWT_SECRET`, `PYTHON_VERSION=3.12.8`; health check `/health`.
+- **Website environment:** `NODE_VERSION=22`, `API_URL=<the API's URL>`. It is read at build time, so redeploy
+  after a change.
+- Run `alembic upgrade head` against the database once, from any machine.
+- **Results on a wiped disk:** Render wipes the disk on every deploy. Analysis results, uploaded files and the
+  road graph are therefore also stored in the database (table `blobs`, see `app/blobs.py`) and pulled back on
+  first use. Load the road graph once from a machine that has the OSM file: `python -m engines.run roads`.
+- **Memory:** the free plan has 512 MB. A full analysis needs about 600 MB, so the API runs alone and serves
+  one request at a time (peak about 450 MB). It loads uploads on a thread of its own:
+  ```bash
+  MALLOC_ARENA_MAX=2 ARROW_DEFAULT_MEMORY_POOL=system API_THREADS=1 API_JOB_KINDS=load_upload \
+    uvicorn app.main:app --host 0.0.0.0 --port $PORT
+  ```
+- **Analysis:** "Run analysis" and data updates run on any bigger machine with the same `DATABASE_URL`:
+  ```bash
+  cd backend && .venv/bin/python -m app.jobs --kinds engine_run
+  ```
+- **Check the deployed site:** `E2E_BASE_URL=<website URL> E2E_EMAIL=... E2E_PASSWORD=... npx playwright test live`
+  (see [Tests](#tests)).
 
 ## Known limits
 
@@ -135,17 +165,7 @@ on every deploy, like Render, still has them.
 - Union and ward population is the census district total spread by population density (`estimated`).
 - English only; place names show their Bangla form where the map data has one.
 - The basemap uses OpenStreetMap tiles, so maps need internet.
-- A full analysis needs about 600 MB of memory, more than a 512 MB host (Render free) has. There the API runs alone
-  and loads uploads itself, and the analysis runs from a bigger machine pointed at the same database:
-
-  ```bash
-  # Render start command (API only, about 450 MB at most)
-  MALLOC_ARENA_MAX=2 ARROW_DEFAULT_MEMORY_POOL=system API_THREADS=1 API_JOB_KINDS=load_upload \
-    uvicorn app.main:app --host 0.0.0.0 --port $PORT
-  # on your own computer, with the same DATABASE_URL: runs "Run analysis" and data updates
-  cd backend && .venv/bin/python -m app.jobs --kinds engine_run
-  ```
-
-  Results, uploaded files and the road graph live in the database, so either machine can read them.
+- On the free Render plan, "Run analysis" and data updates wait until a worker runs on a bigger machine
+  (see [Deploy](#deploy-render-free)). Pages load one request at a time there, so they are slower under load.
 
 Maps and road data © OpenStreetMap contributors.
