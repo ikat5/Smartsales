@@ -4,6 +4,9 @@ The API enqueues and returns a job id; the UI polls GET /jobs/{id}. A worker cla
 FOR UPDATE SKIP LOCKED, so several workers never run the same job.
 Run a worker:  python -m app.jobs          (polls every 2 s)
 Drain once:    python -m app.jobs --once
+Some kinds:    python -m app.jobs --kinds engine_run   (e.g. analysis on a bigger machine, uploads on the host)
+API_JOB_KINDS=load_upload makes the API run those jobs itself on a thread (app.main), for a host too small for a
+second process (Render free: 512 MB).
 """
 import argparse
 import json
@@ -14,7 +17,7 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from app import uploads
+from app import blobs, uploads
 from app.db import get_engine
 
 L = logging.getLogger("jobs")
@@ -33,7 +36,11 @@ def load_upload(job) -> dict:
                           {"id": job.params["upload_id"], "cid": job.company_id}).first()
         if up is None or not up.path:
             raise ValueError("upload not found or has no stored file")
-        df, rep = uploads.read_csv(Path(up.path).read_bytes(), up.kind)
+        p = Path(up.path)  # the file is on this disk only if the upload came in on this machine
+        raw = p.read_bytes() if p.exists() else blobs.get(conn, f"uploads/{job.company_id}/{p.name}")
+        if raw is None:
+            raise ValueError("the uploaded file is no longer stored: upload it again")
+        df, rep = uploads.read_csv(raw, up.kind)
         clean = uploads.validate(up.kind, df, rep, conn, job.company_id) if df is not None else None
         report = rep.as_dict()
         if not report["can_load"]:
@@ -53,13 +60,14 @@ def engine_run(job) -> dict:
 HANDLERS = {"load_upload": load_upload, "engine_run": engine_run}
 
 
-def run_one() -> bool:
-    """Claim and run one queued job. Returns False when the queue is empty."""
+def run_one(kinds: list[str] | None = None) -> bool:
+    """Claim and run one queued job (of `kinds`, default any). Returns False when there is none."""
     with get_engine().begin() as c:
         job = c.execute(text("""update jobs set status = 'running', updated_at = now() where id = (
-                                  select id from jobs where status = 'queued' order by created_at
-                                  for update skip locked limit 1)
-                                returning id, company_id, kind, params""")).first()
+                                  select id from jobs where status = 'queued'
+                                  and (cast(:k as text[]) is null or kind = any(cast(:k as text[])))
+                                  order by created_at for update skip locked limit 1)
+                                returning id, company_id, kind, params"""), {"k": kinds}).first()
     if job is None:
         return False
     try:
@@ -76,28 +84,35 @@ def run_one() -> bool:
     return True
 
 
-def run_pending() -> int:
+def run_pending(kinds: list[str] | None = None) -> int:
     n = 0
-    while run_one():
+    while run_one(kinds):
         n += 1
     return n
+
+
+def work(kinds: list[str] | None = None) -> None:
+    """Run jobs forever."""
+    while True:
+        try:
+            if not run_one(kinds):
+                time.sleep(2)
+        except OperationalError as e:  # database unreachable for a while (network, Neon): wait, then try again
+            L.warning("database unreachable, retrying in 15 s: %s", str(e).splitlines()[0])
+            time.sleep(15)
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--once", action="store_true", help="run queued jobs, then exit")
+    ap.add_argument("--kinds", help=f"comma-separated job kinds to run (default all: {', '.join(HANDLERS)})")
     args = ap.parse_args()
+    kinds = args.kinds.split(",") if args.kinds else None
     if args.once:
-        L.info("ran %d jobs", run_pending())
+        L.info("ran %d jobs", run_pending(kinds))
         return
-    while True:
-        try:
-            if not run_one():
-                time.sleep(2)
-        except OperationalError as e:  # database unreachable for a while (network, Neon): wait, then try again
-            L.warning("database unreachable, retrying in 15 s: %s", str(e).splitlines()[0])
-            time.sleep(15)
+    work(kinds)
 
 
 if __name__ == "__main__":

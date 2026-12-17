@@ -33,6 +33,15 @@ def get_dir(prefix: str, folder: Path) -> bool:
     return True
 
 
+def put(conn, key: str, data: bytes) -> None:
+    conn.execute(text("insert into blobs (key, data) values (:k, :d) on conflict (key) do update set data = excluded.data, "
+                      "updated_at = now()"), {"k": key, "d": data})
+
+
+def get(conn, key: str) -> bytes | None:
+    return conn.execute(text("select data from blobs where key = :k"), {"k": key}).scalar()
+
+
 def delete(prefix: str) -> None:
     with get_engine().begin() as c:
         c.execute(text("delete from blobs where key like :p"), {"p": prefix + "/%"})

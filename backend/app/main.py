@@ -1,21 +1,40 @@
 """FastAPI app. Phase 1: health and data-source attribution. Phase 3: auth, company, products, costs, uploads, jobs.
 Phase 4: engines (forecast, hotspots, distribution, targets, routes) and the public benchmark."""
+import os
+import threading
+from contextlib import asynccontextmanager
+
+import anyio.to_thread
 import yaml
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app import jobs
 from app.config import CONFIG_DIR
 from app.db import get_engine
 from app.routers import admin, auth, company, costs, engines, geo, products, uploads
 
-app = FastAPI(title="Sylhet SmartSales API", version="0.4.0")
+
+
+@asynccontextmanager
+async def lifespan(_):
+    # small host: at most API_THREADS requests at once, as each one can load a few hundred MB of result tables
+    if os.environ.get("API_THREADS"):
+        anyio.to_thread.current_default_thread_limiter().total_tokens = int(os.environ["API_THREADS"])
+    yield
+
+
+app = FastAPI(title="Sylhet SmartSales API", version="0.4.0", lifespan=lifespan)
 for r in (auth.router, company.router, products.router, costs.router, costs.admin, uploads.router, engines.router,
           engines.bench, geo.router, admin.router):
     app.include_router(r)
 
+if os.environ.get("API_JOB_KINDS"):  # small host: this process also runs these jobs (see app.jobs)
+    threading.Thread(target=jobs.work, args=(os.environ["API_JOB_KINDS"].split(","),), daemon=True).start()
+
 
 @app.get("/health")
-def health():
+async def health():  # async: answers even while API_THREADS=1 is busy with a long request
     with get_engine().connect() as c:
         ext = [r[0] for r in c.execute(text("select extname from pg_extension order by 1"))]
     return {"status": "ok", "extensions": ext}

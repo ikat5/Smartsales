@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 
-from app import jobs, uploads
+from app import blobs, jobs, uploads
 from app.db import get_engine
 from app.security import CompanyCtx, company, writable_company
 
@@ -45,6 +45,7 @@ def upload(kind: Kind = Form(...), file: UploadFile = File(...), c: CompanyCtx =
             d.mkdir(parents=True, exist_ok=True)
             path = d / f"{upload_id}.csv"
             path.write_bytes(raw)
+            blobs.put(conn, f"uploads/{c.id}/{upload_id}.csv", raw)  # the worker may run on another machine
         status = "validated" if report["can_load"] else "rejected"
         conn.execute(text("""insert into uploads (id, company_id, kind, filename, rows, status, path)
                              values (:id, :cid, :kind, :fn, :rows, :status, :path)"""),

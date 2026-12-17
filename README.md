@@ -135,7 +135,17 @@ on every deploy, like Render, still has them.
 - Union and ward population is the census district total spread by population density (`estimated`).
 - English only; place names show their Bangla form where the map data has one.
 - The basemap uses OpenStreetMap tiles, so maps need internet.
-- A full analysis needs about 600 MB of memory; a 512 MB host (Render free) can show saved results but should
-  not run the analysis.
+- A full analysis needs about 600 MB of memory, more than a 512 MB host (Render free) has. There the API runs alone
+  and loads uploads itself, and the analysis runs from a bigger machine pointed at the same database:
+
+  ```bash
+  # Render start command (API only, about 450 MB at most)
+  MALLOC_ARENA_MAX=2 ARROW_DEFAULT_MEMORY_POOL=system API_THREADS=1 API_JOB_KINDS=load_upload \
+    uvicorn app.main:app --host 0.0.0.0 --port $PORT
+  # on your own computer, with the same DATABASE_URL: runs "Run analysis" and data updates
+  cd backend && .venv/bin/python -m app.jobs --kinds engine_run
+  ```
+
+  Results, uploaded files and the road graph live in the database, so either machine can read them.
 
 Maps and road data © OpenStreetMap contributors.
