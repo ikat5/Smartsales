@@ -333,3 +333,28 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** backend 107 passed, 0 skipped (9 inventory unit tests, 2 API tests, a stock upload test; the demo company now has inventory results too). Ruff, tsc, eslint and build clean. Playwright 12 passed, including the new stock test (upload a stock count, recalculate, open "why", every tab, shop view, CSV).
 - **More test failures (timing):** the upload-progress check waited only 5 s for the list to refresh (now 30 s), and the three-upload test had a 120 s limit that the slow database exceeded (now 10 min).
 - **Not verified:** lead times, service levels, storage and shrinkage rates are estimates; no real stock data yet (only the simulated sample in Test Company).
+
+## 2026-12-17 · Data update window, shared product filter, clearer targets, new homepage (commit 09d03e3)
+- **Requests (user):** (1) the weekly page should take every kind of data, not only sales; (2) a company may upload once every 7 days, and a locked page must say how long is left and when it opens; (3) the admin sets that interval per company; (4) a product chosen on the forecast must also apply to hotspots, distribution, targets, routes and stock; (5) explain "tier" and territories like A-01 on the targets page; (6) a richer homepage in the style of bizom.com, with 3D transitions.
+- **Update window (`app/routers/company.py`, `app/routers/admin.py`):**
+  - `companies.profile` keys: `update_interval_days` (default 7, admin 1–90), `last_update_at`, `reopened_at`. No migration.
+  - The window counts from the last data load: `last_update_at` or the newest upload with status `queued`/`loaded` (so Data page loads count too). An admin reopen later than that opens it at once.
+  - `GET /company/sales-history` now returns `window {interval_days, last_update_at, next_update_at, open, seconds_left}`.
+  - `POST /company/weekly-update {upload_ids}`: checks the window (409 with the opening time), one file per kind, all validated and owned by the company; queues the loads in order shops, products, salesmen, sales, stock, visits (one transaction each, so the FIFO worker keeps that order) and stamps `last_update_at`.
+  - `PUT /admin/companies/{id}/update-window {interval_days, reopen}`; `GET /admin/companies/{id}` includes `window`. "Delete all data" keeps the interval.
+- **Data update page (`/company/weekly`):** a "What are you uploading?" dropdown with one file picker; checked files collect in a "Ready to add" list (one per kind) and are added together, then all engines rerun. While locked, "Check file" says e.g. "5 days 10 hours left: the next upload opens on 23 Dec 2026, 00:06". Dashboard line and header button reworded ("Data update"). Admin company page: interval field and "Allow an update now".
+- **Shared product (`lib/product.ts`, `ProductPicker` in `components/ui.tsx`):** one choice in localStorage, used by forecast, hotspots (first product when "all"), distribution, targets, routes and stock. A choice from another company resets to all.
+  - `GET /engines/distribution?product_id=`: the network is shared, so the product's part = each place's monthly cost × the product's share of forecast units there (upazila, P50); returns units/day, cost, cost per unit, places selling.
+  - `GET /engines/targets?product_id=`: shop targets from the targets `series` for that product; also `tiers` (plain-language A/B/C rules from `engines.yaml`).
+  - `GET /engines/routes?...&product_id=`: each stop gets `product_units_month`; the map marks those stops orange.
+- **Targets page:** "How to read the shop targets" box (A key shop = first 60% of value, weekly; B regular = next 30%, every 2 weeks; C small = rest, via wholesaler); territory shown as "A-01 · Zone A · salesman 1".
+- **Homepage (`app/page.tsx`, `components/Iso.tsx`, `globals.css`):** original design in the reference's style (no copied text, logos or images): isometric SVG journey arc of five stages, scroll-in 3D reveals, pointer tilt, count-up stats, 3D-tilted app previews, a strip of the real data sources, CTA with floating cubes. No new dependencies; `prefers-reduced-motion` turns motion off. Purple gradients replaced by the brand blue after a design check.
+- **Other:** reset the passwords of `admin@sylhet-smartsales.local` and `user@test-co.local` (user had lost them; given in chat, not stored here).
+- **Test failures and fixes:**
+  - (1) My first window test queued a real load job; the running worker added its product to the shared test company and broke `test_admin_deletes_one_company_data_only`. The test now stubs `jobs.enqueue`.
+  - (2) The weekly page showed "Locked" while still loading; it now shows nothing until the window is known.
+- **Checks:** `tests/test_update_window.py` (2 tests) and the admin, phase 5, engines, uploads and tenancy API tests pass, except `test_uploads.py::test_salesmen_and_visits`, which also fails without these changes (probably the live worker takes the job before `run_pending()`). tsc and eslint clean. Headless screenshots of the homepage (desktop, mobile 390 px without overflow), weekly, dashboard, targets and distribution: no console errors; the chosen product carried to every page.
+- **Not done / known limits:**
+  - The Playwright weekly test now meets the 7-day lock (its company loads data at setup); it needs an admin reopen step. The full Playwright suite was not run.
+  - The Data page (first setup and corrections) is not locked; its loads only restart the count.
+  - If a load fails after the update is accepted, the company stays locked until the admin reopens.
