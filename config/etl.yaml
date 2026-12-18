@@ -101,3 +101,7 @@ flood:
     - {file: RCM1_20220619_FloodExtent_NE, date: 2022-06-19}
     - {file: RCM1_20220618_FloodExtent_Sylhet, date: 2022-06-18}
   min_part_km2: 0.01
+# OSRM dataset for the normal-season roads (python -m etl.osrm build). Changing a value here triggers a rebuild.
+osrm:
+  image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+  profile: car                 # OSRM's own car speeds: an estimate, not measured delivery-vehicle speeds in Sylhet

@@ -10,7 +10,7 @@ import { Legend, MapView, fitTo, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
-type PlaceRow = { place_id: string; name: string; district: string; lon: number; lat: number; units_day: number; shops: number; haor_share: number; potential: number | null; hotspot: string | null; factory_km: number; mode: string; site_id: string | null; site_name: string | null; lastmile_km: number | null; monthly_bdt: number; bdt_per_unit: number; direct_bdt: number | null; distributor_bdt: number | null; tag: string; quote_needed: boolean };
+type PlaceRow = { place_id: string; name: string; district: string; lon: number; lat: number; units_day: number; shops: number; haor_share: number; potential: number | null; hotspot: string | null; factory_km: number; mode: string; site_id: string | null; site_name: string | null; lastmile_km: number | null; monthly_bdt: number; bdt_per_unit: number; direct_bdt: number | null; distributor_bdt: number | null; tag: string; quote_needed: boolean; path?: [number, number][] | null };
 type Site = { site_id: string; name: string; district: string; lon: number; lat: number; kind: string; sqft: number; staff: number; places: number; place_names: string; units_day: number; factory_km: number; monthly_bdt: number; capex_bdt: number; tag: string; npv_own_minus_rent_bdt: number; irr_pct: number | null; break_even_rent: number; own_or_rent: string; dcf_sqft: number; dcf_capex_bdt: number; dcf_tag: string };
 type Line = { place_id: string; component: string; monthly_bdt: number; tag: string; keys: string[] };
 type Plan = { status: string; gap: number | null; method: string; seconds: number };
@@ -76,8 +76,8 @@ export default function DistributionPage() {
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     const pt = (lon: number, lat: number, props: Record<string, unknown>): GeoJSON.Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: props });
     const siteAt = Object.fromEntries(sites.map((s) => [s.site_id, s]));
-    setLayer(map, "links", fc(places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: { c: MODE_COLOR[p.mode] } }))),
-      [{ id: "links-l", type: "line", paint: { "line-color": ["get", "c"], "line-width": 1.5, "line-opacity": 0.7 } }]);
+    setLayer(map, "links", fc(places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature", geometry: { type: "LineString", coordinates: p.path ?? [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: { c: MODE_COLOR[p.mode] } }))),
+      [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": ["get", "c"], "line-width": 2.5, "line-opacity": 0.8 } }]);
     setLayer(map, "unserved", fc(data.unserved.map((u) => pt(u.lon, u.lat, { name: u.name, pot: u.potential, near: u.nearest_site ?? "", km: u.nearest_site_km ?? "" }))),
       [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#94a3b8", "circle-stroke-width": 2 } }]);
     setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? "#334155", r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
@@ -164,7 +164,7 @@ export default function DistributionPage() {
         <Card className="lg:col-span-2" title="The network" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
           <MapView onReady={onReady} className="h-[460px]" />
           <Legend items={[{ color: "#111827", label: "Warehouse (ring = kind)" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place, no sales yet" }]} />
-          <p className="mt-1 text-xs text-slate-500">Dot size = units a day. Lines join each place to the warehouse that serves it. Tap a dot for its cost.</p>
+          <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines show the road from the warehouse to each place it serves." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Tap a dot for its cost.</p>
         </Card>
         <Card title="What if?" aside="Recalculated now, not saved">
           <div className="space-y-4 text-sm">

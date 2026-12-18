@@ -13,9 +13,9 @@ const addDays = (iso: string, n: number) => { const d = new Date(iso + "T00:00:0
 
 type Net = "normal" | "monsoon";
 type Route = { territory_id: string; week: number; day: number; planned: number; visited: number; dropped: number[]; km: number; day_min: number; bdt: number; baseline_km: number; baseline_day_min: number; baseline_bdt: number; km_saved: number; bdt_saved: number; boat_legs: number; unreachable_legs: number; status: string; areas?: string[]; upazilas?: string[] };
-type Leg = { seq: number; shop_id: number | null; lon: number; lat: number; arrive_min: number; leg_min: number | null; leg_km: number | null; boat_leg: boolean; product_units_month?: number };
+type Leg = { seq: number; shop_id: number | null; lon: number; lat: number; arrive_min: number; leg_min: number | null; leg_km: number | null; boat_leg: boolean; product_units_month?: number; path?: [number, number][] | null };
 type Resp = {
-  tag: string; baseline: string; cost_tags: { salesman: string; motorbike: string }; finished_at: string;
+  tag: string; baseline: string; travel_times: string[]; cost_tags: { salesman: string; motorbike: string }; finished_at: string;
   totals: { network: string; planned: number; visited: number; km: number; baseline_km: number; bdt: number; baseline_bdt: number; boat_legs: number }[];
   territories: { territory_id: string; zone: string; name: string; shops: number }[];
   routes: Route[];
@@ -46,14 +46,15 @@ export default function RoutesPage() {
 
   useEffect(() => {
     if (!map || !d) return;
-    const line = (legs: Leg[]) => [[d.base.lon, d.base.lat], ...legs.map((l) => [l.lon, l.lat])];
-    const after = line(d.after);
-    const boats = d.after.map((l, i) => (l.boat_leg ? [after[i], after[i + 1]] : null)).filter(Boolean) as number[][][];
+    // each leg follows its road; a leg without a stored line (older results) joins its two stops directly
+    const roads = (legs: Leg[]) => legs.map((l, i) => l.path ?? [i ? [legs[i - 1].lon, legs[i - 1].lat] : [d.base.lon, d.base.lat], [l.lon, l.lat]]);
+    const after = roads(d.after);
+    const boats = after.filter((_, i) => d.after[i].boat_leg);
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
-    setLayer(map, "before", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: line(d.before) }, properties: {} }]),
-      [{ id: "before-l", type: "line", paint: { "line-color": "#94a3b8", "line-width": 2, "line-dasharray": [2, 2] } }]);
-    setLayer(map, "after", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: after }, properties: {} }]),
-      [{ id: "after-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }]);
+    setLayer(map, "before", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: roads(d.before).flat() }, properties: {} }]),
+      [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#64748b", "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
+    setLayer(map, "after", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: after.flat() }, properties: {} }]),
+      [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0f766e", "line-width": 4 } }]);
     setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
       [{ id: "boats-l", type: "line", paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1] } }]);
     setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_id, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? "#0f766e" : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
@@ -62,7 +63,7 @@ export default function RoutesPage() {
       [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#e11d48", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }]);
     setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
       [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": "#111827", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
-    fitTo(map, [...after, ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
+    fitTo(map, [...after.flat(), ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
   }, [map, d]);
 
   const onReady = useCallback((m: MLMap) => {
@@ -79,7 +80,9 @@ export default function RoutesPage() {
   const tags = one.data?.cost_tags;
   const pStops = pid && d ? d.after.filter((l) => l.shop_id && (l.product_units_month ?? 0) > 0) : null;
   const tot = all.data?.totals.find((x) => x.network === net);
-  const src = "OR-Tools route on the road network; costs from salary and motorbike cost items";
+  const osrm = !!one.data?.travel_times.includes("osrm");
+  const roadSrc = osrm ? "OSRM car routing on OpenStreetMap roads" : "our OpenStreetMap road graph with a set speed per road class";
+  const src = `OR-Tools order of visits; distances from ${roadSrc}; costs from salary and motorbike cost items`;
   if (all.notFound) return <Page title="Route planner" back={DASH} icon="route"><NeedsAnalysis what="routes" /></Page>;
 
   return (
@@ -136,7 +139,7 @@ export default function RoutesPage() {
       {r && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="route-cards">
           <Stat label="Kilometres" value={<Num tag={tags?.motorbike} source={src}>{num(r.km, 1)} km</Num>} sub={<>before {num(r.baseline_km, 1)} km · saved <b>{num(r.km_saved, 1)} km</b></>} />
-          <Stat label="Working time" value={<Num tag="estimated" source="Road speeds + 12 min per visit">{num(r.day_min / 60, 1)} h</Num>} sub={`before ${num(r.baseline_day_min / 60, 1)} h of an 8-hour shift`} />
+          <Stat label="Working time" value={<Num tag="estimated" source={`Travel times from ${roadSrc}, plus 12 min per visit. Speeds are estimates, not measured in Sylhet`}>{num(r.day_min / 60, 1)} h</Num>} sub={`before ${num(r.baseline_day_min / 60, 1)} h of an 8-hour shift`} />
           <Stat label="Cost of the day" value={<Num tag={tags?.salesman} source={src}>{bdt(r.bdt)}</Num>} sub={<>before {bdt(r.baseline_bdt)} · saved <b>{bdt(r.bdt_saved)}</b></>} />
           <Stat label="Visits" value={`${r.visited} of ${r.planned}`} sub={`${r.dropped.length} dropped (lowest value first)${r.boat_legs ? ` · ${r.boat_legs} boat legs` : ""}`} />
         </div>
@@ -148,8 +151,8 @@ export default function RoutesPage() {
       )}
       <Card title="Before and after" aside={one.data?.baseline}>
         <MapView onReady={onReady} className="h-[460px]" />
-        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#94a3b8", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base" }]} />
-        <p className="mt-1 text-xs text-slate-500">Lines join stops in visit order; distances and times come from the road network ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
+        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#64748b", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base" }]} />
+        <p className="mt-1 text-xs text-slate-500">{d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
       </Card>
       {tot && (
         <Card title={`All salesmen, ${net === "monsoon" ? "a monsoon week" : "a 2-week beat cycle"}`}>

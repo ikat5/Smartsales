@@ -125,6 +125,13 @@ roads:
   boat: {max_km: 20, speed_kmh: 10, detour: 1.2, bdt_per_km: 40}
   limit_minutes: 240             # shortest-path search radius
   min_component_nodes: 500       # points snap only to road components at least this big
+  osrm:                          # normal network only; the monsoon networks always use the graph above
+    enabled: true                # uses OSRM when it answers (python -m etl.osrm serve)
+    base_url: http://127.0.0.1:5000
+    connect_timeout_s: 1
+    request_timeout_s: 30
+    fallback_to_graph: true      # false = stop with an error when OSRM is down, instead of using the graph
+    table_chunk: 100             # points per side of one matrix request (osrm-routed's default maximum)
 
 inventory:
   # Shop stock: periodic review (each salesman visit), order up to max = demand over lead + review days + safety.

@@ -2,7 +2,7 @@
 
 Stage 1 `extract()` scans the PBF once with pyosmium and caches tagged features inside the Sylhet bbox to
 data/derived/osm_features.parquet. Stage 2 `main()` classifies them with the rules in config/etl.yaml and loads
-`pois`, `localities` and `ghats`, each assigned to its union/ward. Roads stay in the PBF for OSRM (Phase 4).
+`pois`, `localities` and `ghats`, each assigned to its union/ward. Roads stay in the PBF for `etl.osrm` and `engines.roads`.
 """
 import json
 import re

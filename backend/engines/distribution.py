@@ -583,15 +583,21 @@ def place_inputs(forecast_agg: pd.DataFrame, products: pd.DataFrame, sales: pd.D
     return out, unserved
 
 
-def road_km(lon: np.ndarray, lat: np.ndarray, roads_cfg_json: str, detour: float) -> tuple[np.ndarray, str]:
-    """Road km between points (road graph); straight line x detour where there is no road path or no graph."""
+def road_km(lon: np.ndarray, lat: np.ndarray, roads_cfg_json: str, detour: float, max_km: float = 0.0
+            ) -> tuple[np.ndarray, str, dict]:
+    """Road km between points (OSRM or the road graph); straight line x detour where there is no road path or no graph.
+    Also the map line of every pair up to max_km apart: the what-if can pick any of them as warehouse and place."""
     from engines import roads
     straight = roads.haversine_km(lon[:, None], lat[:, None], lon[None, :], lat[None, :]) * detour
     try:
-        km = roads.network("normal", roads_cfg_json, "[]", "km").times(lon, lat).astype(float)
+        net = roads.network("normal", roads_cfg_json, "[]", "km")
+        km = net.times(lon, lat).astype(float)
+        src = roads.SOURCE[net.provider]
+        pairs = [(i, j) for i, j in np.argwhere(km <= max_km).tolist() if i != j]
+        lines = {k: v for k, v in net.paths(lon, lat, pairs).items() if v}
     except FileNotFoundError:
-        return straight, f"straight line x {detour}"
+        return straight, f"straight line x {detour}", {}
     bad = ~np.isfinite(km)
     km[bad] = straight[bad]
     note = f" (straight line x {detour} for {int(bad.sum())} pairs without a road path)" if bad.any() else ""
-    return km, "road graph" + note
+    return km, src + note, lines

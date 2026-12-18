@@ -42,8 +42,8 @@ shows that product.
 - **Distribution:** a mixed-integer model (HiGHS, through SciPy) over the delivery options, a DCF for own vs
   rented warehouses, and a what-if for volume, fuel price and interest rate.
 - **Targets:** empirical-Bayes shop potential; capacitated p-median territories balanced to ±10%.
-- **Routes:** Google OR-Tools on the OpenStreetMap road graph; a monsoon network with flooded roads removed
-  and boat legs added.
+- **Routes:** Google OR-Tools for the visit order. Normal-season roads come from OSRM when it is running, else
+  from our OpenStreetMap road graph. The monsoon always uses the graph, with flooded roads removed and boats added.
 - **Stock:** periodic-review policy with safety stock from the forecast range; stock-out risk, overstock,
   shop-to-shop moves and range changes.
 - **Public data:** OpenStreetMap, BBS Census 2022, HDX boundaries, Meta population density, NASA POWER
@@ -72,7 +72,7 @@ backend/
 frontend/       Next.js app (homepage, sign-in, company and admin areas)
 config/         YAML settings: engines, zones, products, costs, vendors, calendar
 sample_csv/     upload templates and sample files
-docker/         Redis and OSRM compose file (optional, untested)
+docker/         Redis compose file (optional, untested)
 reports/        acceptance reports and data summaries per build phase
 PHASE_*_NOTES.md, PROGRESS_LOG.md   build notes and decision log
 ```
@@ -95,6 +95,12 @@ PostGIS and H3 (a free [Neon](https://neon.tech) project works).
    .venv/bin/python -m engines.run roads         # road graph, once
    .venv/bin/python -m engines.run all --company demo
    ```
+
+   Optional: OSRM for normal-season travel times (needs Docker). Without it the road graph is used.
+   ```bash
+   .venv/bin/python -m etl.osrm build && .venv/bin/python -m etl.osrm serve    # stop with: -m etl.osrm stop
+   ```
+   Limits and details are in [`PHASE_4_NOTES.md`](PHASE_4_NOTES.md).
 
 3. **Start the three processes**, each in its own terminal:
    ```bash
@@ -161,6 +167,7 @@ Two web services from this repo, in the region nearest the database, and the Neo
 
 - The demo company's sales are **simulated** (see [`SIMULATOR_ASSUMPTIONS.md`](SIMULATOR_ASSUMPTIONS.md)).
   Accuracy on real company data is not proven yet.
+- Travel times are estimates (OSRM car speeds or set speeds per road class), not measured in Sylhet.
 - Several warehousing and 3PL costs are estimates marked `quote_needed` until vendors quote.
 - Union and ward population is the census district total spread by population density (`estimated`).
 - English only; place names show their Bangla form where the map data has one.

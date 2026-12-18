@@ -24,7 +24,7 @@
 - The forecast horizon is 8 weeks (56 days), per engine spec 6.1, not the "60-day" in the Phase 5 text. The chart says so.
 - "Opens in under 2 s" holds for repeat visits in the same tab (in-memory cache). The first visit to a page after sign-in can take up to ~2 s on the demo (Neon latency). A full browser reload empties the cache.
 - Bangla labels are not done; English only. Place names show their Bangla form where the map data has one.
-- Route lines on the map join stops in visit order (straight segments). The km and minutes come from the road graph. Road geometry is not stored.
+- Route and distribution lines follow the roads since 2026-12-18. Results from before that date still show straight lines until the analysis runs again.
 - Changed user roles take effect within 30 s, not instantly.
 - The basemap is OpenStreetMap raster tiles, so it needs internet.
 - MapLibre's worker is copied to `public/` by `npm run worker`, which runs automatically before dev and build.

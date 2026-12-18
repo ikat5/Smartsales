@@ -8,6 +8,7 @@ Pure functions plus a process pool (one task per territory x network: build its 
   value-per-minute visits go first.
 - Baseline: nearest-neighbour order over the shops the optimised route visits, labelled `estimated baseline`. (A company's real
   visit order from visits.csv is not used yet: visits are not linked to territories.)
+- Normal: OSRM when it is running, else the road graph; each route and leg names its `provider`. Times are `estimated`.
 - Monsoon: the monsoon network (flooded roads removed, boat edges between ghats). A leg is a boat leg when it is
   faster with boats than without.
 """
@@ -112,11 +113,15 @@ def _task(args):
     lon = np.r_[base[0], stops.lon.values]
     lat = np.r_[base[1], stops.lat.values]
     lim = cfg["limit_minutes"]
-    T = _NET[network].times(lon, lat, limit=lim)
-    K = _NET[network + ":km"].times(lon, lat, limit=np.inf)
+    nt, nk = _NET[network], _NET[network + ":km"]
+    T, K = nt.times(lon, lat, limit=lim), nk.times(lon, lat, limit=np.inf)
+    if nt.provider != nk.provider:  # OSRM stopped between the two calls: take minutes and km from the same source
+        T, K = (n.fail("minutes and km came from different sources").times(lon, lat, limit=x)
+                for n, x in ((nt, lim), (nk, np.inf)))
+    provider = nt.provider
     NB = _NET["monsoon_no_boat"].times(lon, lat, limit=lim) if network == "monsoon" else None
     pos = {int(s): i + 1 for i, s in enumerate(stops.shop_id)}
-    out_routes, out_legs = [], []
+    out_routes, out_legs, ends = [], [], []  # ends: (from, to) point indices of each leg, for the map lines
     service = cfg["visit_minutes"]
     per_min = cost["salesman_bdt_per_min"]
     for (wk, day), g in days.groupby(["week", "day"]):
@@ -147,7 +152,9 @@ def _task(args):
                                      shop_id=sid,
                                      lon=float(lon[idx[b]]), lat=float(lat[idx[b]]), arrive_min=round(t, 1),
                                      leg_min=round(mins[k], 1) if np.isfinite(mins[k]) else None,
-                                     leg_km=round(kms[k], 2) if np.isfinite(kms[k]) else None, boat_leg=boat))
+                                     leg_km=round(kms[k], 2) if np.isfinite(kms[k]) else None, boat_leg=boat,
+                                     provider=provider, time_tag="estimated"))
+                ends.append((idx[a], idx[b]))
                 if b:
                     t += service
         dropped = sorted(set(range(1, len(idx))) - set(order))
@@ -160,13 +167,17 @@ def _task(args):
                                baseline_km=b_["km"], baseline_day_min=b_["day_min"], baseline_bdt=b_["bdt"],
                                baseline_label="estimated baseline (nearest neighbour)",
                                km_saved=round(b_["km"] - o["km"], 1), bdt_saved=b_["bdt"] - o["bdt"],
-                               boat_legs=boats, unreachable_legs=o["unreachable_legs"]))
-    return out_routes, out_legs
+                               boat_legs=boats, unreachable_legs=o["unreachable_legs"],
+                               provider=provider, time_tag="estimated"))
+    line = nt.paths(lon, lat, sorted({e for e in ends if e[0] != e[1]}), limit=lim)
+    paths = [{**{k: leg[k] for k in ("territory_id", "network", "week", "day", "kind", "seq")},
+              "provider": nt.provider, "path": line[e]} for leg, e in zip(out_legs, ends) if line.get(e)]
+    return out_routes, out_legs, paths
 
 
 def run(shops: pd.DataFrame, territories: pd.DataFrame, ghats: pd.DataFrame, cfg: dict, roads_cfg: dict,
-        cost: dict, workers: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Returns (beats, routes summary, route legs)."""
+        cost: dict, workers: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Returns (beats, routes summary, route legs, map line of each leg)."""
     beats = beat_plan(shops, territories, cfg)
     tasks = []
     sh = shops.set_index("shop_id", drop=False)
@@ -187,4 +198,6 @@ def run(shops: pd.DataFrame, territories: pd.DataFrame, ghats: pd.DataFrame, cfg
         out = [_task(a) for a in tasks]
     routes = pd.DataFrame([r for o in out for r in o[0]])
     legs = pd.DataFrame([leg for o in out for leg in o[1]])
-    return beats, routes, legs
+    paths = pd.DataFrame([p for o in out for p in o[2]],
+                         columns=["territory_id", "network", "week", "day", "kind", "seq", "provider", "path"])
+    return beats, routes, legs, paths

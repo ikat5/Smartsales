@@ -388,3 +388,30 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
   - Uploading on the live site was not tested there (tested locally with the same settings).
   - One request at a time makes pages slower under load. The free service sleeps when idle (first visit about 1 min).
   - The full admin journey (`app.spec.ts`) was not run.
+
+## 2026-12-18 · OSRM for normal-season roads, real road lines on the maps
+- **Request (user):** the OSRM build deferred on 2026-12-15, now that Docker runs; then show real routes on the salesman and distribution maps instead of straight lines.
+- **Dataset (`backend/etl/osrm.py`):** Bangladesh PBF clipped to the Sylhet bbox (81,978 ways, 7.7 MB), built with `osrm-backend:v5.27.1`, car profile, MLD: 27 files, 122 MB, 7 s, peak 379 MB. Every container ran with 3 GB, no extra swap and 2 CPUs. A second `build` reuses the files. The graph built from the clip is identical to the one from the full PBF.
+- **Engines:** `roads.network("normal")` uses OSRM when it answers, else the graph. Monsoon and monsoon_no_boat matrices are bit-identical to before (394 × 394 unions and wards). Routes and legs record `provider`. No new dependency; the optimiser is still OR-Tools.
+- **Problems found and fixed:**
+  - (1) The clip used 2.4 GB of RAM; its node index now sits on disk.
+  - (2) OSRM closed the Raniganj bridge (R241, open since 2022) over a leftover `construction` tag: 110 km detours for Shalla and Derai. The clip drops that tag on finished roads. Here the graph was right and OSRM wrong.
+  - (3) OSRM returns a distance with the wrong sign for two points on one road segment; corrected, and every other negative is refused.
+- **Comparison (41 upazila centres, 1,640 pairs, 0 unreachable in both):** OSRM is 30% faster (median) and 8% longer. The time gap is the speed assumption: 57 km/h against 35 km/h. With equal speeds the gap is under 1%.
+- **Demo, same inputs, normal season, 2-week beat (graph, then OSRM):**
+
+  | | Graph | OSRM |
+  |---|---|---|
+  | Visits fitted, of 2,563 | 2,293 | 2,440 |
+  | Kilometres | 11,655 | 12,472 |
+  | Driving minutes | 26,366 | 19,971 |
+  | Salesman time and motorbike, BDT | 231,184 | 223,137 |
+  | Saved against nearest-next order, BDT | 9,626 | 11,210 |
+  | Distribution, BDT a month | 721,624 | 724,429 |
+
+- **How to read it:** measured on the same OSRM roads, the old plan is 12,559 km and 19,803 minutes for 2,293 visits; the new one is 12,472 km and 19,972 minutes for 2,440. The lower cost and the extra visits depend on OSRM's faster speeds and are not a proven saving.
+- **Distribution:** 4 warehouses instead of 3 (Golapganj, Madhyanagar, Shantiganj, Shayestaganj), because the road distances changed.
+- **Maps:** route and distribution lines follow the roads (tables `paths` and `links`); monsoon lines come from the graph. Older results still draw straight lines.
+- **Checks:** 134 backend tests passed with OSRM stopped (22 new, HTTP mocked, plus 2 API tests); ruff (F, E9), tsc, eslint and build clean. Both map pages checked in a browser on the demo: no console errors, no overflow at 390 px. The OSRM container is stopped and the dataset kept.
+- **G-Squad re-run (user approved):** distribution, targets, routes and inventory on OSRM; the old results are in `data/derived/backups/g-squad_2026-12-18_before_osrm/` (git-ignored). Normal season: 91 to 104 of 110 visits fitted, 4,107 to 4,700 km, 55,962 to 54,925 BDT. Monsoon week: 18 of 56 visits both times, 7,876 to 12,949 BDT.
+- **Not done:** the other companies still have their old results. The Playwright journeys (`app.spec.ts`, `live.spec.ts`) were not run. OSRM speeds are not calibrated to Sylhet.

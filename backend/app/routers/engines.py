@@ -208,6 +208,18 @@ def _product_share(c: CompanyCtx, product_id: int) -> pd.DataFrame:
     return pd.DataFrame({"units_day": one / (7 * wk), "share": one / allp.reindex(one.index)}).fillna(0)
 
 
+def _with_paths(c: CompanyCtx, places: pd.DataFrame) -> list[dict]:
+    """Place rows with the road line from their warehouse; None when there is none (results before 2026-12-18)."""
+    rows = _records(places)
+    try:
+        r = load_result(c.id, "distribution", ("links",))
+    except FileNotFoundError:
+        r = None
+    want = {(p["site_id"], p["place_id"]) for p in rows}
+    line = {} if r is None else {(s, p): v for s, p, v in r["links"].itertuples(index=False) if (s, p) in want}
+    return [dict(p, path=_maybe_json(line.get((p["site_id"], p["place_id"])))) for p in rows]
+
+
 @router.get("/distribution")
 def distribution(c: CompanyCtx = Depends(company), product_id: int = Query(0, description="0 = all products")):
     r = _need(c, "distribution", ("places", "sites", "lines", "sensitivity"))
@@ -232,7 +244,7 @@ def distribution(c: CompanyCtx = Depends(company), product_id: int = Query(0, de
                    "method": "Warehouses and vans are shared by all products. This product's cost in each place is "
                              "the place's monthly cost × the product's share of the units forecast there."}
     return {"tag": s["tag"], "plan": s["plan"], "totals": s["totals"], "savings": s["savings"], "banner": s["banner"],
-            "factory": s["factory"], "distance_source": s["distance_source"], "places": _records(r["places"]),
+            "factory": s["factory"], "distance_source": s["distance_source"], "places": _with_paths(c, r["places"]),
             "sites": _records(r["sites"]), "lines": _records(r["lines"]), "sensitivity": _records(r["sensitivity"]),
             "unserved": s.get("unserved", []), "simplifications": s["simplifications"], "product": product}
 
@@ -263,7 +275,7 @@ def what_if(body: WhatIf, c: CompanyCtx = Depends(company)):
     plan, pr, sr, _, tot, _ = DI.evaluate(places, np.array(s["km"]), costs, cfg, dict(profile, _data_tag=s["tag"]),
                                           body.fuel_price_factor, body.interest_rate_pct)
     return {"tag": s["tag"], "inputs": body.model_dump(), "plan": plan.__dict__, "totals": tot,
-            "places": _records(pr), "sites": _records(sr)}
+            "places": _with_paths(c, pr), "sites": _records(sr)}
 
 
 # ---------- targets ----------
@@ -403,6 +415,13 @@ def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, we
         dropped = [int(x) for x in (json.loads(d0) if isinstance(d0, str) else d0)]
         shops = load_result(c.id, "targets", ("shops",))["shops"].set_index("shop_id")
         t = tg["territories"].set_index("territory_id").loc[territory_id] if tg else None
+        try:
+            pa = load_result(c.id, "routes", ("paths",))["paths"]
+            key = ["territory_id", "network", "week", "day", "kind", "seq"]
+            lg = lg.merge(pa[(pa.territory_id == territory_id) & (pa.network == network) & (pa.week == week) &
+                             (pa.day == day)][key + ["path"]], on=key, how="left")
+        except FileNotFoundError:  # results from before road lines were stored (2026-12-18): the map joins the stops
+            pass
         after = lg[lg.kind == "optimised"].sort_values("seq")
         if product_id:  # a route visits shops, not products: show what each stop should take of this product
             se = load_result(c.id, "targets", ("series",))["series"]
@@ -416,7 +435,8 @@ def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, we
                                for d in dropped if d in shops.index]}
     terr = [] if not tg else _records(tg["territories"][["territory_id", "zone", "name", "shops"]])
     return {"tag": s["tag"], "baseline": s["baseline"], "cost_tags": s["cost_tags"], "network": network,
-            "finished_at": s.get("finished_at"), "totals": s.get("totals"), "territories": terr,
+            "finished_at": s.get("finished_at"), "travel_times": s.get("travel_times", {}).get(network, ["graph"]),
+            "totals": s.get("totals"), "territories": terr,
             "routes": _records(ro), "day": day_out,
             "note": None if one else "Pass territory_id, week and day for the stop-by-stop route."}
 

@@ -63,6 +63,39 @@ def test_route_day_has_before_and_after_on_same_shops(world, demo):
     assert miss.status_code == 404
 
 
+def test_maps_get_road_lines_that_start_and_end_at_the_stops(world, demo):
+    cl, h = world["client"], world["h_admin"]
+    r = cl.get("/engines/routes", headers=h, params=demo).json()
+    one = dict(demo, territory_id=r["territories"][0]["territory_id"], week=1, day=1)
+    for net in ("normal", "monsoon"):
+        legs = cl.get("/engines/routes", headers=h, params=dict(one, network=net)).json()["day"]["after"]
+        lines = [x for x in legs if x["path"]]
+        assert len(lines) == len(legs) and max(len(x["path"]) for x in lines) > 2
+        for x in lines:
+            assert x["path"][-1] == pytest.approx([x["lon"], x["lat"]], abs=1e-4)
+    for d in (cl.get("/engines/distribution", headers=h, params=demo).json(),
+              cl.post("/engines/distribution/what-if", headers=h, params=demo, json={"units_per_day": 8000}).json()):
+        served = [p for p in d["places"] if p["site_id"] and p["site_id"] != p["place_id"]]
+        assert served and all(p["path"] and len(p["path"]) > 2 for p in served)
+
+
+def test_results_without_road_lines_still_open(world, demo, monkeypatch):
+    """Results saved before road lines existed: the API answers without a path and the map joins the stops."""
+    from app.routers import engines as E
+
+    def old(cid, engine, tables=()):
+        if {"paths", "links"} & set(tables):
+            raise FileNotFoundError
+        return load_result(cid, engine, tables)
+    monkeypatch.setattr(E, "load_result", old)
+    cl, h = world["client"], world["h_admin"]
+    t = cl.get("/engines/routes", headers=h, params=demo).json()["territories"][0]["territory_id"]
+    r = cl.get("/engines/routes", headers=h, params=dict(demo, territory_id=t, week=1, day=1))
+    assert r.status_code == 200 and not any(x.get("path") for x in r.json()["day"]["after"])
+    d = cl.get("/engines/distribution", headers=h, params=demo)
+    assert d.status_code == 200 and all(p["path"] is None for p in d.json()["places"])
+
+
 def test_auth_cache_expires(monkeypatch):
     calls = []
     security.clear_auth_cache()

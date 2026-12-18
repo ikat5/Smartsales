@@ -148,8 +148,10 @@ def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
     factory = tuple(dc["factory_cities"][city])
     places, unserved = DI.place_inputs(fc["agg"], snap.products, snap.sales, snap.shops, snap.ref["cells"],
                                        snap.ref["units"], dc, factory, hs.get("units"), hs.get("top"))
-    km, src = DI.road_km(np.array([p.lon for p in places]), np.array([p.lat for p in places]),
-                         json.dumps(cfg["roads"]), dc["road_detour"])
+    km, src, lines = DI.road_km(np.array([p.lon for p in places]), np.array([p.lat for p in places]),
+                                json.dumps(cfg["roads"]), dc["road_detour"], dc["max_lastmile_km"])
+    links = pd.DataFrame([dict(site_id=places[i].id, place_id=places[j].id, path=v) for (i, j), v in lines.items()],
+                         columns=["site_id", "place_id", "path"])
     r = DI.run(places, km, snap.costs, dc, snap.profile, snap.data_tag, unserved)
     if len(unserved) and len(r.sites):   # how far each unserved hotspot place is from the nearest chosen warehouse
         from engines.roads import haversine_km
@@ -164,16 +166,24 @@ def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                    factory=dict(city=city, lon=factory[0], lat=factory[1]), distance_source=src,
                    places_input=[p.__dict__ for p in places], km=np.round(km, 2).tolist(), profile=snap.profile,
                    **r.meta)
-    return {"places": r.places, "sites": r.sites, "lines": r.lines, "sensitivity": r.sensitivity}, summary
+    return {"places": r.places, "sites": r.sites, "lines": r.lines, "sensitivity": r.sensitivity,
+            "links": links}, summary
 
 
 def _times_fn(cfg):
+    """Travel-time function for the targets engine, and the set of sources it used (filled by the calls)."""
     from engines import roads
     try:
         net = roads.network("normal", json.dumps(cfg["roads"]))
     except FileNotFoundError:
-        return None, "straight line x 1.3 at 20 km/h"
-    return (lambda a, b, c, d: net.times(a, b, c, d, limit=cfg["roads"]["limit_minutes"])), "road graph (normal)"
+        return None, {"straight line x 1.3 at 20 km/h"}
+    used = set()
+
+    def times(a, b, c, d):
+        T = net.times(a, b, c, d, limit=cfg["roads"]["limit_minutes"])
+        used.add(roads.SOURCE[net.provider])
+        return T
+    return times, used
 
 
 def run_targets(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
@@ -188,7 +198,8 @@ def run_targets(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                          ref["units"], ref["localities"], snap.costs, cfg["targets"], times, snap.data_tag)
     r = TG.run(inp)
     return ({"shops": r.shops, "series": r.series, "headcount": r.headcount, "territories": r.territories,
-             "groups": r.groups}, {"tag": snap.data_tag, "travel_times": src, **r.meta})
+             "groups": r.groups}, {"tag": snap.data_tag, "travel_times": " + ".join(sorted(src)),
+                                  "travel_times_tag": "estimated", **r.meta})
 
 
 def run_routes(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
@@ -198,11 +209,12 @@ def run_routes(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
     sc = D.cost(snap.costs, "field.salesman_monthly_cost")[0] / (cfg["targets"]["days_per_month"] * cfg["targets"]["shift_minutes"])
     bike = D.cost(snap.costs, "field.motorbike_running_per_km")[0]
     rc = dict(cfg["routes"], visit_minutes=cfg["targets"]["visit_minutes"], shift_minutes=cfg["targets"]["shift_minutes"])
-    beats, routes, legs = R.run(tg["shops"], tg["territories"], snap.ref["ghats"], rc, cfg["roads"],
-                                {"salesman_bdt_per_min": sc, "bike_bdt_per_km": bike}, params.get("workers"))
+    beats, routes, legs, paths = R.run(tg["shops"], tg["territories"], snap.ref["ghats"], rc, cfg["roads"],
+                                       {"salesman_bdt_per_min": sc, "bike_bdt_per_km": bike}, params.get("workers"))
     tot = routes.groupby("network")[["planned", "visited", "km", "baseline_km", "bdt", "baseline_bdt", "boat_legs"]].sum()
-    return ({"beats": beats, "routes": routes, "legs": legs},
-            {"tag": snap.data_tag, "baseline": "estimated baseline (nearest neighbour)",
+    return ({"beats": beats, "routes": routes, "legs": legs, "paths": paths},
+            {"tag": snap.data_tag, "travel_times": {n: sorted(g.provider.unique()) for n, g in routes.groupby("network")},
+             "travel_times_tag": "estimated", "baseline": "estimated baseline (nearest neighbour)",
              "totals": tot.reset_index().to_dict("records"),
              "cost_tags": {"salesman": snap.costs["field.salesman_monthly_cost"]["tag"],
                            "motorbike": snap.costs["field.motorbike_running_per_km"]["tag"]}})
