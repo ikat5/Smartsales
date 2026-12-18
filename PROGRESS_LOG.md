@@ -415,3 +415,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** 134 backend tests passed with OSRM stopped (22 new, HTTP mocked, plus 2 API tests); ruff (F, E9), tsc, eslint and build clean. Both map pages checked in a browser on the demo: no console errors, no overflow at 390 px. The OSRM container is stopped and the dataset kept.
 - **G-Squad re-run (user approved):** distribution, targets, routes and inventory on OSRM; the old results are in `data/derived/backups/g-squad_2026-12-18_before_osrm/` (git-ignored). Normal season: 91 to 104 of 110 visits fitted, 4,107 to 4,700 km, 55,962 to 54,925 BDT. Monsoon week: 18 of 56 visits both times, 7,876 to 12,949 BDT.
 - **Not done:** the other companies still have their old results. The Playwright journeys (`app.spec.ts`, `live.spec.ts`) were not run. OSRM speeds are not calibrated to Sylhet.
+
+## 2026-12-19 · Fix: days with no visits booked a trip
+- **Bug (older than OSRM):** a day on which no visit fits still had one leg from the base to itself. The matrix gives that leg twice the way to the nearest road, up to 30 km in the monsoon.
+- **Fix (`engines/routes.py` `_legs`):** no visits means no legs, km, minutes or BDT, for the plan and the baseline. The map page shows "No visits fit on this day" instead of a line.
+- **Effect (dry run, not saved):** G-Squad monsoon week 12,949 to 10,005 BDT and 731 to 608 km, 18 visits both times. Demo: 123 BDT.
+- **Checks:** new test in `test_roads_osrm.py` fails without the fix. Saved results change only when the routes run again.

@@ -51,9 +51,10 @@ export default function RoutesPage() {
     const after = roads(d.after);
     const boats = after.filter((_, i) => d.after[i].boat_leg);
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
-    setLayer(map, "before", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: roads(d.before).flat() }, properties: {} }]),
+    const road = (legs: Leg[]) => fc(legs.length ? [{ type: "Feature", geometry: { type: "LineString", coordinates: roads(legs).flat() }, properties: {} }] : []); // a day without visits has no line
+    setLayer(map, "before", road(d.before),
       [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#64748b", "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
-    setLayer(map, "after", fc([{ type: "Feature", geometry: { type: "LineString", coordinates: after.flat() }, properties: {} }]),
+    setLayer(map, "after", road(d.after),
       [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0f766e", "line-width": 4 } }]);
     setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
       [{ id: "boats-l", type: "line", paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1] } }]);
@@ -152,7 +153,7 @@ export default function RoutesPage() {
       <Card title="Before and after" aside={one.data?.baseline}>
         <MapView onReady={onReady} className="h-[460px]" />
         <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#64748b", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base" }]} />
-        <p className="mt-1 text-xs text-slate-500">{d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
+        <p className="mt-1 text-xs text-slate-500">{d && !d.after.length ? "No visits fit on this day, so the salesman does not travel." : d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
       </Card>
       {tot && (
         <Card title={`All salesmen, ${net === "monsoon" ? "a monsoon week" : "a 2-week beat cycle"}`}>

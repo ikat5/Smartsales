@@ -80,4 +80,4 @@ cd backend
 - OSRM's km are those of the fastest road; the graph's km are the shortest road. OSRM km are therefore higher (median +8%).
 - The car profile does not use `track` and `path` ways (6,300 of 39,000 km). A salesman's motorbike may use them.
 - In the monsoon, a shop whose roads are flooded is joined in a straight line to the nearest dry road at 10 km/h (existing rule). This is over 1 km for 78 of 858 visited demo shops, and up to 15 km.
-- **Known bug (older than OSRM, not fixed):** a day with no visits still books the salesman's way from the base to the nearest dry road and back. For G-Squad's monsoon week this is 10 empty days, 123 km and 2,944 of 12,949 BDT.
+- **Days with no visits cost nothing** since 2026-12-19. Older results still book the way from the base to the nearest dry road and back on such days; run the routes again to correct them (G-Squad monsoon week: 12,949 to 10,005 BDT).

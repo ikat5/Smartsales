@@ -92,7 +92,7 @@ def nearest_neighbour(T: np.ndarray) -> list[int]:
 
 
 def _legs(order, T, K):
-    path = [0] + list(order) + [0]
+    path = [0, *order, 0] if len(order) else [0]  # no visits: the salesman stays at the base, no legs and no cost
     mins = [float(T[a, b]) for a, b in zip(path[:-1], path[1:])]
     kms = [float(K[a, b]) for a, b in zip(path[:-1], path[1:])]
     return path, mins, kms
@@ -197,7 +197,9 @@ def run(shops: pd.DataFrame, territories: pd.DataFrame, ghats: pd.DataFrame, cfg
         _init(*args)
         out = [_task(a) for a in tasks]
     routes = pd.DataFrame([r for o in out for r in o[0]])
-    legs = pd.DataFrame([leg for o in out for leg in o[1]])
+    legs = pd.DataFrame([leg for o in out for leg in o[1]],
+                        columns=["territory_id", "network", "week", "day", "kind", "seq", "shop_id", "lon", "lat",
+                                 "arrive_min", "leg_min", "leg_km", "boat_leg", "provider", "time_tag"])
     paths = pd.DataFrame([p for o in out for p in o[2]],
                          columns=["territory_id", "network", "week", "day", "kind", "seq", "provider", "path"])
     return beats, routes, legs, paths

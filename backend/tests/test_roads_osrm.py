@@ -193,10 +193,10 @@ def test_paths_follow_the_road_not_a_straight_line(graph, monkeypatch):
     assert len(road) == 3 and road[1][0] == pytest.approx(LON + 0.003)
 
 
-def _plan(graph):
+def _plan(graph, base_lon=LON):
     shops = pd.DataFrame({"shop_id": [1, 2], "tier": "A", "territory_id": "T1", "lon": LON, "lat": graph.lat[1:],
                           "recent_value_week": 5000.0})
-    terr = pd.DataFrame({"territory_id": ["T1"], "base_lon": [LON], "base_lat": [LAT]})
+    terr = pd.DataFrame({"territory_id": ["T1"], "base_lon": [base_lon], "base_lat": [LAT]})
     ghats = pd.DataFrame(json.loads(graph.ghats), columns=["lon", "lat"])
     cfg = dict(CFG["routes"], weeks=1, days_per_week=1, time_limit_s=0.1, visit_minutes=12, shift_minutes=480)
     return R.run(shops, terr, ghats, cfg, roads_cfg(), {"salesman_bdt_per_min": 2.0, "bike_bdt_per_km": 3.0}, workers=1)
@@ -210,6 +210,16 @@ def test_route_planner_on_osrm_records_the_provider(graph, monkeypatch):
     assert by.visited["normal"] == 2 and by.km["normal"] == pytest.approx(4.0, abs=0.05)
     assert by.drive_min["normal"] == pytest.approx(8.0, abs=0.1)
     assert len(paths[(paths.network == "normal") & (paths.kind == "optimised")]) == 3  # base-1-2-base
+
+
+def test_a_day_without_visits_costs_nothing(graph, monkeypatch):
+    """The base is far from any road and the shift too short for a visit: the way to the road must not be booked."""
+    FakeOsrm(monkeypatch, snap_m=20_000)
+    _, routes, legs, paths = _plan(graph, base_lon=LON + 0.5)
+    assert (routes.planned == 2).all() and (routes.visited == 0).all() and set(routes.network) == {"normal", "monsoon"}
+    cost = ["km", "drive_min", "day_min", "bdt", "baseline_km", "baseline_day_min", "baseline_bdt", "km_saved", "bdt_saved"]
+    assert (routes[cost] == 0).all(axis=None) and routes.dropped.map(len).eq(2).all()
+    assert legs.empty and paths.empty and "kind" in legs
 
 
 def test_minutes_and_km_always_share_one_source(graph, monkeypatch):
