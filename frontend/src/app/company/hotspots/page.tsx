@@ -7,14 +7,14 @@ import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits } from "@/lib/geo";
 import { bdt, num } from "@/lib/format";
-import { Legend, MapView, RAMP, ramp100, setLayer, fitTo } from "@/components/MapView";
+import { Legend, MapView, RAMP, nameLayer, ramp100, setLayer, fitTo } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Table, Toggle } from "@/components/ui";
 
 type Cells = { h3: string[]; potential: number[]; sales_value: number[]; sales_pct: number[]; combined: number[]; gi: string[]; opportunity: boolean[]; wholesale_outlier: boolean[] };
 type UnitRow = { unit_id: string; pop: number; sales_value: number; opportunity_cells: number; hot_cells: number; potential: number; sales_pct: number };
-type Top = { kind: string; rank: number; h3: string; lat: number; lon: number; potential: number; sales_value: number; sales_pct: number; gi: string; population: number; reasons: string[]; has_sales: boolean; pack_mix: string; label: string; locality: string };
-type Place = { rank: number; lat: number; lon: number; potential: number; shops_nearby: number; people_nearby: number; market_km: number | null; label: string };
+type Top = { kind: string; rank: number; h3: string; lat: number; lon: number; potential: number; sales_value: number; sales_pct: number; gi: string; population: number; reasons: string[]; has_sales: boolean; pack_mix: string; label: string; locality: string; union_or_ward: string; upazila: string };
+type Place = { rank: number; lat: number; lon: number; potential: number; shops_nearby: number; people_nearby: number; market_km: number | null; label: string; union_or_ward: string; upazila: string };
 type Cluster = { cluster: number; shops: number; sales_value: number; lat: number; lon: number; label: string };
 type Hot = {
   tag_potential: string; tag_sales: string; sales_basis: string; finished_at: string; layer: string;
@@ -116,8 +116,9 @@ export default function HotspotsPage() {
     setLayer(map, "cl", pts("cluster", data.clusters, (r: Cluster) => ({ shops: r.shops, label: r.label })), [
       { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 4, 60, 12], "circle-color": "rgba(124,58,237,0.25)", "circle-stroke-color": "#7c3aed", "circle-stroke-width": 1 } },
     ]);
-    setLayer(map, "top", pts("top", [...data.hotspots.map((r) => ({ ...r, kind: "hotspot" })), ...(data.basis === "starter" ? data.locations.map((r) => ({ ...r, kind: "possible shop location" })) : data.opportunities)], (r: Top) => ({ rank: r.rank, kind: r.kind, label: r.label })), [
+    setLayer(map, "top", pts("top", [...data.hotspots.map((r) => ({ ...r, kind: "hotspot" })), ...(data.basis === "starter" ? data.locations.map((r) => ({ ...r, kind: "possible shop location" })) : data.opportunities)], (r: Top) => ({ rank: r.rank, kind: r.kind, label: r.label, name: [...new Set([r.union_or_ward, r.upazila])].filter(Boolean).join(", ") })), [
       { id: "top-c", type: "circle", paint: { "circle-radius": 6, "circle-color": ["match", ["get", "kind"], "hotspot", "#be123c", "#ea580c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+      nameLayer("top-t"),
     ]);
   }, [map, geo, data, layer, showMode]);
 
@@ -190,7 +191,7 @@ export default function HotspotsPage() {
         <Card className="lg:col-span-2" title={preview ? "Preview: potential with your weights" : "Map"} aside={<>Potential <TagBadge tag={tp} source="Public area data + weights" date={data?.finished_at} /> · Sales <TagBadge tag={ts} source={data?.sales_basis} /></>}>
           <MapView onReady={onReady} className="h-[460px]" />
           <Legend items={[...legend(showMode), { color: "#be123c", label: "Top hotspot" }, { color: "#ea580c", label: starter ? "Possible shop location" : "Top opportunity" }, ...(starter ? [] : [{ color: "#7c3aed", label: "Shop cluster" }])]} />
-          <p className="mt-1 text-xs text-slate-500">Tap a cell, dot or circle for details. Sales basis: {data?.sales_basis}.</p>
+          <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. Tap a cell, dot or circle for details. Sales basis: {data?.sales_basis}.</p>
         </Card>
         {data && weights && (
           <Card title="Weights" aside={`Category: ${data.category}`}>

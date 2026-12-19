@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { OPTION_LABEL, bdt, num, pct } from "@/lib/format";
-import { Legend, MapView, fitTo, setLayer } from "@/components/MapView";
+import { Legend, MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
@@ -79,9 +79,10 @@ export default function DistributionPage() {
     setLayer(map, "links", fc(places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature", geometry: { type: "LineString", coordinates: p.path ?? [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: { c: MODE_COLOR[p.mode] } }))),
       [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": ["get", "c"], "line-width": 2.5, "line-opacity": 0.8 } }]);
     setLayer(map, "unserved", fc(data.unserved.map((u) => pt(u.lon, u.lat, { name: u.name, pot: u.potential, near: u.nearest_site ?? "", km: u.nearest_site_km ?? "" }))),
-      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#94a3b8", "circle-stroke-width": 2 } }]);
+      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#94a3b8", "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
     setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? "#334155", r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
-      [{ id: "places-c", type: "circle", paint: { "circle-radius": ["min", 14, ["get", "r"]], "circle-color": ["get", "c"], "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } }]);
+      [{ id: "places-c", type: "circle", paint: { "circle-radius": ["min", 14, ["get", "r"]], "circle-color": ["get", "c"], "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
+       { ...nameLayer("places-t", ["/", ["+", 4, ["min", 14, ["get", "r"]]], 11]), filter: ["!", ["in", ["get", "id"], ["literal", sites.map((s) => s.site_id)]]] }]); // a warehouse writes its own name
     setLayer(map, "sites", fc(sites.map((s) => pt(s.lon, s.lat, { name: s.name, kind: label(s.kind), c: MODE_COLOR[s.kind], n: s.places }))),
       [{ id: "sites-c", type: "circle", paint: { "circle-radius": 11, "circle-color": "#111827", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 4 } },
        { id: "sites-t", type: "symbol", layout: { "text-field": ["get", "name"], "text-offset": [0, 1.6], "text-size": 12, "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 } }]);

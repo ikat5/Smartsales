@@ -16,7 +16,10 @@ export function stamp(iso?: string | null) {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export const minutesToClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+export const minutesToClock = (min: number) => {
+  const m = Math.round(min); // round first: 719.7 is 12:00, not 11:60
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
 
 export const OPTION_LABEL: Record<string, string> = {
   direct: "Courier from factory",

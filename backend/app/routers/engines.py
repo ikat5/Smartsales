@@ -387,6 +387,21 @@ def export_csv(c: CompanyCtx = Depends(company)):
 
 
 # ---------- routes ----------
+def _shop_places(cid, shops: pd.DataFrame, ids) -> pd.DataFrame:
+    """Name and area (union or ward, upazila) of the given shops, indexed by shop_id."""
+    from engines.data import reference
+    ids = sorted({int(i) for i in ids if pd.notna(i)} & set(shops.index))
+    with get_engine().connect() as conn:
+        names = dict(conn.execute(text("""select id, coalesce(name, ext_id) from shops
+                                          where id = any(:ids) and (company_id = :cid or company_id is null)"""),
+                                  {"ids": ids, "cid": cid}).all())
+    unit = reference()["units"].set_index("id").name
+    s = shops.loc[ids]
+    area = [", ".join(dict.fromkeys(unit.get(u, u) for u in pair if pd.notna(u)))
+            for pair in zip(s.union_or_ward_id, s.upazila_id)]
+    return pd.DataFrame({"shop_name": [names.get(i, f"Shop {i}") for i in ids], "area": area}, index=ids, dtype=object)
+
+
 def _with_areas(cid, ro: pd.DataFrame, lg: pd.DataFrame) -> pd.DataFrame:
     """Each day's visited areas in visit order: unions/wards and upazilas (names from the admin units)."""
     from engines.data import reference
@@ -443,10 +458,12 @@ def routes(c: CompanyCtx = Depends(company), territory_id: str | None = None, we
             se = load_result(c.id, "targets", ("series",))["series"]
             se = se[se.product_id == product_id].set_index("shop_id").target_units
             after = after.assign(product_units_month=after.shop_id.map(se).fillna(0).round(1))
+        pl = _shop_places(c.id, shops, [*after.shop_id, *dropped])
+        after = after.assign(shop_name=after.shop_id.map(pl.shop_name), area=after.shop_id.map(pl.area))
         day_out = {"base": None if t is None else {"lon": float(t.base_lon), "lat": float(t.base_lat)},
                    "after": _records(after),
                    "before": _records(lg[lg.kind == "baseline"].sort_values("seq")),
-                   "dropped": [{"shop_id": d, "lon": float(shops.lon[d]), "lat": float(shops.lat[d]),
+                   "dropped": [{"shop_id": d, **pl.loc[d].to_dict(), "lon": float(shops.lon[d]), "lat": float(shops.lat[d]),
                                 "tier": shops.tier[d], "value_week": float(shops.recent_value_week[d])}
                                for d in dropped if d in shops.index]}
     terr = [] if not tg else _records(tg["territories"][["territory_id", "zone", "name", "shops"]])

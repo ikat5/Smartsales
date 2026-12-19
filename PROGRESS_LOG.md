@@ -436,3 +436,18 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** `tests/test_starter.py` (3 new), tsc and eslint clean, pages checked in a browser on a throwaway company (empty, Run analysis, real worker, results), no overflow at 390 px. Full backend run: 135 passed, 3 upload tests failed because the live API takes their jobs from the shared database (a different set fails each run). `app.spec.ts` was updated (5 boxes) but not run.
 - **Found on the way, fixed:** the live API kept its own disk copy of a result for ever, so a second run by the worker on another machine never showed until Render restarted. `load_result` now compares the copy with the database (`blobs.version`) and pulls the newer one. New test in `test_blobs.py` fails without it.
 - **Not solved:** twice a multi-file test run waited for minutes without CPU or a database query; the same tests then passed five times. The laptop was losing 5% of packets and the worker logged a dropped database connection, so the network is the likely cause, not proven.
+
+## 2026-12-20 · Document: how the project answers 15 business problems
+- **Request (user):** review the project, say how it solves 15 given problems (shop stock, supply chain, field sales) and deliver the answer as a file.
+- **Added:** `reports/SmartSales_15_Problems_Solutions.docx`. 8 solved, 4 partly (operational efficiency, waste, performance tracking, Power BI), 3 not yet (production capacity, geo-fencing, sales training). Sample numbers are the saved G-Squad results of 2026-12-19 (simulated).
+- **Checks:** statements read from the engine, upload and page code; numbers read from the saved results; pages rendered and viewed in LibreOffice, not in Word.
+- **Not done:** no code was changed. Uploaded visits are still not used by any engine.
+
+## 2026-12-20 · Names on the maps, direction and distance on the route map
+- **Request (user):** area names on the hotspot dots, upazila names on the distribution dots, shop and area names on the route stops, and a sign of how the salesman goes from shop to shop with the distance.
+- **API:** `/engines/routes` (one day) adds `shop_name` and `area` (union or ward, upazila) to each stop and dropped visit (`_shop_places`). No new analysis run is needed.
+- **Maps:** shared `nameLayer` in `MapView.tsx`; names that would overlap appear on zooming in. Routes: numbered stops, direction arrows, km halfway along each step, and a "Shop to shop" table (shop, area, km, minutes, arrival) under the map.
+- **Safety:** shop names are uploaded text, so they are escaped (`esc`) before they go into a popup.
+- **Fixed on the way:** `minutesToClock` could show "11:60"; it now rounds before splitting into hours and minutes.
+- **Checks:** route tests in `test_phase5_api.py` (now also check names and areas), tsc, eslint and build; all three maps viewed in a browser on the demo at 1280 and 390 px, no overflow or page errors. Bangla shop names draw correctly, and HTML in a shop name shows as plain text.
+- **Not done:** the visit order itself is unchanged (least driving time found). Purple shop-cluster circles still show their name only when tapped.

@@ -57,6 +57,8 @@ def test_route_day_has_before_and_after_on_same_shops(world, demo):
     d = r["day"]
     shops = lambda legs: sorted(x["shop_id"] for x in legs if x["shop_id"] is not None)  # noqa: E731
     assert d["after"] and shops(d["after"]) == shops(d["before"])
+    stops = [x for x in d["after"] if x["shop_id"] is not None] + d["dropped"]
+    assert all(x["shop_name"] and x["area"] for x in stops)
     one = r["routes"][0]
     assert one["km"] <= one["baseline_km"] + 1e-6
     miss = cl.get("/engines/routes", headers=h, params=dict(demo, territory_id="Z-99", week=1, day=1))

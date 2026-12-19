@@ -59,6 +59,16 @@ export function setLayer(map: MLMap, id: string, data: GJ, layers: Record<string
   }
 }
 
+/** A layer that writes each point's `name` next to its dot. Names that would overlap appear on zooming in. */
+export const nameLayer = (id: string, offset: unknown = 1) => ({
+  id, type: "symbol",
+  layout: { "text-field": ["get", "name"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": offset, "text-justify": "auto" },
+  paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 },
+});
+
+/** Uploaded text (shop names) must be escaped before it goes into a popup's HTML. */
+export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
   if (!pts.length) return;
   let [x0, y0, x1, y1] = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]];
