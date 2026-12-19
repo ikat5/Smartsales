@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { homeFor, session } from "@/lib/api";
+import { session } from "@/lib/api";
+import { homeFor } from "@/lib/nav";
 import { Icon, type IconName } from "@/components/Icon";
 import { IsoCube, IsoScene, type SceneName } from "@/components/Iso";
 
