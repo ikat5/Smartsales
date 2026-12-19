@@ -3,12 +3,15 @@ import csv
 import io
 import secrets
 from datetime import date
+from uuid import uuid4
 
 import pandas as pd
 import pytest
 from sqlalchemy import text
 
+from app.main import app
 from app.report_frame import Column, Report, build
+from app.security import Principal, current_user
 from app.trade.sales import FAILED_PUSHES, top_sellers
 
 DAY, BEFORE, EARLY = date(2026, 12, 20), date(2026, 12, 19), date(2026, 12, 1)
@@ -189,6 +192,13 @@ def test_access_and_input(trade, name):
     assert cl.get(url).status_code == 401
     assert cl.get(f"{url}?company_id={trade['a']}", headers=trade["h_admin"]).status_code == 403
     assert cl.get(f"{url}?company_id={trade['a']}", headers=trade["h_b"]).status_code == 403
+    for role in ("production", "dealer", "sr"):
+        app.dependency_overrides[current_user] = lambda role=role: Principal(
+            uuid4(), None, role, trade["a"], "a", salesman_id=1 if role == "sr" else None, dealer_id=1 if role == "dealer" else None)
+        try:
+            assert cl.get(url).status_code == 403, role
+        finally:
+            del app.dependency_overrides[current_user]
     assert cl.get(f"{url}?date_from=x", headers=trade["h_a"]).status_code == 422
     assert _report(trade, name, "q=nobody").json()["rows"] == []
 

@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
 
 from app import alerts
@@ -14,18 +14,9 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 Kind = Literal[tuple(alerts.KINDS)]
 
 
-def management(c: CompanyCtx = Depends(company)) -> CompanyCtx:
-    """Only the company's own management: not production, dealer or SR, and not the platform admin (NFR-02).
-
-    shortcut: until ticket F2 is merged; `company` itself then refuses every other role, so use that instead."""
-    if c.principal.role != "company_user":
-        raise HTTPException(403, "Only company management can see this.")
-    return c
-
-
 @router.get("")
 def list_(day: date | None = None, kind: Kind | None = None, salesman_id: int | None = None,
-          market_id: int | None = None, limit: int = Query(50, ge=1, le=500), c: CompanyCtx = Depends(management)):
+          market_id: int | None = None, limit: int = Query(50, ge=1, le=500), c: CompanyCtx = Depends(company)):
     with get_engine().connect() as conn:
         return {"unread": alerts.unread_count(conn, c.id),
                 "items": alerts.list_alerts(conn, c.id, day=day, kind=kind, salesman_id=salesman_id,
@@ -44,7 +35,7 @@ class SeenIn(BaseModel):
 
 
 @router.post("/seen")
-def seen(body: SeenIn, c: CompanyCtx = Depends(management), _: CompanyCtx = Depends(writable_company),
+def seen(body: SeenIn, c: CompanyCtx = Depends(company), _: CompanyCtx = Depends(writable_company),
          at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         marked = alerts.mark_seen(conn, c.id, at, ids=body.ids, up_to_id=body.up_to_id)

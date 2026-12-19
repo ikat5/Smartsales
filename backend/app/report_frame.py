@@ -6,7 +6,7 @@ A lane writes one SQL query that returns detail rows, and a Report that names it
                     measures=[Column("qty", "Pieces", "number"), Column("shop_id", "Shops", "number", agg="nunique")])
 
     @router.get("/failed-pushes")
-    def failed_pushes(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(management)):
+    def failed_pushes(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(company)):
         with get_engine().connect() as conn:
             return respond(FAILED, fetch(conn, SQL, c.id, q), q)
 

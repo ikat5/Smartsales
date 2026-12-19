@@ -6,15 +6,14 @@ from fastapi import APIRouter, Depends
 
 from app.db import get_engine
 from app.report_frame import ReportQuery, fetch, report_defaults, report_query, respond
-from app.routers.alerts import management
-from app.security import CompanyCtx
+from app.security import CompanyCtx, company
 from app.trade import sales
 
 router = APIRouter(prefix="/trade", tags=["trade"])
 
 
 @router.get("/reports/sr-orders")
-def sr_orders(q: ReportQuery = Depends(report_defaults(days=1, group="person")), c: CompanyCtx = Depends(management)):
+def sr_orders(q: ReportQuery = Depends(report_defaults(days=1, group="person")), c: CompanyCtx = Depends(company)):
     """Order value per SR and the market each SR visits, today by default. An SR without an order shows 0."""
     with get_engine().connect() as conn:
         rows = [fetch(conn, sql, c.id, q) for sql in (sales.ORDERED_SQL, sales.NO_ORDER_SQL)]
@@ -23,14 +22,14 @@ def sr_orders(q: ReportQuery = Depends(report_defaults(days=1, group="person")),
 
 
 @router.get("/reports/products-ordered")
-def products_ordered(q: ReportQuery = Depends(report_defaults(days=1)), c: CompanyCtx = Depends(management)):
+def products_ordered(q: ReportQuery = Depends(report_defaults(days=1)), c: CompanyCtx = Depends(company)):
     """Most-ordered products, today by default."""
     with get_engine().connect() as conn:
         return respond(sales.PRODUCTS, fetch(conn, sales.ORDERED_SQL, c.id, q), q)
 
 
 @router.get("/reports/top-sellers")
-def top_sellers(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(management)):
+def top_sellers(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(company)):
     """First, second and third product of every route. Always per route: `group` is not used.
 
     Ranked before the search, so a product that is found keeps its real place."""
@@ -40,7 +39,7 @@ def top_sellers(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(
 
 
 @router.get("/reports/failed-pushes")
-def failed_pushes(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(management)):
+def failed_pushes(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(company)):
     """Products SRs tried to sell and could not, with the number of different shops that refused each."""
     with get_engine().connect() as conn:
         return respond(sales.FAILED_PUSHES, fetch(conn, sales.FAILED_SQL, c.id, q), q)
