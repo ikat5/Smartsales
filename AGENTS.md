@@ -1,19 +1,92 @@
 # Agent guide
 
-Start here for the FMCG ERP upgrade.
+Start here. This repo is being upgraded from a sales-planning tool to an FMCG ERP.
+Requirements: `docs/srs/SRS.md`. Design, decisions and file ownership: `docs/plan/MASTER_PLAN.md`.
 
-1. Read your ticket: `gh issue view <n> --json number,title,body,labels,comments`.
-2. Read `docs/plan/MASTER_PLAN.md`: section 5 (file ownership, branches, databases, definition of done) applies to every PR, and the ticket's section has the detail.
-3. Requirements live in `docs/srs/SRS.md`; every PR lists the SRS IDs it delivers.
+## Your work queue is a label
 
-Rules that matter most:
+| Label | Agent | Tickets |
+| --- | --- | --- |
+| `neon` | Gemini + Neon agent | Lane A: factory and data (A1–A8) |
+| `ikat5-claude` | ikat5's Claude agent | Lane B: trade (B1–B8) |
+| `azm1ne-claude` | Main Claude session (also the orchestrator: reviews and merges every PR) | Foundation F1–F4, lane C (C1–C6), release Z1 |
 
-- One ticket = one branch = one PR. Branch `lane-<x>/<ticket>-<slug>`, PR title `[<ticket>] <title>`, body starts with `Closes #<issue>`.
-- Edit only the files your lane owns (plan section 5.1). Migrations are additive only, one Alembic head.
-- Never commit client files (`kohinoor data/`) or `.env`. This repo is public.
-- Work on your own Neon branch, never the live one. Don't merge your own PR.
+When you are told **"implement the `<label>` issues"**, loop:
 
-Ticket F3 extends this file with the project rules, commands and the PR template.
+1. **Find ready work.** An issue is ready when it is open, has your label, has no assignee, and all its blockers are closed:
+   ```bash
+   L=<label>; R=ikat5/Smartsales
+   for n in $(gh issue list -R $R --label "$L" --state open --search "no:assignee" --json number --jq '.[].number' | sort -n); do
+     b=$(gh api repos/$R/issues/$n --jq .issue_dependencies_summary.blocked_by)
+     if [ "$b" = 0 ]; then echo "#$n ready"; else echo "#$n waits on $b open blocker(s)"; fi
+   done
+   ```
+   Take the **lowest** ready number (issues were created in dependency order). If nothing is ready, stop and report which open issues block yours.
+2. **Claim it:** `gh issue edit <n> -R ikat5/Smartsales --add-assignee @me`, then read it: `gh issue view <n> -R ikat5/Smartsales --json number,title,body,labels,comments`.
+3. **Read** the plan section the issue names, plan section 5 (rules for every PR), and the existing code it touches.
+4. **Branch** from fresh `main`: `git switch main && git pull && git switch -c lane-<a|b|c|f>/<ticket>-<slug>` (example `lane-a/A1-production-entry`).
+5. **Build it test-first** (see Engineering practices). Run the full checks locally.
+6. **Open the PR:** title `[<ticket>] <title>`, add your label to the PR, body from the template below. Then go back to step 1. When the orchestrator asks for changes, fix them on the same branch before taking new work.
+
+Never merge a PR yourself; the orchestrator merges. Never take an issue with another agent's label.
+
+## Engineering practices (every PR)
+
+1. **Tests first.** Turn each acceptance criterion and each line of the issue's "Unit tests" list into a failing test, then write the code (red, green, refactor).
+2. **Unit tests for all logic.** Keep calculations and rules in pure functions with no database or HTTP, like the existing `backend/engines/` modules, and unit-test them. Always cover edge cases: empty input, zero, negative or missing values, exact boundaries (radius, start time, tolerance, threshold), duplicate rows, and messy upload text.
+3. **Integration tests for every endpoint:** success, validation error (422), not signed in (401), wrong role (403), and another company's rows invisible (tenancy, NFR-01).
+4. **Frontend:** put logic in `frontend/src/lib/` and unit-test it with Vitest; keep components thin. One Playwright smoke test per new page group, in your lane's own spec file.
+5. **Coverage:** new logic ≥ 80 % line coverage (pytest-cov / Vitest); report the number in the PR.
+6. **Lint, format, types clean:** backend `ruff check` on the files you changed; frontend `npm run lint` and `npm run typecheck`. Zero warnings. (Ticket F3 adds Vitest, ruff and pytest-cov; until it lands, run what exists.)
+7. **Validate at the trust boundary:** a Pydantic model for every request body; uploads go through the quality report. The server decides `company_id`, role, prices and event times (check-in, visit, ping receive time); never trust the client for them.
+8. **Errors:** no bare `except`; error messages tell the user what to fix; no silent fallback that hides lost or wrong data.
+9. **Security and privacy:** parameterised SQL only; role and company checks in the backend, not only hidden in the UI; location stored only during working hours; no secrets, no `.env`, no client files (`kohinoor data/`) in git. This repo is public.
+10. **Deterministic:** fixed random seeds in seeders and tests; inject "now" and "today" so no test depends on the clock.
+11. **Small, reviewable PRs:** one ticket per PR; aim under about 400 changed lines excluding tests, fixtures and lockfiles. If a ticket is bigger, say so on the issue and the orchestrator splits it.
+12. **Commits:** small, each one passing tests; message = one short sentence like the existing history.
+13. **Docs:** new domain terms go in `GLOSSARY.md`. A design change from the plan needs the orchestrator's OK on the issue and a plan edit in the same PR.
+
+## Rules from the plan (section 5)
+
+- Edit only the files your lane owns (plan 5.1). `models.py`, Alembic migrations, `main.py`, `uploads.py`, `Shell.tsx` nav, `config/erp.yaml`, `PROGRESS_LOG.md` and `README.md` have one owner each.
+- Migrations: additive only (new tables, nullable columns, indexes), exactly one Alembic head. Rebase on `main` and set `down_revision` to the current head before review.
+- Databases: work on your own Neon branch made from main (`dev-lane-a`, `dev-lane-b`, `dev-lane-c`), never the live main branch. Put its URL in your local `.env` as `DATABASE_URL`.
+- Every number carries a `source_tag` (`real`, `estimated`, `simulated`, ...) and shows the source badge; demo data is `simulated`.
+- Every new page has loading and error states and works at 360 px.
+- Your lane's demo seeder fills your new tables for the demo company.
+
+## Commands
+
+```bash
+# backend (Python 3.12)
+cd backend && uv venv -p 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.lock.txt
+.venv/bin/alembic upgrade head        # on YOUR Neon branch
+.venv/bin/pytest -q                   # needs DATABASE_URL with the ETL reference data
+# frontend (Node 22)
+cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
+npx playwright test                   # starts the servers if they are not running
+```
+
+## PR template
+
+```markdown
+Closes #<issue>
+
+SRS IDs: <list from the issue>
+
+## Summary
+<diagram, diff-sketch or tree of what changed>
+
+## Evidence
+- **Tests:** <pytest / Vitest summary: passed counts>, coverage of new logic <n> %
+- **Before:** <screenshot / output / failing test>
+  **After:** <screenshot / output / passing test>
+
+## Merge Danger
+**Door:** <one-way or two-way>
+**Blast Radius:** <one word>
+**Migration:** <none, or the revision id; additive only>
+```
 
 ## Agent skills
 
