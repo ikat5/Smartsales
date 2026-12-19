@@ -1,9 +1,11 @@
 import type { Me } from "./api";
+import type { Key } from "./i18n";
 
 export type Role = Me["role"];
 export type NavItem = {
   href: string;
   label: string;
+  tr?: Key; // text in Bangla and English, on the SR and dealer pages
   exact?: boolean; // active on this address only, not on the pages below it
   sales?: boolean; // hidden until the company has loaded sales
   pages?: NavItem[]; // shown as tabs on the pages of this section
@@ -31,8 +33,8 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
     { href: "/company/upload", label: "Data" },
   ],
   production: [{ href: "/production", label: "Production" }],
-  dealer: [{ href: "/dealer", label: "Orders" }, { href: "/dealer/map", label: "Map" }],
-  sr: [{ href: "/sr", label: "Today" }],
+  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/map", label: "Map", tr: "map" }],
+  sr: [{ href: "/sr", label: "Today", tr: "today" }],
 };
 
 const HOME: Record<Role, string> = { admin: "/admin", company_user: "/company", production: "/production", dealer: "/dealer", sr: "/sr" };

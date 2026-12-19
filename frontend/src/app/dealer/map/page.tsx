@@ -1,9 +1,12 @@
+"use client";
 import { Empty, Page } from "@/components/ui";
+import { useLang } from "@/lib/i18n";
 
 export default function DealerMapPage() {
+  const { t } = useLang();
   return (
-    <Page title="Map" icon="info">
-      <Empty title="No markets yet">Your markets and their shops will show here.</Empty>
+    <Page title={t("map")} icon="info">
+      <Empty title={t("mapEmpty")}>{t("mapEmptyText")}</Empty>
     </Page>
   );
 }

@@ -1,9 +1,12 @@
+"use client";
 import { Empty, Page } from "@/components/ui";
+import { useLang } from "@/lib/i18n";
 
 export default function SrPage() {
+  const { t } = useLang();
   return (
-    <Page title="Today" icon="route">
-      <Empty title="No market for today yet">Your market, its routes and shops will show here.</Empty>
+    <Page title={t("today")} icon="route">
+      <Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty>
     </Page>
   );
 }

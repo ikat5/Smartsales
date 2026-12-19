@@ -124,9 +124,9 @@ export function Button({ children, onClick, kind = "primary", disabled, type = "
   );
 }
 
-export function Toggle<T extends string>({ value, onChange, options, testId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string }) {
+export function Toggle<T extends string>({ value, onChange, options, testId, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string; label?: string }) {
   return (
-    <div className="inline-flex flex-wrap rounded-md bg-slate-100 p-0.5" role="radiogroup" data-testid={testId}>
+    <div className="inline-flex flex-wrap rounded-md bg-slate-100 p-0.5" role="radiogroup" aria-label={label} data-testid={testId}>
       {options.map((o) => (
         <button
           key={o.value}
