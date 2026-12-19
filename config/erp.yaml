@@ -21,3 +21,5 @@ visit_tolerance_min:
   {value: 10, unit: min, source: "Plan section 2, decision 9: alert when a visit is shorter or longer than planned by more than this", as_of: 2026-12-20, tag: estimated}
 report_p95_target_s:
   {value: 2, unit: s, source: "Plan section 2: report response target, 95th percentile", as_of: 2026-12-20, tag: estimated}
+work_start:
+  {value: "09:00", unit: time, source: "Plan section 2: an SR who checks in after this Bangladesh time is late, unless the market sets its own start", as_of: 2026-12-20, tag: estimated}
