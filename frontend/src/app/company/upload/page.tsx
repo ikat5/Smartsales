@@ -4,7 +4,7 @@ import { api, download, waitForJob, type Job } from "@/lib/api";
 import { initialMapping, isSpreadsheetName, missingRequiredFields, targetFieldsFor } from "@/lib/excelImport";
 import { clearCache, useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
-import { Button, Card, DASH, ErrorBox, Field, Page, Table, inputCls } from "@/components/ui";
+import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Table, inputCls } from "@/components/ui";
 
 type Templates = { required_files: string[]; templates: Record<string, { required: string[]; optional: string[]; key: string[] }>; rules: Record<string, string> };
 type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; examples?: number[]; message: string };
@@ -112,6 +112,17 @@ export default function UploadPage() {
           />
         )}
         {tpl && <ul className="mt-2 list-disc pl-5 text-xs text-slate-600">{Object.entries(tpl.rules).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>}
+        <div className="mt-3" data-testid="daily-updates-help">
+          <Notice kind="info">
+            <p className="font-medium">Daily updates &amp; operational entry</p>
+            <p className="mt-1">
+              When your admin sets the update interval to <b>1 day</b>, you can upload daily sales, company stock (
+              <code>opening_stock</code>, <code>damaged_stock</code>) and deliveries (<code>company_delivery</code>) on
+              consecutive days. Direct operational entries — daily production, stock adjustments, lifting and SR orders —
+              are never limited by the data-update window.
+            </p>
+          </Notice>
+        </div>
       </Card>
       <Card title="2. Upload and check">
         <form
