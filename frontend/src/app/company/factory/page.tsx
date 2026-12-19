@@ -1,9 +1,5 @@
-import { Empty, Page } from "@/components/ui";
+import { ProductionWorkspace } from "@/app/production/ProductionWorkspace";
 
 export default function CompanyFactoryPage() {
-  return (
-    <Page title="Production" icon="building">
-      <Empty title="No production entries yet">Daily raw materials, finished goods and wastage will show here.</Empty>
-    </Page>
-  );
+  return <ProductionWorkspace role="company_user" />;
 }
