@@ -4,6 +4,7 @@ export type Role = Me["role"];
 export type NavItem = {
   href: string;
   label: string;
+  exact?: boolean; // active on this address only, not on the pages below it
   sales?: boolean; // hidden until the company has loaded sales
   pages?: NavItem[]; // shown as tabs on the pages of this section
 };
@@ -11,7 +12,7 @@ export type NavItem = {
 /** Menu of each role that works inside a company. The admin console has its own menu in Shell.tsx. */
 export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
   company_user: [
-    { href: "/company", label: "Dashboard" },
+    { href: "/company", label: "Dashboard", exact: true },
     { href: "/company/forecast", label: "Forecast" },
     { href: "/company/hotspots", label: "Hotspots" },
     { href: "/company/distribution", label: "Distribution", sales: true },
@@ -41,9 +42,9 @@ export const homeFor = (me: Pick<Me, "role"> | null) => (me && HOME[me.role]) ||
 
 export const visible = (items: NavItem[], hasSales: boolean) => items.filter((n) => hasSales || !n.sales);
 
-/** The one item the address belongs to: the longest match, so "/company" does not stay marked on "/company/trade". */
+/** The one item the address belongs to: the longest match, so a tab wins over its section. */
 export function activeItem(items: NavItem[], path: string): NavItem | undefined {
   return items
-    .filter((n) => path === n.href || path.startsWith(n.href + "/"))
+    .filter((n) => path === n.href || (!n.exact && path.startsWith(n.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
