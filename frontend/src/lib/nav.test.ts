@@ -28,6 +28,7 @@ describe("activeItem", () => {
     expect(at("/company")).toBe("Dashboard");
     expect(at("/company/trade")).toBe("Trade");
     expect(at("/company/field/live")).toBe("Field");
+    expect(at("/company/weekly")).toBeUndefined(); // a page without a menu entry
   });
   it("does not match a longer word", () => {
     expect(activeItem([{ href: "/sr", label: "Today" }], "/sremote")).toBeUndefined();
