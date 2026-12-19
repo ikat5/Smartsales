@@ -1,0 +1,82 @@
+name: CI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: # a new push to the same PR stops the older run
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Exactly one Alembic head
+        run: |
+          alembic heads | tee heads.txt
+          test "$(wc -l < heads.txt)" = 1 || { echo "::error::More than one Alembic head. Rebase on main and set down_revision to the current head."; exit 1; }
+
+      # Tests need the reference data, so they run on a throwaway copy of the live database, never on the live one.
+      - name: Neon settings are present
+        env:
+          KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT: ${{ vars.NEON_PROJECT_ID }}
+        run: |
+          test -n "$KEY" && test -n "$PROJECT" || { echo "::error::Add the repository secret NEON_API_KEY and the variable NEON_PROJECT_ID (Settings, Secrets and variables, Actions)."; exit 1; }
+          echo "EXPIRES_AT=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Create the Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@72ed4f69a12b6be9c16aebfad893f6a21e9aba8b # v6.4.0
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          expires_at: ${{ env.EXPIRES_AT }} # Neon deletes it if this run is killed before the last step
+      - name: Migrate
+        run: alembic upgrade head
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+      - name: Test
+        run: pytest -q --cov=app --cov=engines --cov=simulator --cov-report=term-missing:skip-covered
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+      - name: Delete the Neon branch
+        if: always() && steps.neon.outputs.branch_id
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: ${{ steps.neon.outputs.branch_id }}
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --coverage
+      - run: npm run build

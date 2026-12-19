@@ -95,6 +95,7 @@ def delete_all_data(c: CompanyCtx = Depends(writable_company)):
 DEFAULT_UPDATE_DAYS = 7
 # load order: master data before the rows that point at it
 UPDATE_ORDER = ("shops", "products", "salesmen", "sales", "stock", "visits")
+UPDATE_ORDER += tuple(k for k in uploads.TEMPLATES if k not in UPDATE_ORDER)  # kinds the lanes registered
 
 
 def update_window(profile: dict, last_load: datetime | None = None) -> dict:

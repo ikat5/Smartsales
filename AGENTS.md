@@ -37,7 +37,7 @@ Never merge a PR yourself; the orchestrator merges. Never take an issue with ano
 3. **Integration tests for every endpoint:** success, validation error (422), not signed in (401), wrong role (403), and another company's rows invisible (tenancy, NFR-01).
 4. **Frontend:** put logic in `frontend/src/lib/` and unit-test it with Vitest; keep components thin. One Playwright smoke test per new page group, in your lane's own spec file.
 5. **Coverage:** new logic ≥ 80 % line coverage (pytest-cov / Vitest); report the number in the PR.
-6. **Lint, format, types clean:** backend `ruff check` on the files you changed; frontend `npm run lint` and `npm run typecheck`. Zero warnings. (Ticket F3 adds Vitest, ruff and pytest-cov; until it lands, run what exists.)
+6. **Lint, format, types clean:** backend `ruff check .`; frontend `npm run lint` and `npm run typecheck`. Zero warnings.
 7. **Validate at the trust boundary:** a Pydantic model for every request body; uploads go through the quality report. The server decides `company_id`, role, prices and event times (check-in, visit, ping receive time); never trust the client for them.
 8. **Errors:** no bare `except`; error messages tell the user what to fix; no silent fallback that hides lost or wrong data.
 9. **Security and privacy:** parameterised SQL only; role and company checks in the backend, not only hidden in the UI; location stored only during working hours; no secrets, no `.env`, no client files (`kohinoor data/`) in git. This repo is public.
@@ -55,17 +55,35 @@ Never merge a PR yourself; the orchestrator merges. Never take an issue with ano
 - Every new page has loading and error states and works at 360 px.
 - Your lane's demo seeder fills your new tables for the demo company.
 
+Where your code plugs in (F3 made the slots, so you never edit the shared files):
+
+- **Endpoints:** add routes to `backend/app/routers/<factory|trade|field>.py`; logic goes in `backend/app/<lane>/`.
+- **Upload kinds:** call `app.uploads.register(...)` in `backend/app/<lane>/uploads.py`. Template, checks, worker and weekly update then know the kind.
+- **Pages and menu:** the pages exist under `frontend/src/app/`; the menu of every role is `frontend/src/lib/nav.ts` (owner F3).
+
+## Rules from the master prompt that still hold
+
+- **No hardcoded answers.** Places, winners, rankings and savings are computed; no place names in engine code (a test checks).
+- **One pipeline.** Simulated and uploaded data use the same tables and code; only the `source_tag` differs.
+- **Config, not code.** Costs, thresholds and assumptions live in `config/*.yaml`, each with `value`, `unit`, `source`, `as_of`, `tag`.
+- **Engine runs are stored** with inputs, parameters, code version and outputs.
+- **Licences.** A new public dataset gets its attribution in `config/data_sources.yaml`.
+
 ## Commands
 
 ```bash
 # backend (Python 3.12)
-cd backend && uv venv -p 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.lock.txt
+cd backend && uv venv -p 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-dev.txt
+.venv/bin/ruff check .
 .venv/bin/alembic upgrade head        # on YOUR Neon branch
 .venv/bin/pytest -q                   # needs DATABASE_URL with the ETL reference data
+.venv/bin/pytest -q tests/test_trade_dealers.py --cov=app.trade --cov-report=term-missing   # coverage of your own code
 # frontend (Node 22)
-cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
+cd frontend && npm ci && npm run lint && npm run typecheck && npm test -- --coverage && npm run build
 npx playwright test                   # starts the servers if they are not running
 ```
+
+CI (`.github/workflows/ci.yml`) runs all of this on every PR, on a temporary Neon branch that it deletes afterwards.
 
 ## PR template
 

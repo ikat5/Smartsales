@@ -263,67 +263,119 @@ _BY_KEYS = """from products pr, shops s where pr.company_id = :cid and pr.sku = 
               and s.id = (select id from shops where company_id = :cid and ext_id = :shop_id limit 1)"""
 
 
+def _rows(df: pd.DataFrame, p: dict) -> list[dict]:
+    """One dict of SQL parameters per row: the shared ones (`cid`, `tag`) plus the row's columns, NaN as None."""
+    return [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
+
+
+# A loader writes the valid rows of one upload kind and returns how many rows it wrote. `p` holds `cid` and `tag`.
+def _load_products(df: pd.DataFrame, conn, p: dict) -> int:
+    rows = _rows(df, p)
+    conn.execute(text("""insert into products (company_id, sku, name, category, pack_type, mrp, ptr, cogs,
+        case_size, weight_g, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
+        nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g, '{}', :tag)
+        on conflict (company_id, sku) do update set name=excluded.name, category=excluded.category,
+        pack_type=excluded.pack_type, mrp=excluded.mrp, ptr=excluded.ptr, cogs=excluded.cogs,
+        case_size=excluded.case_size, weight_g=excluded.weight_g, source_tag=excluded.source_tag"""), rows)
+    return len(rows)
+
+
+def _load_shops(df: pd.DataFrame, conn, p: dict) -> int:
+    rows = _rows(df, p)
+    conn.execute(text("""insert into shops (company_id, source, ext_id, name, shop_type, tier, union_or_ward_id,
+        upazila_id, h3, gps_imputed, attrs, source_tag, geom) values (:cid, 'upload', :shop_id, :name,
+        nullif(:shop_type, ''), :tier, :union_or_ward_id, :upazila_id, :h3, :gps_imputed, '{}', :tag,
+        st_setsrid(st_point(:lon, :lat), 4326))
+        on conflict (company_id, source, ext_id) do update set name=excluded.name, shop_type=excluded.shop_type,
+        tier=excluded.tier, union_or_ward_id=excluded.union_or_ward_id, upazila_id=excluded.upazila_id,
+        h3=excluded.h3, gps_imputed=excluded.gps_imputed, source_tag=excluded.source_tag, geom=excluded.geom"""),
+                 rows)
+    return len(rows)
+
+
+def _load_sales(df: pd.DataFrame, conn, p: dict) -> int:
+    g = df.groupby(["week_start", "shop_id", "sku"], as_index=False).agg(
+        qty=("qty", "sum"), value=("value", lambda v: v.sum(min_count=1)),
+        stockout_flag=("stockout_flag", "any"), promo_flag=("promo_flag", "any"))
+    rows = _rows(g, p)
+    conn.execute(text(f"""insert into sales_weekly (company_id, shop_id, product_id, week_start, qty, value,
+        stockout_flag, promo_flag, source_tag) select :cid, s.id, pr.id, :week_start, :qty,
+        coalesce(:value, :qty * pr.ptr), :stockout_flag, :promo_flag, :tag {_BY_KEYS}
+        on conflict (company_id, shop_id, product_id, week_start) do update set qty=excluded.qty,
+        value=excluded.value, stockout_flag=excluded.stockout_flag, promo_flag=excluded.promo_flag,
+        source_tag=excluded.source_tag"""), rows)
+    return len(rows)
+
+
+def _load_stock(df: pd.DataFrame, conn, p: dict) -> int:
+    df = df.drop_duplicates(["week_start", "shop_id", "sku"], keep="last")  # several days in one week: last wins
+    rows = _rows(df, p)
+    rows = [{"qty_on_order": None, **r} for r in rows]
+    conn.execute(text(f"""insert into stock_weekly (company_id, shop_id, product_id, week_start, qty_on_hand,
+        qty_on_order, source_tag) select :cid, s.id, pr.id, :week_start, :qty_on_hand, :qty_on_order, :tag {_BY_KEYS}
+        on conflict (company_id, shop_id, product_id, week_start) do update set qty_on_hand=excluded.qty_on_hand,
+        qty_on_order=excluded.qty_on_order, source_tag=excluded.source_tag"""), rows)
+    return len(rows)
+
+
+def _load_salesmen(df: pd.DataFrame, conn, p: dict) -> int:
+    rows = _rows(df, p)
+    conn.execute(text("""insert into salesmen (company_id, ext_id, name, base_union_or_ward_id, attrs, source_tag)
+        values (:cid, :salesman_id, :name, :base_union_or_ward_id, '{}', :tag)
+        on conflict (company_id, ext_id) do update set name=excluded.name,
+        base_union_or_ward_id=excluded.base_union_or_ward_id, source_tag=excluded.source_tag"""), rows)
+    return len(rows)
+
+
+def _load_visits(df: pd.DataFrame, conn, p: dict) -> int:
+    rows = _rows(df, p)
+    # Visits have no natural key: replace this upload's salesmen x time window, then insert.
+    conn.execute(text("""delete from visits v using salesmen m where v.company_id = :cid and m.company_id = :cid
+        and v.salesman_id = m.id and m.ext_id = any(:men) and v.visit_ts between :t0 and :t1"""),
+                 dict(cid=p["cid"], men=df.salesman_id.unique().tolist(),
+                      t0=df.visit_ts.min().to_pydatetime(), t1=df.visit_ts.max().to_pydatetime()))
+    for r in rows:
+        r["visit_ts"] = r["visit_ts"].to_pydatetime()
+    conn.execute(text("""insert into visits (company_id, salesman_id, shop_id, visit_ts, productive, lines,
+        source_tag) select :cid, m.id, s.id, :visit_ts, :productive, :lines, :tag
+        from salesmen m, shops s where m.company_id = :cid and m.ext_id = :salesman_id
+        and s.id = (select id from shops where company_id = :cid and ext_id = :shop_id limit 1)"""), rows)
+    return len(rows)
+
+
+LOADERS = {"products": _load_products, "shops": _load_shops, "sales": _load_sales, "stock": _load_stock,
+           "salesmen": _load_salesmen, "visits": _load_visits}
+
+
+def register(kind: str, *, required: list[str], optional: list[str], key: list[str], check, loader,
+             numeric: tuple[str, ...] = ()) -> None:
+    """Add an upload kind from a lane's own package (app/factory, app/trade, app/field), without editing this file.
+
+    `check(df, rep, conn, company_id)` adds issues to the quality report and returns the typed rows;
+    `loader(df, conn, p)` writes them and returns the number of rows written.
+    `numeric` columns are parsed before the check and may not be negative."""
+    if kind in TEMPLATES:
+        raise ValueError(f"The upload kind '{kind}' is already registered.")
+    TEMPLATES[kind] = dict(required=required, optional=optional, key=key)
+    NUMERIC.update(numeric)
+    NON_NEGATIVE.update(numeric)
+    CHECKS[kind], LOADERS[kind] = check, loader
+
+
 def load(kind: str, df: pd.DataFrame, conn, company_id) -> dict:
     """Write valid rows (tag `real`). Upserts on natural keys, so loading the same file twice changes nothing."""
-    p = dict(cid=company_id, tag=LOADED_TAG)
-    rows = [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
-    if kind == "products":
-        conn.execute(text("""insert into products (company_id, sku, name, category, pack_type, mrp, ptr, cogs,
-            case_size, weight_g, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
-            nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g, '{}', :tag)
-            on conflict (company_id, sku) do update set name=excluded.name, category=excluded.category,
-            pack_type=excluded.pack_type, mrp=excluded.mrp, ptr=excluded.ptr, cogs=excluded.cogs,
-            case_size=excluded.case_size, weight_g=excluded.weight_g, source_tag=excluded.source_tag"""), rows)
-    elif kind == "shops":
-        conn.execute(text("""insert into shops (company_id, source, ext_id, name, shop_type, tier, union_or_ward_id,
-            upazila_id, h3, gps_imputed, attrs, source_tag, geom) values (:cid, 'upload', :shop_id, :name,
-            nullif(:shop_type, ''), :tier, :union_or_ward_id, :upazila_id, :h3, :gps_imputed, '{}', :tag,
-            st_setsrid(st_point(:lon, :lat), 4326))
-            on conflict (company_id, source, ext_id) do update set name=excluded.name, shop_type=excluded.shop_type,
-            tier=excluded.tier, union_or_ward_id=excluded.union_or_ward_id, upazila_id=excluded.upazila_id,
-            h3=excluded.h3, gps_imputed=excluded.gps_imputed, source_tag=excluded.source_tag, geom=excluded.geom"""),
-                     rows)
-    elif kind == "sales":
-        g = df.groupby(["week_start", "shop_id", "sku"], as_index=False).agg(
-            qty=("qty", "sum"), value=("value", lambda v: v.sum(min_count=1)),
-            stockout_flag=("stockout_flag", "any"), promo_flag=("promo_flag", "any"))
-        rows = [{**p, **r} for r in g.replace({np.nan: None}).to_dict("records")]
-        conn.execute(text(f"""insert into sales_weekly (company_id, shop_id, product_id, week_start, qty, value,
-            stockout_flag, promo_flag, source_tag) select :cid, s.id, pr.id, :week_start, :qty,
-            coalesce(:value, :qty * pr.ptr), :stockout_flag, :promo_flag, :tag {_BY_KEYS}
-            on conflict (company_id, shop_id, product_id, week_start) do update set qty=excluded.qty,
-            value=excluded.value, stockout_flag=excluded.stockout_flag, promo_flag=excluded.promo_flag,
-            source_tag=excluded.source_tag"""), rows)
-        return {"rows_written": len(rows)}
-    elif kind == "stock":
-        df = df.drop_duplicates(["week_start", "shop_id", "sku"], keep="last")  # several days in one week: last wins
-        rows = [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
-        rows = [{"qty_on_order": None, **r} for r in rows]
-        conn.execute(text(f"""insert into stock_weekly (company_id, shop_id, product_id, week_start, qty_on_hand,
-            qty_on_order, source_tag) select :cid, s.id, pr.id, :week_start, :qty_on_hand, :qty_on_order, :tag {_BY_KEYS}
-            on conflict (company_id, shop_id, product_id, week_start) do update set qty_on_hand=excluded.qty_on_hand,
-            qty_on_order=excluded.qty_on_order, source_tag=excluded.source_tag"""), rows)
-        return {"rows_written": len(rows)}
-    elif kind == "salesmen":
-        conn.execute(text("""insert into salesmen (company_id, ext_id, name, base_union_or_ward_id, attrs, source_tag)
-            values (:cid, :salesman_id, :name, :base_union_or_ward_id, '{}', :tag)
-            on conflict (company_id, ext_id) do update set name=excluded.name,
-            base_union_or_ward_id=excluded.base_union_or_ward_id, source_tag=excluded.source_tag"""), rows)
-    elif kind == "visits":
-        # Visits have no natural key: replace this upload's salesmen x time window, then insert.
-        conn.execute(text("""delete from visits v using salesmen m where v.company_id = :cid and m.company_id = :cid
-            and v.salesman_id = m.id and m.ext_id = any(:men) and v.visit_ts between :t0 and :t1"""),
-                     dict(cid=company_id, men=df.salesman_id.unique().tolist(),
-                          t0=df.visit_ts.min().to_pydatetime(), t1=df.visit_ts.max().to_pydatetime()))
-        for r in rows:
-            r["visit_ts"] = r["visit_ts"].to_pydatetime()
-        conn.execute(text("""insert into visits (company_id, salesman_id, shop_id, visit_ts, productive, lines,
-            source_tag) select :cid, m.id, s.id, :visit_ts, :productive, :lines, :tag
-            from salesmen m, shops s where m.company_id = :cid and m.ext_id = :salesman_id
-            and s.id = (select id from shops where company_id = :cid and ext_id = :shop_id limit 1)"""), rows)
-    return {"rows_written": len(rows)}
+    if kind not in LOADERS:
+        raise ValueError(f"Unknown upload kind '{kind}'. Known kinds: {', '.join(LOADERS)}.")
+    return {"rows_written": LOADERS[kind](df, conn, dict(cid=company_id, tag=LOADED_TAG))}
 
 
 def template_csv(kind: str) -> str:
     t = TEMPLATES[kind]
     return ",".join(t["required"] + t["optional"]) + "\n"
+
+
+# Last, because these modules call register() above. Imported here so that the API, the worker and the engines
+# all know every kind.
+import app.factory.uploads  # noqa: E402, F401
+import app.field.uploads  # noqa: E402, F401
+import app.trade.uploads  # noqa: E402, F401

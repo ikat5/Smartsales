@@ -1,0 +1,8 @@
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W"]
+ignore = ["E501", "E702"]  # long lines and "a; b": used all over the existing code
+
+[lint.per-file-ignores]
+"alembic/versions/0001_core_schema.py" = ["W291"]  # Alembic's own template wrote it

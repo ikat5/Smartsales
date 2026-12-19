@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, homeFor, session, signIn } from "@/lib/api";
+import { api, session, signIn } from "@/lib/api";
+import { homeFor } from "@/lib/nav";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { inputCls } from "@/components/ui";

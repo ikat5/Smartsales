@@ -104,4 +104,5 @@ def test_statistical_shape():
     assert 0.03 <= summ["summary"]["stockout_share_series_weeks"] <= 0.05
     for f in summ["plots"]["files"].values():
         assert (REPORTS_DIR / f).exists()
-    assert (DERIVED_DIR / "simulator" / "series.parquet").exists()
+    if DERIVED_DIR.exists():  # not in git: a fresh checkout (CI) has no simulator output
+        assert (DERIVED_DIR / "simulator" / "series.parquet").exists()

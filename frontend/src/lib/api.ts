@@ -2,7 +2,7 @@
 export type Me = {
   user_id: string;
   email: string;
-  role: "admin" | "company_user";
+  role: "admin" | "company_user" | "production" | "dealer" | "sr";
   company_id: string | null;
   company_slug: string | null;
 };
@@ -33,9 +33,6 @@ export const session = {
   },
   clear: () => [TOKEN, ME, "ss_company"].forEach((k) => localStorage.removeItem(k)),
 };
-
-/** Where each role lands after sign-in. */
-export const homeFor = (me: Me | null) => (me?.role === "admin" ? "/admin" : "/company");
 
 function message(body: unknown, status: number): string {
   const d = (body as { detail?: unknown } | null)?.detail;

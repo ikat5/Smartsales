@@ -1,0 +1,25 @@
+# Glossary
+
+Use these words, with these meanings, in code, pages, tickets and commits. Source: `docs/srs/SRS.md` section 1.4; the
+last column says where the term lives in the system. Add a term in the PR that introduces it.
+
+| Term | Meaning | In the system |
+| --- | --- | --- |
+| **FMCG** | Fast-moving consumer goods, such as detergent, soap and pomade. | |
+| **ERP** | One system that runs production, stock, sales and staff together. | |
+| **SKU** | One sellable product variant. | `products.sku` |
+| **MRP** | Maximum retail price. May stand in for the real price in the demo. | `products.mrp` |
+| **SR** | Sales representative (salesman) who visits shops and takes orders. | `salesmen`, role `sr` |
+| **Dealer** | Buys from the company and delivers to shops in its area. "Distributor" is the same role; write dealer. | `dealers`, role `dealer` |
+| **Lifting** | The quantity a dealer buys from the company, in cartons. | `liftings` |
+| **Primary sales** | Sales from the company to a dealer, counted from lifting. | Σ `liftings.amount` |
+| **Secondary sales (IMS)** | In-market sales: from a dealer to shops, counted from delivered order lines. | Σ `order_lines.delivered_qty × unit_price` |
+| **Market** | A trading area an SR works in, such as Colony Bazar. Called **area** when a report is grouped. | `markets` |
+| **Route** | A road or beat inside a market with its ordered list of shops. Not the route planner's driving order. | `routes`, `route_shops` |
+| **Starting point** | The place where an SR's work day in a market begins. | `markets.start_point` |
+| **Geo-fence** | Boundary around a market. Leaving it in working hours raises an alert. | `markets.fence` |
+| **Push** | An SR trying to sell a product to a shop. A **failed push** is an order line the shop refused, so it was cancelled. | `failed_pushes` |
+| **Return (kick-back)** | Ordered goods the shopkeeper refused or gave back at delivery. | `returns` |
+| **Wastage** | Raw material put into production minus finished goods produced, in kg, per day. | derived, never stored |
+| **Hotspot** | An area where a product should sell well, estimated from public data. | `engines/hotspots.py` |
+| **Region** | The district a shop lies in. Used when a report is grouped. | `admin_units`, level `district` |
