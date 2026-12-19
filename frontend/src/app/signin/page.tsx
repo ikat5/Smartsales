@@ -9,7 +9,7 @@ import { inputCls } from "@/components/ui";
 
 export default function SignInPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export default function SignInPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ access_token: string }>("/auth/login", { method: "POST", json: { email: email.trim(), password } });
+      const r = await api<{ access_token: string }>("/auth/login", { method: "POST", json: { identifier: identifier.trim(), password } });
       router.replace(homeFor(await signIn(r.access_token)));
     } catch (x) {
       setError((x as Error).message);
@@ -45,11 +45,11 @@ export default function SignInPage() {
       <section className="flex flex-1 items-center justify-center px-4 pb-16 pt-6">
         <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl shadow-blue-950/40 sm:p-8">
           <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h2>
-          <p className="mt-1 text-sm text-slate-600">Administrators go to the admin console; company users go to their company dashboard.</p>
+          <p className="mt-1 text-sm text-slate-600">Sign in with your email or mobile number. Each role opens its own workspace.</p>
           <form onSubmit={submit} className="mt-6 space-y-4">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-slate-700">Email</span>
-              <input className={`${inputCls} py-2`} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+              <span className="mb-1 block font-medium text-slate-700">Email or mobile number</span>
+              <input className={`${inputCls} py-2`} type="text" autoComplete="username" placeholder="name@company.com or 01712345678" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoFocus />
             </label>
             <label className="block text-sm">
               <span className="mb-1 block font-medium text-slate-700">Password</span>

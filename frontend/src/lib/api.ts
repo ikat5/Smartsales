@@ -1,10 +1,13 @@
 // API client: bearer token from localStorage. Company users act on their own company; admins use /admin endpoints.
 export type Me = {
   user_id: string;
-  email: string;
+  email: string | null;
+  phone?: string | null;
   role: "admin" | "company_user" | "production" | "dealer" | "sr";
   company_id: string | null;
   company_slug: string | null;
+  salesman_id?: number | null;
+  dealer_id?: number | null;
 };
 
 const TOKEN = "ss_token";
