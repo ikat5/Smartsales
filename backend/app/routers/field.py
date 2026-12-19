@@ -144,7 +144,7 @@ def _need(conn, sql: str, what: str, status: int = 404, **p):
 
 def _market_sql(extra: str = "") -> str:
     return f"""select id, name, dealer_id, st_y(start_point) lat, st_x(start_point) lon,
-        coalesce(start_radius_m, cast(:radius as int)) start_radius_m, work_start, work_end, fence_source,
+        coalesce(start_radius_m, cast(:radius as int)) start_radius_m, work_start, work_end, fence_source, source_tag,
         st_asgeojson(fence)::json fence {extra} from markets m where company_id = :c"""
 
 
@@ -291,7 +291,7 @@ def set_shop_contact(shop_id: int, body: ContactIn, c: CompanyCtx = Depends(writ
 @router.get("/salesmen")
 def list_salesmen(c: CompanyCtx = Depends(company)):
     with get_engine().connect() as conn:
-        rows = conn.execute(text("""select s.id, s.ext_id, s.name, s.phone,
+        rows = conn.execute(text("""select s.id, s.ext_id, s.name, s.phone, s.source_tag,
                 exists (select 1 from users u where u.salesman_id = s.id) has_login
                 from salesmen s where s.company_id = :c order by s.ext_id"""), {"c": c.id}).mappings().all()
     return [dict(r) for r in rows]
