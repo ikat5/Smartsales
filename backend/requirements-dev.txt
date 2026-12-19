@@ -1,0 +1,4 @@
+# Tools for tests and checks; the site does not need them. Install: uv pip install -r requirements-dev.txt
+-r requirements.lock.txt
+pytest-cov==7.1.0
+ruff==0.17.8

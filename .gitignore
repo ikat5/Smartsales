@@ -13,3 +13,5 @@ frontend/playwright-report/
 frontend/public/maplibre-gl-worker.mjs
 *.tsbuildinfo
 reports/*.log
+.coverage
+frontend/coverage/
