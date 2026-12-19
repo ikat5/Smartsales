@@ -208,15 +208,15 @@ def test_daily_assignment_one_market_per_sr_per_day_and_replace(world, fx):
     cl, h = world["client"], world["h_a"]
     m1, m2 = _market(world), _market(world)
     sid = cl.post("/field/salesmen", headers=h, json={"ext_id": f"AS{secrets.token_hex(3)}", "name": "A"}).json()["id"]
-    put = lambda m, day="2026-12-21": cl.put("/field/assignments", headers=h, json={"salesman_id": sid, "day": day, "market_id": m})  # noqa: E731
+    put = lambda m, day="2031-06-15": cl.put("/field/assignments", headers=h, json={"salesman_id": sid, "day": day, "market_id": m})  # noqa: E731
     assert put(m1).status_code == 200 and put(m2).status_code == 200  # same day again replaces
-    rows = [a for a in cl.get("/field/assignments", headers=h, params={"day": "2026-12-21"}).json() if a["salesman_id"] == sid]
+    rows = [a for a in cl.get("/field/assignments", headers=h, params={"day": "2031-06-15"}).json() if a["salesman_id"] == sid]
     assert [(a["market_id"]) for a in rows] == [m2]
     assert put(m1, "not-a-date").status_code == 422 and put(10**9).status_code == 422
-    assert cl.put("/field/assignments", headers=h, json={"salesman_id": 10**9, "day": "2026-12-21", "market_id": m1}).status_code == 422
-    assert cl.put("/field/assignments", headers=world["h_b"], json={"salesman_id": sid, "day": "2026-12-21", "market_id": m1}).status_code == 422
+    assert cl.put("/field/assignments", headers=h, json={"salesman_id": 10**9, "day": "2031-06-15", "market_id": m1}).status_code == 422
+    assert cl.put("/field/assignments", headers=world["h_b"], json={"salesman_id": sid, "day": "2031-06-15", "market_id": m1}).status_code == 422
     assert cl.get("/field/assignments", headers=h, params={"day": "x"}).status_code == 422
-    assert cl.get("/field/assignments", headers=world["h_b"], params={"day": "2026-12-21"}).json() == []
+    assert cl.get("/field/assignments", headers=world["h_b"], params={"day": "2031-06-15"}).json() == []
 
 
 def test_tenancy_company_b_cannot_see_or_change_company_a_markets(world, fx):
@@ -241,8 +241,8 @@ _ENDPOINTS = [
     ("get", "/field/shops", None), ("put", "/field/shops/1/contact", {"owner_name": "a", "phone": "01712345678"}),
     ("get", "/field/salesmen", None), ("post", "/field/salesmen", {"ext_id": "a", "name": "a"}),
     ("put", "/field/salesmen/1", {"name": "a"}), ("post", "/field/salesmen/1/login", {"password": "x" * 12}),
-    ("get", "/field/assignments?day=2026-12-21", None),
-    ("put", "/field/assignments", {"salesman_id": 1, "day": "2026-12-21", "market_id": 1}),
+    ("get", "/field/assignments?day=2031-06-15", None),
+    ("put", "/field/assignments", {"salesman_id": 1, "day": "2031-06-15", "market_id": 1}),
 ]
 
 
@@ -302,7 +302,7 @@ def test_route_shops_upload_builds_ordered_routes_contacts_and_auto_fence_and_is
 def test_route_shops_upload_rejects_bad_rows_with_a_message(world, fx, eng):
     _market(world, name="Check Bazar")
     head = ["market", "route", "seq", "shop_id", "owner_name", "phone"]
-    rows = [["Check Bazar", "R", "1", "S001", "", "bad-phone"], ["Nowhere", "R", "2", "S002", "", ""],
+    rows = [["Check Bazar", "R", "1", "S001", "", "bad-phone"], ["Missing Market XQZ", "R", "2", "S002", "", ""],
             ["Check Bazar", "R", "3", "NOPE", "", ""], ["Check Bazar", "R", "x", "S003", "", ""],
             ["Check Bazar", "R", "1", "S004", "", ""], ["Check Bazar", "R", "5", "B001", "", ""],
             ["Check Bazar", "R", "6", "S006", "", ""]]
@@ -346,7 +346,7 @@ def test_assignments_upload_rejects_two_markets_one_day_unknown_names_and_bad_da
     _market(world, name="Rej One"), _market(world, name="Rej Two")
     ext = f"RJ{secrets.token_hex(3)}"
     world["client"].post("/field/salesmen", headers=world["h_a"], json={"ext_id": ext, "name": "RJ"})
-    rows = [[ext, "2027-02-01", "Rej One"], [ext, "2027-02-01", "Rej Two"], [ext, "2027-02-02", "Nowhere"],
+    rows = [[ext, "2027-02-01", "Rej One"], [ext, "2027-02-01", "Rej Two"], [ext, "2027-02-02", "Missing Market XQZ"],
             ["ghost", "2027-02-03", "Rej One"], [ext, "01/02/2027", "Rej One"], [ext, "", "Rej One"], [ext, "2027-02-04", "Rej Two"]]
     rep, n = _run(eng, "sr_assignments", rows, fx["cid"], ["salesman_id", "day", "market"])
     assert rep["rows_valid"] == 2 and n == 2, rep  # first of the clash, and the clean last row
@@ -364,5 +364,5 @@ def test_new_kinds_work_through_the_upload_api(world, fx):
     r = cl.post("/uploads", headers=h, data={"kind": "route_shops"}, files={"file": ("r.csv", csv, "text/csv")})
     assert r.status_code == 201, r.text
     assert r.json()["report"]["can_load"] and r.json()["report"]["rows_valid"] == 2
-    bad = cl.post("/uploads", headers=h, data={"kind": "sr_assignments"}, files={"file": ("a.csv", "salesman_id,day,market\nx,2027-01-01,Nowhere\n", "text/csv")})
+    bad = cl.post("/uploads", headers=h, data={"kind": "sr_assignments"}, files={"file": ("a.csv", "salesman_id,day,market\nx,2027-01-01,Missing Market XQZ\n", "text/csv")})
     assert bad.status_code == 201 and not bad.json()["report"]["can_load"]
