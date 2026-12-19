@@ -1,9 +1,97 @@
-import { Empty, Page } from "@/components/ui";
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { Map as MLMap } from "maplibre-gl";
+import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { TagBadge } from "@/components/Tag";
+import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
+import { agoLabel, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
+import { useApi } from "@/lib/useApi";
+
+const REFRESH_MS = 30_000;
+const dot = (id: string, color: string, r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 export default function CompanyFieldLivePage() {
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState<number | null>(null);
+  const [map, setMap] = useState<MLMap | null>(null);
+  const fitted = useRef<number | null | "all">(null);
+  const live = useApi<{ day: string; srs: LiveSr[] }>(`/field/live${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const day = useApi<SrDay>(sel ? `/field/live/${sel}` : null);
+  const reloadLive = live.reload, reloadDay = day.reload;
+
+  useEffect(() => {
+    const id = setInterval(() => { reloadLive(); reloadDay(); }, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reloadLive, reloadDay]);
+
+  const srs = live.data?.srs;
+  const d = sel ? day.data : undefined;
+  useEffect(() => {
+    if (!map || !srs) return;
+    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", "#2563eb", 8), nameLayer("srs-t", 1.2)]);
+    setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }]);
+    setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", "#16a34a"), nameLayer("visited-t")]);
+    setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", "#f59e0b", 7), nameLayer("outside-t")]);
+    setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", "#e11d48"), nameLayer("missed-t")]);
+    const key = sel ?? "all"; // fit once per selection; the 30 s refresh must not fight the user's panning
+    if (fitted.current !== key && (sel == null || d)) {
+      fitted.current = key;
+      fitTo(map, [...(d?.path.map((p) => [p.lon, p.lat] as [number, number]) ?? []), ...srPoints(srs, sel).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])]);
+    }
+  }, [map, srs, d, sel]);
+
+  const search = (e: React.FormEvent) => { e.preventDefault(); setQ(typed.trim()); setSel(null); };
+  const now = Date.now();
   return (
-    <Page title="Live map" icon="info">
-      <Empty title="No salesman is on the map yet">Salesmen who checked in today will show here.</Empty>
+    <Page title="Live map" icon="info" intro="Where each salesman is now, found by name list or mobile number. Positions refresh every 30 seconds.">
+      <form onSubmit={search} className="mb-3 flex flex-wrap gap-2">
+        <input className={`${inputCls} min-w-0 flex-1`} type="tel" inputMode="tel" value={typed} onChange={(e) => setTyped(e.target.value)}
+          placeholder="Search by mobile, e.g. 01712345678" aria-label="Search salesman by mobile number" data-testid="live-search" />
+        <Button type="submit" testId="live-search-go">Search</Button>
+        {q && <Button kind="secondary" onClick={() => { setTyped(""); setQ(""); }}>Show all salesmen today</Button>}
+      </form>
+      {live.error ? <ErrorBox error={live.error} /> : !srs ? <Loading what="Live map" /> : (
+        <>
+          <MapView onReady={setMap} className="h-[320px] sm:h-[460px]" />
+          {srs.length === 0 ? (
+            <Empty title={q ? "No salesman has this mobile number" : "No salesman is on the map yet"}>
+              {q ? "Check the number, or clear the search." : "Salesmen assigned to a market today, or who sent a location today, show here."}
+            </Empty>
+          ) : (
+            <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
+              <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
+                s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}{!s.checked_in && s.assigned && " · not checked in"}</span>,
+                <Button key="b" kind={s.salesman_id === sel ? "primary" : "secondary"} onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
+            </Card>
+          )}
+          {sel && (day.error ? <ErrorBox error={day.error} /> : !d ? <Loading what="Today's path" /> : <DayCard d={d} />)}
+        </>
+      )}
     </Page>
+  );
+}
+
+function DayCard({ d }: { d: SrDay }) {
+  const a = d.adherence;
+  return (
+    <Card title={`${d.sr.name ?? `#${d.sr.id}`}: today's path`} className="mt-3">
+      <div className="mb-2 text-xs text-slate-600">{d.market ?? "No market assigned today"} · {d.path.length} location points
+        {d.path.length > 0 && ` · last at ${hhmm(d.path[d.path.length - 1].ts)}`}</div>
+      {a ? (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Stat label="Planned shops visited" value={`${a.visited} of ${a.planned}`} sub={a.share == null ? undefined : `${Math.round(a.share * 100)} %`} />
+            <Stat label="In route order" value={a.in_order ? "Yes" : "No"} />
+            <Stat label="Visits outside the market" value={a.outside} />
+          </div>
+          {a.missed.length > 0 && <Notice kind="warn">Missed: {a.missed.map((m) => m.name ?? `#${m.shop_id}`).join(", ")}</Notice>}
+        </>
+      ) : <Notice>No market is assigned today, so there is no planned route to compare with.</Notice>}
+      {d.visits.length > 0 ? (
+        <Table head={["Time", "Shop (visit order)", ""]} rows={d.visits.map((v) => [hhmm(v.ts), v.name ?? `#${v.shop_id}`, v.outside ? "Outside the assigned market" : ""])} />
+      ) : <div className="mt-2 text-sm text-slate-600">No shop visits recorded today.</div>}
+    </Card>
   );
 }
