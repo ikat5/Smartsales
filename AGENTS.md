@@ -17,7 +17,8 @@ When you are told **"implement the `<label>` issues"**, loop:
    ```bash
    L=<label>; R=ikat5/Smartsales
    for n in $(gh issue list -R $R --label "$L" --state open --search "no:assignee" --json number --jq '.[].number' | sort -n); do
-     [ "$(gh api repos/$R/issues/$n --jq .issue_dependencies_summary.blocked_by)" = 0 ] && echo "#$n ready"
+     b=$(gh api repos/$R/issues/$n --jq .issue_dependencies_summary.blocked_by)
+     if [ "$b" = 0 ]; then echo "#$n ready"; else echo "#$n waits on $b open blocker(s)"; fi
    done
    ```
    Take the **lowest** ready number (issues were created in dependency order). If nothing is ready, stop and report which open issues block yours.
