@@ -17,6 +17,12 @@ const LEDGER = {
       returned: 0.5,
       closing: 65.5,
       delivery_rate_pct: 50.0,
+      avg_daily_lifted: 18.714,
+      days_of_cover: 3.5,
+      cover_status: "at_risk",
+      runout_risk: true,
+      monthly_holding_cost: 3078.5,
+      risk_tag: "estimated",
       source_tag: "simulated",
     },
     {
@@ -30,6 +36,12 @@ const LEDGER = {
       returned: null,
       closing: 0,
       delivery_rate_pct: null,
+      avg_daily_lifted: 0.0,
+      days_of_cover: null,
+      cover_status: "no_recent_lifting",
+      runout_risk: false,
+      monthly_holding_cost: null,
+      risk_tag: "estimated",
       source_tag: "real",
     },
   ],
@@ -71,6 +83,11 @@ const LEDGER = {
     returned: 0.5,
     closing: 65.5,
     delivery_rate_pct: 50.0,
+    at_risk_count: 1,
+    total_monthly_holding_cost: 3078.5,
+    holding_pct_year: 23.5,
+    lead_days: 4.0,
+    risk_tag: "estimated",
     source_tag: "simulated",
   },
   warnings: [
@@ -152,8 +169,14 @@ for (const width of [1280, 360]) {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Company stock");
     await expect(page.getByTestId("delivery-rate")).toHaveText("50%");
+    await expect(page.getByTestId("at-risk-count")).toHaveText("1");
+    await expect(page.getByTestId("monthly-holding-cost")).toHaveText("৳3,079");
+    await expect(page.getByTestId("runout-risk-1")).toContainText("3.5 d");
+    await expect(page.getByTestId("runout-risk-1")).toContainText("At risk");
     await expect(page.getByTestId("ledger-table")).toContainText("Demo Herbal Soap 75g");
     await expect(page.getByTestId("ledger-table")).toContainText("65.5");
+    await expect(page.getByTestId("ledger-table")).toContainText("No recent lifting");
+    await expect(page.getByTestId("ledger-table")).toContainText("৳3,079");
     await expect(page.getByTestId("case-size-warnings")).toBeVisible();
 
     // Switch to daily breakdown

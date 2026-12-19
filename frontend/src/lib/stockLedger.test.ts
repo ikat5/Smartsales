@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   filterDailyByProduct,
   formatCartons,
+  formatDaysOfCover,
   formatDeliveryRate,
+  formatHoldingCost,
   ledgerCsvFilename,
   ledgerPath,
   ledgerSummaryText,
@@ -40,6 +42,25 @@ describe("formatCartons & formatDeliveryRate", () => {
   });
 });
 
+describe("formatDaysOfCover & formatHoldingCost", () => {
+  it("formats days of cover, no_recent_lifting, and missing values safely", () => {
+    expect(formatDaysOfCover(3.5, "at_risk")).toBe("3.5 d");
+    expect(formatDaysOfCover(12, "ok")).toBe("12.0 d");
+    expect(formatDaysOfCover(null, "no_recent_lifting")).toBe("No recent lifting");
+    expect(formatDaysOfCover(0, "no_recent_lifting")).toBe("No recent lifting");
+    expect(formatDaysOfCover(null)).toBe("–");
+    expect(formatDaysOfCover(undefined)).toBe("–");
+    expect(formatDaysOfCover(Number.NaN)).toBe("–");
+  });
+
+  it("formats monthly holding cost in BDT and handles null", () => {
+    expect(formatHoldingCost(4700)).toBe("৳4,700");
+    expect(formatHoldingCost(0)).toBe("৳0");
+    expect(formatHoldingCost(null)).toBe("–");
+    expect(formatHoldingCost(undefined)).toBe("–");
+  });
+});
+
 describe("ledgerSummaryText", () => {
   it("describes SRS 6.3 delivery rate and closing stock", () => {
     const text = ledgerSummaryText({
@@ -69,6 +90,31 @@ describe("ledgerSummaryText", () => {
     });
     expect(text).toContain("No production recorded");
     expect(text).toContain("6");
+  });
+
+  it("mentions run-out risk count when products are at risk", () => {
+    const one = ledgerSummaryText({
+      opening: 20,
+      produced: 100,
+      delivered: 50,
+      damaged: 0,
+      returned: 0,
+      closing: 70,
+      delivery_rate_pct: 50,
+      at_risk_count: 1,
+    });
+    expect(one).toContain("1 product at run-out risk.");
+    const two = ledgerSummaryText({
+      opening: 20,
+      produced: 0,
+      delivered: 10,
+      damaged: 0,
+      returned: 0,
+      closing: 10,
+      delivery_rate_pct: null,
+      at_risk_count: 2,
+    });
+    expect(two).toContain("2 products at run-out risk.");
   });
 });
 
