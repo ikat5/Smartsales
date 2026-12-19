@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, download, waitForJob, type Job } from "@/lib/api";
+import { initialMapping, isSpreadsheetName, missingRequiredFields, targetFieldsFor } from "@/lib/excelImport";
 import { clearCache, useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
 import { Button, Card, DASH, ErrorBox, Field, Page, Table, inputCls } from "@/components/ui";
@@ -10,6 +11,21 @@ type Issue = { check: string; severity: "error" | "warning" | "info"; rows: numb
 type Report = { kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
 type UploadOut = { upload_id: string; status: string; report: Report };
 type UploadRow = { id: string; kind: string; filename: string; rows: number; status: string; created_at: string };
+type SavedMap = { sheet: string; header_row: number; subheader_row: boolean; mapping: Record<string, string> };
+type PreviewOut = {
+  kind: string;
+  filename: string;
+  sheets: string[];
+  sheet: string;
+  total_rows: number;
+  header_row: number;
+  subheader_row: boolean;
+  headers: string[];
+  preview_rows: string[][];
+  saved_mapping: SavedMap | null;
+  suggested_mapping: Record<string, string>;
+  template: { required: string[]; optional: string[] };
+};
 
 function JobLine({ job }: { job: Job | null }) {
   if (!job) return null;
@@ -28,6 +44,9 @@ export default function UploadPage() {
   const history = useApi<UploadRow[]>("/uploads");
   const [kind, setKind] = useState("products");
   const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<PreviewOut | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
   const [res, setRes] = useState<UploadOut | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loadJob, setLoadJob] = useState<Job | null>(null);
@@ -36,12 +55,38 @@ export default function UploadPage() {
   const [deleted, setDeleted] = useState<string | null>(null);
   const loadedKinds = new Set((history.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
 
+  async function fetchPreview(f: File, k: string, opts?: { sheet?: string; headerRow?: number; subheaderRow?: boolean }) {
+    setPreviewBusy(true);
+    setErr(null);
+    setRes(null);
+    setLoadJob(null);
+    const fd = new FormData();
+    fd.append("kind", k);
+    fd.append("file", f);
+    if (opts?.sheet) fd.append("sheet", opts.sheet);
+    if (opts?.headerRow !== undefined) fd.append("header_row", String(opts.headerRow));
+    if (opts?.subheaderRow !== undefined) fd.append("subheader_row", String(opts.subheaderRow));
+    try {
+      const p = await api<PreviewOut>("/factory/import/preview", { method: "POST", body: fd });
+      setPreview(p);
+      setMapping(initialMapping(p.headers, p.saved_mapping?.mapping ?? null, p.suggested_mapping));
+    } catch (x) {
+      setErr((x as Error).message);
+      setPreview(null);
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
+
+  const activeTpl = tpl?.templates[kind];
+  const missingReq = preview && activeTpl ? missingRequiredFields(kind, activeTpl, mapping) : [];
+
   return (
     <Page
       title="Upload data"
       back={DASH}
       icon="upload"
-      intro="Upload your products, shops and sales as CSV files, in that order. Each file is checked first and you see a quality report; nothing is saved until you press Confirm. Then run the analysis."
+      intro="Upload your products, shops and sales as CSV or Excel (.xls, .xlsx) files, in that order. Each file is checked first and you see a quality report; nothing is saved until you press Confirm. Then run the analysis."
       ready={!!tpl}
       summary={history.data && (
         <div className="flex flex-wrap gap-2" data-testid="upload-progress">
@@ -74,6 +119,10 @@ export default function UploadPage() {
           onSubmit={async (e) => {
             e.preventDefault();
             if (!file) return;
+            if (isSpreadsheetName(file.name) && !preview) {
+              await fetchPreview(file, kind);
+              return;
+            }
             setErr(null);
             setRes(null);
             setLoadJob(null);
@@ -81,7 +130,16 @@ export default function UploadPage() {
             fd.append("kind", kind);
             fd.append("file", file);
             try {
-              setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd }));
+              if (preview) {
+                fd.append("sheet", preview.sheet);
+                fd.append("header_row", String(preview.header_row));
+                fd.append("subheader_row", String(preview.subheader_row));
+                fd.append("mapping", JSON.stringify(mapping));
+                fd.append("save_mapping", "true");
+                setRes(await api<UploadOut>("/factory/import", { method: "POST", body: fd }));
+              } else {
+                setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd }));
+              }
               history.reload();
             } catch (x) {
               setErr((x as Error).message);
@@ -90,16 +148,102 @@ export default function UploadPage() {
         >
           <div className="w-40">
             <Field label="File type">
-              <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)} disabled={readOnly}>
+              <select
+                className={inputCls}
+                value={kind}
+                onChange={(e) => {
+                  const nk = e.target.value;
+                  setKind(nk);
+                  setPreview(null);
+                  if (file && isSpreadsheetName(file.name)) void fetchPreview(file, nk);
+                }}
+                disabled={readOnly}
+              >
                 {Object.keys(tpl?.templates ?? { shops: 1 }).map((k) => <option key={k}>{k}</option>)}
               </select>
             </Field>
           </div>
-          <Field label="CSV file (UTF-8)">
-            <input type="file" accept=".csv,text/csv" disabled={readOnly} onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          <Field label="CSV or Excel file (.csv, .xlsx, .xls)">
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              disabled={readOnly}
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setFile(f);
+                setPreview(null);
+                setRes(null);
+                if (f && isSpreadsheetName(f.name)) void fetchPreview(f, kind);
+              }}
+              className="text-sm"
+            />
           </Field>
-          <Button type="submit" disabled={readOnly || !file}>Check file</Button>
+          <Button type="submit" disabled={readOnly || !file || previewBusy || (!!preview && missingReq.length > 0)}>
+            {preview ? "Check mapped file" : "Check file"}
+          </Button>
+          {file && !preview && !isSpreadsheetName(file.name) && (
+            <Button kind="secondary" disabled={previewBusy} onClick={() => void fetchPreview(file, kind)}>Map columns</Button>
+          )}
         </form>
+        {previewBusy && <p className="mt-3 text-sm text-slate-600">Reading spreadsheet…</p>}
+        {preview && activeTpl && file && (
+          <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4" data-testid="column-mapper">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-semibold text-slate-900">Header row &amp; column mapping</div>
+              {preview.saved_mapping && <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-600/20" data-testid="saved-mapping-badge">Saved mapping loaded</span>}
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              {preview.sheets.length > 1 && (
+                <Field label="Sheet">
+                  <select className={inputCls} value={preview.sheet} onChange={(e) => void fetchPreview(file, kind, { sheet: e.target.value })}>
+                    {preview.sheets.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </Field>
+              )}
+              <Field label="Header row (1-based)">
+                <input
+                  className={`${inputCls} w-28`}
+                  type="number"
+                  min={1}
+                  max={Math.max(1, preview.total_rows)}
+                  value={preview.header_row + 1}
+                  onChange={(e) => void fetchPreview(file, kind, { sheet: preview.sheet, headerRow: Math.max(0, Number(e.target.value) - 1), subheaderRow: preview.subheader_row })}
+                  data-testid="header-row-input"
+                />
+              </Field>
+              <label className="flex items-center gap-2 pb-1.5 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={preview.subheader_row}
+                  onChange={(e) => void fetchPreview(file, kind, { sheet: preview.sheet, headerRow: preview.header_row, subheaderRow: e.target.checked })}
+                  data-testid="subheader-toggle"
+                />
+                Two-row header (units on next row)
+              </label>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {targetFieldsFor(kind, activeTpl).map((f) => (
+                <Field key={f.key} label={`${f.key}${f.required ? " *" : ""}`} hint={f.hint}>
+                  <select
+                    className={inputCls}
+                    value={mapping[f.key] ?? ""}
+                    onChange={(e) => setMapping((m) => ({ ...m, [f.key]: e.target.value }))}
+                    data-testid={`map-${f.key}`}
+                  >
+                    <option value="">— not mapped —</option>
+                    {preview.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                  </select>
+                </Field>
+              ))}
+            </div>
+            {missingReq.length > 0 && <p className="text-xs text-rose-700">Map required columns first: {missingReq.join(", ")}.</p>}
+            {preview.preview_rows.length > 0 && (
+              <div className="overflow-x-auto">
+                <Table head={preview.headers} rows={preview.preview_rows.slice(0, 5)} />
+              </div>
+            )}
+          </div>
+        )}
         {err && <div className="mt-3"><ErrorBox error={err} /></div>}
         {res && (
           <div className="mt-4 space-y-3" data-testid="quality-report">
