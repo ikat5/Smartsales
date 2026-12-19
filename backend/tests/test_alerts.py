@@ -8,7 +8,8 @@ import pytest
 from sqlalchemy import text
 
 from app import clock
-from app.alerts import KINDS, mark_seen, unread_count, write_alert
+from app.alerts import KINDS, REPORT_SQL, mark_seen, unread_count, write_alert
+from app.report_frame import SHOP_REGION, ReportQuery, fetch
 
 NOON = datetime(2026, 12, 20, 6, 0, tzinfo=timezone.utc)  # 12:00 in Bangladesh
 
@@ -131,6 +132,33 @@ def test_alert_report_groups_searches_and_exports(world, seeded):
     body = list(csv.reader(io.StringIO(report("group=person&format=csv").text)))[1:]
     assert [b[:1] + b[2:] for b in body] == [[str(r[k]) for k in ("sr", "day", "kind", "alerts", "unread", "source_tag")]
                                              for r in rows]
+
+
+def test_region_is_the_district_of_most_shops_of_the_market(world, eng):
+    tag = secrets.token_hex(4)
+    with eng.connect() as c:  # never committed: admin units are shared reference data
+        for k in ("x", "y"):
+            c.execute(text("""insert into admin_units (id, level, name, district_id, is_base_unit, stats, geom_tag)
+                              values (:d, 'district', :d, null, false, '{}', 'simulated'),
+                                     (:w, 'ward', :w, :d, false, '{}', 'simulated')"""), {"d": f"{k}-{tag}", "w": f"w{k}-{tag}"})
+        market = c.execute(text("insert into markets (company_id, name, source_tag) values (:c, 'M', 'simulated') "
+                                "returning id"), {"c": world["b"]}).scalar()
+        route = c.execute(text("insert into routes (company_id, market_id, name, source_tag) "
+                               "values (:c, :m, 'R', 'simulated') returning id"), {"c": world["b"], "m": market}).scalar()
+        for seq, k in enumerate(("y", "x", "x")):
+            shop = c.execute(text("""insert into shops (company_id, source, ext_id, union_or_ward_id, upazila_id, h3,
+                                     gps_imputed, attrs, source_tag) values (:c, 'upload', :e, :w, 'u', 'h', false, '{}',
+                                     'simulated') returning id"""), {"c": world["b"], "e": f"{tag}{seq}", "w": f"w{k}-{tag}"}).scalar()
+            c.execute(text("insert into route_shops (route_id, shop_id, company_id, seq, source_tag) "
+                           "values (:r, :s, :c, :q, 'simulated')"), {"r": route, "s": shop, "c": world["b"], "q": seq})
+        write_alert(c, world["b"], "geofence_exit", ts=NOON, source_tag="simulated", market_id=market)
+        day = date(2026, 12, 20)
+        df = fetch(c, REPORT_SQL, world["b"], ReportQuery(day, day, "", "region", "json"))
+        assert df[df.kind == "geofence_exit"].region.tolist() == [f"x-{tag}"]
+        regions = c.execute(text(f"select {SHOP_REGION} from shops s where s.company_id = :c order by s.ext_id"),
+                            {"c": world["b"]}).scalars().all()
+        assert regions == [f"y-{tag}", f"x-{tag}", f"x-{tag}"]
+        c.rollback()
 
 
 def test_mark_seen_is_idempotent_and_leaves_later_alerts_unread(world, seeded, eng):  # last: it changes the rows
