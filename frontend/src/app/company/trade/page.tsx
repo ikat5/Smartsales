@@ -4,8 +4,11 @@ import { TRADE_REPORTS } from "@/lib/trade";
 
 export default function CompanyTradePage() {
   return (
-    <Page title="Trade" icon="truck" intro="What SRs order from shops, and what shops refuse.">
+    <Page title="Trade" icon="truck" intro="Dealers, what SRs order from shops, and what shops refuse.">
       <div className="grid gap-4 sm:grid-cols-2">
+        <Card title={<Link href="/company/trade/dealers" className="text-teal-800 hover:underline">Dealers</Link>}>
+          <p className="text-sm text-slate-600">The dealer list, the markets each dealer serves, and their logins.</p>
+        </Card>
         {TRADE_REPORTS.map((r) => (
           <Card key={r.name} title={<Link href={`/company/trade/reports/${r.name}`} className="text-teal-800 hover:underline">{r.title}</Link>}>
             <p className="text-sm text-slate-600">{r.intro}</p>

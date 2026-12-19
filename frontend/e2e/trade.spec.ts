@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { TRADE_REPORTS } from "../src/lib/trade";
 
 // The trade reports of management. The API is faked in the browser, so this needs no login and no database.
@@ -12,17 +12,17 @@ const ORDERS = {
   ],
 };
 
-async function open(page: Page, path: string, report: (url: URL) => { status?: number; json: unknown }) {
+async function open(page: Page, path: string, report: (url: URL, r: Route) => { status?: number; json: unknown }, me: object = { role: "company_user" }) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
-    if (url.pathname.includes("/trade/reports/")) return r.fulfill(report(url));
+    if (/\/(trade|field)\//.test(url.pathname)) return r.fulfill(report(url, r));
     const company = { id: "c", slug: "c", name: "Test company", source_tag: "real", has_sales: true, profile: {} };
     return r.fulfill({ json: url.pathname.endsWith("/company") ? company : url.pathname.endsWith("/alerts") ? { unread: 0, items: [] } : [] });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((m) => {
     localStorage.setItem("ss_token", "t");
-    localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: "m@test.local", role: "company_user", company_id: "c", company_slug: "c" }));
-  });
+    localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: "m@test.local", company_id: "c", company_slug: "c", ...m }));
+  }, me);
   await page.goto(path);
 }
 
@@ -51,4 +51,50 @@ test("a report that cannot load says why", async ({ page }) => {
 test("an unknown report is not found", async ({ page }) => {
   await open(page, "/company/trade/reports/nothing", () => ({ json: ORDERS }));
   await expect(page.getByText("404")).toBeVisible();
+});
+
+const DEALER = { id: 1, code: "D1", name: "Rahman Traders", area: "Amberkhana", phone: "+8801712345678", address: null, markets: [], logins: [] as string[], source_tag: "simulated" };
+
+for (const width of [1280, 360]) {
+  test(`management adds a dealer, links a market and makes a login at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    let dealers: (typeof DEALER)[] = [DEALER];
+    const sent: unknown[] = [];
+    await open(page, "/company/trade/dealers", (url, r) => {
+      if (url.pathname.endsWith("/field/markets")) return { json: [{ id: 5, name: "Colony Bazar", dealer_id: 1 }] };
+      if (r.request().method() === "GET") return { json: dealers };
+      const path = url.pathname.split("/trade")[1];
+      const body = r.request().postDataJSON();
+      sent.push([path, body]);
+      if (body.code === "D1") return { status: 409, json: { detail: "Dealer code D1 already exists." } };
+      const made = { ...DEALER, id: 2, code: "D2", name: "Karim Store", logins: body.password ? ["+8801711111111"] : [] };
+      dealers = [DEALER, made];
+      return { json: made };
+    });
+    await page.getByTestId("add-dealer").click();
+    const form = page.getByTestId("dealer-form");
+    await form.getByLabel("Dealer code").fill("D1");
+    await form.getByLabel("Name").fill("Karim Store");
+    await form.getByRole("button", { name: "Add dealer" }).click();
+    await expect(page.getByText("Dealer code D1 already exists.")).toBeVisible();
+    await form.getByLabel("Dealer code").fill("D2");
+    await form.getByRole("button", { name: "Add dealer" }).click();
+    await expect(page.getByTestId("markets")).toContainText("now with Rahman Traders");
+    await page.getByLabel("Colony Bazar").check();
+    await page.getByTestId("save-markets").click();
+    await expect(page.getByText("Markets saved.")).toBeVisible();
+    expect(sent.at(-1)).toEqual(["/dealers/2/markets", { market_ids: [5] }]);
+    await page.getByLabel("Mobile number to sign in").fill("01711111111");
+    await page.getByRole("button", { name: "Create login" }).click();
+    await expect(page.getByTestId("cred-phone")).toHaveText("01711111111");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.getByLabel("Search").fill("rahman");
+    await expect(page.getByTestId("dealers")).not.toContainText("Karim Store");
+  });
+}
+
+test("a dealer sees their own profile in Bangla", async ({ page }) => {
+  await open(page, "/dealer", (url) => (url.pathname.endsWith("/trade/dealers/1") ? { json: DEALER } : { status: 403, json: { detail: "no" } }), { role: "dealer", dealer_id: 1 });
+  await expect(page.getByTestId("dealer-profile")).toContainText("Amberkhana");
+  await expect(page.getByTestId("dealer-profile")).toContainText("এলাকা");
 });

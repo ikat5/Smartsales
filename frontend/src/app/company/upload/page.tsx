@@ -7,7 +7,7 @@ import { num, stamp } from "@/lib/format";
 import { Button, Card, DASH, ErrorBox, Field, Page, Table, inputCls } from "@/components/ui";
 
 type Templates = { required_files: string[]; templates: Record<string, { required: string[]; optional: string[]; key: string[] }>; rules: Record<string, string> };
-type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; message: string };
+type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; examples?: number[]; message: string };
 type Report = { kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
 type UploadOut = { upload_id: string; status: string; report: Report };
 type UploadRow = { id: string; kind: string; filename: string; rows: number; status: string; created_at: string };
@@ -256,7 +256,7 @@ export default function UploadPage() {
             {res.report.issues.length ? (
               <Table
                 head={["Check", "Severity", "Rows", "What it means"]}
-                rows={res.report.issues.map((i) => [i.check, <span key="s" className={i.severity === "error" ? "text-rose-700" : i.severity === "warning" ? "text-amber-700" : "text-slate-600"}>{i.severity}</span>, num(i.rows), i.message])}
+                rows={res.report.issues.map((i) => [i.check, <span key="s" className={i.severity === "error" ? "text-rose-700" : i.severity === "warning" ? "text-amber-700" : "text-slate-600"}>{i.severity}</span>, num(i.rows), i.examples?.length ? `${i.message} (line ${i.examples.join(", ")}${i.rows > i.examples.length ? ", …" : ""})` : i.message])}
               />
             ) : (
               <p className="text-sm text-emerald-700">No problems found.</p>
