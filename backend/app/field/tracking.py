@@ -1,0 +1,43 @@
+"""GPS tracking rules as pure functions (lane C, ticket C4): which pings are stored, route adherence, phone match."""
+from datetime import datetime, time
+
+from app.field.checkin import BD
+from app.security import normalize_phone
+
+
+def drop_reason(at: datetime, checked_in: bool, work_start: time, work_end: time | None) -> str | None:
+    """Why a ping is not stored, or None when it is. Hours are Bangladesh time, both ends inclusive.
+    shortcut: a market without work_end stores until midnight; the plan has no company default for it."""
+    if not checked_in:
+        return "not_checked_in"
+    t = at.astimezone(BD).time()
+    if t < work_start:
+        return "before_work_start"
+    if work_end is not None and t > work_end:
+        return "after_work_end"
+    return None
+
+
+def route_adherence(routes: list[list[int]], visited: list[int]) -> dict:
+    """How well the visits follow the plan. `routes`: shop ids of each route of the assigned market, in visit order;
+    `visited`: shop ids in visit-time order (repeats allowed). Planned = the routes the SR worked (at least one shop
+    visited), or all routes if none. in_order: the planned shops visited were first visited in plan order.
+    outside: visited shops that are on no route of the market. share: planned shops visited / planned (None: no plan)."""
+    seen = list(dict.fromkeys(visited))
+    on_market = {s for r in routes for s in r}
+    worked = [r for r in routes if set(r) & set(seen)] or routes
+    planned = list(dict.fromkeys(s for r in worked for s in r))
+    got = [s for s in seen if s in set(planned)]
+    rank = {s: i for i, s in enumerate(planned)}
+    return dict(planned=planned, visited=got, missed=[s for s in planned if s not in set(seen)],
+                outside=[s for s in seen if s not in on_market], in_order=[rank[s] for s in got] == sorted(rank[s] for s in got),
+                share=len(got) / len(planned) if planned else None)
+
+
+def phone_matches(stored: str | None, query: str) -> bool:
+    """True when the stored phone is the searched number, however either was written. A bad query raises ValueError."""
+    want = normalize_phone(query)
+    try:
+        return stored is not None and normalize_phone(stored) == want
+    except ValueError:
+        return False
