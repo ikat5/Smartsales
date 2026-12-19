@@ -182,7 +182,7 @@ Every new endpoint declares its allowed roles. Tests prove: company A cannot rea
 
 ---
 
-## 6. Foundation tickets (one agent, sequential, everything else waits for F1–F3)
+## 6. Foundation tickets (one implementer, sequential, everything else waits for F1–F3)
 
 ### F1. ERP schema, models and config — blocks everything
 - Migration `0006` with every table and column in section 3, PostGIS geometry columns with SRID 4326, indexes per section 3.
@@ -545,14 +545,19 @@ Waves (what can run at the same time):
 
 | Wave | Lane A | Lane B | Lane C |
 | --- | --- | --- | --- |
-| 0 | F1 → F2 + F3 → F4 (one agent) | waits | waits |
+| 0 | F1 → F2 + F3 → F4 (foundation/lane C implementer) | waits | waits |
 | 1 (after F3) | A1, A3, A5 | B1 → B2 | C1 |
 | 2 (after F4) | A2, A4, A6 | B3, B4, B8 | C2 |
 | 3 | A7 | B5, B7 | C3, C4 |
 | 4 | A8 | B6 | C5, C6 |
 | 5 | Z1 (merger) | | |
 
-Owners (confirmed 20 Dec 2026): **main session (Claude Code)** F1–F4, lane C, all reviews and merges, Z1; **contributor's Claude agent** lane B; **Gemini + Neon agent** lane A (database-heavy reports, Excel import, the Neon scale check).
+Roles (confirmed 20 Dec 2026):
+
+- **Orchestrator (main Claude Code session):** writes no feature code. Keeps the tickets, reviews every PR against its ticket and `AGENTS.md`, migrates the live Neon branch, merges, appends `PROGRESS_LOG.md`, and runs Z1.
+- **Lane A:** Gemini + Neon agent (database-heavy reports, Excel import, the Neon scale check).
+- **Lane B:** contributor's Claude agent.
+- **Foundation F1–F4 and lane C:** a Claude implementer agent separate from the orchestrator, so no PR is merged by the agent that wrote it.
 
 ---
 
