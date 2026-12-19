@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.clock import DHAKA
 from app.models import SOURCE_TAGS
+from app.report_frame import market_region
 
 KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, all optional.
     "geofence_exit": "Left the market",        # returned_at (ISO time)
@@ -66,15 +67,11 @@ def mark_seen(conn, company_id, at: datetime, *, ids: list[int] | None = None, u
                         dict(at=at, cid=company_id, ids=ids or [], up_to=up_to_id or 0)).rowcount
 
 
-# One row per alert, with the names the report frame groups and searches by. An alert has no shop, so its region is
-# the district where most shops of its market are.
-REPORT_SQL = """
+# One row per alert, with the names the report frame groups and searches by. An alert has no shop: its market's region.
+REPORT_SQL = f"""
     select a.day, a.kind, 1 as alerts, (a.seen_at is null)::int as unread, a.source_tag,
            a.salesman_id sr_id, m.name sr, m.phone sr_phone, a.market_id, k.name market,
-           (select mode() within group (order by d.name) from routes r
-              join route_shops rs on rs.route_id = r.id join shops s on s.id = rs.shop_id
-              join admin_units u on u.id = s.union_or_ward_id join admin_units d on d.id = u.district_id
-              where r.market_id = a.market_id and r.company_id = a.company_id) region
+           {market_region("a.market_id", "a.company_id")} region
     from alerts a
     left join salesmen m on m.id = a.salesman_id and m.company_id = a.company_id
     left join markets k on k.id = a.market_id and k.company_id = a.company_id

@@ -1,9 +1,17 @@
-import { Empty, Page } from "@/components/ui";
+import Link from "next/link";
+import { Card, Page } from "@/components/ui";
+import { TRADE_REPORTS } from "@/lib/trade";
 
 export default function CompanyTradePage() {
   return (
-    <Page title="Trade" icon="truck">
-      <Empty title="No dealers yet">Dealers, lifting, cash and returns will show here.</Empty>
+    <Page title="Trade" icon="truck" intro="What SRs order from shops, and what shops refuse.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {TRADE_REPORTS.map((r) => (
+          <Card key={r.name} title={<Link href={`/company/trade/reports/${r.name}`} className="text-teal-800 hover:underline">{r.title}</Link>}>
+            <p className="text-sm text-slate-600">{r.intro}</p>
+          </Card>
+        ))}
+      </div>
     </Page>
   );
 }
