@@ -1,0 +1,23 @@
+# ERP numbers that are our interpretation of the SRS, not client facts. Each entry: value, unit, source, as_of, tag.
+# All are `estimated` until the advisor confirms them (docs/plan/MASTER_PLAN.md section 2); a "no" is a change here.
+# Lanes may add keys at the end of their own section.
+return_reasons:
+  value: [damaged, expired_or_near_expiry, no_demand, price_too_high, competitor_preferred, wrong_item_or_quantity, shop_closed, other]
+  unit: reason
+  source: "Plan section 2, decision 10 (proposed list)"
+  as_of: 2026-12-20
+  tag: estimated
+start_radius_m:
+  {value: 100, unit: m, source: "Plan section 2: radius around a market's starting point that counts as 'at the start'", as_of: 2026-12-20, tag: estimated}
+ping_interval_s:
+  {value: 60, unit: s, source: "Plan section 2: how often the SR page sends its location", as_of: 2026-12-20, tag: estimated}
+wastage_threshold_pct:
+  {value: 15, unit: pct, source: "Plan section 2: daily wastage above this raises a high-wastage alert", as_of: 2026-12-20, tag: estimated}
+fence_buffer_m:
+  {value: 300, unit: m, source: "Plan section 2, decision 8: buffer around the convex hull of a market's route shops", as_of: 2026-12-20, tag: estimated}
+planned_visit_min:
+  {value: 20, unit: min, source: "Plan section 2, decision 9: one company-wide planned time per shop visit", as_of: 2026-12-20, tag: estimated}
+visit_tolerance_min:
+  {value: 10, unit: min, source: "Plan section 2, decision 9: alert when a visit is shorter or longer than planned by more than this", as_of: 2026-12-20, tag: estimated}
+report_p95_target_s:
+  {value: 2, unit: s, source: "Plan section 2: report response target, 95th percentile", as_of: 2026-12-20, tag: estimated}
