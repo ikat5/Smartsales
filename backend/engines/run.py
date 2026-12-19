@@ -73,14 +73,20 @@ def save(company_id, engine: str, tables: dict[str, pd.DataFrame], summary: dict
         df.to_parquet(tmp / f"{name}.parquet", index=False)
     (tmp / "summary.json").write_text(json.dumps(summary, default=_json_default, indent=1))
     blobs.put_dir(_key(company_id, engine), tmp)
+    (tmp / blobs.VERSION).write_text(blobs.version(_key(company_id, engine)) or "")
     shutil.rmtree(d, ignore_errors=True)
     tmp.rename(d)
     return d
 
 
 def load_result(company_id, engine: str, tables: tuple[str, ...] = ()) -> dict | None:
-    d = result_dir(company_id, engine)
-    if not (d / "summary.json").exists() and not blobs.get_dir(_key(company_id, engine), d):
+    d, key = result_dir(company_id, engine), _key(company_id, engine)
+    stored = blobs.version(key)
+    mine = d / blobs.VERSION
+    if stored and (not mine.exists() or mine.read_text() != stored):   # none here, or run again on another machine
+        shutil.rmtree(d, ignore_errors=True)
+        blobs.get_dir(key, d)
+    if not (d / "summary.json").exists():
         return None
     out = {"summary": json.loads((d / "summary.json").read_text())}
     for t in tables:

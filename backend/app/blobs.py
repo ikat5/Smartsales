@@ -9,6 +9,15 @@ from sqlalchemy import text
 from app.db import get_engine
 
 
+VERSION = ".version"   # file in a mirrored folder: the `updated_at` of the blobs it was copied from
+
+
+def version(prefix: str) -> str | None:
+    """When the blobs under `prefix/` were last written; None when there are none."""
+    with get_engine().connect() as c:
+        return c.execute(text("select max(updated_at)::text from blobs where key like :p"), {"p": prefix + "/%"}).scalar()
+
+
 def put_dir(prefix: str, folder: Path) -> None:
     """Replace every blob under `prefix/` with the files in `folder` (one transaction)."""
     with get_engine().begin() as c:
@@ -21,13 +30,15 @@ def put_dir(prefix: str, folder: Path) -> None:
 def get_dir(prefix: str, folder: Path) -> bool:
     """Write the blobs under `prefix/` into `folder`; False when there are none."""
     with get_engine().connect() as c:
-        rows = c.execute(text("select key, data from blobs where key like :p"), {"p": prefix + "/%"}).all()
+        rows = c.execute(text("select key, data, max(updated_at) over ()::text v from blobs where key like :p"),
+                         {"p": prefix + "/%"}).all()
     if not rows:
         return False
     tmp = folder.with_name(f"{folder.name}.pull")
     tmp.mkdir(parents=True, exist_ok=True)
-    for k, d in rows:
+    for k, d, _ in rows:
         (tmp / k.rsplit("/", 1)[1]).write_bytes(d)
+    (tmp / VERSION).write_text(rows[0].v)
     if not folder.exists():  # another process may have pulled it meanwhile
         tmp.rename(folder)
     return True
