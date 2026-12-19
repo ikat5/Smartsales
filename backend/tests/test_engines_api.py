@@ -59,22 +59,22 @@ def test_demo_results_are_tagged_simulated(world, eng):
     demo = eng.connect().execute(text("select id from companies where slug = 'demo'")).scalar()
     if demo is None or any(load_result(demo, e) is None for e in ENGINES):
         pytest.skip("demo results not precomputed")
-    cl, h = world["client"], world["h_admin"]
-    p = {"company_id": str(demo)}
-    f = cl.get("/engines/forecast", headers=h, params=p).json()
+    cl = world["client"]
+    h = {"Authorization": f"Bearer {cl.post('/auth/demo').json()['access_token']}"}
+    f = cl.get("/engines/forecast", headers=h).json()
     assert f["tag"] == "simulated" and f["accuracy"]["division_product_week"]["wape_model"] is not None
-    pid = cl.get("/products", headers=h, params=p).json()[0]["id"]
-    hs = cl.get("/engines/hotspots", headers=h, params=dict(p, product_id=pid)).json()
+    pid = cl.get("/products", headers=h).json()[0]["id"]
+    hs = cl.get("/engines/hotspots", headers=h, params={"product_id": pid}).json()
     assert hs["tag_potential"] == "estimated" and hs["tag_sales"] == "simulated" and hs["hotspots"]
-    d = cl.get("/engines/distribution", headers=h, params=p).json()
+    d = cl.get("/engines/distribution", headers=h).json()
     assert {x["tag"] for x in d["lines"]} <= TAGS and d["plan"]["status"]
-    t = cl.get("/engines/targets", headers=h, params=dict(p, page_size=5)).json()
+    t = cl.get("/engines/targets", headers=h, params={"page_size": 5}).json()
     assert t["tag"] == "simulated" and t["shops"]["total"] > 0 and len(t["shops"]["items"]) == 5
-    rt = cl.get("/engines/routes", headers=h, params=p).json()
+    rt = cl.get("/engines/routes", headers=h).json()
     assert rt["routes"] and rt["baseline"].startswith("estimated")
-    w = cl.post("/engines/distribution/what-if", headers=h, params=p, json={"fuel_price_factor": 1.5})
+    w = cl.post("/engines/distribution/what-if", headers=h, json={"fuel_price_factor": 1.5})
     assert w.status_code == 200 and w.json()["plan"]["monthly"] > 0
-    csv = cl.get("/engines/targets/export.csv", headers=h, params=p)
+    csv = cl.get("/engines/targets/export.csv", headers=h)
     assert csv.status_code == 200 and csv.text.splitlines()[0].startswith("shop_id,tier")
 
 

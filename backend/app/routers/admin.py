@@ -3,6 +3,7 @@
 Companies marked `profile.simulated` (the demo) are hidden from every admin list.
 """
 from datetime import datetime, timezone
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +13,15 @@ from sqlalchemy.exc import IntegrityError
 
 from app.db import get_engine
 from app.routers.company import delete_company_data, window_of
-from app.security import MIN_PASSWORD, Principal, clear_auth_cache, create_user, hash_password, require_admin
+from app.security import (
+    COMPANY_ROLES,
+    MIN_PASSWORD,
+    Principal,
+    clear_auth_cache,
+    create_user,
+    hash_password,
+    require_admin,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 REAL = "coalesce((c.profile->>'simulated')::boolean, false) = false"
@@ -49,8 +58,12 @@ def overview(_: Principal = Depends(require_admin)):
 def company_detail(cid: UUID, _: Principal = Depends(require_admin)):
     # one round trip: Neon is 0.3-0.7 s away, and four separate queries made this page slow
     q = f"""select row_to_json(s) company,
-        coalesce((select json_agg(u order by u.email) from (select id, email, role, created_at from users
-                  where company_id = s.id) u), '[]') users,
+        coalesce((select json_agg(u order by coalesce(u.email, u.phone)) from (select id, email, phone, role,
+                  salesman_id, dealer_id, created_at from users where company_id = s.id) u), '[]') users,
+        coalesce((select json_agg(sm order by sm.name) from (select id, ext_id, name, phone from salesmen
+                  where company_id = s.id) sm), '[]') salesmen,
+        coalesce((select json_agg(dl order by dl.name) from (select id, code, name, area, phone from dealers
+                  where company_id = s.id) dl), '[]') dealers,
         coalesce((select json_agg(x) from (select kind, filename, rows, status, created_at from uploads
                   where company_id = s.id order by created_at desc limit 20) x), '[]') uploads,
         coalesce((select json_agg(r) from (select distinct on (engine) engine, status, finished_at from engine_runs
@@ -83,8 +96,12 @@ def set_update_window(cid: UUID, body: WindowIn, _: Principal = Depends(require_
 
 
 class UserIn(BaseModel):
-    email: str
+    email: str | None = None
+    phone: str | None = None
     password: str
+    role: Literal[COMPANY_ROLES] = "company_user"
+    salesman_id: int | None = None
+    dealer_id: int | None = None
 
 
 @router.post("/companies/{cid}/users", status_code=201)
@@ -92,17 +109,18 @@ def add_user(cid: UUID, body: UserIn, _: Principal = Depends(require_admin)):
     try:
         with get_engine().begin() as conn:
             _company_row(conn, cid)
-            uid = create_user(conn, body.email, body.password, "company_user", cid)
+            uid = create_user(conn, body.email, body.password, body.role, cid,
+                              phone=body.phone, salesman_id=body.salesman_id, dealer_id=body.dealer_id)
     except ValueError as e:
         raise HTTPException(422, str(e))
     except IntegrityError:
-        raise HTTPException(409, "A user with that email already exists.")
+        raise HTTPException(409, "A user with that email or mobile number already exists.")
     return {"user_id": str(uid)}
 
 
 def _company_user(conn, uid: UUID):
     r = conn.execute(text(f"""select u.id from users u join companies c on c.id = u.company_id
-                              where u.id = :id and u.role = 'company_user' and {REAL}"""), {"id": uid}).first()
+                              where u.id = :id and u.role != 'admin' and {REAL}"""), {"id": uid}).first()
     if r is None:
         raise HTTPException(404, "Company user not found.")
 

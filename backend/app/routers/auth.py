@@ -1,19 +1,36 @@
-"""Sign-in: email + password, or the one-click demo login (company `demo`, read-only)."""
+"""Sign-in: email or mobile number + password, or the one-click demo login (company `demo`, read-only)."""
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlalchemy import text
 
 from app.db import get_engine
-from app.security import DEMO_SLUG, Principal, current_user, hash_password, issue_token, verify_password
+from app.security import (
+    DEMO_SLUG,
+    Principal,
+    current_user,
+    hash_password,
+    issue_token,
+    parse_login_identifier,
+    verify_password,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 DEMO_EMAIL = "demo@sylhet-smartsales.local"
-_DUMMY_HASH = hash_password("timing-equaliser")  # verify against this when the email is unknown
+_DUMMY_HASH = hash_password("timing-equaliser")  # verify against this when the identifier is unknown
 
 
 class Login(BaseModel):
-    email: str
+    identifier: str | None = None
+    email: str | None = None  # backwards-compatible alias: accepts email or mobile number
     password: str
+
+    @model_validator(mode="after")
+    def _has_identifier(self):
+        raw = self.identifier if self.identifier is not None else self.email
+        if not raw or not raw.strip():
+            raise ValueError("Enter an email or mobile number.")
+        self.identifier = raw.strip()
+        return self
 
 
 class Token(BaseModel):
@@ -25,20 +42,30 @@ class Token(BaseModel):
 
 class Me(BaseModel):
     user_id: str
-    email: str
+    email: str | None
+    phone: str | None = None
     role: str
     company_id: str | None
     company_slug: str | None
+    salesman_id: int | None = None
+    dealer_id: int | None = None
 
 
 @router.post("/login", response_model=Token)
 def login(body: Login):
-    with get_engine().connect() as c:
-        u = c.execute(text("""select u.id, u.password_hash, u.role, co.slug from users u
-                              left join companies co on co.id = u.company_id where u.email = lower(:e)"""),
-                      {"e": body.email.strip()}).first()
+    try:
+        kind, value = parse_login_identifier(body.identifier or "")
+    except ValueError:
+        kind, value = None, None
+    u = None
+    if kind is not None:
+        col = "email" if kind == "email" else "phone"
+        with get_engine().connect() as c:
+            u = c.execute(text(f"""select u.id, u.password_hash, u.role, co.slug from users u
+                                   left join companies co on co.id = u.company_id where u.{col} = :v"""),
+                          {"v": value}).first()
     if not verify_password(body.password, u.password_hash if u else _DUMMY_HASH) or u is None:
-        raise HTTPException(401, "Wrong email or password.")
+        raise HTTPException(401, "Wrong email or password (check your email or mobile number).")
     return Token(access_token=issue_token(u.id, u.role), role=u.role, company_slug=u.slug)
 
 
@@ -58,5 +85,6 @@ def demo_login():
 
 @router.get("/me", response_model=Me)
 def me(p: Principal = Depends(current_user)):
-    return Me(user_id=str(p.user_id), email=p.email, role=p.role,
-              company_id=str(p.company_id) if p.company_id else None, company_slug=p.company_slug)
+    return Me(user_id=str(p.user_id), email=p.email, phone=p.phone, role=p.role,
+              company_id=str(p.company_id) if p.company_id else None, company_slug=p.company_slug,
+              salesman_id=p.salesman_id, dealer_id=p.dealer_id)
