@@ -5,25 +5,22 @@ History lives in `PROGRESS_LOG.md` (append-only; this project's lab notebook). P
 
 ## Phase (2026-12-20)
 
-- Planning done: SRS reviewed, plan merged (PR #4), agent work queues and practices merged (PR #32).
-- Tickets: 27 open issues #5–#31, 0 closed, 0 PRs in flight. Code changes: none yet.
-- Ready now: only **#5 F1** (everything else is blocked by F1–F3 through native blocked-by links).
+- Foundation F1-F4 merged. Lane A: A5 merged; A7 PR #39 waits on a test fix. Lane C: C2 merged; C1, C3, C4 being built by subagents (worktrees `../smartsales-c1`, `-c3`, `-c4`, each with its own local database `ss_c1`, `ss_c3`, `ss_c4`).
+- Local review database: `docker` container `ss-pg` (Postgres 17 + PostGIS + H3, port 55432, user postgres / password dev, scratch only). Baseline of failing tests with no ETL data: 30.
 
 ## Running
 
-Nothing. No background jobs, no open PRs.
+Subagents for C1, C3, C4 (background). Nothing else.
 
 ## Next
 
-1. **Implement F1 (#5)**: claim it (`gh issue edit 5 --add-assignee @me`), branch `lane-f/F1-erp-schema` from `main`, migration `0006` + models + `config/erp.yaml` + generic tenancy test, test-first (issue's "Unit tests" list). Needs a `DATABASE_URL` for a Neon dev branch (ask the user; see Open 2).
-2. Then F2 (#6) and F3 (#7) (both only need F1), then F4 (#8). F3 adds Vitest, ruff, pytest-cov and CI.
-3. Own PRs: run a fresh-context review (mattpocock `code-review`) and wait for green CI before merging. Other agents' PRs: review against the issue + `AGENTS.md` engineering practices, migrate live Neon **before** merging any PR with a migration, squash-merge, append a `PROGRESS_LOG.md` entry.
-4. After F1–F4: lane C (C1 #13 → C2 #22 → C3 #25 / C4 #26 → C5 #28 / C6 #29), then Z1 #31.
-
-Find my ready work: the loop in `AGENTS.md` with `L=azm1ne-claude`.
+1. Review and merge each lane C PR in dependency order (C1, C3, C4), then launch C5 (#28, pure rules on branch `lane-c/C5-breach-rules`) and C6 (#29, branch `lane-c/C6-visit-time-rules`); cherry-pick only their own commit.
+2. Merge other agents' PRs after checking them merged onto `main` (see PROGRESS_LOG method).
+3. Z1 (#31) release: live migration, Kohinoor demo company, live check.
 
 ## Open (gates progress)
 
+0. **Live Neon branch is not migrated to 0006** (no access from this session): run `alembic upgrade head` there; until then "delete all my data" fails live.
 1. **CI secrets**: owner ikat5 must add secret `NEON_API_KEY` and variable `NEON_PROJECT_ID` (user's account has write, not admin). Gates F3's acceptance.
 2. **Neon dev branches** `dev-lane-a/b/c` from main, connection strings to each agent. Not created. Gates all testing.
 3. **Advisor confirmations**: the interpreted numbers in plan section 2 (radius 100 m, fence buffer 300 m, wastage 15 %, visit tolerance ±10 min, ping 60 s, return reasons).
