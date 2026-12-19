@@ -17,7 +17,7 @@ Kind = Literal[tuple(alerts.KINDS)]
 def management(c: CompanyCtx = Depends(company)) -> CompanyCtx:
     """Only the company's own management: not production, dealer or SR, and not the platform admin (NFR-02).
 
-    shortcut: stands in for require_role("company_user") until ticket F2 adds it."""
+    shortcut: until ticket F2 is merged; `company` itself then refuses every other role, so use that instead."""
     if c.principal.role != "company_user":
         raise HTTPException(403, "Only company management can see this.")
     return c

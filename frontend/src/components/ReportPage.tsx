@@ -58,7 +58,7 @@ export function ReportPage({ title, intro, icon, endpoint, children }: { title: 
                 testId="report-table"
                 head={[...report.columns.map((c) => c.label), "Source"]}
                 rows={report.rows.map((r) => [
-                  ...report.columns.map((c) => <span key={c.key} className={isNumeric(c) ? "tabular-nums" : undefined}>{cellText(c.kind, r[c.key])}</span>),
+                  ...report.columns.map((c) => <span key={c.key} className={c.kind === "text" ? undefined : `whitespace-nowrap ${isNumeric(c) ? "tabular-nums" : ""}`}>{cellText(c.kind, r[c.key])}</span>),
                   <TagBadge key="tag" tag={r.source_tag} source={title} />,
                 ])}
               />
