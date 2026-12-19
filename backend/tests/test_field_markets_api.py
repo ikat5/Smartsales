@@ -353,3 +353,16 @@ def test_assignments_upload_rejects_two_markets_one_day_unknown_names_and_bad_da
     msgs = " ".join(i["message"] for i in rep["issues"]).lower()
     for part in ("one market per sr per day", "unknown `market`", "unknown `salesman_id`", "yyyy-mm-dd"):
         assert part in msgs, (part, msgs)
+
+
+def test_new_kinds_work_through_the_upload_api(world, fx):
+    cl, h = world["client"], world["h_a"]
+    for kind, head in (("route_shops", "market,route,seq,shop_id"), ("sr_assignments", "salesman_id,day,market")):
+        assert cl.get(f"/uploads/templates/{kind}.csv", headers=h).text.startswith(head)
+    _market(world, name="Api Bazar")
+    csv = "market,route,seq,shop_id\nApi Bazar,R1,1,S001\nApi Bazar,R1,2,S002\n"
+    r = cl.post("/uploads", headers=h, data={"kind": "route_shops"}, files={"file": ("r.csv", csv, "text/csv")})
+    assert r.status_code == 201, r.text
+    assert r.json()["report"]["can_load"] and r.json()["report"]["rows_valid"] == 2
+    bad = cl.post("/uploads", headers=h, data={"kind": "sr_assignments"}, files={"file": ("a.csv", "salesman_id,day,market\nx,2027-01-01,Nowhere\n", "text/csv")})
+    assert bad.status_code == 201 and not bad.json()["report"]["can_load"]
