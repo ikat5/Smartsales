@@ -11,7 +11,8 @@ A lane writes one SQL query that returns detail rows, and a Report that names it
             return respond(FAILED, fetch(conn, SQL, c.id, q), q)
 
 Detail rows use these names where they apply: sr_id, sr, sr_phone (person); market_id, market (area); region (the
-district of the shop's admin unit, see SHOP_REGION); product, sku, shop, shop_phone, dealer (searched only); source_tag.
+district of the shop's admin unit, see SHOP_REGION); product, sku, shop, shop_phone, route, dealer (searched only);
+source_tag.
 """
 import csv
 import io
@@ -29,10 +30,20 @@ from app.clock import today
 
 DEFAULT_DAYS = 7
 NOT_ASSIGNED = "Not assigned"
-SEARCHED = ("sr", "sr_phone", "market", "region", "product", "sku", "shop", "shop_phone", "dealer")
+SEARCHED = ("sr", "sr_phone", "market", "region", "product", "sku", "shop", "shop_phone", "route", "dealer")
 # SQL: region of the shop with alias `s`
 SHOP_REGION = """(select d.name from admin_units u join admin_units d on d.id = u.district_id
                   where u.id = s.union_or_ward_id)"""
+
+
+def market_region(market_id: str, company_id: str) -> str:
+    """SQL: region of a market, for rows without a shop: the district where most shops of its routes are."""
+    return f"""(select mode() within group (order by d.name) from routes r
+                  join route_shops rs on rs.route_id = r.id join shops s on s.id = rs.shop_id
+                  join admin_units u on u.id = s.union_or_ward_id join admin_units d on d.id = u.district_id
+                  where r.market_id = {market_id} and r.company_id = {company_id})"""
+
+
 TAG_ORDER = ("quote_needed", "simulated", "estimated", "benchmark")  # the weakest tag wins, as in frontend lib/tags.ts
 
 Group = Literal["person", "area", "region", "overall"]
@@ -51,6 +62,7 @@ class Report:
     name: str  # file name of the CSV
     keys: list[Column] = field(default_factory=list)  # what one row is about, next to the group (product, day, ...)
     measures: list[Column] = field(default_factory=list)
+    top: str | None = None  # a measure: highest first inside each group, ties in the order of the keys
 
 
 # group -> (columns that identify it, columns shown). Two SRs with the same name stay two rows.
@@ -71,12 +83,22 @@ class ReportQuery:
     format: Literal["json", "csv"]
 
 
-def report_query(date_from: date | None = None, date_to: date | None = None, q: str = Query("", max_length=100),
-                 group: Group = "overall", format: Literal["json", "csv"] = "json",
-                 now: date = Depends(today)) -> ReportQuery:
-    """Without dates: the last 7 days, today included. A range that ends before it starts is empty, not an error."""
-    end = date_to or (max(now, date_from) if date_from else now)
-    return ReportQuery(date_from or end - timedelta(days=DEFAULT_DAYS - 1), end, q, group, format)
+def report_defaults(days: int = DEFAULT_DAYS, group: Group = "overall"):
+    """The query dependency of a report. Without dates it covers the last `days` days, today included.
+
+    A range that ends before it starts is empty, not an error."""
+    default_group = group
+
+    def query(date_from: date | None = None, date_to: date | None = None, q: str = Query("", max_length=100),
+              group: Group = default_group, format: Literal["json", "csv"] = "json",
+              now: date = Depends(today)) -> ReportQuery:
+        end = date_to or (max(now, date_from) if date_from else now)
+        return ReportQuery(date_from or end - timedelta(days=days - 1), end, q, group, format)
+
+    return query
+
+
+report_query = report_defaults()
 
 
 def fetch(conn, sql: str, company_id, query: ReportQuery) -> pd.DataFrame:
@@ -118,17 +140,20 @@ def weakest_tag(tags) -> str:
 def build(report: Report, df: pd.DataFrame, q: str, group: Group) -> tuple[list[Column], list[dict]]:
     """The table: shown columns and one row per group and key, each with the weakest source tag of its detail rows."""
     by, shown = GROUPS[group]
-    columns = [*shown, *report.keys, *report.measures]
+    keys = [k for k in report.keys if k.key not in by]  # a report by market, grouped by market, shows it once
+    columns = [*shown, *keys, *report.measures]
     df = search(df, q)
     if df.empty:
         return columns, []
-    by = [*by, *(k.key for k in report.keys)]
+    group_by, by = by, [*by, *(k.key for k in keys)]
     missing = [c for c in [*by, *(m.key for m in report.measures), "source_tag"] if c not in df.columns]
     if missing:
         raise ValueError(f"report '{report.name}' needs the columns {', '.join(missing)} to group by {group}")
     aggs = {m.key: (m.key, m.agg) for m in report.measures} | {"source_tag": ("source_tag", weakest_tag)}
     out = df.groupby(by or (lambda _: 0), dropna=False, sort=True).agg(**aggs)
     out = out.reset_index(drop=not by)
+    if report.top:
+        out = out.sort_values([*group_by, report.top], ascending=[True] * len(group_by) + [False], kind="stable")
     names = [c.key for c in shown if c.key != "sr_phone"]
     out[names] = out[names].astype(object).where(out[names].notna(), NOT_ASSIGNED)
     out = out.astype(object).where(out.notna(), None)

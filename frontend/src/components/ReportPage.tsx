@@ -10,9 +10,10 @@ import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Select, Table, inp
 /**
  * A report made with the backend's app/report_frame.py: dates, search, grouping, table and CSV.
  * `children` gets the loaded report, for a lane's own summary or chart above the table.
+ * `group` is the grouping shown first; null hides the choice, for a report that has one fixed grouping.
  */
-export function ReportPage({ title, intro, icon, endpoint, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; children?: (data: ReportData) => React.ReactNode }) {
-  const [filters, setFilters] = useState<Filters>({ q: "", group: "overall" });
+export function ReportPage({ title, intro, icon, endpoint, group = "overall", back, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: Group | null; back?: { href: string; label: string }; children?: (data: ReportData) => React.ReactNode }) {
+  const [filters, setFilters] = useState<Filters>({ q: "", group: group ?? "overall" });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
   const [shown, setShown] = useState<ReportData>(); // the last report stays on screen while the next one loads
@@ -35,13 +36,13 @@ export function ReportPage({ title, intro, icon, endpoint, children }: { title: 
   }
 
   return (
-    <Page title={title} intro={intro} icon={icon} ready={!!data}>
+    <Page title={title} intro={intro} icon={icon} back={back} ready={!!data}>
       <Card>
         <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[auto_auto_1fr_auto_auto]">
           <Field label="From"><input type="date" className={inputCls} value={filters.date_from ?? report?.date_from ?? ""} onChange={(e) => set({ date_from: e.target.value || undefined })} /></Field>
           <Field label="To"><input type="date" className={inputCls} value={filters.date_to ?? report?.date_to ?? ""} onChange={(e) => set({ date_to: e.target.value || undefined })} /></Field>
           <div className="col-span-2 lg:col-span-1"><Field label="Search"><input type="search" maxLength={100} className={inputCls} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field></div>
-          <Select<Group> label="Group by" value={filters.group} onChange={(group) => set({ group })} options={GROUPS} testId="group" />
+          {group && <Select<Group> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={GROUPS} testId="group" />}
           <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
         </div>
       </Card>
