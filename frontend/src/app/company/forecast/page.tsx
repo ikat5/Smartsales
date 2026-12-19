@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
@@ -13,6 +13,7 @@ type Row = { kind: "actual" | "forecast"; week_start: string; p10: number | null
 type Acc = { wape_model: number; wape_seasonal_naive: number; wape_moving_average_8: number; beats_seasonal_naive?: boolean };
 type Forecast = {
   tag: string;
+  basis: "sales" | "starter";
   unit_id: string;
   weeks: string[];
   rows: Row[];
@@ -70,23 +71,34 @@ export default function ForecastPage() {
   const pastSum = past.reduce((s, r) => s + (r.p50 ?? 0), 0);
   const change = pastSum > 0 ? (sum("p50") / pastSum - 1) * 100 : null;
   const src = "Forecast engine (LightGBM + ADIDA), backtested on the last 8 weeks";
+  const starter = data?.basis === "starter"; // no sales yet: an index (100 = average week of the year), not units
+  const starterSrc = "Normal weather, festivals and flood access with planning assumptions; not learned from sales";
+  const level100 = fc.length ? sum("p50") / fc.length - 100 : 0;
+  const peak = fc.reduce<Row | null>((m, r) => (!m || r.p50 > m.p50 ? r : m), null);
+  const vsAverage = (v: number) => (Math.abs(v) < 0.5 ? "the same as" : v > 0 ? `${pct(v)} above` : `${pct(-v)} below`);
 
-  if (notFound) return <Page title="Demand forecast" back={DASH} icon="chart"><NeedsAnalysis what="forecast" /></Page>;
+  if (notFound) return <Page title="Demand forecast" back={DASH} icon="chart"><NeedsAnalysis what="forecast" withoutSales /></Page>;
 
   return (
     <Page
       title="Demand forecast"
       back={DASH}
       icon="chart"
-      intro="How many units you can expect to sell each week for the next 8 weeks, a likely range, the main reasons, and how accurate the forecast was on past weeks. Choose an area and a product below."
+      intro={starter ? "When demand should rise and fall over the next 8 weeks, and why. Choose an area and a product below." : "How many units you can expect to sell each week for the next 8 weeks, a likely range, the main reasons, and how accurate the forecast was on past weeks. Choose an area and a product below."}
       ready={!!data || notFound}
-      summary={data && fc.length > 0 && (
+      summary={data && fc.length > 0 && (starter ? (
+        <>
+          <p>From {shortDate(data.weeks[0])} to {shortDate(data.weeks[data.weeks.length - 1])} demand should be about <b>{vsAverage(level100)}</b> an average week of the year.</p>
+          {peak && <p>The strongest week starts <b>{shortDate(peak.week_start)}</b>: {vsAverage(peak.p50 - 100)} average.</p>}
+          {data.drivers[0] && <p>Main reason: {data.drivers[0].text.toLowerCase()}.</p>}
+        </>
+      ) : (
         <>
           <p>From {shortDate(data.weeks[0])} to {shortDate(data.weeks[data.weeks.length - 1])} expect about <b>{num(sum("p50"))} units</b> (worth {bdt(sum("value_p50"))}). It will most likely land between {num(sum("p10"))} and {num(sum("p90"))}.</p>
           {change != null && <p>That is <b>{change >= 0 ? `${pct(change)} more` : `${pct(-change)} less`}</b> than the last {past.length} weeks ({num(pastSum)} units).</p>}
           {data.drivers[0] && <p>Main reason: {data.drivers[0].text.toLowerCase()} compared with an average week.</p>}
         </>
-      )}
+      ))}
     >
       <Card>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -97,7 +109,37 @@ export default function ForecastPage() {
       </Card>
       {error && <ErrorBox error={error} />}
       {!data && !error && !notFound && <Loading what="Loading forecast" />}
-      {data && (
+      {data && starter && (
+        <>
+          <Notice>Estimate without sales data. It shows the pattern of demand, not units: 100 is an average week of the year. It uses planning assumptions about how weather and festivals move each product group, so its accuracy cannot be measured until you upload sales.</Notice>
+          <Card title="Weekly demand index, next 8 weeks" aside={<>100 = average week of the year <TagBadge tag={tag} source={starterSrc} /></>}>
+            <div className="h-72 w-full" data-testid="forecast-chart">
+              <ResponsiveContainer>
+                <ComposedChart data={chart} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
+                  <CartesianGrid stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="week" tickFormatter={shortDate} fontSize={11} minTickGap={24} />
+                  <YAxis fontSize={11} width={55} domain={[0, "auto"]} tickFormatter={(v) => num(v)} />
+                  <Tooltip labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => num(v as number)} />
+                  <ReferenceLine y={100} stroke="#64748b" strokeDasharray="4 4" />
+                  <Line dataKey="p50" name="Demand index" stroke="#0f766e" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+          <Card title="Why: the main drivers" aside={data.drivers_level.level === "division" ? "Whole division" : `Drivers shown for the ${data.drivers_level.level}`}>
+            <ul className="space-y-2" data-testid="drivers">
+              {data.drivers.map((d) => (
+                <li key={d.rank} className="flex items-center gap-2 text-sm">
+                  <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${d.effect_pct >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
+                  <span className="min-w-0">{d.text}<TagBadge tag={tag} source={starterSrc} /></span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">Each line is how much that factor moves these 8 weeks compared with the average of the year.</p>
+          </Card>
+        </>
+      )}
+      {data && !starter && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat label="Expected units, next 8 weeks" value={<Num tag={tag} source={src} date={data.weeks[0]}>{num(sum("p50"))}</Num>} sub={<>Likely between {num(sum("p10"))} and {num(sum("p90"))}</>} />

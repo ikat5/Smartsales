@@ -152,7 +152,7 @@ export default function UploadPage() {
           >
             Run analysis
           </Button>
-          <span className="text-xs text-slate-500">Usually 1–4 minutes. You can also start it from the dashboard.</span>
+          <span className="text-xs text-slate-500">Usually 1–4 minutes. You can also start it from the dashboard. Without sales data it gives an estimated forecast, hotspots and possible shop locations.</span>
         </div>
         <JobLine job={runJob} />
       </Card>

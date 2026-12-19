@@ -6,7 +6,7 @@ import { homeFor, session, type Me } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
 import { Icon } from "./Icon";
 
-type Company = { id: string; slug: string; name: string; source_tag: string; profile: Record<string, unknown> };
+type Company = { id: string; slug: string; name: string; source_tag: string; has_sales: boolean; profile: Record<string, unknown> };
 type Ctx = { me: Me; company?: Company; readOnly: boolean; reloadCompany: () => void };
 const C = createContext<Ctx | null>(null);
 export const useSession = () => useContext(C)!;
@@ -60,10 +60,10 @@ const COMPANY_NAV = [
   { href: "/company", label: "Dashboard" },
   { href: "/company/forecast", label: "Forecast" },
   { href: "/company/hotspots", label: "Hotspots" },
-  { href: "/company/distribution", label: "Distribution" },
-  { href: "/company/targets", label: "Targets" },
-  { href: "/company/routes", label: "Routes" },
-  { href: "/company/inventory", label: "Stock" },
+  { href: "/company/distribution", label: "Distribution", sales: true },
+  { href: "/company/targets", label: "Targets", sales: true },
+  { href: "/company/routes", label: "Routes", sales: true },
+  { href: "/company/inventory", label: "Stock", sales: true },
   { href: "/company/upload", label: "Data" },
 ];
 
@@ -71,7 +71,10 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   const me = useGuard("company_user");
   const path = usePathname();
   const { data: company, reload } = useApi<Company>(me ? "/company" : null);
+  const noSales = company?.has_sales === false; // a new company: only the pages that work without sales
+  useEffect(() => { if (noSales) reload(); }, [path, noSales, reload]); // sales may have been loaded since
   if (!me) return null;
+  const nav = COMPANY_NAV.filter((n) => !(noSales && n.sales));
   return (
     <C.Provider value={{ me, company, readOnly: false, reloadCompany: reload }}>
       <div className="min-h-screen">
@@ -79,7 +82,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link href="/company"><Brand sub={company?.name ?? "Your company"} /></Link>
             <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-              {COMPANY_NAV.map((n) => {
+              {nav.map((n) => {
                 const on = n.href === "/company" ? path === "/company" : path.startsWith(n.href);
                 return <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm font-medium ${on ? "text-teal-800 underline decoration-2 underline-offset-[10px]" : "text-slate-700 hover:text-teal-700"}`}>{n.label}</Link>;
               })}
@@ -90,7 +93,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <nav className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-1.5 lg:hidden" aria-label="Main (small screens)">
-            {COMPANY_NAV.map((n) => {
+            {nav.map((n) => {
               const on = n.href === "/company" ? path === "/company" : path.startsWith(n.href);
               return <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${on ? "bg-teal-50 font-medium text-teal-800" : "text-slate-600"}`}>{n.label}</Link>;
             })}

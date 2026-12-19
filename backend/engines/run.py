@@ -31,6 +31,7 @@ L = logging.getLogger("engines")
 ENGINES = ("forecast", "hotspots", "distribution", "targets", "routes", "inventory")
 DEPENDS = {"forecast": [], "hotspots": [], "distribution": ["forecast", "hotspots"], "targets": ["forecast", "hotspots"],
            "routes": ["targets"], "inventory": ["forecast", "targets"]}
+NO_SALES = ("forecast", "hotspots")   # engines that also work without sales (engines.starter)
 HERE = Path(__file__).resolve().parent
 
 
@@ -104,6 +105,8 @@ def run_forecast(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
     ref, units = snap.ref, snap.ref["units"]
     wmap = D.weather_upazila(units, ref["weather"])
     hier = _hierarchy(units)
+    if snap.sales.empty:
+        return _starter_forecast(snap, cfg, wmap, hier)
     inp = F.ForecastInput(snap.sales, snap.products, snap.shops, ref["cells"], ref["weather"], wmap, ref["events"],
                           hier, dict(cfg["forecast"], seed=seed), snap.data_tag)
     r = F.run(inp)
@@ -115,6 +118,19 @@ def run_forecast(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
             r.backtest_series, snap.products.set_index("product_id").sku.to_dict(), wmap, D.load_yaml("simulator.yaml"),
             hier.set_index("union_or_ward_id"), snap.shops.union_or_ward_id)
     return {"series": r.series, "agg": r.agg, "drivers": r.drivers, "backtest": r.backtest}, summary
+
+
+def _starter_forecast(snap: D.Snapshot, cfg: dict, wmap: dict, hier: pd.DataFrame) -> tuple[dict, dict]:
+    from engines import starter as ST
+    ref = snap.ref
+    today = pd.Timestamp.now(tz="Asia/Dhaka").tz_localize(None).normalize()
+    agg, drivers, weeks = ST.forecast(
+        snap.products, ref["units"], ref["cells"], hier, ref["weather"], wmap, ref["events"],
+        D.load_yaml("products.yaml")["products"], D.load_yaml("simulator.yaml"),
+        today + pd.Timedelta(days=7 - today.weekday()), cfg["forecast"]["horizon_weeks"])
+    none = pd.DataFrame({"shop_id": [], "product_id": [], "week_start": []})
+    return ({"agg": agg, "drivers": drivers, "series": none, "backtest": none},
+            {"tag": "estimated", "basis": ST.BASIS, "metrics": {}, "weeks": [str(w.date()) for w in weeks]})
 
 
 def run_hotspots(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
@@ -133,9 +149,15 @@ def run_hotspots(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                           D.load_yaml("hotspot_profiles.yaml"), dict(cfg["hotspots"], seed=seed),
                           weights=params.get("weights"), forecast=fc, tag=snap.data_tag)
     r = HS.run(inp)
-    return ({"cells": r.cells, "units": r.units, "top": r.top, "clusters": r.clusters, "features": r.features},
-            {"tag": snap.data_tag, **r.meta,
-             "product_category": {str(k): v for k, v in snap.products.set_index("product_id").category.items()}})
+    tables = {"cells": r.cells, "units": r.units, "top": r.top, "clusters": r.clusters, "features": r.features}
+    summary = {"tag": snap.data_tag, **r.meta,
+               "product_category": {str(k): v for k, v in snap.products.set_index("product_id").category.items()}}
+    if snap.sales.empty:
+        from engines import starter as ST
+        tables["locations"] = ST.shop_locations(r.cells, inp, ref["public_shops"])
+        summary.update(basis=ST.BASIS, sales_basis="no sales data yet",
+                       products=snap.products[["product_id", "name"]].to_dict("records"))
+    return tables, summary
 
 
 def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
@@ -267,14 +289,22 @@ def run_engine(company_id, engine: str, params: dict | None = None, snap: D.Snap
     params = params or {}
     if engine == "all":
         snap = snap or D.load(company_id)
-        return {e: run_engine(company_id, e, params.get(e, {}), snap) for e in ENGINES}
+        return {e: run_engine(company_id, e, params.get(e, {}), snap) if e in NO_SALES or not snap.sales.empty
+                else {"engine": e, "status": "needs_sales"} for e in ENGINES}
     if engine not in RUNNERS:
         raise ValueError(f"unknown engine {engine}; one of {ENGINES} or all")
     t0 = time.time()
     snap = snap or D.load(company_id)
     t_load = time.time() - t0
+    if snap.sales.empty:
+        if engine not in NO_SALES:
+            raise ValueError(f"{engine} needs sales: upload products, shops and sales first")
+        if snap.products.empty:
+            from engines import starter as ST
+            snap.products = ST.example_products(D.load_yaml("products.yaml")["products"], _cfg()[0]["starter"]["products"])
     for dep in DEPENDS[engine]:
-        if load_result(company_id, dep) is None:
+        have = load_result(company_id, dep)
+        if have is None or have["summary"].get("basis") == "starter":   # a starter index is not units to plan with
             run_engine(company_id, dep, {}, snap)
         blocked = load_result(company_id, dep)["summary"].get("blocked")
         if blocked:

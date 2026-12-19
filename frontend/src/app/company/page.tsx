@@ -11,6 +11,7 @@ import { Button, Page } from "@/components/ui";
 type Engines = Record<string, { finished_at: string; tag: string; blocked?: unknown } | null>;
 type Upload = { id: string; kind: string; status: string; created_at: string };
 type State = "ready" | "outdated" | "notrun" | "locked" | "info";
+const NO_SALES = ["forecast", "hotspots"]; // these two also run without sales data
 const t = (iso?: string) => (iso ? new Date(iso).getTime() : 0);
 
 const BOXES: { href: string; icon: IconName; title: string; question: string; engine?: string }[] = [
@@ -33,6 +34,9 @@ const PILL: Record<State, [string, string]> = {
   info: ["", ""],
 };
 
+const jobText = (job: Job) =>
+  job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`;
+
 export default function Dashboard() {
   const { company } = useSession();
   const eng = useApi<Engines>("/engines");
@@ -50,6 +54,7 @@ export default function Dashboard() {
   const runs = Object.values(eng.data ?? {}).filter(Boolean).map((r) => r!.finished_at).sort((a, b) => t(a) - t(b));
   const missing = BOXES.filter((b) => b.engine && !eng.data?.[b.engine]).length;
   const outdated = BOXES.some((b) => b.engine && eng.data?.[b.engine] && t(eng.data[b.engine]!.finished_at) < lastFor(b.engine));
+  const estimated = NO_SALES.every((e) => eng.data?.[e]);
   const running = !!job && ["queued", "running"].includes(job.status);
   const ready = !!eng.data && !!ups.data;
 
@@ -57,7 +62,7 @@ export default function Dashboard() {
     if (!b.engine) return "info";
     const r = eng.data?.[b.engine];
     if (r) return t(r.finished_at) < lastFor(b.engine) ? "outdated" : "ready";
-    return hasData ? "notrun" : "locked";
+    return hasData || NO_SALES.includes(b.engine) ? "notrun" : "locked";
   };
 
   async function runAll() {
@@ -74,8 +79,17 @@ export default function Dashboard() {
         <section className="flex flex-col gap-3 hero-navy rounded-2xl p-6 text-white shadow-lg shadow-blue-900/20 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
           {!hasData ? (
             <>
-              <div><div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 1 of 2</div><div className="mt-1 text-lg font-medium">Upload your products, shops and sales to get started.</div><div className="text-sm text-slate-300">Download the templates on the Upload page; it checks every file before loading it.</div></div>
-              <Link href="/company/upload" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 1 of 2</div>
+                <div className="mt-1 text-lg font-medium">{estimated ? "Your estimate is ready. Upload your sales for results of your own." : "Upload your products, shops and sales to get started."}</div>
+                <div className="text-sm text-slate-300" data-testid="job-status">
+                  {job ? jobText(job) : estimated ? "It uses weather, festivals, census and existing shops. Distribution, targets, stock and routes appear once your sales are uploaded." : "No sales data yet? Run the analysis anyway: you get a demand forecast, hotspots and possible shop locations from weather, festivals, census and existing shops."}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button testId="run-all" kind="secondary" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
+                <Link href="/company/upload" className="inline-flex items-center gap-1.5 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
+              </div>
             </>
           ) : missing || outdated || running ? (
             <>
@@ -83,7 +97,7 @@ export default function Dashboard() {
                 <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 2 of 2</div>
                 <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
                 <div className="text-sm text-slate-300" data-testid="job-status">
-                  {job ? (job.status === "queued" ? "Waiting for the background worker to start…" : job.status === "running" ? "This takes 1–4 minutes. You can keep this page open." : job.status === "succeeded" ? "Done." : `Failed: ${job.error}`) : "It runs all six analyses at once, usually in 1–4 minutes."}
+                  {job ? jobText(job) : "It runs all six analyses at once, usually in 1–4 minutes."}
                 </div>
               </div>
               <Button testId="run-all" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
@@ -97,7 +111,7 @@ export default function Dashboard() {
         </section>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="boxes">
-        {BOXES.map((b) => {
+        {BOXES.filter((b) => company?.has_sales !== false || !b.engine || NO_SALES.includes(b.engine)).map((b) => {
           const st = state(b);
           const r = b.engine ? eng.data?.[b.engine] : null;
           return (

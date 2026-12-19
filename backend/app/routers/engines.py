@@ -94,6 +94,18 @@ def runs(c: CompanyCtx = Depends(company), limit: int = Query(50, le=200)):
     return [{**r, "id": str(r["id"])} for r in rows]
 
 
+@router.get("/products")
+def analysed_products(c: CompanyCtx = Depends(company)):
+    """Products to choose from on the result pages: the company's own, else the examples of a run without any."""
+    with get_engine().connect() as conn:
+        own = conn.execute(text("select id, name from products where company_id = :cid order by sku"),
+                           {"cid": c.id}).mappings().all()
+    if own:
+        return [dict(r) for r in own]
+    r = load_result(c.id, "hotspots")
+    return [{"id": p["product_id"], "name": p["name"]} for p in (r["summary"].get("products") or [])] if r else []
+
+
 # ---------- forecast ----------
 @router.get("/forecast")
 def forecast(c: CompanyCtx = Depends(company),
@@ -116,14 +128,16 @@ def forecast(c: CompanyCtx = Depends(company),
         did = district_of(unit_id)
     d = d[(d.level == lvl) & (d.unit_id == did) & (d.product_id == product_id)] if len(d) else d
     s = r["summary"]
-    return {"tag": s["tag"], "level": level, "unit_id": unit_id, "product_id": product_id,
+    starter = s.get("basis") == "starter"
+    return {"tag": s["tag"], "basis": s.get("basis", "sales"), "level": level, "unit_id": unit_id, "product_id": product_id,
             "weeks": s.get("weeks"), "rows": _records(a), "drivers": _records(d.sort_values("rank")) if len(d) else [],
             "drivers_level": {"level": lvl, "unit_id": did},
             "accuracy": {k: s["metrics"].get(k) for k in ("series", "upazila_product_week", "division_product_week",
                                                           "sparse_model", "backtest_weeks")},
             "vs_simulator_truth": s.get("vs_simulator_truth"), "notes": {
                 "intervals": s["metrics"].get("interval_method"), "future_promotions": s["metrics"].get("future_promotions"),
-                "units": "units per week; value_p50 in BDT at price to retailer"}}
+                "units": "index per week, 100 = the average week of the year; no units or BDT without sales" if starter
+                else "units per week; value_p50 in BDT at price to retailer"}}
 
 
 @router.get("/forecast/metrics")
@@ -162,12 +176,14 @@ def hotspots(product_id: int, c: CompanyCtx = Depends(company),
         layer_out = _records(m)
     top = r["top"][r["top"].product_id == product_id]
     s = r["summary"]
+    starter = s.get("basis") == "starter"
     cl = r["clusters"]
     prof = load_yaml("hotspot_profiles.yaml")
     cat = s.get("product_category", {}).get(str(product_id))
     cat = cat if cat in prof["profiles"] else "default"
     return {"tag_potential": s["tag_potential"], "tag_sales": s["tag_sales"], "sales_basis": s["sales_basis"],
-            "finished_at": s.get("finished_at"), "layer": layer, "data": layer_out,
+            "finished_at": s.get("finished_at"), "layer": layer, "data": layer_out, "basis": s.get("basis", "sales"),
+            "locations": _records(_need(c, "hotspots", ("locations",))["locations"]) if starter else [],
             "hotspots": _records(top[top.kind == "hotspot"]), "opportunities": _records(top[top.kind == "opportunity"]),
             "clusters": _records(cl[cl.product_id == product_id]) if len(cl) else [],
             "category": cat, "weights": s["weights"].get(cat, prof["profiles"][cat]),

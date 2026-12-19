@@ -85,7 +85,7 @@ test("company user: empty dashboard, then uploads three files", async ({ page })
   await signIn(page, CO.email, coPassword);
   await page.waitForURL("**/company");
   await ready(page);
-  await expect(page.getByTestId("boxes").locator("a")).toHaveCount(9);
+  await expect(page.getByTestId("boxes").locator("a")).toHaveCount(5);                       // without sales: no distribution, targets, stock or routes
   await expect(page.getByTestId("next-step")).toContainText("Upload your products, shops and sales");
   await page.goto("/admin");                                      // company users cannot open the admin area
   await page.waitForURL("**/company");

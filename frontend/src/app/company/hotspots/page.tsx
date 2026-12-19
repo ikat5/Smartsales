@@ -14,9 +14,11 @@ import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, Pro
 type Cells = { h3: string[]; potential: number[]; sales_value: number[]; sales_pct: number[]; combined: number[]; gi: string[]; opportunity: boolean[]; wholesale_outlier: boolean[] };
 type UnitRow = { unit_id: string; pop: number; sales_value: number; opportunity_cells: number; hot_cells: number; potential: number; sales_pct: number };
 type Top = { kind: string; rank: number; h3: string; lat: number; lon: number; potential: number; sales_value: number; sales_pct: number; gi: string; population: number; reasons: string[]; has_sales: boolean; pack_mix: string; label: string; locality: string };
+type Place = { rank: number; lat: number; lon: number; potential: number; shops_nearby: number; people_nearby: number; market_km: number | null; label: string };
 type Cluster = { cluster: number; shops: number; sales_value: number; lat: number; lon: number; label: string };
 type Hot = {
   tag_potential: string; tag_sales: string; sales_basis: string; finished_at: string; layer: string;
+  basis: "sales" | "starter"; locations: Place[];
   data: Cells | UnitRow[]; hotspots: Top[]; opportunities: Top[]; clusters: Cluster[];
   category: string; weights: Record<string, number>; default_weights: Record<string, number>; feature_labels: Record<string, string>; pack_mix_source: string;
 };
@@ -45,7 +47,7 @@ function legend(mode: Mode) {
 }
 
 export default function HotspotsPage() {
-    const products = useApi<{ id: number; name: string }[]>("/products").data;
+  const products = useApi<{ id: number; name: string }[]>("/engines/products").data;
   const [pid] = useProduct(); // 0 = all: hotspots are per product, so the first product is shown
   const [layer, setLayerKind] = useState<Layer>("cell");
   const [mode, setMode] = useState<Mode>("potential");
@@ -114,7 +116,7 @@ export default function HotspotsPage() {
     setLayer(map, "cl", pts("cluster", data.clusters, (r: Cluster) => ({ shops: r.shops, label: r.label })), [
       { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 4, 60, 12], "circle-color": "rgba(124,58,237,0.25)", "circle-stroke-color": "#7c3aed", "circle-stroke-width": 1 } },
     ]);
-    setLayer(map, "top", pts("top", [...data.hotspots, ...data.opportunities], (r: Top) => ({ rank: r.rank, kind: r.kind, label: r.label })), [
+    setLayer(map, "top", pts("top", [...data.hotspots.map((r) => ({ ...r, kind: "hotspot" })), ...(data.basis === "starter" ? data.locations.map((r) => ({ ...r, kind: "possible shop location" })) : data.opportunities)], (r: Top) => ({ rank: r.rank, kind: r.kind, label: r.label })), [
       { id: "top-c", type: "circle", paint: { "circle-radius": 6, "circle-color": ["match", ["get", "kind"], "hotspot", "#be123c", "#ea580c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
     ]);
   }, [map, geo, data, layer, showMode]);
@@ -139,6 +141,8 @@ export default function HotspotsPage() {
 
   const tp = data?.tag_potential;
   const ts = data?.tag_sales;
+  const starter = data?.basis === "starter"; // no sales yet: potential only, plus possible shop locations
+  const modes = MODES.filter((m) => !(starter && ["sales_pct", "combined", "opportunity"].includes(m.value)) && (layer === "cell" || (m.value !== "sales_pct" && m.value !== "combined")));
   const topTable = (rows: Top[], id: string) => (
     <Table
       testId={id}
@@ -154,7 +158,7 @@ export default function HotspotsPage() {
     />
   );
 
-  if (notFound || (products && !products.length)) return <Page title="Hotspots" back={DASH} icon="fire"><NeedsAnalysis what="hotspots" /></Page>;
+  if (notFound || (products && !products.length)) return <Page title="Hotspots" back={DASH} icon="fire"><NeedsAnalysis what="hotspots" withoutSales /></Page>;
 
   return (
     <Page
@@ -166,8 +170,9 @@ export default function HotspotsPage() {
       summary={data && data.hotspots[0] && (
         <>
           <p>Best place to sell <b>{products?.find((p) => p.id === product)?.name ?? "this product"}</b>: <b>{data.hotspots[0].label}</b>{data.hotspots[0].reasons[0] ? ` (${data.hotspots[0].reasons[0].toLowerCase()})` : ""}.</p>
-          {data.opportunities[0] && <p>Biggest missed chance: <b>{data.opportunities[0].label}</b>, with high potential but {data.opportunities[0].has_sales ? "low sales" : "no sales yet"}. It is worth a visit or a new shop.</p>}
-          <p>{data.hotspots.length} top places and {data.opportunities.length} opportunities are listed below, each with its reasons and the best pack mix.</p>
+          {starter && data.locations[0] && <p>Best possible shop location for your whole range: <b>{data.locations[0].label}</b>, with {num(data.locations[0].shops_nearby)} shops and about {num(data.locations[0].people_nearby)} people around it.</p>}
+          {!starter && data.opportunities[0] && <p>Biggest missed chance: <b>{data.opportunities[0].label}</b>, with high potential but {data.opportunities[0].has_sales ? "low sales" : "no sales yet"}. It is worth a visit or a new shop.</p>}
+          <p>{data.hotspots.length} top places and {starter ? `${data.locations.length} possible shop locations` : `${data.opportunities.length} opportunities`} are listed below.</p>
         </>
       )}
     >
@@ -175,15 +180,16 @@ export default function HotspotsPage() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-64"><ProductPicker allowAll={false} /></div>
           <div><div className="mb-1 text-sm font-medium text-slate-700">View by</div><Toggle value={layer} onChange={setLayerKind} options={[{ value: "cell", label: "Small hexagons" }, { value: "union_or_ward", label: "Union / ward" }, { value: "upazila", label: "Upazila" }]} testId="layer" /></div>
-          <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle value={mode} onChange={setMode} options={layer === "cell" ? MODES : MODES.filter((m) => m.value !== "sales_pct" && m.value !== "combined")} testId="mode" /></div>
+          <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle value={mode} onChange={setMode} options={modes} testId="mode" /></div>
         </div>
       </Card>
       {error && <ErrorBox error={error} />}
+      {starter && <Notice>Estimate without sales data: potential comes from population, income, age, weather and the shops already there. Upload your sales and run the analysis again to check it against what you sell.</Notice>}
       {!data && !error && !notFound && <Loading what="Loading hotspots" />}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title={preview ? "Preview: potential with your weights" : "Map"} aside={<>Potential <TagBadge tag={tp} source="Public area data + weights" date={data?.finished_at} /> · Sales <TagBadge tag={ts} source={data?.sales_basis} /></>}>
           <MapView onReady={onReady} className="h-[460px]" />
-          <Legend items={[...legend(showMode), { color: "#be123c", label: "Top hotspot" }, { color: "#ea580c", label: "Top opportunity" }, { color: "#7c3aed", label: "Shop cluster" }]} />
+          <Legend items={[...legend(showMode), { color: "#be123c", label: "Top hotspot" }, { color: "#ea580c", label: starter ? "Possible shop location" : "Top opportunity" }, ...(starter ? [] : [{ color: "#7c3aed", label: "Shop cluster" }])]} />
           <p className="mt-1 text-xs text-slate-500">Tap a cell, dot or circle for details. Sales basis: {data?.sales_basis}.</p>
         </Card>
         {data && weights && (
@@ -232,12 +238,30 @@ export default function HotspotsPage() {
       </div>
       {data && (
         <>
+          {starter && (
+            <Card title={`Possible shop locations (${data.locations.length})`} aside="Best areas for your whole range where shops already trade, at least 3 km apart">
+              <Table
+                testId="shop-locations"
+                head={["#", "Where", "Potential", "Shops around", "People around", "Nearest market", "Map"]}
+                rows={data.locations.map((r) => [
+                  r.rank,
+                  r.label,
+                  <Num key="p" tag={tp} source="Mean potential over all products" date={data.finished_at}>{num(r.potential)}</Num>,
+                  num(r.shops_nearby),
+                  num(r.people_nearby),
+                  r.market_km == null ? "–" : `${num(r.market_km, 1)} km`,
+                  <a key="m" className="text-teal-800 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${r.lat},${r.lon}`}>Open</a>,
+                ])}
+              />
+              <p className="mt-2 text-xs text-slate-500">Around = this hexagon and the six next to it (about 1 km). A starting list for a field visit: rent, empty shops and rivals&apos; brands are not in the data.</p>
+            </Card>
+          )}
           <Card title="Top 20 hotspots" aside="Best places to sell this product now">{topTable(data.hotspots, "top-hotspots")}</Card>
-          <Card title="Top 10 opportunities" aside="High potential but low or no sales: places to open">{data.opportunities.length ? topTable(data.opportunities, "top-opportunities") : <p className="text-sm text-slate-500">No opportunity cells for this product.</p>}</Card>
-          <Card title={`Shop clusters (${data.clusters.length})`} aside="Groups of selling shops found by HDBSCAN, weighted by sales">
+          {!starter && <Card title="Top 10 opportunities" aside="High potential but low or no sales: places to open">{data.opportunities.length ? topTable(data.opportunities, "top-opportunities") : <p className="text-sm text-slate-500">No opportunity cells for this product.</p>}</Card>}
+          {!starter && <Card title={`Shop clusters (${data.clusters.length})`} aside="Groups of selling shops found by HDBSCAN, weighted by sales">
             <Table head={["Cluster", "Shops", "Sales", "Near"]} rows={[...data.clusters].sort((a, b) => b.sales_value - a.sales_value).slice(0, 10).map((c) => [c.cluster + 1, c.shops, <Num key="v" tag={ts} source={data.sales_basis}>{bdt(c.sales_value)}</Num>, c.label])} />
             {data.clusters.length > 10 && <p className="mt-1 text-xs text-slate-500">Top 10 by sales shown; all clusters are on the map.</p>}
-          </Card>
+          </Card>}
           <p className="text-xs text-slate-500">Area features come from BBS Census 2022, Meta population maps, Flowminder income estimates, OpenStreetMap and NASA POWER weather. See About the data.</p>
         </>
       )}

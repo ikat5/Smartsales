@@ -25,6 +25,8 @@ proxy), `simulated` (the demo company) or `quote_needed` (a cost still waiting f
 1. **Upload** products, shops and sales as CSV (templates in [`sample_csv/`](sample_csv)). Each file is
    checked first, and you see a quality report before anything is saved.
 2. **Run the analysis.** One click runs all six engines on your data (1–4 minutes).
+   **No sales yet?** Run it anyway: you get a demand index (100 = average week), hotspots and possible shop
+   locations from weather, festivals, census and existing shops.
 3. **Act, then update.** Once every 7 days (the admin can change the interval per company), upload what
    changed: the last week's sales and, if you have them, shop stock, new shops or products, salesmen and
    visits. Every result is recomputed.

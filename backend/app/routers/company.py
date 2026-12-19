@@ -38,13 +38,16 @@ class CompanyOut(BaseModel):
     slug: str
     name: str
     profile: Profile
+    has_sales: bool  # without sales only the forecast and hotspots have results
     source_tag: str  # simulated for the demo company, real for profiles a company entered
 
 
 def _read(cid) -> CompanyOut:
     with get_engine().connect() as c:
-        r = c.execute(text("select id, slug, name, profile from companies where id = :id"), {"id": cid}).first()
+        r = c.execute(text("""select id, slug, name, profile, exists(select 1 from sales_weekly where company_id = :id) has_sales
+                              from companies where id = :id"""), {"id": cid}).first()
     return CompanyOut(id=str(r.id), slug=r.slug, name=r.name, profile=Profile.model_validate(r.profile or {}),
+                      has_sales=r.has_sales,
                       source_tag="simulated" if (r.profile or {}).get("simulated") else "real")
 
 

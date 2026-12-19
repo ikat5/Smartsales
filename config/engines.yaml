@@ -32,6 +32,11 @@ forecast:
   # A catalogue product without sales borrows the closest product's pattern (cold start); its volume is
   # products.attrs.expected_units_per_week if given, else the same as that product (tag estimated).
 
+starter:
+  # A company with no sales: demand index, hotspots and possible shop locations (engines/starter.py). With no products
+  # either, it gets these five typical ones from products.yaml: one per hotspot profile.
+  products: [LOT-200, FW-100, TAL-100, SHB-180, SOAP-100]
+
 hotspots:
   sales_weeks: 12
   knn: 8

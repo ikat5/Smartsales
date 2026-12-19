@@ -420,4 +420,17 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Bug (older than OSRM):** a day on which no visit fits still had one leg from the base to itself. The matrix gives that leg twice the way to the nearest road, up to 30 km in the monsoon.
 - **Fix (`engines/routes.py` `_legs`):** no visits means no legs, km, minutes or BDT, for the plan and the baseline. The map page shows "No visits fit on this day" instead of a line.
 - **Effect (dry run, not saved):** G-Squad monsoon week 12,949 to 10,005 BDT and 731 to 608 km, 18 visits both times. Demo: 123 BDT.
-- **Checks:** new test in `test_roads_osrm.py` fails without the fix. Saved results change only when the routes run again.
+- **Checks:** new test in `test_roads_osrm.py` fails without the fix.
+- **Routes re-run on OSRM (user approved):** G-Squad and the demo; the old routes are in `data/derived/backups/*_2026-12-19_before_empty_day_fix/` (git-ignored).
+
+## 2026-12-19 · A company with no sales data gets a forecast, hotspots and possible shop locations
+- **Request (user):** a new company with no sales wants hotspots, a forecast and possible shop locations from weather and other basic factors. "Run analysis" waited for a worker for ever, because none was running.
+- **Engine (`engines/starter.py`, pure):**
+  - Forecast: a weekly demand index for 8 weeks, 100 = the average week of the year, for every area level. It applies the planning assumptions in `products.yaml` and `simulator.yaml` (weather, festivals, monsoon access) to normal weather, the calendar and population. No units, BDT, range or accuracy are shown, because without sales they would be invented.
+  - Possible shop locations: 20 areas with the best mean potential over all products where shops already trade, at least 3 km apart.
+  - Hotspots: the existing engine, on potential only.
+- **No products either:** five typical products from `products.yaml` (body lotion, face wash, talcum powder, shampoo, soap; `engines.yaml`, `starter`) stand in. They live only in the results (negative ids), never in the company's products. New `GET /engines/products` lists what a result page can show.
+- **Other engines:** skipped (`needs_sales`) until there are sales. The first run after sales are loaded replaces the index; an engine that depends on the forecast never plans with it.
+- **Pages:** dashboard, forecast, hotspots and upload explain the estimate. Everything is tagged `estimated`. Until sales are loaded (`GET /company` `has_sales`), the menu and dashboard hide distribution, targets, routes and stock (user's request).
+- **Worker:** runs on the laptop as the user service `smartsales-worker` (`systemd-run --user`, gone after a reboot or log-out).
+- **Checks:** `tests/test_starter.py` (3 new), tsc and eslint clean, pages checked in a browser on a throwaway company (empty, Run analysis, real worker, results), no overflow at 390 px. Full backend run: 135 passed, 3 upload tests failed because the live API takes their jobs from the shared database (a different set fails each run). `app.spec.ts` was updated (5 boxes) but not run.

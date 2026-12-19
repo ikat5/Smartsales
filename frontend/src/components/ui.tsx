@@ -204,10 +204,12 @@ export function Bar({ value, max = 100, mark, color = "bg-teal-600" }: { value: 
 }
 
 /** Empty state for an analysis page with no results yet. */
-export function NeedsAnalysis({ what }: { what: string }) {
+export function NeedsAnalysis({ what, withoutSales }: { what: string; withoutSales?: boolean }) {
   return (
     <Empty title={`No ${what} yet`} action={<><LinkButton href="/company">Go to dashboard</LinkButton><LinkButton href="/company/upload" kind="secondary">Upload data</LinkButton></>}>
-      Upload your products, shops and sales, then press <b>Run analysis</b> on the dashboard. Results appear here when it finishes.
+      {withoutSales
+        ? <>Press <b>Run analysis</b> on the dashboard. With no sales data yet you get an estimate from weather, festivals, census and existing shops; upload your sales for results of your own.</>
+        : <>Upload your products, shops and sales, then press <b>Run analysis</b> on the dashboard. Results appear here when it finishes.</>}
     </Empty>
   );
 }
@@ -216,7 +218,7 @@ export const DASH = { href: "/company", label: "Dashboard" };
 
 /** The product chosen on any page applies to every page. Pages that need one product use the first when "all" is chosen. */
 export function ProductPicker({ allowAll = true, testId = "product" }: { allowAll?: boolean; testId?: string }) {
-  const list = useApi<{ id: number; name: string }[]>("/products").data;
+  const list = useApi<{ id: number; name: string }[]>("/engines/products").data;
   const products = list ?? [];
   const [pid, setPid] = useProduct();
   // a choice left over from another company (same browser) is not one of these products: back to all

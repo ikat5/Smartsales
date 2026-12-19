@@ -128,6 +128,8 @@ def load(company_id) -> Snapshot:
         stockout_flag stockout, promo_flag promo from sales_weekly where company_id = :cid
         order by product_id, shop_id, week_start""", {"cid": cid})
     sales["week_start"] = pd.to_datetime(sales.week_start)
+    if sales.empty:   # SQL gives an empty result no number types
+        sales = sales.astype({"qty": float, "value": float})
     company_shops = _cached(cid, "shops", shfp + sfp[:1], """select id shop_id, shop_type, tier, union_or_ward_id,
         upazila_id, h3, attrs->>'shop_style' shop_style, st_x(geom) lon, st_y(geom) lat, source_tag
         from shops where company_id = :cid order by id""", {"cid": cid})
