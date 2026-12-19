@@ -265,11 +265,13 @@ def test_admin_creates_erp_role_users_and_phone_login_works(world, eng):
     tag = secrets.token_hex(3)
     pw = secrets.token_urlsafe(12)
     with eng.begin() as c:
-        sm_a = c.execute(text("insert into salesmen (company_id, ext_id, name, phone) values (:c, :e, 'Hasan SR', :p) returning id"),
+        sm_a = c.execute(text("""insert into salesmen (company_id, ext_id, name, phone, attrs, source_tag)
+                                 values (:c, :e, 'Hasan SR', :p, '{}', 'simulated') returning id"""),
                          {"c": cid_a, "e": f"SR-{tag}", "p": f"+8801711{tag[:6]}"}).scalar()
         dl_a = c.execute(text("insert into dealers (company_id, code, name, source_tag) values (:c, :e, 'Rahman Dealer', 'real') returning id"),
                          {"c": cid_a, "e": f"DL-{tag}"}).scalar()
-        sm_b = c.execute(text("insert into salesmen (company_id, ext_id, name) values (:c, :e, 'Other SR') returning id"),
+        sm_b = c.execute(text("""insert into salesmen (company_id, ext_id, name, attrs, source_tag)
+                                 values (:c, :e, 'Other SR', '{}', 'simulated') returning id"""),
                          {"c": cid_b, "e": f"SRB-{tag}"}).scalar()
 
     sr_local = f"017{secrets.randbelow(90000000) + 10000000}"
