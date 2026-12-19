@@ -54,7 +54,7 @@ Items marked **(confirm with advisor)** are our interpretation; build them confi
 | 1 | Client and product scope | ERP modules are category-agnostic. Geography stays Sylhet Division (all public data is Sylhet). No hotspot profile work. |
 | 2 | Build scope | **Must:** production, company stock, dealers and lifting, SR orders and delivery, failed pushes and returns, geo-fence, start-point check-in, Excel import, reports for those. **Should:** shop visit time (C6), SR targets (A7). Nothing is "Could"; built engines get no new work. |
 | 3 | Attendance method | Phone check-in at the market's starting point (merged with FR-CHK). The `method` column allows `fingerprint`/`iris` later. **Limit:** attendance covers SRs only; production manpower is a head count (Q12). |
-| 4 | How SRs are tracked | GPS from the browser (Geolocation API) on a mobile web page inside the existing Next.js app (`/sr`). Not a native app. **Limit:** tracking runs only while the page is open in the foreground. |
+| 4 | How SRs are tracked | GPS from the browser (Geolocation API) on a mobile web page inside the existing Next.js app (`/sr`). Not a native app. **Limit:** tracking runs only while the page is open in the foreground. **Location permission is mandatory (user, 20 Dec 2026):** the `/sr` page asks for it on first open and shows nothing else until it is granted. If the SR denies or later revokes it, the page switches to a blocking screen that explains how to turn it back on; check-in, orders and every other action stay disabled until it is back. The server enforces it too: a check-in or ping without a coordinate is rejected, so `attendance.point` and `location_pings.point` are NOT NULL. |
 | 5 | Platform admin access | Admin **cannot** read or act on company business data. Admin keeps company and user management, update window, data deletion and the metadata view (users, upload list, engine run status). |
 | 6 | Company stock | Build a company stock ledger per product in cartons. |
 | 7 | Shop link by mobile / MAC | **Won't do** FR-TRK-05. Phones randomise their Wi-Fi MAC and browsers cannot read it; tracking shopkeeper phones breaks NFR-04. Shops are placed on the map by their own lat/lon. |
@@ -113,6 +113,14 @@ Derived, never stored (single source of truth):
 - **Visit duration** = left_at − visit_ts.
 
 Company settings (overrides of `config/erp.yaml`) live in `companies.profile` (jsonb, already exists), so no settings table.
+
+F1 decisions that refine the table above (20 Dec 2026):
+
+- Child tables (`production_inputs`, `production_outputs`, `order_lines`, `deliveries`) also carry `company_id` and `source_tag`, so the tenancy rule and the generic walker hold for every new table.
+- `users.email` becomes nullable (SRs and dealers sign in by phone), guarded by `ck_users_email_or_phone`: a user has an email or a phone. The downgrade fails on purpose while phone-only users exist.
+- `users.salesman_id` / `dealer_id`, `orders.visit_id`, `failed_pushes.visit_id` and `visits.order_id` are `ON DELETE SET NULL`: a visits upload deletes and re-inserts visits, and a deleted salesman or dealer row must never delete a login.
+- "Delete all my data" (`routers/company.py` `COMPANY_TABLES`) now deletes the ERP tables first, derived from the models in reverse foreign-key order.
+- Defaults live in the database (`server_default`), so raw-SQL inserts from the lanes need not repeat them.
 
 Migration rules (all lanes):
 
