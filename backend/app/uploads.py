@@ -23,7 +23,8 @@ TEMPLATES = {
     "shops": dict(required=["shop_id", "name", "lat", "lon"], optional=["shop_type", "tier", "upazila"],
                   key=["shop_id"]),
     "products": dict(required=["sku", "name"],
-                     optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g"], key=["sku"]),
+                     optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g", "volume"],
+                     key=["sku"]),
     "sales": dict(required=["week_start", "shop_id", "sku", "qty"], optional=["value", "stockout_flag", "promo_flag"],
                   key=["week_start", "shop_id", "sku"]),
     "stock": dict(required=["week_start", "shop_id", "sku", "qty_on_hand"], optional=["qty_on_order"],
@@ -270,13 +271,16 @@ def _rows(df: pd.DataFrame, p: dict) -> list[dict]:
 
 # A loader writes the valid rows of one upload kind and returns how many rows it wrote. `p` holds `cid` and `tag`.
 def _load_products(df: pd.DataFrame, conn, p: dict) -> int:
-    rows = _rows(df, p)
+    rows = [{"volume": None, **r} for r in _rows(df, p)]
     conn.execute(text("""insert into products (company_id, sku, name, category, pack_type, mrp, ptr, cogs,
         case_size, weight_g, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
-        nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g, '{}', :tag)
+        nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g,
+        case when nullif(:volume, '') is not null then jsonb_build_object('volume', cast(:volume as text)) else '{}'::jsonb end,
+        :tag)
         on conflict (company_id, sku) do update set name=excluded.name, category=excluded.category,
         pack_type=excluded.pack_type, mrp=excluded.mrp, ptr=excluded.ptr, cogs=excluded.cogs,
-        case_size=excluded.case_size, weight_g=excluded.weight_g, source_tag=excluded.source_tag"""), rows)
+        case_size=excluded.case_size, weight_g=excluded.weight_g,
+        attrs=coalesce(products.attrs, '{}'::jsonb) || excluded.attrs, source_tag=excluded.source_tag"""), rows)
     return len(rows)
 
 

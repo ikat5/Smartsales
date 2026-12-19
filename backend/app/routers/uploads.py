@@ -28,33 +28,54 @@ def template_file(kind: Kind):
                              headers={"Content-Disposition": f'attachment; filename="{kind}.csv"'})
 
 
+def store_checked_upload(conn, c: CompanyCtx, kind: str, filename: str, raw_csv: bytes) -> dict:
+    """Validate canonical UTF-8 CSV bytes, store if loadable, and record upload + quality report."""
+    upload_id = uuid.uuid4()
+    df, rep = uploads.read_csv(raw_csv, kind)
+    if df is not None:
+        uploads.validate(kind, df, rep, conn, c.id)
+    report = rep.as_dict()
+    path = None
+    if report["can_load"]:
+        d = uploads.UPLOAD_DIR / str(c.id)
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"{upload_id}.csv"
+        path.write_bytes(raw_csv)
+        blobs.put(conn, f"uploads/{c.id}/{upload_id}.csv", raw_csv)  # the worker may run on another machine
+    status = "validated" if report["can_load"] else "rejected"
+    conn.execute(text("""insert into uploads (id, company_id, kind, filename, rows, status, path)
+                         values (:id, :cid, :kind, :fn, :rows, :status, :path)"""),
+                 dict(id=upload_id, cid=c.id, kind=kind, fn=(filename or "upload.csv")[:255],
+                      rows=report["rows_in"], status=status, path=str(path) if path else None))
+    conn.execute(text("""insert into data_quality_reports (company_id, upload_id, report)
+                         values (:cid, :id, cast(:r as jsonb))"""),
+                 dict(cid=c.id, id=upload_id, r=json.dumps(report)))
+    return {"upload_id": str(upload_id), "status": status, "report": report}
+
+
 @router.post("/uploads", status_code=201)
 def upload(kind: Kind = Form(...), file: UploadFile = File(...), c: CompanyCtx = Depends(writable_company)):
+    from app.factory import excel_import
+
     raw = file.file.read(uploads.MAX_BYTES + 1)
     if len(raw) > uploads.MAX_BYTES:
         raise HTTPException(413, f"The file is larger than {uploads.MAX_BYTES // 2**20} MB.")
-    upload_id = uuid.uuid4()
+    fn = (file.filename or "upload.csv")[:255]
     with get_engine().begin() as conn:
-        df, rep = uploads.read_csv(raw, kind)
-        if df is not None:
-            uploads.validate(kind, df, rep, conn, c.id)
-        report = rep.as_dict()
-        path = None
-        if report["can_load"]:
-            d = uploads.UPLOAD_DIR / str(c.id)
-            d.mkdir(parents=True, exist_ok=True)
-            path = d / f"{upload_id}.csv"
-            path.write_bytes(raw)
-            blobs.put(conn, f"uploads/{c.id}/{upload_id}.csv", raw)  # the worker may run on another machine
-        status = "validated" if report["can_load"] else "rejected"
-        conn.execute(text("""insert into uploads (id, company_id, kind, filename, rows, status, path)
-                             values (:id, :cid, :kind, :fn, :rows, :status, :path)"""),
-                     dict(id=upload_id, cid=c.id, kind=kind, fn=(file.filename or "upload.csv")[:255],
-                          rows=report["rows_in"], status=status, path=str(path) if path else None))
-        conn.execute(text("""insert into data_quality_reports (company_id, upload_id, report)
-                             values (:cid, :id, cast(:r as jsonb))"""),
-                     dict(cid=c.id, id=upload_id, r=json.dumps(report)))
-    return {"upload_id": str(upload_id), "status": status, "report": report}
+        raw_csv = raw
+        if excel_import.is_spreadsheet(fn):
+            try:
+                prof = conn.execute(text("select profile from companies where id = :id"), {"id": c.id}).scalar() or {}
+                saved = (prof.get("column_mappings") or {}).get(kind) or {}
+                _, _, grid = excel_import.read_raw_grid(raw, fn, saved.get("sheet"))
+                h_row, sub = (saved["header_row"], bool(saved.get("subheader_row"))) if "header_row" in saved else excel_import.detect_header_row(grid, kind)
+                headers, rows = excel_import.extract_table(grid, h_row, sub)
+                mapping = saved.get("mapping") or excel_import.suggest_mapping(headers, kind)
+                df, _ = excel_import.apply_mapping(headers, rows, kind, mapping)
+                raw_csv = excel_import.to_canonical_csv(df)
+            except ValueError as e:
+                raise HTTPException(422, str(e))
+        return store_checked_upload(conn, c, kind, fn, raw_csv)
 
 
 _SELECT = """select u.id, u.kind, u.filename, u.rows, u.status, u.created_at,
