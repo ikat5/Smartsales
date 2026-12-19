@@ -23,3 +23,4 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Wastage** | Raw material put into production minus finished goods produced, in kg, per day. | derived, never stored |
 | **Hotspot** | An area where a product should sell well, estimated from public data. | `engines/hotspots.py` |
 | **Region** | The district a shop lies in. Used when a report is grouped. | `admin_units`, level `district` |
+| **Check-in** | An SR pressing "Check in" at the market's starting point. Inside the start radius it is `on_time` (up to `work_start`, Bangladesh time) or `late`; outside it is refused. One per SR per day, stamped with the server's clock. | `attendance` |

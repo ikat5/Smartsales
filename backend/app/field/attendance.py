@@ -1,0 +1,64 @@
+"""SR check-in at the market's starting point (C2): today's market, one attendance row per SR per day, the alert."""
+from datetime import date, datetime, time
+
+from fastapi import HTTPException
+from sqlalchemy import text
+
+from app.alerts import write_alert
+from app.erp_config import get_erp_config
+from app.field.checkin import BD, check_in
+
+# shortcut: the radius and work start come from config/erp.yaml unless the market sets its own; a per-company
+# override in companies.profile can be added here when a company needs one.
+TODAY_MARKET = """select m.id, m.name, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start
+                  from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
+                  where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
+ATTENDANCE = """select status, checked_in_at, distance_m from attendance
+                where company_id = :cid and salesman_id = :sid and day = :day"""
+
+
+def today_market(conn, company_id, salesman_id: int, day: date):
+    return conn.execute(text(TODAY_MARKET), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
+
+
+def attendance_of(conn, company_id, salesman_id: int, day: date):
+    return conn.execute(text(ATTENDANCE), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
+
+
+def minutes_late(at: datetime, work_start: time) -> int:
+    bd = at.astimezone(BD)
+    return int((bd - datetime.combine(bd.date(), work_start, tzinfo=BD)).total_seconds() // 60)
+
+
+def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: datetime, day: date, tag: str) -> dict:
+    """Idempotent: a second check-in on the same day changes nothing and returns the first one."""
+    market = today_market(conn, company_id, salesman_id, day)
+    if market is None:
+        raise HTTPException(409, "No market is assigned to you today. Ask your manager to assign one.")
+    if market["lon"] is None:
+        raise HTTPException(409, f"{market['name']} has no starting point yet. Ask your manager to set it.")
+    cfg = get_erp_config()
+    radius = market["start_radius_m"] or cfg["start_radius_m"].value
+    work_start = market["work_start"] or time.fromisoformat(cfg["work_start"].value)
+    done = attendance_of(conn, company_id, salesman_id, day)
+    reply = dict(market=market["name"], radius_m=radius, work_start=work_start.strftime("%H:%M"))
+    if done:
+        return reply | dict(result="already", status=done["status"], checked_in_at=done["checked_in_at"],
+                            distance_m=done["distance_m"])
+    r = check_in((lon, lat), (market["lon"], market["lat"]), radius, work_start, at)
+    if not r.inside:
+        return reply | dict(result="too_far", status=None, checked_in_at=None, distance_m=r.distance_m)
+    inserted = conn.execute(text("""insert into attendance (salesman_id, day, company_id, checked_in_at, status, point,
+                                    distance_m, source_tag) values (:sid, :day, :cid, :at, :status,
+                                    st_setsrid(st_makepoint(:lon, :lat), 4326), :d, :tag)
+                                    on conflict do nothing"""),
+                            dict(sid=salesman_id, day=day, cid=company_id, at=at, status=r.status, lon=lon, lat=lat,
+                                 d=r.distance_m, tag=tag)).rowcount
+    if inserted:  # a parallel request that lost the race writes no second alert
+        late = r.status == "late"
+        write_alert(conn, company_id, "late_arrival" if late else "on_time_arrival", ts=at, source_tag=tag,
+                    salesman_id=salesman_id, market_id=market["id"],
+                    detail={"minutes_late": minutes_late(at, work_start)} if late else None)
+    done = attendance_of(conn, company_id, salesman_id, day)
+    return reply | dict(result="already" if not inserted else r.status, status=done["status"],
+                        checked_in_at=done["checked_in_at"], distance_m=done["distance_m"])
