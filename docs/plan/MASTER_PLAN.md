@@ -173,7 +173,7 @@ Every new endpoint declares its allowed roles. Tests prove: company A cannot rea
 ### 5.4 Definition of done (every ticket)
 
 1. Every SRS ID in the ticket works as its acceptance criteria say.
-2. pytest for every new endpoint, including tenancy and role tests (NFR-01).
+2. The engineering practices in `AGENTS.md` are followed: tests written first, unit tests for every rule and calculation (the ticket's "Unit tests" list is the minimum), integration tests for every endpoint including tenancy and role tests (NFR-01), coverage ≥ 80 % on new logic, lint and types clean.
 3. Every new number carries a `source_tag` and shows the existing source badge (NFR-09); demo data is `simulated`.
 4. Every new page has a loading state and an error state (NFR-10) and works at 360 px width.
 5. The lane's demo seeder (`simulator/erp/<lane>.py`) fills the new tables for the demo company.
@@ -199,8 +199,8 @@ Every new endpoint declares its allowed roles. Tests prove: company A cannot rea
 - **Accept:** role matrix tests from section 4 pass.
 
 ### F3. CI, agent docs, lane scaffolding — blocked by F1
-- `.github/workflows/ci.yml`: backend job (temporary Neon branch, `alembic upgrade head`, single-head check, `pytest -q`, delete branch); frontend job (`npm ci`, lint, `next build`). **Needs the repo owner** to add secret `NEON_API_KEY` and variable `NEON_PROJECT_ID` (write access can't add secrets). Check the Neon GitHub Action versions against current docs when writing it.
-- `AGENTS.md`: project rules (master-prompt rules 1–10 that still apply), section 5 of this plan, commands, PR template. `CLAUDE.md` and `GEMINI.md` are one line each pointing to `AGENTS.md`.
+- `.github/workflows/ci.yml`: backend job (temporary Neon branch, `alembic upgrade head`, single-head check, `ruff check` on changed files, `pytest` with `pytest-cov`, delete branch); frontend job (`npm ci`, lint, typecheck, Vitest, `next build`). Add the missing dev tools, pinned: Vitest (frontend unit tests), ruff and pytest-cov (a backend dev requirements file). The repo has none of them today. **Needs the repo owner** to add secret `NEON_API_KEY` and variable `NEON_PROJECT_ID` (write access can't add secrets). Check the Neon GitHub Action versions against current docs when writing it.
+- `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` already exist (label work queues, engineering practices, PR template). F3 adds the commands for the new tools and any still-valid master-prompt rule they miss.
 - `GLOSSARY.md` from SRS 1.4 (SKU, MRP, SR, dealer, lifting, primary/secondary/IMS, market, route, starting point, geo-fence, push, return, wastage, hotspot).
 - Register empty routers and pages and the nav entries per role (5.1); `LOADERS` registry in `uploads.py`.
 - **Accept:** a dummy PR runs both CI jobs green; new nav entries open empty pages per role.
@@ -545,19 +545,22 @@ Waves (what can run at the same time):
 
 | Wave | Lane A | Lane B | Lane C |
 | --- | --- | --- | --- |
-| 0 | F1 → F2 + F3 → F4 (foundation/lane C implementer) | waits | waits |
+| 0 | F1 → F2 + F3 → F4 (`azm1ne-claude`) | waits | waits |
 | 1 (after F3) | A1, A3, A5 | B1 → B2 | C1 |
 | 2 (after F4) | A2, A4, A6 | B3, B4, B8 | C2 |
 | 3 | A7 | B5, B7 | C3, C4 |
 | 4 | A8 | B6 | C5, C6 |
 | 5 | Z1 (merger) | | |
 
-Roles (confirmed 20 Dec 2026):
+Roles and work-queue labels (confirmed 20 Dec 2026). Each agent's queue is one GitHub label; telling an agent "implement the `<label>` issues following `AGENTS.md`" is enough to start it.
 
-- **Orchestrator (main Claude Code session):** writes no feature code. Keeps the tickets, reviews every PR against its ticket and `AGENTS.md`, migrates the live Neon branch, merges, appends `PROGRESS_LOG.md`, and runs Z1.
-- **Lane A:** Gemini + Neon agent (database-heavy reports, Excel import, the Neon scale check).
-- **Lane B:** contributor's Claude agent.
-- **Foundation F1–F4 and lane C:** a Claude implementer agent separate from the orchestrator, so no PR is merged by the agent that wrote it.
+| Label | Agent | Tickets |
+| --- | --- | --- |
+| `azm1ne-claude` | Main Claude Code session: **orchestrator and lane C implementer** | F1–F4, C1–C6, Z1; also reviews and merges every PR, migrates the live Neon branch, appends `PROGRESS_LOG.md` |
+| `neon` | Gemini + Neon agent | A1–A8 (database-heavy reports, Excel import, the Neon scale check) |
+| `ikat5-claude` | ikat5's Claude agent | B1–B8 |
+
+The orchestrator also writes code, so its own PRs get a fresh-context review (the mattpocock `code-review` skill, run in sub-agents) and green CI before it merges them.
 
 ---
 
