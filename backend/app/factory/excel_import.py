@@ -25,7 +25,9 @@ _INT_FLOAT_RE = re.compile(r"^(\d+)\.0+$")
 
 # Synonyms (normalised lower-case) mapped to canonical template columns.
 SYNONYMS: dict[str, tuple[str, ...]] = {
-    "name": ("name", "name of products", "product name", "product", "item", "item name", "shop name", "salesman name"),
+    "name": ("name", "name of products", "product name", "product", "item", "item name", "shop name", "salesman name", "raw material", "material name", "material"),
+    "code": ("code", "material code", "rm code", "item code", "sl", "s.l", "s.l."),
+    "unit": ("unit", "uom", "measure"),
     "sku": ("sku", "product code", "item code", "code", "sl", "s.l", "s.l."),
     "weight_g": ("weight_g", "weight (pcs)", "weight", "wt", "size"),
     "case_size": ("case_size", "pack (pcs)", "pack", "pack size", "pcs/ctn", "pieces per carton"),
@@ -44,7 +46,7 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 _MONEY_COLS = {"mrp", "ptr", "cogs", "value", "qty", "qty_on_hand", "qty_on_order", "lines", "lat", "lon", "cartons"}
-_INT_CODE_COLS = {"sku", "shop_id", "salesman_id", "case_size"}
+_INT_CODE_COLS = {"sku", "code", "shop_id", "salesman_id", "case_size"}
 
 
 def is_spreadsheet(filename: str | None) -> bool:
