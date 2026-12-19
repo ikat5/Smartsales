@@ -24,9 +24,9 @@ def test_company_param_cannot_cross_tenants(world):
     cl = world["client"]
     for path in ("/products", "/company", "/uploads", "/jobs", "/costs"):
         assert cl.get(path, headers=world["h_b"], params={"company_id": str(world["a"])}).status_code == 403, path
-    # an admin may act on a named company
-    assert cl.get("/company", headers=world["h_admin"], params={"company_id": str(world["a"])}).json()["slug"] \
-        .startswith("test-a-")
+    # NFR-02: platform admins cannot read company business data either
+    for path in ("/products", "/company", "/uploads", "/jobs", "/costs"):
+        assert cl.get(path, headers=world["h_admin"], params={"company_id": str(world["a"])}).status_code == 403, path
 
 
 def test_uploads_and_jobs_are_isolated(world):

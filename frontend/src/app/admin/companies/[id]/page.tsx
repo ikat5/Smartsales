@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { api } from "@/lib/api";
+import type { Role } from "@/lib/nav";
 import { useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
 import { newPassword } from "@/lib/password";
@@ -10,22 +11,36 @@ import { Credentials } from "@/components/Credentials";
 import { Icon } from "@/components/Icon";
 import { Button, Card, ErrorBox, Field, Loading, Page, Stat, Table, inputCls } from "@/components/ui";
 
+type CompanyRole = Exclude<Role, "admin">;
+const ROLE_LABELS: Record<CompanyRole, string> = {
+  company_user: "Company management",
+  production: "Production staff",
+  dealer: "Dealer",
+  sr: "SR (salesman)",
+};
 type Detail = {
   company: CompanyRow;
-  users: { id: string; email: string; role: string; created_at: string }[];
+  users: { id: string; email: string | null; phone: string | null; role: CompanyRole; salesman_id: number | null; dealer_id: number | null; created_at: string }[];
+  salesmen: { id: number; ext_id: string; name: string; phone: string | null }[];
+  dealers: { id: number; code: string; name: string; area: string | null; phone: string | null }[];
   uploads: { kind: string; filename: string; rows: number; status: string; created_at: string }[];
   engines: { engine: string; status: string; finished_at: string | null }[];
   window: { interval_days: number; last_update_at: string | null; next_update_at: string | null; open: boolean };
 };
 const ENGINE_LABEL: Record<string, string> = { "engine.forecast": "Demand forecast", "engine.hotspots": "Hotspots", "engine.distribution": "Distribution", "engine.targets": "Targets & salesmen", "engine.routes": "Route planner" };
+const COMPANY_ROLES: CompanyRole[] = ["company_user", "production", "dealer", "sr"];
 
 export default function CompanyAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const { data, error, reload } = useApi<Detail>(`/admin/companies/${id}`);
+  const [role, setRole] = useState<CompanyRole>("company_user");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [salesmanId, setSalesmanId] = useState("");
+  const [dealerId, setDealerId] = useState("");
   const [password, setPassword] = useState(newPassword());
-  const [cred, setCred] = useState<{ email: string; password: string } | null>(null);
+  const [cred, setCred] = useState<{ email?: string | null; phone?: string | null; password: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -36,6 +51,8 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   if (!data) return <Page title="Company" ready={false} back={{ href: "/admin", label: "All companies" }}><Loading /></Page>;
   const c = data.company;
   const [label, cls] = statusOf(c);
+  const salesmenById = new Map(data.salesmen.map((s) => [s.id, s]));
+  const dealersById = new Map(data.dealers.map((d) => [d.id, d]));
   const act = async (f: () => Promise<unknown>) => {
     setErr(null);
     try { await f(); reload(); } catch (x) { setErr((x as Error).message); }
@@ -51,35 +68,81 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
       </div>
       {err && <ErrorBox error={err} />}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Users" aside="Company users sign in and see only this company">
-          {cred && <div className="mb-3"><Credentials email={cred.email} password={cred.password} onClose={() => setCred(null)} /></div>}
+        <Card title="Users" aside="Each role sees only its own part of this company">
+          {cred && <div className="mb-3"><Credentials email={cred.email} phone={cred.phone} password={cred.password} onClose={() => setCred(null)} /></div>}
           <ul className="divide-y divide-slate-100" data-testid="users">
-            {data.users.filter((u) => !gone.has(u.id)).map((u) => (
-              <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                <div><div className="font-medium">{u.email}</div><div className="text-xs text-slate-500">Company user · added {stamp(u.created_at)}</div></div>
-                <div className="flex gap-2">
-                  <Button kind="secondary" onClick={() => act(async () => { const p = newPassword(); await api(`/admin/users/${u.id}/password`, { method: "POST", json: { password: p } }); setCred({ email: u.email, password: p }); })}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
-                  <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/users/${u.id}`, { method: "DELETE" }); setGone((g) => new Set(g).add(u.id)); })}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
-                </div>
-              </li>
-            ))}
+            {data.users.filter((u) => !gone.has(u.id)).map((u) => {
+              const linked = u.salesman_id ? salesmenById.get(u.salesman_id)?.name : u.dealer_id ? dealersById.get(u.dealer_id)?.name : null;
+              return (
+                <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                  <div>
+                    <div className="font-medium">{u.email ?? u.phone}{u.email && u.phone ? <span className="ml-2 font-mono text-xs text-slate-500">{u.phone}</span> : null}</div>
+                    <div className="text-xs text-slate-500">{ROLE_LABELS[u.role] ?? u.role}{linked ? ` · ${linked}` : ""} · added {stamp(u.created_at)}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button kind="secondary" onClick={() => act(async () => { const p = newPassword(); await api(`/admin/users/${u.id}/password`, { method: "POST", json: { password: p } }); setCred({ email: u.email, phone: u.phone, password: p }); })}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
+                    <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/users/${u.id}`, { method: "DELETE" }); setGone((g) => new Set(g).add(u.id)); })}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
+                  </div>
+                </li>
+              );
+            })}
             {!data.users.filter((u) => !gone.has(u.id)).length && <li className="py-2 text-sm text-slate-500">No users. Add one below.</li>}
           </ul>
           <form
-            className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+            className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2"
             data-testid="add-user"
             onSubmit={(e) => {
               e.preventDefault();
               act(async () => {
-                await api(`/admin/companies/${id}/users`, { method: "POST", json: { email: email.trim(), password } });
-                setCred({ email: email.trim().toLowerCase(), password });
-                setEmail(""); setPassword(newPassword());
+                const body = {
+                  role,
+                  email: email.trim() || null,
+                  phone: phone.trim() || null,
+                  password,
+                  salesman_id: role === "sr" && salesmanId ? Number(salesmanId) : null,
+                  dealer_id: role === "dealer" && dealerId ? Number(dealerId) : null,
+                };
+                await api(`/admin/companies/${id}/users`, { method: "POST", json: body });
+                setCred({ email: body.email?.toLowerCase() ?? null, phone: body.phone, password });
+                setEmail(""); setPhone(""); setSalesmanId(""); setDealerId(""); setPassword(newPassword());
               });
             }}
           >
-            <Field label="New user's email"><input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+            <Field label="Role">
+              <select className={inputCls} value={role} onChange={(e) => { setRole(e.target.value as CompanyRole); setSalesmanId(""); setDealerId(""); }} data-testid="user-role">
+                {COMPANY_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              </select>
+            </Field>
             <Field label="Password"><input className={`${inputCls} font-mono`} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} /></Field>
-            <Button type="submit"><Icon name="plus" className="h-4 w-4" /> Add user</Button>
+            <Field label="New user's email"><input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required={!phone.trim()} placeholder={role === "sr" || role === "dealer" ? "Optional if mobile given" : "name@company.com"} /></Field>
+            <Field label="Mobile number"><input className={inputCls} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required={!email.trim()} placeholder="01712345678" /></Field>
+            {role === "sr" && (
+              <div className="sm:col-span-2">
+                <Field label="Salesman">
+                  {data.salesmen.length ? (
+                    <select className={inputCls} value={salesmanId} onChange={(e) => setSalesmanId(e.target.value)} required data-testid="user-salesman">
+                      <option value="">Choose a salesman…</option>
+                      {data.salesmen.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.ext_id}){s.phone ? ` · ${s.phone}` : ""}</option>)}
+                    </select>
+                  ) : <p className="text-xs text-amber-700">No salesmen uploaded for this company yet.</p>}
+                </Field>
+              </div>
+            )}
+            {role === "dealer" && (
+              <div className="sm:col-span-2">
+                <Field label="Dealer">
+                  {data.dealers.length ? (
+                    <select className={inputCls} value={dealerId} onChange={(e) => setDealerId(e.target.value)} required data-testid="user-dealer">
+                      <option value="">Choose a dealer…</option>
+                      {data.dealers.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.code}){d.area ? ` · ${d.area}` : ""}</option>)}
+                    </select>
+                  ) : <p className="text-xs text-amber-700">No dealers added for this company yet.</p>}
+                </Field>
+              </div>
+            )}
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={(role === "sr" && !salesmanId) || (role === "dealer" && !dealerId)}><Icon name="plus" className="h-4 w-4" /> Add user</Button>
+            </div>
           </form>
         </Card>
         <Card title="Analyses">

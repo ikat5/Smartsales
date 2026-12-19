@@ -95,7 +95,7 @@ def edit_cost(key: str, body: CostEdit, p: Principal = Depends(require_admin),
         seed = _seed(conn, key)
         _check_company(conn, company_id)
         item = {**body.model_dump(), "key": key, "unit": seed["unit"],
-                "source": f"Admin edit ({p.email}, {date.today()}): {body.source}"}
+                "source": f"Admin edit ({p.email or p.phone}, {date.today()}): {body.source}"}
         try:
             row = validate_cost([item], body.as_of)[0]
         except ValueError as e:

@@ -45,7 +45,7 @@ def test_admin_routes_are_admin_only(world):
     assert cl.put("/admin/costs/field.salesman_monthly_cost", headers=world["h_a"],
                   json={"value": 1, "source": "nope", "tag": "real"}).status_code == 403
     assert cl.get("/admin/companies", headers=world["h_admin"]).status_code == 200
-    assert cl.get("/products", headers=world["h_admin"]).status_code == 400  # admin must name the company
+    assert cl.get("/products", headers=world["h_admin"]).status_code == 403  # NFR-02: admin cannot access company data
 
 
 def test_demo_login_reads_demo_but_cannot_write(world):

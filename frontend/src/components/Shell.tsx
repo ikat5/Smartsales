@@ -52,7 +52,7 @@ function UserBox({ me, signOutLabel = "Sign out" }: { me: Me; signOutLabel?: str
   return (
     <div className="flex items-center gap-3">
       <div className="hidden text-right text-xs 2xl:block">
-        <div className="font-medium text-slate-800">{me.email}</div>
+        <div className="font-medium text-slate-800">{me.email ?? me.phone}</div>
         <div className="text-slate-500">{ROLE_LABEL[me.role]}</div>
       </div>
       <button onClick={signOut} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="sign-out">
@@ -152,7 +152,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span className="leading-tight"><span className="block font-semibold">Sylhet SmartSales</span><span className="block text-xs text-slate-300">Admin console</span></span>
             </Link>
             <div className="flex items-center gap-3">
-              <span className="hidden text-xs text-slate-300 sm:block">{me.email}</span>
+              <span className="hidden text-xs text-slate-300 sm:block">{me.email ?? me.phone}</span>
               <button onClick={signOut} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 ring-1 ring-white/25 hover:bg-white/10" data-testid="sign-out">
                 <Icon name="logout" className="h-4 w-4" /> Sign out
               </button>

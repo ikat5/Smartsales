@@ -13,7 +13,8 @@ def demo(world, eng):
     cid = eng.connect().execute(text("select id from companies where slug = 'demo'")).scalar()
     if cid is None or any(load_result(cid, e) is None for e in ENGINES):
         pytest.skip("demo results not precomputed")
-    return {"company_id": str(cid)}
+    tok = world["client"].post("/auth/demo").json()["access_token"]
+    return {"Authorization": f"Bearer {tok}"}
 
 
 def test_records_decode_json_but_keep_plain_text():
@@ -35,25 +36,25 @@ def test_geo_units_need_login_and_give_geojson(world):
 
 
 def test_hotspot_preview_is_estimated_and_checks_features(world, demo):
-    cl, h = world["client"], world["h_admin"]
-    pid = cl.get("/products", headers=h, params=demo).json()[0]["id"]
-    base = cl.get("/engines/hotspots", headers=h, params=dict(demo, product_id=pid)).json()
+    cl, h = world["client"], demo
+    pid = cl.get("/products", headers=h).json()[0]["id"]
+    base = cl.get("/engines/hotspots", headers=h, params={"product_id": pid}).json()
     w = dict(base["weights"])
     first = next(iter(w))
     w[first] = round(w[first] + 0.3, 2)
-    r = cl.post("/engines/hotspots/preview", headers=h, params=demo, json={"product_id": pid, "weights": w})
+    r = cl.post("/engines/hotspots/preview", headers=h, json={"product_id": pid, "weights": w})
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["tag"] == "estimated" and len(out["h3"]) == len(out["potential"]) > 0
-    bad = cl.post("/engines/hotspots/preview", headers=h, params=demo, json={"product_id": pid, "weights": {"no_such": 1}})
+    bad = cl.post("/engines/hotspots/preview", headers=h, json={"product_id": pid, "weights": {"no_such": 1}})
     assert bad.status_code == 422
 
 
 def test_route_day_has_before_and_after_on_same_shops(world, demo):
-    cl, h = world["client"], world["h_admin"]
-    allr = cl.get("/engines/routes", headers=h, params=demo).json()
+    cl, h = world["client"], demo
+    allr = cl.get("/engines/routes", headers=h).json()
     t = allr["territories"][0]["territory_id"]
-    r = cl.get("/engines/routes", headers=h, params=dict(demo, territory_id=t, week=1, day=1)).json()
+    r = cl.get("/engines/routes", headers=h, params={"territory_id": t, "week": 1, "day": 1}).json()
     d = r["day"]
     shops = lambda legs: sorted(x["shop_id"] for x in legs if x["shop_id"] is not None)  # noqa: E731
     assert d["after"] and shops(d["after"]) == shops(d["before"])
@@ -61,22 +62,22 @@ def test_route_day_has_before_and_after_on_same_shops(world, demo):
     assert all(x["shop_name"] and x["area"] for x in stops)
     one = r["routes"][0]
     assert one["km"] <= one["baseline_km"] + 1e-6
-    miss = cl.get("/engines/routes", headers=h, params=dict(demo, territory_id="Z-99", week=1, day=1))
+    miss = cl.get("/engines/routes", headers=h, params={"territory_id": "Z-99", "week": 1, "day": 1})
     assert miss.status_code == 404
 
 
 def test_maps_get_road_lines_that_start_and_end_at_the_stops(world, demo):
-    cl, h = world["client"], world["h_admin"]
-    r = cl.get("/engines/routes", headers=h, params=demo).json()
-    one = dict(demo, territory_id=r["territories"][0]["territory_id"], week=1, day=1)
+    cl, h = world["client"], demo
+    r = cl.get("/engines/routes", headers=h).json()
+    one = {"territory_id": r["territories"][0]["territory_id"], "week": 1, "day": 1}
     for net in ("normal", "monsoon"):
         legs = cl.get("/engines/routes", headers=h, params=dict(one, network=net)).json()["day"]["after"]
         lines = [x for x in legs if x["path"]]
         assert len(lines) == len(legs) and max(len(x["path"]) for x in lines) > 2
         for x in lines:
             assert x["path"][-1] == pytest.approx([x["lon"], x["lat"]], abs=1e-4)
-    for d in (cl.get("/engines/distribution", headers=h, params=demo).json(),
-              cl.post("/engines/distribution/what-if", headers=h, params=demo, json={"units_per_day": 8000}).json()):
+    for d in (cl.get("/engines/distribution", headers=h).json(),
+              cl.post("/engines/distribution/what-if", headers=h, json={"units_per_day": 8000}).json()):
         served = [p for p in d["places"] if p["site_id"] and p["site_id"] != p["place_id"]]
         assert served and all(p["path"] and len(p["path"]) > 2 for p in served)
 
@@ -90,11 +91,11 @@ def test_results_without_road_lines_still_open(world, demo, monkeypatch):
             raise FileNotFoundError
         return load_result(cid, engine, tables)
     monkeypatch.setattr(E, "load_result", old)
-    cl, h = world["client"], world["h_admin"]
-    t = cl.get("/engines/routes", headers=h, params=demo).json()["territories"][0]["territory_id"]
-    r = cl.get("/engines/routes", headers=h, params=dict(demo, territory_id=t, week=1, day=1))
+    cl, h = world["client"], demo
+    t = cl.get("/engines/routes", headers=h).json()["territories"][0]["territory_id"]
+    r = cl.get("/engines/routes", headers=h, params={"territory_id": t, "week": 1, "day": 1})
     assert r.status_code == 200 and not any(x.get("path") for x in r.json()["day"]["after"])
-    d = cl.get("/engines/distribution", headers=h, params=demo)
+    d = cl.get("/engines/distribution", headers=h)
     assert d.status_code == 200 and all(p["path"] is None for p in d.json()["places"])
 
 

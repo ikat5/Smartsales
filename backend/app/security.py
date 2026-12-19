@@ -1,15 +1,17 @@
-"""Auth and tenancy (Phase 3): scrypt password hashes, HS256 JWTs, and the dependencies every company route uses.
+"""Auth and tenancy: scrypt password hashes, HS256 JWTs, role guards, and company scoping.
 
-Tenancy rule: a company route gets its company id only from `company` / `writable_company` below.
-A company_user is pinned to their own company; an admin must name the company with `?company_id=`.
+Tenancy rule: a company route gets its company id only from `company` / `writable_company` / `company_for` below.
+Every company role is pinned to its own company; platform admins get 403 on company business endpoints (NFR-02).
 """
 import base64
 import hashlib
 import hmac
 import os
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 from uuid import UUID
 
 import jwt
@@ -20,11 +22,14 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.db import get_engine
 
-ROLES = ("admin", "company_user")
+COMPANY_ROLES = ("company_user", "production", "dealer", "sr")
+ROLES = ("admin",) + COMPANY_ROLES
 DEMO_SLUG = "demo"
 TOKEN_HOURS = 8
 MIN_PASSWORD = 10
 _SCRYPT = dict(n=2**14, r=8, p=1)
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_BD_PHONE_RE = re.compile(r"^\+8801\d{9}$")
 # shortcut: role/company lookups are cached in-process for this many seconds (a Neon round trip from the laptop
 # costs 0.3-0.7 s per request). A changed or deleted user takes effect within this window; clear_auth_cache()
 # drops it at once in this process. Use 0 to look up on every request.
@@ -43,6 +48,77 @@ def _cached(key, load):
     value = load()
     _AUTH_CACHE[key] = (time.monotonic(), value)
     return value
+
+
+def normalize_phone(raw: str) -> str:
+    """Normalise Bangladesh mobile numbers (017..., 88017..., 0088017..., +88017...) to +8801XXXXXXXXX."""
+    s = re.sub(r"[\s\-\(\)\.]+", "", raw.strip())
+    if s.startswith("00"):
+        s = "+" + s[2:]
+    if re.fullmatch(r"01\d{9}", s):
+        s = "+88" + s
+    elif re.fullmatch(r"8801\d{9}", s):
+        s = "+" + s
+    if not _BD_PHONE_RE.fullmatch(s):
+        raise ValueError("Enter a valid Bangladesh mobile number (e.g. 01712345678 or +8801712345678).")
+    return s
+
+
+def parse_login_identifier(raw: str) -> tuple[Literal["email", "phone"], str]:
+    """Classify and normalise a login identifier as either an email or a Bangladesh mobile number."""
+    s = raw.strip()
+    if not s:
+        raise ValueError("Enter an email or mobile number.")
+    if "@" in s:
+        return ("email", s.lower())
+    return ("phone", normalize_phone(s))
+
+
+def validate_user_input(
+    email: str | None,
+    phone: str | None,
+    password: str,
+    role: str,
+    company_id: UUID | None,
+    *,
+    salesman_id: int | None = None,
+    dealer_id: int | None = None,
+) -> tuple[str | None, str | None]:
+    """Pure validation for user creation; returns (normalised_email, normalised_phone)."""
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {ROLES}")
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"password must have at least {MIN_PASSWORD} characters")
+    clean_email = email.strip().lower() if email and email.strip() else None
+    clean_phone = normalize_phone(phone) if phone and phone.strip() else None
+    if clean_email is None and clean_phone is None:
+        raise ValueError("provide an email or mobile number")
+    if clean_email is not None and not _EMAIL_RE.fullmatch(clean_email):
+        raise ValueError("enter a valid email address")
+    if role == "admin":
+        if company_id is not None:
+            raise ValueError("an admin cannot belong to a company")
+        if salesman_id is not None or dealer_id is not None:
+            raise ValueError("an admin cannot be linked to a salesman or dealer")
+        return clean_email, clean_phone
+    if company_id is None:
+        raise ValueError(f"a {role} user needs a company")
+    if role == "sr":
+        if salesman_id is None:
+            raise ValueError("an sr user must be linked to a salesman")
+        if dealer_id is not None:
+            raise ValueError("an sr user cannot be linked to a dealer")
+    elif role == "dealer":
+        if dealer_id is None:
+            raise ValueError("a dealer user must be linked to a dealer")
+        if salesman_id is not None:
+            raise ValueError("a dealer user cannot be linked to a salesman")
+    else:
+        if salesman_id is not None:
+            raise ValueError(f"a {role} user cannot be linked to a salesman")
+        if dealer_id is not None:
+            raise ValueError(f"a {role} user cannot be linked to a dealer")
+    return clean_email, clean_phone
 
 
 def hash_password(password: str) -> str:
@@ -79,10 +155,13 @@ def issue_token(user_id: UUID, role: str) -> str:
 @dataclass(frozen=True)
 class Principal:
     user_id: UUID
-    email: str
+    email: str | None
     role: str
     company_id: UUID | None
     company_slug: str | None
+    phone: str | None = None
+    salesman_id: int | None = None
+    dealer_id: int | None = None
 
 
 _bearer = HTTPBearer(auto_error=False)
@@ -100,30 +179,34 @@ def current_user(cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -
     # Role and company come from the DB, not the token, so a changed or deleted user takes effect at once.
     def load():
         with get_engine().connect() as c:
-            return c.execute(text("""select u.id, u.email, u.role, u.company_id, co.slug from users u
+            return c.execute(text("""select u.id, u.email, u.phone, u.role, u.company_id, co.slug,
+                                            u.salesman_id, u.dealer_id from users u
                                      left join companies co on co.id = u.company_id where u.id = :id"""),
                              {"id": user_id}).first()
 
     u = _cached(("user", user_id), load)
     if u is None:
         raise unauth
-    return Principal(u.id, u.email, u.role, u.company_id, u.slug)
+    return Principal(u.id, u.email, u.role, u.company_id, u.slug, u.phone, u.salesman_id, u.dealer_id)
+
+
+def require_role(*roles: str):
+    """Dependency requiring the signed-in user to hold one of `roles`."""
+    if not roles or not set(roles) <= set(ROLES):
+        raise ValueError(f"roles must be a non-empty subset of {ROLES}")
+
+    def _check(p: Principal = Depends(current_user)) -> Principal:
+        if p.role not in roles:
+            raise HTTPException(403, "Your role cannot access this endpoint.")
+        return p
+
+    return _check
 
 
 def require_admin(p: Principal = Depends(current_user)) -> Principal:
     if p.role != "admin":
         raise HTTPException(403, "Admins only.")
     return p
-
-
-def scope(p: Principal = Depends(current_user),
-          company_id: UUID | None = Query(None, description="Admins only: the company to act on.")) -> UUID | None:
-    """The company a request may see. None means an admin looking at platform-level rows only."""
-    if p.role == "admin":
-        return company_id
-    if company_id not in (None, p.company_id):
-        raise HTTPException(403, "You can only see your own company.")
-    return p.company_id
 
 
 @dataclass(frozen=True)
@@ -137,34 +220,92 @@ class CompanyCtx:
         return self.slug == DEMO_SLUG
 
 
-def company(p: Principal = Depends(current_user), cid: UUID | None = Depends(scope)) -> CompanyCtx:
-    if cid is None:
-        raise HTTPException(400, "Admins must pass company_id.")
-    if cid == p.company_id:  # slug already loaded with the user
-        return CompanyCtx(cid, p.company_slug, p)
-    def load():
-        with get_engine().connect() as c:
-            return c.execute(text("select slug from companies where id = :id"), {"id": cid}).scalar()
+def _company_id_for(p: Principal, allowed: tuple[str, ...], requested: UUID | None) -> UUID:
+    if p.role == "admin":
+        raise HTTPException(403, "Platform admins cannot access company business data.")
+    if p.role not in allowed:
+        raise HTTPException(403, "Your role cannot access this endpoint.")
+    if p.company_id is None:
+        raise HTTPException(403, "Your account is not linked to a company.")
+    if requested not in (None, p.company_id):
+        raise HTTPException(403, "You can only see your own company.")
+    if p.role == "sr" and p.salesman_id is None:
+        raise HTTPException(403, "SR account is not linked to a salesman.")
+    if p.role == "dealer" and p.dealer_id is None:
+        raise HTTPException(403, "Dealer account is not linked to a dealer.")
+    return p.company_id
 
-    slug = _cached(("company", cid), load)
-    if slug is None:
-        raise HTTPException(404, "Company not found.")
-    return CompanyCtx(cid, slug, p)
+
+def company_for(*roles: str):
+    """Dependency returning a tenant-pinned CompanyCtx for callers holding one of `roles` (never admin)."""
+    if not roles or not set(roles) <= set(COMPANY_ROLES):
+        raise ValueError(f"roles must be a non-empty subset of {COMPANY_ROLES}")
+
+    def _dep(p: Principal = Depends(current_user), company_id: UUID | None = Query(None)) -> CompanyCtx:
+        cid = _company_id_for(p, roles, company_id)
+        return CompanyCtx(cid, p.company_slug or "", p)
+
+    return _dep
+
+
+def scope(p: Principal = Depends(current_user), company_id: UUID | None = Query(None)) -> UUID:
+    """Company id for company-management endpoints; blocks admins (NFR-02) and non-management roles."""
+    return _company_id_for(p, ("company_user",), company_id)
+
+
+def company(p: Principal = Depends(current_user), cid: UUID = Depends(scope)) -> CompanyCtx:
+    return CompanyCtx(cid, p.company_slug or "", p)
 
 
 def writable_company(c: CompanyCtx = Depends(company)) -> CompanyCtx:
-    if c.is_demo and c.principal.role != "admin":
+    if c.is_demo:
         raise HTTPException(403, "The demo company is read-only. Ask an admin for your own company to add data.")
     return c
 
 
-def create_user(conn, email: str, password: str, role: str, company_id: UUID | None) -> UUID:
-    if role not in ROLES:
-        raise ValueError(f"role must be one of {ROLES}")
-    if role == "company_user" and company_id is None:
-        raise ValueError("a company_user needs a company")
-    if len(password) < MIN_PASSWORD:
-        raise ValueError(f"password must have at least {MIN_PASSWORD} characters")
-    return conn.execute(text("""insert into users (id, company_id, email, password_hash, role)
-                                values (gen_random_uuid(), :cid, lower(:email), :h, :role) returning id"""),
-                        dict(cid=company_id, email=email, h=hash_password(password), role=role)).scalar()
+def assert_own_dealer(p: Principal, dealer_id: int) -> None:
+    """Allow company_user on any dealer in their company; restrict dealer role to its own dealer_id."""
+    if p.role == "company_user":
+        return
+    if p.role == "dealer" and p.dealer_id == dealer_id:
+        return
+    raise HTTPException(403, "You can only access your own dealer data.")
+
+
+def assert_own_sr(p: Principal, salesman_id: int) -> None:
+    """Allow company_user on any SR in their company; restrict sr role to its own salesman_id."""
+    if p.role == "company_user":
+        return
+    if p.role == "sr" and p.salesman_id == salesman_id:
+        return
+    raise HTTPException(403, "You can only access your own SR data.")
+
+
+def create_user(
+    conn,
+    email: str | None,
+    password: str,
+    role: str,
+    company_id: UUID | None,
+    *,
+    phone: str | None = None,
+    salesman_id: int | None = None,
+    dealer_id: int | None = None,
+) -> UUID:
+    clean_email, clean_phone = validate_user_input(
+        email, phone, password, role, company_id, salesman_id=salesman_id, dealer_id=dealer_id
+    )
+    if salesman_id is not None:
+        ok = conn.execute(text("select 1 from salesmen where id = :sid and company_id = :cid"),
+                          {"sid": salesman_id, "cid": company_id}).scalar()
+        if ok is None:
+            raise ValueError("Salesman not found in this company.")
+    if dealer_id is not None:
+        ok = conn.execute(text("select 1 from dealers where id = :did and company_id = :cid"),
+                          {"did": dealer_id, "cid": company_id}).scalar()
+        if ok is None:
+            raise ValueError("Dealer not found in this company.")
+    return conn.execute(text("""insert into users (id, company_id, email, phone, password_hash, role, salesman_id, dealer_id)
+                                values (gen_random_uuid(), :cid, :email, :phone, :h, :role, :sid, :did) returning id"""),
+                        dict(cid=company_id, email=clean_email, phone=clean_phone, h=hash_password(password),
+                             role=role, sid=salesman_id, did=dealer_id)).scalar()
