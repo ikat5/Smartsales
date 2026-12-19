@@ -12,6 +12,7 @@ from sqlalchemy import text
 from app import blobs, uploads
 from app.config import DERIVED_DIR
 from app.db import get_engine
+from app.models import Base
 from app.security import CompanyCtx, company, writable_company
 
 router = APIRouter(prefix="/company", tags=["company"])
@@ -19,8 +20,13 @@ router = APIRouter(prefix="/company", tags=["company"])
 DISTRIBUTION_OPTIONS = ("direct", "rented_warehouse", "own_warehouse", "shared_warehouse", "full_3pl",
                         "hub_cross_dock", "local_distributor")  # the 7 options of section 6.3
 # Company-owned tables, children first. Users and the company row stay so the company can keep working.
-COMPANY_TABLES = ("visits", "stock_weekly", "sales_weekly", "salesmen", "shops", "products", "data_quality_reports",
-                  "uploads", "jobs", "engine_runs", "vendor_quotes", "cost_items")
+_BASE_TABLES = ("visits", "stock_weekly", "sales_weekly", "salesmen", "shops", "products", "data_quality_reports",
+                "uploads", "jobs", "engine_runs", "vendor_quotes", "cost_items")
+# ERP tables (migration 0006 onward) come first, in reverse foreign-key order: they point at the shops, salesmen and
+# products below. Derived from the models, so a table a lane adds is deleted too.
+ERP_TABLES = tuple(t.name for t in reversed(Base.metadata.sorted_tables)
+                   if "company_id" in t.c and t.name not in _BASE_TABLES + ("users",))
+COMPANY_TABLES = ERP_TABLES + _BASE_TABLES
 
 
 class Profile(BaseModel):

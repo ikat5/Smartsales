@@ -4,12 +4,12 @@ Company-owned tables carry `company_id`. Public reference rows (e.g. the Mendele
 seed cost items) use company_id NULL; queries must filter `company_id IS NULL OR company_id = :cid`.
 """
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
-    BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text,
-    UniqueConstraint, func,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, Numeric,
+    String, Text, Time, UniqueConstraint, func, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -154,11 +154,16 @@ class Company(Base):
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("email IS NOT NULL OR phone IS NOT NULL", name="ck_users_email_or_phone"),)
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)  # SRs and dealers sign in by phone
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20))  # admin|company_user
+    role: Mapped[str] = mapped_column(String(20))  # admin|company_user|production|dealer|sr
+    phone: Mapped[str | None] = mapped_column(String(32), unique=True)  # normalised by the login code (F2)
+    # SET NULL, not CASCADE: a salesman or dealer row going away must never delete a login
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL"))
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created()
 
 
@@ -201,11 +206,13 @@ class Shop(Base):
     attrs: Mapped[dict] = mapped_column(JSONB, default=dict)
     source_tag: Mapped[str] = _tag()
     geom = mapped_column(Geometry("POINT", srid=4326))
+    owner_name: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(32))
 
 
 class Salesman(Base):
     __tablename__ = "salesmen"
-    __table_args__ = (UniqueConstraint("company_id", "ext_id"),)
+    __table_args__ = (UniqueConstraint("company_id", "ext_id"), UniqueConstraint("company_id", "phone"))
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
     ext_id: Mapped[str] = mapped_column(String(64))
@@ -213,6 +220,7 @@ class Salesman(Base):
     base_union_or_ward_id: Mapped[str | None] = mapped_column(ForeignKey("admin_units.id"))
     attrs: Mapped[dict] = mapped_column(JSONB, default=dict)
     source_tag: Mapped[str] = _tag()
+    phone: Mapped[str | None] = mapped_column(String(32))
 
 
 # ---------- Facts ----------
@@ -251,6 +259,13 @@ class Visit(Base):
     productive: Mapped[bool | None] = mapped_column(Boolean)
     lines: Mapped[int | None] = mapped_column(Integer)
     source_tag: Mapped[str] = _tag()
+    # Filled by the SR app only; uploaded visits leave them empty. Duration = left_at - visit_ts.
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    planned_min: Mapped[int | None] = mapped_column(Integer)
+    order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL", use_alter=True, name="fk_visits_order_id"))
+    arrive_point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    distance_m: Mapped[float | None] = mapped_column(Float)
 
 
 # ---------- Costs ----------
@@ -360,3 +375,290 @@ class Blob(Base):
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+# ---------- ERP (migration 0006, docs/plan/MASTER_PLAN.md section 3) ----------
+# Every table below: company_id NOT NULL (cascade), source_tag NOT NULL, an index that starts with company_id.
+# Quantities between the company and dealers are cartons (numeric); shop orders are pieces; products.case_size converts.
+def _cid() -> Mapped[uuid.UUID]:
+    return mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), nullable=False)
+
+
+def _entered_by() -> Mapped[uuid.UUID | None]:
+    return mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class RawMaterial(Base):
+    __tablename__ = "raw_materials"
+    __table_args__ = (UniqueConstraint("company_id", "name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    code: Mapped[str | None] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(120))
+    unit: Mapped[str] = mapped_column(String(16), server_default="kg")
+    source_tag: Mapped[str] = _tag()
+
+
+class ProductionDay(Base):
+    __tablename__ = "production_days"
+    __table_args__ = (UniqueConstraint("company_id", "day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    manpower: Mapped[int | None] = mapped_column(Integer)  # head count, not a roster (plan decision 12)
+    note: Mapped[str | None] = mapped_column(Text)
+    entered_by: Mapped[uuid.UUID | None] = _entered_by()
+    source_tag: Mapped[str] = _tag()
+
+
+class ProductionInput(Base):
+    __tablename__ = "production_inputs"
+    __table_args__ = (Index("ix_production_inputs_company_day", "company_id", "production_day_id"),)
+    production_day_id: Mapped[int] = mapped_column(ForeignKey("production_days.id", ondelete="CASCADE"), primary_key=True)
+    raw_material_id: Mapped[int] = mapped_column(ForeignKey("raw_materials.id"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    kg: Mapped[float] = mapped_column(Numeric(14, 3))
+    source_tag: Mapped[str] = _tag()
+
+
+class ProductionOutput(Base):
+    __tablename__ = "production_outputs"
+    __table_args__ = (Index("ix_production_outputs_company_day", "company_id", "production_day_id"),)
+    production_day_id: Mapped[int] = mapped_column(ForeignKey("production_days.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    cartons: Mapped[float] = mapped_column(Numeric(14, 3))
+    kg: Mapped[float | None] = mapped_column(Numeric(14, 3))
+    source_tag: Mapped[str] = _tag()
+
+
+class StockAdjustment(Base):
+    __tablename__ = "stock_adjustments"
+    __table_args__ = (Index("ix_stock_adjustments_company_product_day", "company_id", "product_id", "day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    kind: Mapped[str] = mapped_column(String(16))  # opening|damaged|count
+    cartons: Mapped[float] = mapped_column(Numeric(14, 3))
+    note: Mapped[str | None] = mapped_column(Text)
+    source_tag: Mapped[str] = _tag()
+
+
+class Dealer(Base):
+    __tablename__ = "dealers"
+    __table_args__ = (UniqueConstraint("company_id", "code"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    code: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(200))
+    area: Mapped[str | None] = mapped_column(String(120))
+    phone: Mapped[str | None] = mapped_column(String(32))
+    address: Mapped[str | None] = mapped_column(Text)
+    source_tag: Mapped[str] = _tag()
+
+
+class Lifting(Base):
+    """Primary sale: cartons the company sends to a dealer. The dealer may be unknown in client delivery files."""
+    __tablename__ = "liftings"
+    __table_args__ = (Index("ix_liftings_company_day", "company_id", "day"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    cartons: Mapped[float] = mapped_column(Numeric(14, 3))
+    amount: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    source_tag: Mapped[str] = _tag()
+
+
+class DealerCash(Base):
+    __tablename__ = "dealer_cash"
+    __table_args__ = (Index("ix_dealer_cash_company_dealer_day", "company_id", "dealer_id", "day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id"))
+    cash_in: Mapped[float] = mapped_column(Numeric(14, 2), server_default="0")
+    cash_out: Mapped[float] = mapped_column(Numeric(14, 2), server_default="0")
+    note: Mapped[str | None] = mapped_column(Text)
+    source_tag: Mapped[str] = _tag()
+
+
+class Market(Base):
+    __tablename__ = "markets"
+    __table_args__ = (Index("ix_markets_company_name", "company_id", "name"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    name: Mapped[str] = mapped_column(String(200))
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
+    start_point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    start_radius_m: Mapped[int | None] = mapped_column(Integer)  # overrides config/erp.yaml start_radius_m
+    fence = mapped_column(Geometry("POLYGON", srid=4326, spatial_index=False))
+    fence_source: Mapped[str | None] = mapped_column(String(8))  # auto|upload
+    work_start: Mapped[time | None] = mapped_column(Time)
+    work_end: Mapped[time | None] = mapped_column(Time)
+    source_tag: Mapped[str] = _tag()
+
+
+class Route(Base):
+    __tablename__ = "routes"
+    __table_args__ = (Index("ix_routes_company_market", "company_id", "market_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(200))
+    source_tag: Mapped[str] = _tag()
+
+
+class RouteShop(Base):
+    __tablename__ = "route_shops"
+    __table_args__ = (Index("ix_route_shops_company_route_seq", "company_id", "route_id", "seq"),)
+    route_id: Mapped[int] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), primary_key=True)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    seq: Mapped[int] = mapped_column(Integer)
+    source_tag: Mapped[str] = _tag()
+
+
+class SrAssignment(Base):
+    __tablename__ = "sr_assignments"
+    __table_args__ = (Index("ix_sr_assignments_company_day", "company_id", "day"),)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    market_id: Mapped[int] = mapped_column(ForeignKey("markets.id", ondelete="CASCADE"))
+    source_tag: Mapped[str] = _tag()
+
+
+class SrTarget(Base):
+    __tablename__ = "sr_targets"
+    __table_args__ = (Index("ix_sr_targets_company_month", "company_id", "month"),)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    month: Mapped[date] = mapped_column(Date, primary_key=True)  # first day of the month
+    company_id: Mapped[uuid.UUID] = _cid()
+    target_qty: Mapped[float] = mapped_column(Numeric(14, 3))
+    source_tag: Mapped[str] = _tag()
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        UniqueConstraint("company_id", "order_no"),
+        Index("ix_orders_company_day", "company_id", "order_day"),
+        Index("ix_orders_company_salesman_day", "company_id", "salesman_id", "order_day"),
+        Index("ix_orders_company_dealer_delivery", "company_id", "dealer_id", "delivery_day"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    order_no: Mapped[str] = mapped_column(String(32))
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id"))
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
+    route_id: Mapped[int | None] = mapped_column(ForeignKey("routes.id", ondelete="SET NULL"))
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id"))
+    order_day: Mapped[date] = mapped_column(Date)
+    delivery_day: Mapped[date] = mapped_column(Date)  # order day + 1 unless the dealer changes it (plan decision 13)
+    status: Mapped[str] = mapped_column(String(16), server_default="placed")  # placed|delivered|part_delivered|cancelled
+    # SET NULL: a visits upload deletes and re-inserts visits, which must never be blocked by an order
+    visit_id: Mapped[int | None] = mapped_column(ForeignKey("visits.id", ondelete="SET NULL"))
+    source_tag: Mapped[str] = _tag()
+
+
+class OrderLine(Base):
+    __tablename__ = "order_lines"
+    __table_args__ = (Index("ix_order_lines_company_product", "company_id", "product_id"),)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    qty: Mapped[int] = mapped_column(Integer)  # pieces
+    unit_price: Mapped[float] = mapped_column(Numeric(12, 2))
+    delivered_qty: Mapped[int | None] = mapped_column(Integer)  # NULL until delivery is entered
+    source_tag: Mapped[str] = _tag()
+
+
+class Delivery(Base):
+    __tablename__ = "deliveries"
+    __table_args__ = (Index("ix_deliveries_company_delivered_at", "company_id", "delivered_at"),)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    delivered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    amount_collected: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    entered_by: Mapped[uuid.UUID | None] = _entered_by()
+    source_tag: Mapped[str] = _tag()
+
+
+class FailedPush(Base):
+    __tablename__ = "failed_pushes"
+    __table_args__ = (Index("ix_failed_pushes_company_day", "company_id", "day"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id"))
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    qty: Mapped[int] = mapped_column(Integer)  # pieces
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    visit_id: Mapped[int | None] = mapped_column(ForeignKey("visits.id", ondelete="SET NULL"))
+    source_tag: Mapped[str] = _tag()
+
+
+class ProductReturn(Base):
+    __tablename__ = "returns"
+    __table_args__ = (Index("ix_returns_company_day", "company_id", "day"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    qty: Mapped[int] = mapped_column(Integer)  # pieces
+    reason: Mapped[str] = mapped_column(String(40))  # one of config/erp.yaml return_reasons
+    note: Mapped[str | None] = mapped_column(Text)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="SET NULL"))
+    entered_by: Mapped[uuid.UUID | None] = _entered_by()
+    entered_role: Mapped[str] = mapped_column(String(8))  # dealer|sr
+    source_tag: Mapped[str] = _tag()
+
+
+class Attendance(Base):
+    """One start-point check-in per SR per day. The point is required: location permission is mandatory on the SR page."""
+    __tablename__ = "attendance"
+    __table_args__ = (Index("ix_attendance_company_day", "company_id", "day"),)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    checked_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # decided by the server
+    method: Mapped[str] = mapped_column(String(16), server_default="phone_checkin")
+    status: Mapped[str] = mapped_column(String(16))  # on_time|late
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
+    distance_m: Mapped[float] = mapped_column(Float)
+    source_tag: Mapped[str] = _tag()
+
+
+class LocationPing(Base):
+    __tablename__ = "location_pings"
+    __table_args__ = (Index("ix_location_pings_company_salesman_ts", "company_id", "salesman_id", "ts"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # the server's receive time, never the client's
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    source_tag: Mapped[str] = _tag()
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+    __table_args__ = (Index("ix_alerts_company_day_ts", "company_id", "day", "ts"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    day: Mapped[date] = mapped_column(Date)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # geofence_exit|late_arrival|on_time_arrival|visit_short|visit_long|failed_push|high_wastage
+    kind: Mapped[str] = mapped_column(String(24))
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    market_id: Mapped[int | None] = mapped_column(ForeignKey("markets.id", ondelete="SET NULL"))
+    route_id: Mapped[int | None] = mapped_column(ForeignKey("routes.id", ondelete="SET NULL"))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
