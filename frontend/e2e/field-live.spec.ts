@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // C4: the live map page with a faked API (no login, no database): list, search by mobile, one salesman's day, at 360 px.
-const SR = { salesman_id: 7, name: "Hasan", phone: "01711000001", market: "Colony Bazar", assigned: true, checked_in: true,
+const SR = { salesman_id: 7, name: "Hasan", phone: "01711000001", market: "Colony Bazar", assigned: true, checked_in: true, outside_fence: true,
   last_ping_at: new Date().toISOString(), lon: 91.87, lat: 24.9, accuracy: 10, source_tag: "simulated" };
 const DAY = { day: "2026-12-20", sr: { id: 7, name: "Hasan", phone: "01711000001" }, market: "Colony Bazar",
   path: [{ ts: "2026-12-20T04:00:00Z", lon: 91.87, lat: 24.9, accuracy: 10, source_tag: "simulated" }, { ts: "2026-12-20T04:05:00Z", lon: 91.88, lat: 24.9, accuracy: 10, source_tag: "simulated" }],
@@ -28,6 +28,7 @@ test("live page: list, search by mobile, one salesman's day, no overflow at 360 
   await page.setViewportSize({ width: 360, height: 800 });
   await open(page);
   await expect(page.getByTestId("live-list")).toContainText("Hasan");
+  await expect(page.getByTestId("live-list")).toContainText("Outside the market");
   await page.getByTestId("live-search").fill("01711000001");
   await page.getByTestId("live-search-go").click();
   await expect(page.getByTestId("live-list")).toContainText("01711000001");
