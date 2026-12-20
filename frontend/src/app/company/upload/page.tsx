@@ -210,7 +210,7 @@ export default function UploadPage() {
             <p className="font-medium">Daily updates &amp; operational entry</p>
             <p className="mt-1">
               You can upload daily sales, company stock (<code>opening_stock</code>, <code>damaged_stock</code>) and
-              deliveries (<code>company_delivery</code>) every day, unless your admin set a longer interval. In a daily sales
+              deliveries (<code>company_delivery</code>) at any time, unless your admin set a limit. In a daily sales
               file, name the first column <code>date</code>; the days are added up per week. Direct operational entries (daily production, stock adjustments, lifting and SR orders)
               are never limited by the data-update window.
             </p>

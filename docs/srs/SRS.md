@@ -362,7 +362,7 @@ Of 17 requirement areas, 4 are built, 4 are partly built and 9 are new. The bigg
 | Route planning (FR-RTE) | Built | Must | Built: weekly lowest-cost routes per salesman. |
 | Logistics cost (FR-LOG) | Built | Must | Built: courier, truck, own transport, 3PL, own or rented warehouse. |
 | Hotspots (FR-HOT) | Built | Could | Built from public data. The advisor did not ask for changes. |
-| Data import (FR-DAT) | Partial | Must | CSV upload works. Excel (.xlsx) upload is missing. Daily updates work (one update a day by default). |
+| Data import (FR-DAT) | Partial | Must | CSV upload works. Excel (.xlsx) upload is missing. Daily updates work (no limit by default). |
 | Analytics reports (Section 4) | Partial | Must | Planning reports exist. Reports RPT-01 to RPT-15 are new, apart from RPT-03’s run-out and holding cost. |
 
 ## 8. Open questions

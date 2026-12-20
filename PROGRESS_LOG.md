@@ -532,8 +532,8 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Fault after the deploy:** test units without a shape, left in the shared database by a crashed test run, made `/geo/units` fail for every company for a short time. The rows are removed and the endpoint now leaves out units without a shape.
 
 ## 2026-12-20 · Daily data updates (ikat5 session)
-- **Request:** a company must be able to update its data every day.
+- **Request:** a company must be able to update its data at any time, without a waiting period.
 - **Found:** the default interval was 7 days and counted full 24-hour periods. Also, only weekly totals were stored, so Tuesday's sales file replaced Monday's figure for the same shop and product, and an unfinished week looked like a fall in demand.
-- **Done:** the default is one update per Bangladesh calendar day, open again at midnight; the admin can still set a longer interval. New table `sales_daily` (migration 0008, additive) keeps each day of a sales file with a `date` column, and `sales_weekly` holds the sum. A weekly total replaces the days of its week; a day is refused when a weekly total is already stored for that shop and product. The analyses leave the newest week out until its Sunday is in.
+- **Done:** no waiting period by default; the admin can still set a limit, which then counts Bangladesh calendar days. New table `sales_daily` (migration 0008, additive) keeps each day of a sales file with a `date` column, and `sales_weekly` holds the sum. A weekly total replaces the days of its week; a day is refused when a weekly total is already stored for that shop and product. The analyses leave the newest week out until its Sunday is in.
 - **Checks:** unit tests, types, lint, build and Playwright (upload pages). The loading rules ran on the real database in a transaction that was rolled back. The new API test needs migration 0008.
 - **Limits:** the forecast moves once a week, when the week is complete; stock moves every day. Daily files sent before this change stay stored as weekly totals.

@@ -27,7 +27,7 @@ proxy), `simulated` (the demo company) or `quote_needed` (a cost still waiting f
 2. **Run the analysis.** One click runs all six engines on your data (1–4 minutes).
    **No sales yet?** Run it anyway: you get a demand index (100 = average week), hotspots and possible shop
    locations from weather, festivals, census and existing shops.
-3. **Act, then update.** Once a day (the admin can set a longer interval per company), upload what
+3. **Act, then update.** At any time (the admin can set a limit per company), upload what
    changed: the sales of the day (column `date`) or of the week (column `week_start`) and, if you have them, shop stock, new shops or products, salesmen and
    visits. Every result is recomputed.
 

@@ -93,15 +93,15 @@ def delete_all_data(c: CompanyCtx = Depends(writable_company)):
     return {"deleted": delete_company_data(c.id)}
 
 
-DEFAULT_UPDATE_DAYS = 1
+DEFAULT_UPDATE_DAYS = 0  # no limit
 # load order: master data before the rows that point at it
 UPDATE_ORDER = ("shops", "products", "salesmen", "sales", "stock", "visits")
 UPDATE_ORDER += tuple(k for k in uploads.TEMPLATES if k not in UPDATE_ORDER)  # kinds the lanes registered
 
 
 def update_window(profile: dict, last_load: datetime | None = None) -> dict:
-    """The company may load new data once every `update_interval_days` (set by the admin, default 1), counted
-    in Bangladesh calendar days from its last data load: an update sent here or a file loaded on the Data page. With
+    """The company may load new data at any time (0 days, the default), or once every `update_interval_days` if the
+    admin sets a limit, counted in Bangladesh calendar days from its last data load: an update sent here or a file loaded on the Data page. With
     1 day, the next update opens at midnight, whatever the time of the last one. An admin reopen wins."""
     days = int(profile.get("update_interval_days") or DEFAULT_UPDATE_DAYS)
     times = [datetime.fromisoformat(profile["last_update_at"])] if profile.get("last_update_at") else []
@@ -112,7 +112,7 @@ def update_window(profile: dict, last_load: datetime | None = None) -> dict:
         last = None
     now = datetime.now(timezone.utc)
     nxt = None
-    if last:
+    if last and days:
         day = last.astimezone(DHAKA).replace(hour=0, minute=0, second=0, microsecond=0)
         nxt = (day + timedelta(days=days)).astimezone(timezone.utc)
     left = max(0.0, (nxt - now).total_seconds()) if nxt else 0.0

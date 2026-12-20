@@ -30,6 +30,7 @@ describe("plural", () => {
 });
 
 describe("howOften", () => {
+  it("says at any time for 0, no limit", () => expect(howOften(0)).toBe("at any time"));
   it("says once a day for 1", () => expect(howOften(1)).toBe("once a day"));
   it("counts the days above 1", () => expect(howOften(7)).toBe("once every 7 days"));
 });

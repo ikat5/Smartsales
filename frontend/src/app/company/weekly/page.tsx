@@ -94,12 +94,12 @@ export default function Weekly() {
       back={DASH}
       icon="upload"
       ready={!!h}
-      intro={`You can update ${howOften(w?.interval_days ?? 1)}. Upload what changed: the sales of the day or of the week, and if you have them, shop stock, new shops or products, salesmen and visits. All results are then updated automatically.`}
+      intro={`You can update ${howOften(w?.interval_days ?? 0)}. Upload what changed: the sales of the day or of the week, and if you have them, shop stock, new shops or products, salesmen and visits. All results are then updated automatically.`}
       summary={h && w && (
         <>
           {locked
             ? <p data-testid="window-closed">{lockMsg}</p>
-            : <p data-testid="window-open"><b>You can upload new data now.</b> After you upload, the next upload opens {w.interval_days === 1 ? "tomorrow" : `${w.interval_days} days later`}.</p>}
+            : <p data-testid="window-open"><b>You can upload new data now.</b>{w.interval_days > 0 && <> After you upload, the next upload opens {w.interval_days === 1 ? "tomorrow" : `${w.interval_days} days later`}.</>}</p>}
           <p>Your sales history runs from <b>{longDate(h.first_week)}</b> to the week of <b>{longDate(h.last_week)}</b> ({num(h.weeks)} weeks). {h.open_week_last_day
             ? <>The newest week has daily sales up to <b>{longDate(h.open_week_last_day)}</b>. The forecast counts that week when its Sunday is in.</>
             : <>The next sales week to add starts on <b>{longDate(h.next_week)}</b>.</>}</p>
@@ -108,7 +108,7 @@ export default function Weekly() {
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Weeks of sales stored" value={num(h?.weeks)} sub={`${num(h?.rows)} rows`} />
-        <Stat label="Last upload" value={!w ? "–" : w.last_update_at ? stamp(w.last_update_at) : "Not yet"} sub={`You can upload ${howOften(w?.interval_days ?? 1)}`} />
+        <Stat label="Last upload" value={!w ? "–" : w.last_update_at ? stamp(w.last_update_at) : "Not yet"} sub={`You can upload ${howOften(w?.interval_days ?? 0)}`} />
         <Stat label="Next upload" value={!w ? "–" : locked ? `${timeLeft(w.seconds_left)} left` : "Open now"} sub={!w ? "" : locked ? `Opens ${stamp(w.next_update_at)}` : "You can upload now"} />
       </div>
       <Card title="Upload a file" aside="Choose what the file holds, then check it">
