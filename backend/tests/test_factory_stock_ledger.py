@@ -362,10 +362,10 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
             {"cid": world["a"], "ext": f"SH-{tag}", "u": unit_id, "upz": upazila_id},
         ).scalar()
 
-        # Production day: 100 cartons of p1 on 2026-12-18
+        # Production day: 100 cartons of p1 on 2027-06-18 (dedicated date window far from other tests)
         pday = c.execute(
             text("""insert into production_days (company_id, day, manpower, note, source_tag)
-                    values (:cid, '2026-12-18', 10, 'Test batch', 'real')
+                    values (:cid, '2027-06-18', 10, 'Test batch', 'real')
                     on conflict (company_id, day) do update set note = excluded.note
                     returning id"""),
             {"cid": world["a"]},
@@ -375,17 +375,17 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
                     values (:pd, :pid, :cid, 100, 450, 'real')"""),
             {"pd": pday, "pid": p1, "cid": world["a"]},
         )
-        # Lifting: 50 cartons of p1 on 2026-12-19
+        # Lifting: 50 cartons of p1 on 2027-06-19
         c.execute(
             text("""insert into liftings (company_id, day, product_id, cartons, amount, source_tag)
-                    values (:cid, '2026-12-19', :pid, 50, 25000, 'real')"""),
+                    values (:cid, '2027-06-19', :pid, 50, 25000, 'real')"""),
             {"cid": world["a"], "pid": p1},
         )
         # Returns: 30 pcs of p1 (= 0.5 ctn) and 10 pcs of p_nocase (warning!)
         c.execute(
             text("""insert into returns (company_id, day, shop_id, product_id, qty, reason, entered_role, source_tag)
-                    values (:cid, '2026-12-19', :sid, :p1, 30, 'damaged', 'dealer', 'real'),
-                           (:cid, '2026-12-19', :sid, :p2, 10, 'no_demand', 'sr', 'real')"""),
+                    values (:cid, '2027-06-19', :sid, :p1, 30, 'damaged', 'dealer', 'real'),
+                           (:cid, '2027-06-19', :sid, :p2, 10, 'no_demand', 'sr', 'real')"""),
             {"cid": world["a"], "sid": shop_a, "p1": p1, "p2": p_nocase},
         )
 
@@ -398,7 +398,7 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
         r_open = cl.post(
             "/factory/stock/adjustments",
             headers=ha,
-            json={"day": "2026-12-18", "product_id": p1, "kind": "opening", "cartons": 20, "note": "Opening"},
+            json={"day": "2027-06-18", "product_id": p1, "kind": "opening", "cartons": 20, "note": "Opening"},
         )
         assert r_open.status_code == 201, r_open.text
         adj_open_id = r_open.json()["id"]
@@ -406,7 +406,7 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
         r_dmg = cl.post(
             "/factory/stock/adjustments",
             headers=hp,
-            json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 5, "note": "Torn box"},
+            json={"day": "2027-06-19", "product_id": p1, "kind": "damaged", "cartons": 5, "note": "Torn box"},
         )
         assert r_dmg.status_code == 201, r_dmg.text
         adj_dmg_id = r_dmg.json()["id"]
@@ -418,7 +418,7 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
 
         # Ledger arithmetic check: opening 20 + produced 100 + returned 0.5 - delivered 50 - damaged 5 = 65.5; rate 50%
         led = cl.get(
-            f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}",
+            f"/factory/stock/ledger?date_from=2027-06-18&date_to=2027-06-19&q={tag}",
             headers=ha,
         )
         assert led.status_code == 200, led.text
@@ -436,7 +436,7 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
 
         # CSV export works
         csv_resp = cl.get(
-            f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}&format=csv",
+            f"/factory/stock/ledger?date_from=2027-06-18&date_to=2027-06-19&q={tag}&format=csv",
             headers=ha,
         )
         assert csv_resp.status_code == 200
@@ -444,13 +444,13 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
         assert f"A3-S1-{tag}" in csv_resp.text
 
         # Tenancy: Company B cannot see Company A's rows, cannot post adjustment for Company A's product, cannot delete
-        led_b = cl.get(f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}", headers=hb)
+        led_b = cl.get(f"/factory/stock/ledger?date_from=2027-06-18&date_to=2027-06-19&q={tag}", headers=hb)
         assert led_b.status_code == 200
         assert [r["product_id"] for r in led_b.json()["summary"]] == [p_b]
         assert cl.post(
             "/factory/stock/adjustments",
             headers=hb,
-            json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 1},
+            json={"day": "2027-06-19", "product_id": p1, "kind": "damaged", "cartons": 1},
         ).status_code == 404
         assert cl.delete(f"/factory/stock/adjustments/{adj_open_id}", headers=hb).status_code == 404
 
@@ -466,26 +466,46 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
 
 
 def test_factory_seeder_reproduces_srs_6_3_and_is_idempotent(world, eng):
+    from app.routers import company as company_router
     from simulator.erp import factory as factory_seeder
 
-    as_of = date(2026, 12, 20)
+    cl = world["client"]
+    tag = secrets.token_hex(4)
+    email = f"a3-seed-{tag}@test.local"
+    as_of = date(2027, 6, 20)
     with eng.begin() as c:
-        first = factory_seeder.seed(c, world["b"], today=as_of)
-        assert first.get("production_outputs", 0) >= 1
-        assert first.get("liftings", 0) >= 1
-        # Second run is completely idempotent (inserts nothing)
-        second = factory_seeder.seed(c, world["b"], today=as_of)
-        assert all(v == 0 for v in second.values())
+        cid = c.execute(
+            text("insert into companies (id, slug, name, profile) values (gen_random_uuid(), :s, :n, '{}') returning id"),
+            {"s": f"a3-seed-{tag}", "n": f"A3 Seed {tag}"},
+        ).scalar()
+        create_user(c, email, world["pw"], "company_user", cid)
+    try:
+        r_login = cl.post("/auth/login", json={"email": email, "password": world["pw"]})
+        assert r_login.status_code == 200, r_login.text
+        h = {"Authorization": f"Bearer {r_login.json()['access_token']}"}
 
-    led = world["client"].get(
-        "/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20",
-        headers=world["h_b"],
-    )
-    assert led.status_code == 200, led.text
-    rows = led.json()["summary"]
-    srs_row = next((r for r in rows if r["sku"] == "SIM-SOAP-75"), None)
-    assert srs_row is not None
-    assert srs_row["produced"] == 100.0
-    assert srs_row["delivered"] == 50.0
-    assert srs_row["delivery_rate_pct"] == 50.0
-    assert srs_row["source_tag"] == "simulated"
+        with eng.begin() as c:
+            first = factory_seeder.seed(c, cid, today=as_of)
+            assert first.get("production_outputs", 0) >= 1
+            assert first.get("liftings", 0) >= 1
+            # Second run is completely idempotent (inserts nothing)
+            second = factory_seeder.seed(c, cid, today=as_of)
+            assert all(v == 0 for v in second.values())
+
+        led = cl.get(
+            "/factory/stock/ledger?date_from=2027-06-14&date_to=2027-06-20",
+            headers=h,
+        )
+        assert led.status_code == 200, led.text
+        rows = led.json()["summary"]
+        srs_row = next((r for r in rows if r["sku"] == "SIM-SOAP-75"), None)
+        assert srs_row is not None
+        assert srs_row["produced"] == 100.0
+        assert srs_row["delivered"] == 50.0
+        assert srs_row["delivery_rate_pct"] == 50.0
+        assert srs_row["source_tag"] == "simulated"
+    finally:
+        company_router.delete_company_data(cid)
+        with eng.begin() as c:
+            c.execute(text("delete from users where company_id = :cid"), {"cid": cid})
+            c.execute(text("delete from companies where id = :cid"), {"cid": cid})
