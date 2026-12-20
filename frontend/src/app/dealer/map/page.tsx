@@ -1,12 +1,241 @@
 "use client";
-import { Empty, Page } from "@/components/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import { Legend, MapView, esc, fitTo, setLayer } from "@/components/MapView";
+import { useSession } from "@/components/Shell";
+import { TagBadge } from "@/components/Tag";
+import { Card, Empty, ErrorBox, Loading, Notice, Page, Select, Stat } from "@/components/ui";
+import {
+  filterRoutes,
+  fitPoints,
+  formatStopLabel,
+  hasShortcutRoutes,
+  orderedStops,
+  toMapGeoJson,
+  type DealerMapData,
+} from "@/lib/dealerMap";
+import { num } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
+import { useApi } from "@/lib/useApi";
 
 export default function DealerMapPage() {
   const { t } = useLang();
+  const { me } = useSession();
+  const { data, error, loading } = useApi<DealerMapData>(me.dealer_id ? "/trade/dealer/map" : null);
+  const [marketId, setMarketId] = useState<number>(0);
+  const [routeId, setRouteId] = useState<number>(0);
+  const [map, setMap] = useState<MLMap | null>(null);
+
+  const routesInMarket = useMemo(
+    () => filterRoutes(data?.routes ?? [], marketId || null, null),
+    [data?.routes, marketId],
+  );
+  const activeRouteId = routesInMarket.some((r) => r.id === routeId) ? routeId : 0;
+  const visibleRoutes = useMemo(
+    () => filterRoutes(data?.routes ?? [], marketId || null, activeRouteId || null),
+    [data?.routes, marketId, activeRouteId],
+  );
+  const shortcutActive = hasShortcutRoutes(visibleRoutes);
+
+  useEffect(() => {
+    if (!map || !data) return;
+    const gj = toMapGeoJson(visibleRoutes);
+    setLayer(map, "dealer-supply", gj, [
+      {
+        id: "dealer-route-road",
+        type: "line",
+        filter: ["all", ["==", ["get", "kind"], "route"], ["!", ["get", "isShortcut"]]],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 3.5 },
+      },
+      {
+        id: "dealer-route-shortcut",
+        type: "line",
+        filter: ["all", ["==", ["get", "kind"], "route"], ["get", "isShortcut"]],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 3, "line-dasharray": [2, 1.5] },
+      },
+      {
+        id: "dealer-shop-dot",
+        type: "circle",
+        filter: ["==", ["get", "kind"], "shop"],
+        paint: {
+          "circle-radius": 9,
+          "circle-color": ["get", "color"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 2,
+        },
+      },
+      {
+        id: "dealer-shop-seq",
+        type: "symbol",
+        filter: ["==", ["get", "kind"], "shop"],
+        layout: {
+          "text-field": ["to-string", ["get", "seq"]],
+          "text-size": 11,
+          "text-font": ["Noto Sans Regular"],
+          "text-allow-overlap": true,
+        },
+        paint: { "text-color": "#ffffff" },
+      },
+    ]);
+    fitTo(map, fitPoints(visibleRoutes));
+  }, [map, data, visibleRoutes]);
+
+  const onReady = useCallback((m: MLMap) => {
+    setMap(m);
+    m.on("click", (e: MapMouseEvent) => {
+      const layer = m.getLayer("dealer-shop-dot") ? ["dealer-shop-dot"] : [];
+      if (!layer.length) return;
+      const f = m.queryRenderedFeatures(e.point, { layers: layer })[0];
+      if (!f) return;
+      const p = f.properties as Record<string, unknown>;
+      const owner = p.ownerName ? `<br/>${esc(p.ownerName)}` : "";
+      const phone = p.phone ? `<br/>${esc(p.phone)}` : "";
+      const html = `<b>${esc(p.label)}</b><br/>${esc(p.routeName)} · ${esc(p.marketName)}${owner}${phone}`;
+      import("maplibre-gl").then(({ Popup }) => new Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(html).addTo(m));
+    });
+  }, []);
+
+  if (!me.dealer_id) {
+    return (
+      <Page title={t("map")} icon="route">
+        <ErrorBox error={t("dealerNotLinked")} />
+      </Page>
+    );
+  }
+
   return (
-    <Page title={t("map")} icon="info">
-      <Empty title={t("mapEmpty")}>{t("mapEmptyText")}</Empty>
+    <Page title={t("map")} intro={t("mapIntro")} icon="route" ready={!!data || !!error}>
+      {error && <ErrorBox error={error} />}
+      {!data && !error && loading && <Loading what={t("loading")} />}
+      {data && data.markets.length === 0 && <Empty title={t("mapEmpty")}>{t("mapEmptyText")}</Empty>}
+      {data && data.markets.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="dealer-map-summary">
+            <Stat label={t("mapMarketsCount")} value={num(data.summary.markets)} />
+            <Stat label={t("mapRoutesCount")} value={num(data.summary.routes)} />
+            <Stat label={t("mapShopsCount")} value={num(data.summary.shops)} />
+            <Stat
+              label={t("mapDistanceLabel")}
+              value={t("mapDistanceKm", { km: num(data.summary.total_distance_km, 2) })}
+              sub={data.dealer.source_tag ? <TagBadge tag={data.dealer.source_tag} /> : undefined}
+            />
+          </div>
+
+          {data.routes.length === 0 ? (
+            <Empty title={t("mapNoRoutes")}>{t("mapNoRoutesText")}</Empty>
+          ) : (
+            <>
+              <Card>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Select
+                    label={t("mapMarketLabel")}
+                    value={marketId}
+                    onChange={(v) => {
+                      setMarketId(v);
+                      setRouteId(0);
+                    }}
+                    options={[
+                      { value: 0, label: t("mapAllMarkets") },
+                      ...data.markets.map((m) => ({ value: m.id, label: m.name })),
+                    ]}
+                    testId="dealer-map-market-filter"
+                  />
+                  <Select
+                    label={t("mapRouteLabel")}
+                    value={activeRouteId}
+                    onChange={setRouteId}
+                    options={[
+                      { value: 0, label: t("mapAllRoutes") },
+                      ...routesInMarket.map((r) => ({ value: r.id, label: `${r.name} (${r.stops.length})` })),
+                    ]}
+                    testId="dealer-map-route-filter"
+                  />
+                </div>
+              </Card>
+
+              {shortcutActive && (
+                <div data-testid="dealer-map-shortcut-notice">
+                  <Notice kind="warn">{t("mapShortcutNotice")}</Notice>
+                </div>
+              )}
+
+              <Card title={t("mapLegend")} aside={data.dealer.name ?? undefined}>
+                <MapView onReady={onReady} className="h-[320px] sm:h-[440px]" />
+                <Legend
+                  items={visibleRoutes.map((r) => ({
+                    color: r.color,
+                    label: `${r.name} · ${r.market_name} (${r.stops.length})`,
+                    dashed: r.is_shortcut,
+                  }))}
+                />
+              </Card>
+
+              <div className="space-y-4" data-testid="dealer-map-route-list">
+                {visibleRoutes.map((r) => {
+                  const stops = orderedStops(r);
+                  return (
+                    <Card
+                      key={r.id}
+                      title={
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: r.color }} aria-hidden />
+                          <span>{r.name}</span>
+                          <span className="text-xs font-normal text-slate-500">· {r.market_name}</span>
+                        </span>
+                      }
+                      aside={
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <span>{t("mapDistanceKm", { km: num(r.distance_km, 2) })}</span>
+                          {r.line_kind !== "none" && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                r.is_shortcut ? "bg-amber-100 text-amber-900" : "bg-teal-100 text-teal-900"
+                              }`}
+                              data-testid={`route-badge-${r.id}`}
+                            >
+                              {r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}
+                            </span>
+                          )}
+                        </span>
+                      }
+                    >
+                      {stops.length === 0 ? (
+                        <p className="text-sm text-slate-500">{t("mapNoStops")}</p>
+                      ) : (
+                        <ol aria-label={`${r.name} ${t("mapStopOrder")}`} className="grid gap-2 text-sm sm:grid-cols-2">
+                          {stops.map((s) => (
+                            <li
+                              key={s.shop_id}
+                              className="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2"
+                            >
+                              <span
+                                className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+                                style={{ backgroundColor: r.color }}
+                              >
+                                {s.seq}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate font-medium text-slate-900">{formatStopLabel(s)}</div>
+                                {(s.owner_name || s.phone) && (
+                                  <div className="truncate text-xs text-slate-600">
+                                    {[s.owner_name, s.phone].filter(Boolean).join(" · ")}
+                                  </div>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </Card>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </>
+      )}
     </Page>
   );
 }
