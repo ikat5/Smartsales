@@ -7,7 +7,7 @@ import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { statusFor } from "@/lib/status";
 import { lines } from "@/lib/routeMap";
-import { fc } from "@/lib/supply";
+import { MARK, fc } from "@/lib/supply";
 import { agoLabel, coveredAreas, fencePoints, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
 import { useApi } from "@/lib/useApi";
 
@@ -15,7 +15,7 @@ const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // in click mode a manager w
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 // Same colours as the layers below; problems are red (NFR-08).
-const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop not visited"], ["#0f766e", "Way the salesman went (location points)"], ["#16a34a", "Shops visited in order, along the roads"]];
+const KEY = [[MARK.live, "Salesman, inside the market"], [MARK.missed, "Salesman, outside the market"], [MARK.visited, "Shop visited"], [MARK.pending, "Visit outside the market"], [MARK.missed, "Shop not visited"], [MARK.chain, "Way the salesman went (location points)"], [MARK.visited, "Shops visited in order, along the roads"]];
 
 export default function CompanyFieldLivePage() {
   const [typed, setTyped] = useState("");
@@ -38,13 +38,13 @@ export default function CompanyFieldLivePage() {
   const d = sel ? day.data : undefined;
   useEffect(() => {
     if (!map || !srs) return;
-    setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], "#dc2626", "#2563eb"], 8), nameLayer("srs-t", 1.2)]);
-    setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }, arrowLayer("path-a", "#0f766e")]);
-    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 3 } }, arrowLayer("visit-line-a", "#16a34a")]);
-    setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", "#16a34a"), nameLayer("visited-t")]);
-    setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", "#f59e0b", 7), nameLayer("outside-t")]);
-    setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", "#e11d48"), nameLayer("missed-t")]);
+    setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": MARK.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
+    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], MARK.missed, MARK.live], 8), nameLayer("srs-t", 1.2)]);
+    setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": MARK.chain, "line-width": 3 } }, arrowLayer("path-a", MARK.chain)]);
+    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.visited, "line-width": 3 } }, arrowLayer("visit-line-a", MARK.visited)]);
+    setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", MARK.visited), nameLayer("visited-t")]);
+    setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", MARK.pending, 7), nameLayer("outside-t")]);
+    setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", MARK.missed), nameLayer("missed-t")]);
     const key = `${sel ?? "all"}${demo && sel ? d?.path.length : ""}`; // fit once per selection (in click mode: per move); the refresh must not fight the user's panning
     if (fitted.current !== key && (sel == null || d)) {
       fitted.current = key;
@@ -78,7 +78,7 @@ export default function CompanyFieldLivePage() {
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
                 <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence ? <StatusPill status="problem" label="Outside the market" /> : s.checked_in && <StatusPill status="good" label="In market" />}</span></span>,
-                <Button key="b" kind={s.salesman_id === sel ? "primary" : "secondary"} onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
+                <Button key="b" kind="secondary" onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}
           {sel && (day.error ? <ErrorBox error={day.error} onRetry={day.reload} /> : !d ? <Loading what="Today's path" /> : <DayCard d={d} />)}

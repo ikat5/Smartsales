@@ -10,6 +10,7 @@ import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Table, inp
 import { api } from "@/lib/api";
 import { EMPTY_MARKET, hhmm, marketBody, startPoint, type MarketForm } from "@/lib/field";
 import type { Place } from "@/lib/places";
+import { MARK } from "@/lib/supply";
 import { useApi } from "@/lib/useApi";
 
 type Market = { id: number; name: string; lat: number; lon: number; start_radius_m: number; work_start: string | null; work_end: string | null; fence_source: string | null; source_tag: string; routes: number; shops: number };
@@ -21,8 +22,8 @@ function NewMarket({ onDone }: { onDone: () => void }) {
   const set = (k: keyof MarketForm) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
   const [map, setMap] = useState<MLMap | null>(null);
   const [suggested, setSuggested] = useState(""); // the name the search filled in; a name the user typed is never replaced
-  useEffect(() => { // the red dot follows the search, a map click and typed numbers alike
-    if (map) setLayer(map, "start", startPoint(f), [{ id: "start-dot", type: "circle", paint: { "circle-radius": 8, "circle-color": "#dc2626", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } }]);
+  useEffect(() => { // the start dot follows the search, a map click and typed numbers alike
+    if (map) setLayer(map, "start", startPoint(f), [{ id: "start-dot", type: "circle", paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } }]);
   }, [map, f]);
   const [added, setAdded] = useState(0); // a new number empties the search box after a save
   const onPick = (p: Place) => {

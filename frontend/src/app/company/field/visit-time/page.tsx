@@ -35,7 +35,7 @@ function Settings({ data, error, loading, reload }: Loaded) {
   const limits = data && alertLimits(data);
   return (
     <Card title="Planned visit time" aside="One value for the whole company. Visits shorter or longer than this, beyond the tolerance, raise an alert when the visit ends.">
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && loading && <Loading what="Loading settings" />}
       {data && (
         <div className="grid gap-3 sm:grid-cols-3">

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/components/Shell";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Select, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -45,11 +46,11 @@ function Assignments({ men, readOnly }: { men: Salesman[]; readOnly: boolean }) 
         <Select label="Salesman" value={srId ?? 0} onChange={setSr} options={men.map((m) => ({ value: m.id, label: m.name ?? m.ext_id }))} disabled={readOnly || !men.length} />
         <Select label="Market" value={mkId ?? 0} onChange={setMk} options={(markets.data ?? []).map((m) => ({ value: m.id, label: m.name }))} disabled={readOnly || !markets.data?.length} />
         <div className="flex items-end">
-          <Button disabled={readOnly || !srId || !mkId} onClick={() => run(() => api("/field/assignments", { method: "PUT", json: { salesman_id: srId, day, market_id: mkId } }))}>Assign</Button>
+          <Button kind="secondary" disabled={readOnly || !srId || !mkId} onClick={() => run(() => api("/field/assignments", { method: "PUT", json: { salesman_id: srId, day, market_id: mkId } }))}>Assign</Button>
         </div>
       </div>
       {msg && <div className="mt-3"><ErrorBox error={msg} /></div>}
-      {list.error && <div className="mt-3"><ErrorBox error={list.error} /></div>}
+      {list.error && <div className="mt-3"><ErrorBox error={list.error} onRetry={list.reload} /></div>}
       {!list.data && list.loading && <div className="mt-3"><Loading what="Loading assignments" /></div>}
       {list.data && list.data.length === 0 && <p className="mt-3 text-sm text-slate-600">Nobody is assigned on {day} yet.</p>}
       {list.data && list.data.length > 0 && <div className="mt-3"><Table head={["Salesman", "Market"]} rows={list.data.map((a) => [a.salesman, a.market])} testId="assignments" /></div>}
@@ -67,14 +68,14 @@ function Row({ m, readOnly, reload }: { m: Salesman; readOnly: boolean; reload: 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{m.name ?? m.ext_id}</span><span className="text-slate-500">{m.ext_id}</span>
         <TagBadge tag={m.source_tag} source="Entered by your team" />
-        {m.has_login && <span className="rounded bg-teal-50 px-2 py-0.5 text-xs text-teal-800">Has login</span>}
+        {m.has_login && <StatusPill status="good" label="Has login" />}
       </div>
       {!readOnly && (
         <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto]">
           <input className={inputCls} placeholder="Mobile, e.g. 01712345678" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Mobile number" />
           <Button kind="secondary" onClick={() => run(saveNumber)}>Save number</Button>
           {!m.has_login && <input className={inputCls} type="password" placeholder="Password for sign-in (10+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="Password" />}
-          {!m.has_login && <Button disabled={!phone.trim() || !pw} onClick={() => run(async () => { if (phone.trim() !== m.phone) await saveNumber(); await api(`/field/salesmen/${m.id}/login`, { method: "POST", json: { password: pw } }); setPw(""); })}>Create login</Button>}
+          {!m.has_login && <Button kind="secondary" disabled={!phone.trim() || !pw} onClick={() => run(async () => { if (phone.trim() !== m.phone) await saveNumber(); await api(`/field/salesmen/${m.id}/login`, { method: "POST", json: { password: pw } }); setPw(""); })}>Create login</Button>}
         </div>
       )}
       {!readOnly && !m.has_login && <p className="text-xs text-slate-500">To let this salesman sign in: type the mobile number and a password, then Create login.</p>}
@@ -111,13 +112,13 @@ export default function CompanyFieldSalesmenPage() {
   return (
     <Page title="Salesmen" icon="info" intro="Mobile numbers, sign-in for the SR app, and which market each SR works on a day. A mobile number is only a contact; the app never tracks it.">
       {readOnly && <Notice>The demo company is read-only: you can look, not change.</Notice>}
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && loading && <Loading what="Loading salesmen" />}
       {data && (
         <Card>
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 grow"><Field label="Search"><input type="search" className={inputCls} placeholder="Name, salesman ID or mobile" value={q} onChange={(e) => setQ(e.target.value)} data-testid="sr-search" /></Field></div>
-            {!readOnly && <Button onClick={() => setAdding(!adding)} testId="add-salesman">{adding ? "Close" : "Add salesman"}</Button>}
+            {!readOnly && <Button kind={adding ? "secondary" : "primary"} onClick={() => setAdding(!adding)} testId="add-salesman">{adding ? "Close" : "Add salesman"}</Button>}
           </div>
           <p className="mt-2 text-xs text-slate-500">Many salesmen at once? Upload a CSV or Excel file of the type <b>salesmen</b> on the <Link href="/company/upload" className="text-teal-800 underline">Data page</Link>. Both ways fill this one list.</p>
         </Card>
