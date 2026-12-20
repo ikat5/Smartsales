@@ -4,6 +4,7 @@ import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { Legend, MapView, esc, fitTo, setLayer } from "@/components/MapView";
 import { useSession } from "@/components/Shell";
 import { TagBadge } from "@/components/Tag";
+import { StatusPill } from "@/components/kit/status-pill";
 import { Card, Empty, ErrorBox, Loading, Notice, Page, Select, Stat } from "@/components/ui";
 import {
   filterRoutes,
@@ -21,7 +22,7 @@ import { useApi } from "@/lib/useApi";
 export default function DealerMapPage() {
   const { t } = useLang();
   const { me } = useSession();
-  const { data, error, loading } = useApi<DealerMapData>(me.dealer_id ? "/trade/dealer/map" : null);
+  const { data, error, loading, reload } = useApi<DealerMapData>(me.dealer_id ? "/trade/dealer/map" : null);
   const [marketId, setMarketId] = useState<number>(0);
   const [routeId, setRouteId] = useState<number>(0);
   const [map, setMap] = useState<MLMap | null>(null);
@@ -107,7 +108,7 @@ export default function DealerMapPage() {
 
   return (
     <Page title={t("map")} intro={t("mapIntro")} icon="route" ready={!!data || !!error}>
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && !error && loading && <Loading what={t("loading")} />}
       {data && data.markets.length === 0 && <Empty title={t("mapEmpty")}>{t("mapEmptyText")}</Empty>}
       {data && data.markets.length > 0 && (
@@ -163,13 +164,15 @@ export default function DealerMapPage() {
 
               <Card title={t("mapLegend")} aside={data.dealer.name ?? undefined}>
                 <MapView onReady={onReady} className="h-[320px] sm:h-[440px]" />
-                <Legend
-                  items={visibleRoutes.map((r) => ({
-                    color: r.color,
-                    label: `${r.name} · ${r.market_name} (${r.stops.length})`,
-                    dashed: r.is_shortcut,
-                  }))}
-                />
+                <div data-testid="dealer-map-legend" aria-label={t("mapLegend")}>
+                  <Legend
+                    items={visibleRoutes.map((r) => ({
+                      color: r.color,
+                      label: `${r.name} · ${r.market_name} (${r.stops.length})${r.line_kind !== "none" ? ` · ${r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}` : ""}`,
+                      dashed: r.is_shortcut,
+                    }))}
+                  />
+                </div>
               </Card>
 
               <div className="space-y-4" data-testid="dealer-map-route-list">
@@ -182,29 +185,26 @@ export default function DealerMapPage() {
                         <span className="inline-flex flex-wrap items-center gap-2">
                           <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: r.color }} aria-hidden />
                           <span>{r.name}</span>
-                          <span className="text-xs font-normal text-slate-500">· {r.market_name}</span>
+                          <span className="text-base font-normal text-slate-600">· {r.market_name}</span>
                         </span>
                       }
                       aside={
-                        <span className="inline-flex flex-wrap items-center gap-2">
+                        <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
                           <span>{t("mapDistanceKm", { km: num(r.distance_km, 2) })}</span>
                           {r.line_kind !== "none" && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                r.is_shortcut ? "bg-amber-100 text-amber-900" : "bg-teal-100 text-teal-900"
-                              }`}
-                              data-testid={`route-badge-${r.id}`}
-                            >
-                              {r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}
-                            </span>
+                            <StatusPill
+                              status={r.is_shortcut ? "watch" : "good"}
+                              label={r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}
+                              testId={`route-badge-${r.id}`}
+                            />
                           )}
                         </span>
                       }
                     >
                       {stops.length === 0 ? (
-                        <p className="text-sm text-slate-500">{t("mapNoStops")}</p>
+                        <p className="text-base text-slate-600">{t("mapNoStops")}</p>
                       ) : (
-                        <ol aria-label={`${r.name} ${t("mapStopOrder")}`} className="grid gap-2 text-sm sm:grid-cols-2">
+                        <ol aria-label={`${r.name} ${t("mapStopOrder")}`} className="grid gap-2 text-base sm:grid-cols-2">
                           {stops.map((s) => (
                             <li
                               key={s.shop_id}
@@ -219,7 +219,7 @@ export default function DealerMapPage() {
                               <div className="min-w-0 flex-1">
                                 <div className="truncate font-medium text-slate-900">{formatStopLabel(s)}</div>
                                 {(s.owner_name || s.phone) && (
-                                  <div className="truncate text-xs text-slate-600">
+                                  <div className="truncate text-base text-slate-600">
                                     {[s.owner_name, s.phone].filter(Boolean).join(" · ")}
                                   </div>
                                 )}

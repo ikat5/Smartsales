@@ -62,6 +62,15 @@ test("a dealer sees its own cash book in Bangla at 360 px, with no way to change
     url.pathname.endsWith("/trade/cash") ? { json: { entries: [ENTRY], cash_in: 1200.5, cash_out: 20 } } : null);
   await expect(page.getByTestId("dealer-cash")).toContainText("1,200.50");
   await expect(page.getByTestId("dealer-cash")).toContainText("cheque 77");
+  // in and out differ by sign, word and colour, never by colour alone
+  const inn = page.getByTestId("dealer-cash").locator('[data-kind="in"]');
+  const out = page.getByTestId("dealer-cash").locator('[data-kind="out"]');
+  await expect(inn).toContainText("+ ৳1,200.50");
+  await expect(inn).toContainText("জমা");
+  await expect(out).toContainText("− ৳20.00");
+  await expect(out).toContainText("ফেরত");
+  expect(await inn.evaluate((e) => getComputedStyle(e).color)).not.toBe(await out.evaluate((e) => getComputedStyle(e).color));
+  await expect(page.getByTestId("cash-totals")).toContainText("৳1,200.50");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ক্যাশ খাতা");
   await expect(page.getByTestId("dealer-cash").getByRole("button")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

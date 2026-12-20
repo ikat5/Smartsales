@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inboxPath, isDay, ordersOf, toPrint, type Inbox, type InboxOrder } from "./inbox";
+import { dhakaToday, inboxPath, isDay, ordersOf, readableDay, toPrint, type Inbox, type InboxOrder } from "./inbox";
 
 const order = (id: number): InboxOrder => ({ id, order_no: `n${id}`, status: "placed", delivery_day: "2027-03-02", shop: "S", owner_name: null, phone: null, market: "M", route: "R", lines: [], total: 0 });
 const INBOX: Inbox = {
@@ -36,3 +36,24 @@ describe("print list", () => {
   });
   it("is empty for a day without orders", () => expect(ordersOf({ day: "x", count: 0, total: 0, markets: [] })).toEqual([]));
 });
+
+describe("readableDay", () => {
+  it("says today, tomorrow and yesterday with the date, in Bangla and English", () => {
+    expect(readableDay("2026-12-20", "2026-12-20", "en")).toBe("Today, Sun 20 Dec");
+    expect(readableDay("2026-12-21", "2026-12-20", "en")).toBe("Tomorrow, Mon 21 Dec");
+    expect(readableDay("2026-12-19", "2026-12-20", "en")).toBe("Yesterday, Sat 19 Dec");
+    expect(readableDay("2026-12-21", "2026-12-20", "bn")).toBe("আগামীকাল, সোম ২১ ডিসেম্বর");
+    expect(readableDay("2026-12-20", "2026-12-20", "bn")).toBe("আজ, রবি ২০ ডিসেম্বর");
+  });
+  it("gives only the date for a day further out, across a month end", () => {
+    expect(readableDay("2026-12-25", "2026-12-20", "en")).toBe("Fri 25 Dec");
+    expect(readableDay("2027-01-01", "2026-12-31", "en")).toBe("Tomorrow, Fri 1 Jan");
+    expect(readableDay("2026-12-25", "2026-12-20", "bn")).toBe("শুক্র ২৫ ডিসেম্বর");
+  });
+  it("is empty for a half-typed or invalid day", () => {
+    expect(readableDay("2026-1", "2026-12-20", "en")).toBe("");
+    expect(readableDay("2026-12-20", "bad", "en")).toBe("");
+  });
+});
+
+it("works out today in Bangladesh, not in the browser's zone", () => expect(dhakaToday(new Date("2026-12-20T19:00:00Z"))).toBe("2026-12-21"));
