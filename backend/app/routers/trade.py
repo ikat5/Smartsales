@@ -11,8 +11,10 @@ from app.db import get_engine
 from app.report_frame import ReportQuery, fetch, report_defaults, report_query, respond
 from app.security import CompanyCtx, assert_own_dealer, company, company_for, create_user, writable_company
 from app.trade import dealers, sales
+from app.trade.liftings_api import router as liftings_router
 
 router = APIRouter(prefix="/trade", tags=["trade"])
+router.include_router(liftings_router)  # B2
 
 
 @router.get("/reports/sr-orders")
