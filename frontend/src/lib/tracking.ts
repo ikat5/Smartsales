@@ -25,7 +25,7 @@ export function pingNote(s: PingState): "trackWaiting" | "trackOn" | "trackOutsi
 
 export type LiveSr = {
   salesman_id: number; name: string | null; phone: string | null; market: string | null; assigned: boolean;
-  checked_in: boolean; last_ping_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; source_tag: string | null;
+  checked_in: boolean; outside_fence: boolean; last_ping_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; source_tag: string | null;
 };
 
 /** "never today", "just now", "5 min ago", "2 h ago". */
@@ -41,7 +41,7 @@ export function srPoints(srs: LiveSr[], sel: number | null): GeoJSON.FeatureColl
     type: "FeatureCollection",
     features: srs.flatMap((s) =>
       s.lon == null || s.lat == null ? [] : [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] },
-        properties: { name: s.name ?? `#${s.salesman_id}`, sel: s.salesman_id === sel ? 1 : 0 } }]),
+        properties: { name: s.name ?? `#${s.salesman_id}`, sel: s.salesman_id === sel ? 1 : 0, out: s.outside_fence ? 1 : 0 } }]),
   };
 }
 
@@ -67,4 +67,10 @@ export type SrDay = {
 export function shopPoints(shops: { name: string | null; lon: number | null; lat: number | null; outside?: boolean }[]): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features: shops.flatMap((s) => s.lon == null || s.lat == null ? [] : [{ type: "Feature" as const,
     geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] }, properties: { name: s.name ?? "", outside: s.outside ? 1 : 0 } }]) };
+}
+
+/** Notes the breach report sends with its rows, such as a market without a fence; anything else is ignored. */
+export function breachWarnings(data: unknown): string[] {
+  const w = (data as { warnings?: unknown } | null)?.warnings;
+  return Array.isArray(w) ? w.filter((x): x is string => typeof x === "string") : [];
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, hhmm, shopPoints, DEFAULT_INTERVAL_S, intervalFrom, msUntilNextPing, pathLine, pingNote, srPoints, type LiveSr } from "./tracking";
+import { agoLabel, hhmm, shopPoints, DEFAULT_INTERVAL_S, intervalFrom, msUntilNextPing, pathLine, pingNote, srPoints, breachWarnings, type LiveSr } from "./tracking";
 
 describe("intervalFrom", () => {
   it("takes the server's interval", () => expect(intervalFrom({ interval_s: 30 })).toBe(30));
@@ -34,10 +34,10 @@ describe("agoLabel", () => {
 
 describe("map data", () => {
   const sr = (id: number, lon: number | null, lat: number | null): LiveSr => ({ salesman_id: id, name: id === 2 ? null : "Hasan", phone: null, market: null,
-    assigned: true, checked_in: true, last_ping_at: null, lon, lat, accuracy: null, source_tag: null });
+    assigned: true, checked_in: true, outside_fence: id === 1, last_ping_at: null, lon, lat, accuracy: null, source_tag: null });
   it("draws only SRs with a position and marks the selected one", () => {
     const f = srPoints([sr(1, 91.8, 24.9), sr(2, 91.9, 24.8), sr(3, null, null)], 2).features;
-    expect(f.map((x) => x.properties)).toEqual([{ name: "Hasan", sel: 0 }, { name: "#2", sel: 1 }]);
+    expect(f.map((x) => x.properties)).toEqual([{ name: "Hasan", sel: 0, out: 1 }, { name: "#2", sel: 1, out: 0 }]);
   });
   it("makes a line from two points and none from fewer", () => {
     expect(pathLine([{ lon: 1, lat: 2 }]).features).toEqual([]);
@@ -50,5 +50,14 @@ describe("hhmm and shopPoints", () => {
   it("skips shops without a position and flags outside ones", () => {
     const f = shopPoints([{ name: "A", lon: 1, lat: 2, outside: true }, { name: null, lon: null, lat: null }, { name: "B", lon: 3, lat: 4 }]).features;
     expect(f.map((x) => x.properties)).toEqual([{ name: "A", outside: 1 }, { name: "B", outside: 0 }]);
+  });
+});
+
+describe("breach report notes", () => {
+  it("keeps the warning texts and ignores anything else", () => {
+    expect(breachWarnings({ rows: [], warnings: ["Colony: no fence", 3, null] })).toEqual(["Colony: no fence"]);
+    expect(breachWarnings({ rows: [] })).toEqual([]);
+    expect(breachWarnings({ warnings: "x" })).toEqual([]);
+    expect(breachWarnings(null)).toEqual([]);
   });
 });

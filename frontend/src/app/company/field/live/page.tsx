@@ -8,7 +8,7 @@ import { agoLabel, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay
 import { useApi } from "@/lib/useApi";
 
 const REFRESH_MS = 30_000;
-const dot = (id: string, color: string, r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
+const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 export default function CompanyFieldLivePage() {
   const [typed, setTyped] = useState("");
@@ -29,7 +29,7 @@ export default function CompanyFieldLivePage() {
   const d = sel ? day.data : undefined;
   useEffect(() => {
     if (!map || !srs) return;
-    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", "#2563eb", 8), nameLayer("srs-t", 1.2)]);
+    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], "#dc2626", "#2563eb"], 8), nameLayer("srs-t", 1.2)]);
     setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }]);
     setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", "#16a34a"), nameLayer("visited-t")]);
     setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", "#f59e0b", 7), nameLayer("outside-t")]);
@@ -62,7 +62,7 @@ export default function CompanyFieldLivePage() {
             <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
-                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}{!s.checked_in && s.assigned && " · not checked in"}</span>,
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}{!s.checked_in && s.assigned && " · not checked in"}{s.outside_fence && <b className="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-xs text-white">Outside the market</b>}</span>,
                 <Button key="b" kind={s.salesman_id === sel ? "primary" : "secondary"} onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}
