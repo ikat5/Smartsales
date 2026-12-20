@@ -18,7 +18,9 @@ async function open(page: Page, path: string, answer: (url: URL, r: Route) => un
     const p = url.pathname.replace("/api", "");
     if (p.endsWith("/confirm")) hits.confirm++;
     if (p === "/uploads" && r.request().method() === "POST") hits.uploads++;
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : p === "/uploads/templates" ? TEMPLATES : p.startsWith("/jobs/") ? { id: "j", kind: "load", status: "succeeded", result: null, error: null } : []);
+    const out = answer(url, r);
+    if (out === "fail") return r.fulfill({ status: 500, json: {} });
+    const json = out ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : p === "/uploads/templates" ? TEMPLATES : p.startsWith("/jobs/") ? { id: "j", kind: "load", status: "succeeded", result: null, error: null } : []);
     return r.fulfill({ json });
   });
   await page.addInitScript((me) => {
@@ -80,17 +82,17 @@ test("upload: a file the server cannot load can never be saved, and a bad file i
 });
 
 test("upload: a failed check says what to do, and a dropped file is only selected", async ({ page }) => {
-  await open(page, "/company/upload", (url, r) => (url.pathname === "/api/uploads" && r.request().method() === "POST" ? r.fulfill({ status: 500, json: {} }) && null : undefined));
+  await open(page, "/company/upload", (url, r) => (url.pathname === "/api/uploads" && r.request().method() === "POST" ? "fail" : undefined));
   await page.getByTestId("templates").waitFor();
   await page.evaluate(() => {
     const dt = new DataTransfer();
     dt.items.add(new File(["a,b\n1,2\n"], "dropped.csv", { type: "text/csv" }));
-    document.querySelector("label")!.parentElement!.querySelector("label[class*=border-dashed]")!.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    document.querySelector("label[class*=border-dashed]")!.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
   });
   await expect(page.getByText("dropped.csv")).toBeVisible();
   await expect(page.getByTestId("quality-report")).toHaveCount(0);
   await page.getByRole("button", { name: "Check file" }).click();
-  await expect(page.getByRole("alert")).toContainText("Something went wrong on our side");
+  await expect(page.getByRole("alert").filter({ hasText: "Something went wrong on our side" })).toBeVisible();
 });
 
 test("weekly update: stepper, plain problems and Save only after the user leaves bad rows out", async ({ page }) => {
@@ -104,7 +106,6 @@ test("weekly update: stepper, plain problems and Save only after the user leaves
   await page.getByTestId("weekly-check").click();
   await expect(page.getByTestId("weekly-report")).toContainText("1 new");
   await expect(page.getByTestId("weekly-add")).toBeDisabled();
-  await page.getByRole("button", { name: "Show problems" }).click();
   await expect(page.getByTestId("weekly-report")).toContainText("Lines 4 and 9");
   await page.getByRole("checkbox").check();
   await expect(page.getByTestId("weekly-add")).toBeEnabled();
@@ -118,6 +119,6 @@ test("setup: the first-time stepper shows while the setup is incomplete, units s
   await expect(steps.getByRole("listitem").first()).toHaveAttribute("aria-current", "step");
   await expect(page.getByLabel("Capex budget")).toBeVisible();
   await expect(page.getByText("BDT").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Rerun on the Upload data page/ })).toHaveCount(0); // engines list is empty here
+  await expect(page.getByRole("link", { name: /Rerun on the Upload data page/ })).toHaveAttribute("href", "/company/upload"); // it used to point at /upload, which does not exist
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
