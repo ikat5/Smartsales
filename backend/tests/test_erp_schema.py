@@ -181,7 +181,7 @@ def test_migration_round_trip_on_an_empty_database(eng):
         alembic("upgrade", "head")
         t_up, users_up = tables()
         assert EXPECTED <= t_up and {"phone", "salesman_id", "dealer_id"} <= users_up
-        alembic("downgrade", "-1")
+        alembic("downgrade", "0005")
         t_down, users_down = tables()
         assert not (EXPECTED & t_down) and "phone" not in users_down
         alembic("upgrade", "head")

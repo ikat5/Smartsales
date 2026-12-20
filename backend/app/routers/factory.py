@@ -264,8 +264,7 @@ latest_market as (
 )
 select m.id sr_id, m.name sr, m.phone sr_phone,
        lm.market_id, lm.market,
-       (select d.name from admin_units u join admin_units d on d.id = u.district_id
-        where u.id = m.base_union_or_ward_id) region,
+       d.name region,
        p.sku, p.name product,
        coalesce(t.target_qty, 0)::float8 target_qty,
        coalesce(o.ordered_qty, 0)::float8 ordered_qty,
@@ -274,6 +273,8 @@ select m.id sr_id, m.name sr, m.phone sr_phone,
 from pairs pr
 join salesmen m on m.id = pr.salesman_id and m.company_id = :cid
 join products p on p.id = pr.product_id and p.company_id = :cid
+left join admin_units u on u.id = m.base_union_or_ward_id
+left join admin_units d on d.id = u.district_id
 left join tgt t on t.salesman_id = pr.salesman_id and t.product_id = pr.product_id
 left join ord o on o.salesman_id = pr.salesman_id and o.product_id = pr.product_id
 left join latest_market lm on lm.salesman_id = pr.salesman_id
