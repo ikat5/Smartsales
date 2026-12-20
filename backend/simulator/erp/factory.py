@@ -4,6 +4,7 @@ from datetime import date
 
 from sqlalchemy import text
 
+from app.clock import now as clock_now
 from app.clock import today as clock_today
 from app.factory.production_seed import seed_production
 from app.factory.stock_seed import seed_stock
@@ -17,7 +18,7 @@ def _seed_sr_targets(conn, company_id, *, month: date | None = None) -> dict[str
                               {"c": company_id}).scalars())
     if not men or not prods:
         return {"sr_targets": 0}
-    ref = month or clock_today()
+    ref = month or clock_today(clock_now())
     target_month = date(ref.year, ref.month, 1)
     rows = [
         dict(cid=company_id, sid=sid, pid=pid, m=target_month, qty=rng.choice([80, 100, 120, 150, 200]), tag="simulated")
