@@ -529,3 +529,4 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Demo seeder:** a market holds only shops within 15 km and is supplied by a dealer of that area; three finished days get simulated check-ins, location points and visits. A market with 25 or fewer shops no longer crashes the seeder.
 - **Checks:** unit and API tests, Vitest, Playwright with a mocked API, and Chromium at 1280 and 360 px against a throwaway company.
 - **Limits:** dealers have no stored coordinates, so they stand at the centre of the place their address names; the factory is the centre of its city; shops have no street address or photo. Distances are straight lines until the distribution analysis has run again for the company.
+- **Fault after the deploy:** test units without a shape, left in the shared database by a crashed test run, made `/geo/units` fail for every company for a short time. The rows are removed and the endpoint now leaves out units without a shape.
