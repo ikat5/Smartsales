@@ -550,3 +550,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Rules:** demo mode is off by default. Every row a click writes is tagged `simulated` and shown with that badge. Demo mode ignores the working hours and sends no GPS position.
 - **API:** new `GET /field/sr/route-map`, `POST /field/sr/demo/step`, `POST /field/sr/demo/reset`, `PUT /field/settings/demo-mode`. No migration.
 - **Checks:** 43 API tests, Vitest, Playwright, and two browser windows against a throwaway company (a click reached the manager's page in 9 to 12 seconds from the laptop).
+
+## 2026-12-21 · Visited route lines and the area map of all salesmen (ikat5 session)
+- **Request:** show the visited route as a line, not only green dots, on the live map and the salesman's map; a map of the area every salesman covers; no demo button or demo wording on the pages.
+- **Done:** the live map joins the visited shops in visit order (green line with arrows), so a line shows even when no location points are stored. The salesman's map does the same. In tap mode, a tap on the Shops page also moves the salesman, and the buttons wait until the mode is known. Routes > Salesman's day opens with "Area covered by all salesmen today": each market's border in its own colour with today's salesmen, shops on no route in grey, shops visited today in green, and a table, with a button to the live map below it. New `GET /field/coverage`.
+- **Tap mode:** the switch is gone from the pages; it stays a company setting (`profile.demo_walk`), on for bhai-bhai-group-ltd only. Rows it writes are still tagged `simulated` and the live list still shows that badge.
+- **Checks:** tracking API tests, Vitest, Playwright, and two browser windows against a throwaway company (deleted).

@@ -349,3 +349,19 @@ def test_bad_places_and_other_roles_are_refused(world, track, day, demo):
     assert step(world, world["h_a"], shop_id=track["shops"][0]).status_code == 403
     assert step(world, {}, shop_id=track["shops"][0]).status_code == 401
     assert step(world, track["h_bela"], shop_id=track["shops"][0]).status_code == 403  # company B has no demo mode
+
+
+def test_coverage_shows_each_market_its_salesmen_and_the_shops_on_no_route(world, eng, track, day):
+    at(day, 10)
+    cl = world["client"]
+    add_visit(eng, world, track["hasan"], bd(day, 10), track["shops"][0])
+    r = cl.get("/field/coverage", headers=world["h_a"])
+    assert r.status_code == 200, r.text
+    m = next(x for x in r.json()["markets"] if x["id"] == track["market"])
+    assert (m["shops"], m["visited"], m["salesmen"]) == (4, 1, "Hasan, Rafi")
+    shops = {s["id"]: s for s in r.json()["shops"]}
+    assert shops[track["stray"]]["market_id"] is None and shops[track["shops"][1]]["market_id"] == track["market"]
+    assert shops[track["shops"][0]]["visited"] and not shops[track["shops"][1]]["visited"]
+    assert track["market_b"] not in {x["id"] for x in r.json()["markets"]}  # another company's markets stay hidden
+    assert cl.get("/field/coverage").status_code == 401
+    assert cl.get("/field/coverage", headers=track["h_hasan"]).status_code == 403

@@ -6,6 +6,7 @@ import { useProduct } from "@/lib/product";
 import { bdt, longDate, minutesToClock, num } from "@/lib/format";
 import Link from "next/link";
 import { MapLegend } from "@/components/kit/map-legend";
+import { CoverageMap } from "@/components/CoverageMap";
 import { SalesmanDay } from "@/components/SalesmanDay";
 import type { DayList } from "@/lib/dayRoute";
 import { MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
@@ -34,7 +35,7 @@ export default function RoutesPage() {
   const [picked, setPicked] = useState<View | null>(null);
   const view: View = picked ?? (list.data?.salesmen?.some((s) => s.days.length) ? "day" : "plan");
   const toggle = <Toggle label="View" value={view} onChange={setPicked} options={[{ value: "day", label: "Salesman's day" }, { value: "plan", label: "Route planner" }]} testId="route-view" />;
-  if (view === "day") return <Page title="Salesman routes" back={DASH} icon="route" action={toggle} intro="Which dealer supplies each salesman, the shops assigned to them, and what was visited: the plan beside the recorded visits."><SalesmanDay list={list} /></Page>;
+  if (view === "day") return <Page title="Salesman routes" back={DASH} icon="route" action={toggle} intro="Which dealer supplies each salesman, the shops assigned to them, and what was visited: the plan beside the recorded visits."><CoverageMap /><SalesmanDay list={list} /></Page>;
   return <Planner toggle={toggle} />;
 }
 

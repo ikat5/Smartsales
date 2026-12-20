@@ -1,6 +1,6 @@
-"""The salesman's route map, and the demo mode that moves a salesman by clicks on it. Mounted under /field.
+"""The salesman's route map, and click mode, in which a tap on it moves the salesman. Mounted under /field.
 
-Demo mode is off until the company turns it on: with it, a click stands in for the phone's GPS. Everything a click writes
+Click mode (profile `demo_walk`) is off until it is turned on for a company: then a tap stands in for the phone's GPS. Everything a click writes
 is tagged `simulated`, so no page shows it as a real position, and a reset removes only those rows."""
 import json
 from datetime import date, datetime, time
@@ -44,7 +44,7 @@ def demo_on(conn, cid) -> bool:
 
 def _need_demo(conn, cid) -> None:
     if not demo_on(conn, cid):
-        raise HTTPException(403, "Demo mode is off. Your company can turn it on from Field > Live map.")
+        raise HTTPException(403, "Tap to move is off for your company. Use the Shops page; your phone gives the position.")
 
 
 def _today(cid, sid, day: date) -> dict:
@@ -71,13 +71,13 @@ def route_map(c: CompanyCtx = SR, at: datetime = Depends(now)):
             return out
         fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m and company_id = :c"), p | dict(m=m["id"])).scalar()
         shops = conn.execute(text("""select s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
-                exists (select 1 from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited
+                (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at
             from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
             left join admin_units u on u.id = s.union_or_ward_id
             where r.company_id = :c and r.market_id = :m and s.geom is not null order by r.id, rs.seq"""), p | dict(m=m["id"])).mappings().all()
         path = conn.execute(text("""select ts, st_x(point) lon, st_y(point) lat from location_pings where company_id = :c and salesman_id = :s
             and ts between :lo and :hi order by ts, id"""), p).mappings().all()
-    return out | dict(market=dict(name=m["name"], fence=fence and json.loads(fence)), shops=[dict(x) for x in shops], path=[dict(x) for x in path])
+    return out | dict(market=dict(name=m["name"], fence=fence and json.loads(fence)), shops=[dict(x) | dict(visited=x["visited_at"] is not None) for x in shops], path=[dict(x) for x in path])
 
 
 @router.post("/sr/demo/step")
@@ -99,10 +99,9 @@ def demo_step(body: StepIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
             values (:c, :s, :at, st_setsrid(st_makepoint(:x, :y), 4326), 0, :t)"""), p | dict(at=at, x=lon, y=lat))
         conn.execute(text("""update visits set left_at = :at where company_id = :c and salesman_id = :s and source_tag = :t and left_at is null
             and visit_ts between :lo and :hi and shop_id is distinct from cast(:shop as int)"""), p | dict(at=at, shop=body.shop_id))
-        if body.shop_id is not None:
-            orders.open_visit(conn, c.id, sid, body.shop_id, lon, lat, at, day, TAG)
-        sync_breach(conn, c.id, sid, day, at, TAG, all_day=True)  # a demo may run in the evening
-    return {"lon": lon, "lat": lat}
+        visit = orders.open_visit(conn, c.id, sid, body.shop_id, lon, lat, at, day, TAG) if body.shop_id is not None else None
+        sync_breach(conn, c.id, sid, day, at, TAG, all_day=True)  # a presentation may run in the evening
+    return {"lon": lon, "lat": lat, "visit_id": visit and visit["id"]}
 
 
 @router.post("/sr/demo/reset")
