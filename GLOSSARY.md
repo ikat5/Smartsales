@@ -11,6 +11,7 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **MRP** | Maximum retail price. May stand in for the real price in the demo. | `products.mrp` |
 | **SR** | Sales representative (salesman) who visits shops and takes orders. | `salesmen`, role `sr` |
 | **Dealer** | Buys from the company and delivers to shops in its area. "Distributor" is the same role; write dealer. | `dealers`, role `dealer` |
+| **Order inbox** | The shop orders a dealer delivers on a day (tomorrow by default), through the dealer's markets, grouped by market and route and printed one order per page. | `GET /trade/inbox`, `orders.delivery_day` |
 | **Lifting** | The quantity a dealer buys from the company, in cartons. | `liftings` |
 | **Primary sales** | Sales from the company to a dealer, counted from lifting. | Σ `liftings.amount` |
 | **Secondary sales (IMS)** | In-market sales: from a dealer to shops, counted from delivered order lines. | Σ `order_lines.delivered_qty × unit_price` |
