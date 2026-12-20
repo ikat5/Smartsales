@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
 import { digits, shopStatusKey, type Plan } from "@/lib/order";
+import type { RouteMap } from "@/lib/routeMap";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
 import { LoadFailed } from "../LoadFailed";
@@ -15,6 +16,9 @@ export default function ShopsPage() {
   const { t, lang } = useLang();
   const router = useRouter();
   const plan = useApi<Plan>("/field/sr/routes");
+  const mode = useApi<RouteMap>("/field/sr/route-map");
+  const tap = !!mode.data?.demo; // click mode: the shop is the position, so the manager's map moves too
+  const ready = !!(mode.data || mode.error); // a tap before this is known would take the wrong way
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -23,7 +27,8 @@ export default function ShopsPage() {
     setProblem(null);
     try {
       // an open visit goes on where it stopped; a new one starts the clock here, with the SR's position
-      const id = openVisit ?? (await api<{ id: number }>("/field/sr/visits", { method: "POST", json: { shop_id: shopId, ...(await getPosition()) } })).id;
+      const id = openVisit ?? (tap ? (await api<{ visit_id: number }>("/field/sr/demo/step", { method: "POST", json: { shop_id: shopId } })).visit_id
+        : (await api<{ id: number }>("/field/sr/visits", { method: "POST", json: { shop_id: shopId, ...(await getPosition()) } })).id);
       router.push(`/sr/shops/order?visit=${id}&shop=${shopId}`);
     } catch (e) {
       setProblem(typeof e === "string" ? translate(lang, e as GeoProblem) : (e as Error).message);
@@ -49,7 +54,7 @@ export default function ShopsPage() {
                     {key && <StatusPill status={s.status === "ordered" ? "good" : "watch"} label={t(key)} />}
                   </div>
                   <div className="shrink-0 whitespace-nowrap">
-                    <Button size="lg" kind={s.status === "open" ? "primary" : "secondary"} disabled={busy !== null} testId="open-shop" onClick={() => start(s.id, s.status === "open" ? s.visit_id : null)}>
+                    <Button size="lg" kind={s.status === "open" ? "primary" : "secondary"} disabled={busy !== null || !ready} testId="open-shop" onClick={() => start(s.id, s.status === "open" ? s.visit_id : null)}>
                       {busy === s.id ? t("startingVisit") : s.status === "open" ? t("continueVisit") : s.status ? t("visitAgain") : t("startVisit")}
                     </Button>
                   </div>

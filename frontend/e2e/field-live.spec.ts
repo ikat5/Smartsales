@@ -36,7 +36,7 @@ test("live page: list, search by mobile, one salesman's day, no overflow at 360 
   await expect(page.getByText("Not visited yet: Shop 2")).toBeVisible();
   await expect(page.getByText("Outside the assigned market")).toBeVisible();
   await expect(page.getByTestId("areas")).toHaveText("Area covered: Ward 1 (1 of 2 shops)");
-  await expect(page.getByTestId("demo-toggle")).toHaveText("Turn demo mode on");
+  await expect(page.getByText(/demo/i)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByTestId("live-search").fill("01799999999");
   await page.getByTestId("live-search-go").click();

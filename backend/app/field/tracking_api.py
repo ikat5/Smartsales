@@ -130,6 +130,31 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
                 planned=len(adherence["planned"]), visited=len(adherence["visited"]), outside=len(outside))}
 
 
+COVER_SQL = """select k.id, k.name, st_asgeojson(k.fence, 6) fence,
+        (select string_agg(m.name, ', ' order by m.name) from sr_assignments a join salesmen m on m.id = a.salesman_id
+          where a.company_id = k.company_id and a.market_id = k.id and a.day = :day) salesmen,
+        count(distinct rs.shop_id) shops,
+        count(distinct rs.shop_id) filter (where exists (select 1 from visits v where v.company_id = k.company_id
+          and v.shop_id = rs.shop_id and v.visit_ts between :lo and :hi)) visited
+    from markets k left join routes r on r.market_id = k.id and r.company_id = k.company_id
+    left join route_shops rs on rs.route_id = r.id and rs.company_id = k.company_id
+    where k.company_id = :cid group by k.id order by k.name"""
+COVER_SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat,
+        (select min(r.market_id) from route_shops rs join routes r on r.id = rs.route_id where rs.company_id = s.company_id and rs.shop_id = s.id) market_id,
+        exists (select 1 from visits v where v.company_id = s.company_id and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited
+    from shops s where s.company_id = :cid and s.geom is not null"""
+
+
+@router.get("/coverage")
+def coverage(c: CompanyCtx = Depends(company_for("company_user")), day: date = Depends(today)):
+    """Every market with its border and today's salesmen, and every shop: on whose route, and visited today."""
+    p = dict(cid=c.id, day=day, **_span(day))
+    with get_engine().connect() as conn:
+        markets = conn.execute(text(COVER_SQL), p).mappings().all()
+        shops = conn.execute(text(COVER_SHOPS_SQL), p).mappings().all()
+    return {"day": day, "markets": [dict(m) | dict(fence=m["fence"] and json.loads(m["fence"])) for m in markets], "shops": [dict(s) for s in shops]}
+
+
 DAY_LIST_SQL = """select s.id, s.ext_id, s.name, s.phone, s.source_tag,
     (select coalesce(json_agg(a.day order by a.day), '[]') from sr_assignments a where a.company_id = s.company_id and a.salesman_id = s.id
        and a.day between :lo and :hi) days,

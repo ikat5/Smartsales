@@ -1,7 +1,7 @@
 // The SR's own route map (GET /field/sr/route-map): planned line, walked line and numbered shops.
 import { fc, lineFeature } from "./supply";
 
-export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean };
+export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null };
 export type RouteMap = {
   demo: boolean; market: { name: string; fence: GeoJSON.Geometry | null } | null;
   shops: RouteShop[]; path: { ts: string; lon: number; lat: number }[];
@@ -11,6 +11,12 @@ export const routeLine = (shops: RouteShop[]) => fc(shops.length > 1 ? [lineFeat
 
 export const routeShops = (shops: RouteShop[]) =>
   fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0 } })));
+
+/** The visited shops joined in the order of their visits. */
+export const visitedLine = (shops: RouteShop[]) => {
+  const done = shops.filter((s) => s.visited_at).sort((a, b) => a.visited_at!.localeCompare(b.visited_at!));
+  return fc(done.length > 1 ? [lineFeature(done.map((s) => [s.lon, s.lat]))] : []);
+};
 
 /** Where the SR is now: the last stored point. */
 export const herePoint = (path: RouteMap["path"]) =>

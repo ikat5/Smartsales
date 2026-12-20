@@ -1,29 +1,25 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
-import { useSession } from "@/components/Shell";
 import { MapView, arrowLayer, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { statusFor } from "@/lib/status";
-import { api } from "@/lib/api";
 import { fc } from "@/lib/supply";
 import { agoLabel, coveredAreas, fencePoints, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
 import { useApi } from "@/lib/useApi";
 
-const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // a demo is watched click by click
+const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // in click mode a manager watches each tap
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 // Same colours as the layers below; problems are red (NFR-08).
-const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop not visited"], ["#0f766e", "Way the salesman went"]];
+const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop not visited"], ["#0f766e", "Way the salesman went (location points)"], ["#16a34a", "Shops visited, joined in visit order"]];
 
 export default function CompanyFieldLivePage() {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const { readOnly } = useSession();
   const [picked, setSel] = useState<number | null>(null);
-  const [toggling, setToggling] = useState<string | null>(null); // "" while saving, else the error
   const [map, setMap] = useState<MLMap | null>(null);
   const fitted = useRef<string | null>(null);
   const live = useApi<{ day: string; demo: boolean; srs: LiveSr[] }>(`/field/live${q ? `?q=${encodeURIComponent(q)}` : ""}`);
@@ -44,10 +40,11 @@ export default function CompanyFieldLivePage() {
     setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
     setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], "#dc2626", "#2563eb"], 8), nameLayer("srs-t", 1.2)]);
     setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }, arrowLayer("path-a", "#0f766e")]);
+    setLayer(map, "visit-line", pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 3 } }, arrowLayer("visit-line-a", "#16a34a")]);
     setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", "#16a34a"), nameLayer("visited-t")]);
     setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", "#f59e0b", 7), nameLayer("outside-t")]);
     setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", "#e11d48"), nameLayer("missed-t")]);
-    const key = `${sel ?? "all"}${demo && sel ? d?.path.length : ""}`; // fit once per selection (in a demo: per move); the refresh must not fight the user's panning
+    const key = `${sel ?? "all"}${demo && sel ? d?.path.length : ""}`; // fit once per selection (in click mode: per move); the refresh must not fight the user's panning
     if (fitted.current !== key && (sel == null || d)) {
       fitted.current = key;
       fitTo(map, [...fencePoints(d?.fence), ...(d?.path.map((p) => [p.lon, p.lat] as [number, number]) ?? []), ...srPoints(srs, sel).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])]);
@@ -56,25 +53,8 @@ export default function CompanyFieldLivePage() {
 
   const search = (e: React.FormEvent) => { e.preventDefault(); setQ(typed.trim()); setSel(null); };
   const now = Date.now();
-  async function setDemo(on: boolean) {
-    setToggling("");
-    try {
-      await api("/field/settings/demo-mode", { method: "PUT", json: { on } });
-      reloadLive();
-      setToggling(null);
-    } catch (e) { setToggling((e as Error).message); }
-  }
   return (
     <Page title="Live map" icon="info" intro="Where each salesman is now, found by name list or mobile number. Positions refresh every 30 seconds.">
-      {live.data && !readOnly && (
-        <Notice kind={demo ? "warn" : "info"}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{demo ? <><b>Demo mode is on.</b> Salesmen move by clicks on their own route map. These positions are marked &quot;simulated&quot;, and this page refreshes every few seconds.</> : <><b>Presentation?</b> In demo mode a salesman moves by clicks on the route map instead of GPS.</>}</span>
-            <Button kind="secondary" loading={toggling === ""} testId="demo-toggle" onClick={() => setDemo(!demo)}>{demo ? "Turn demo mode off" : "Turn demo mode on"}</Button>
-          </div>
-        </Notice>
-      )}
-      {toggling && <ErrorBox error={toggling} />}
       <form onSubmit={search} className="mb-3 flex flex-wrap gap-2">
         <input className={`${inputCls} min-w-0 flex-1`} type="tel" inputMode="tel" value={typed} onChange={(e) => setTyped(e.target.value)}
           placeholder="Search by mobile, e.g. 01712345678" aria-label="Search salesman by mobile number" data-testid="live-search" />

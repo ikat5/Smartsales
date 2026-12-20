@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { herePoint, nextShop, routeLine, routeShops, type RouteShop } from "./routeMap";
+import { herePoint, nextShop, routeLine, routeShops, visitedLine, type RouteShop } from "./routeMap";
 
-const shop = (id: number, visited = false): RouteShop => ({ id, name: `Shop ${id}`, lon: 91 + id, lat: 24, area: null, visited });
+const shop = (id: number, visited = false): RouteShop => ({ id, name: `Shop ${id}`, lon: 91 + id, lat: 24, area: null, visited, visited_at: null });
 
 describe("route map", () => {
   it("joins the shops in route order and needs two of them", () => {
@@ -13,6 +13,11 @@ describe("route map", () => {
   it("stands at the last point, or nowhere", () => {
     expect((herePoint([{ ts: "a", lon: 1, lat: 2 }, { ts: "b", lon: 3, lat: 4 }]).features[0].geometry as GeoJSON.Point).coordinates).toEqual([3, 4]);
     expect(herePoint([]).features).toEqual([]);
+  });
+  it("joins the visited shops in visit order, not route order", () => {
+    const at = (s: RouteShop, t: string) => ({ ...s, visited: true, visited_at: t });
+    expect((visitedLine([at(shop(1), "2026-12-21T10:05"), shop(2), at(shop(3), "2026-12-21T10:01")]).features[0].geometry as GeoJSON.LineString).coordinates).toEqual([[94, 24], [92, 24]]);
+    expect(visitedLine([at(shop(1), "x"), shop(2)]).features).toEqual([]);
   });
   it("next is the first shop without a visit", () => {
     expect(nextShop([shop(1, true), shop(2), shop(3)])?.id).toBe(2);
