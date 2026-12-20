@@ -506,3 +506,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** Vitest, types, lint and build clean; Chromium at 1280 and 360 px with the real search and a faked API.
 - **Decision:** merged on the owner's instruction without the orchestrator's review.
 - **Limits:** house numbers are mostly not found; Photon is a free outside service with no uptime promise and receives the typed text.
+
+## 2026-12-20 · Salesman search and one-step login (ikat5 session)
+- **Request:** find a salesman from a CSV upload by name, then create the login; keep adding by hand; the same for dealers.
+- **Done:** the Salesmen page searches by name, ID or mobile and shows 20 rows at once; Add salesman sits next to the search and a new salesman is shown at once; Create login saves the typed mobile number first (a CSV has none, so the button was disabled without a reason). `lib/search.ts` holds the search that the Dealers page already had; that page only got a help line.
+- **Checks:** Vitest, types, lint and build clean; 21 browser checks with a throwaway company (CSV upload, search, logins, sign-in as salesman and dealer, 360 px).
+- **Decision:** merged and deployed on the owner's instruction without the orchestrator's review.

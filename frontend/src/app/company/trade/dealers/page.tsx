@@ -36,7 +36,7 @@ export default function DealersPage() {
               <div className="min-w-0 grow"><Field label="Search"><input type="search" className={inputCls} placeholder="Code, name, area or mobile" value={q} onChange={(e) => setQ(e.target.value)} /></Field></div>
               <Button onClick={() => setOpen("new")} testId="add-dealer">Add dealer</Button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">Many dealers at once? Upload a CSV or Excel file of the type <b>dealers</b> on the <Link href="/company/upload" className="text-teal-800 underline">Data page</Link>.</p>
+            <p className="mt-2 text-xs text-slate-500">Many dealers at once? Upload a CSV or Excel file of the type <b>dealers</b> on the <Link href="/company/upload" className="text-teal-800 underline">Data page</Link>. Both ways fill this one list. To create a login, find the dealer and press Open.</p>
           </Card>
           {open === "new" && <DealerCard key="new" onClose={() => setOpen(null)} onSaved={(d) => { reload(); setOpen(d.id); }} />}
           {chosen && <DealerCard key={chosen.id} dealer={chosen} onClose={() => setOpen(null)} onSaved={reload} />}
