@@ -250,7 +250,11 @@ class StockWeekly(Base):
 
 class Visit(Base):
     __tablename__ = "visits"
-    __table_args__ = (Index("ix_visits_company_salesman_ts", "company_id", "salesman_id", "visit_ts"),)
+    __table_args__ = (
+        Index("ix_visits_company_salesman_ts", "company_id", "salesman_id", "visit_ts"),
+        Index("ix_visits_company_left_at", "company_id", "left_at"),
+        Index("ix_visits_company_visit_ts", "company_id", "visit_ts"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
     salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
@@ -461,7 +465,11 @@ class Dealer(Base):
 class Lifting(Base):
     """Primary sale: cartons the company sends to a dealer. The dealer may be unknown in client delivery files."""
     __tablename__ = "liftings"
-    __table_args__ = (Index("ix_liftings_company_day", "company_id", "day"),)
+    __table_args__ = (
+        Index("ix_liftings_company_day", "company_id", "day"),
+        Index("ix_liftings_company_product_day", "company_id", "product_id", "day"),
+        Index("ix_liftings_company_dealer_day", "company_id", "dealer_id", "day"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
     day: Mapped[date] = mapped_column(Date)
@@ -513,7 +521,10 @@ class Route(Base):
 
 class RouteShop(Base):
     __tablename__ = "route_shops"
-    __table_args__ = (Index("ix_route_shops_company_route_seq", "company_id", "route_id", "seq"),)
+    __table_args__ = (
+        Index("ix_route_shops_company_route_seq", "company_id", "route_id", "seq"),
+        Index("ix_route_shops_company_shop", "company_id", "shop_id"),
+    )
     route_id: Mapped[int] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"), primary_key=True)
     shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"), primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
@@ -523,7 +534,10 @@ class RouteShop(Base):
 
 class SrAssignment(Base):
     __tablename__ = "sr_assignments"
-    __table_args__ = (Index("ix_sr_assignments_company_day", "company_id", "day"),)
+    __table_args__ = (
+        Index("ix_sr_assignments_company_day", "company_id", "day"),
+        Index("ix_sr_assignments_company_salesman_day", "company_id", "salesman_id", "day"),
+    )
     salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
@@ -567,7 +581,10 @@ class Order(Base):
 
 class OrderLine(Base):
     __tablename__ = "order_lines"
-    __table_args__ = (Index("ix_order_lines_company_product", "company_id", "product_id"),)
+    __table_args__ = (
+        Index("ix_order_lines_company_product", "company_id", "product_id"),
+        Index("ix_order_lines_company_order", "company_id", "order_id"),
+    )
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
@@ -605,7 +622,10 @@ class FailedPush(Base):
 
 class ProductReturn(Base):
     __tablename__ = "returns"
-    __table_args__ = (Index("ix_returns_company_day", "company_id", "day"),)
+    __table_args__ = (
+        Index("ix_returns_company_day", "company_id", "day"),
+        Index("ix_returns_company_product_day", "company_id", "product_id", "day"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
     day: Mapped[date] = mapped_column(Date)
@@ -649,7 +669,11 @@ class LocationPing(Base):
 
 class Alert(Base):
     __tablename__ = "alerts"
-    __table_args__ = (Index("ix_alerts_company_day_ts", "company_id", "day", "ts"),)
+    __table_args__ = (
+        Index("ix_alerts_company_day_ts", "company_id", "day", "ts"),
+        Index("ix_alerts_company_kind_day_salesman", "company_id", "kind", "day", "salesman_id"),
+        Index("ix_alerts_company_seen_at", "company_id", "seen_at"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
     day: Mapped[date] = mapped_column(Date)
