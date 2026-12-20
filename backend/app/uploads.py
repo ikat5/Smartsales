@@ -40,7 +40,19 @@ BOOL = {"stockout_flag", "promo_flag", "productive"}
 TRUE, FALSE = {"1", "true", "yes", "y", "t"}, {"0", "false", "no", "n", "f", ""}
 TIERS = {"A", "B", "C", "D"}
 BANGLA = re.compile("[ঀ-৿]")
+MAX_FAILED_ROWS = 200  # rows listed one by one in a report; the counts always cover the whole file
+MONEY = {"mrp", "ptr", "cogs", "value", "amount"}
+_CURRENCY_RE = re.compile(r"(?i)^(?:tk\.?|bdt|৳)\s*|\s*(?:/[-=]|tk\.?|bdt|৳)$")
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 WARN_WEEKS, BLOCK_WEEKS = 13, 6  # under 3 months: warning; under 6 weeks: forecast blocked
+
+
+def clean_money(raw: str) -> str:
+    """A price as a plain number: 'Tk. 1,234.50', '120/-' and '১২০ ৳' lose the currency and commas; a lone dash is empty."""
+    s = (raw or "").strip().translate(_BN_DIGITS)
+    while (t := _CURRENCY_RE.sub("", s).strip()) != s:
+        s = t
+    return "" if s in ("-", "–", "—") else s.replace(",", "").strip()
 
 
 @dataclass
@@ -52,6 +64,13 @@ class Report:
     fatal: bool = False
     bad: np.ndarray | None = None
     forecast_blocked: bool | None = None
+    lines: list[int] | None = None  # file line of each row, when the file was not a plain CSV
+    labels: list[str] = field(default_factory=list)  # what each row calls itself, for the list of failed rows
+    why: dict = field(default_factory=dict)  # row -> reasons it was excluded
+    duplicate: int = 0
+
+    def line(self, i) -> int:
+        return int(self.lines[i]) if self.lines else int(i) + 2  # CSV line numbers (header is line 1)
 
     def add(self, check: str, severity: str, message: str, mask=None, exclude: bool | None = None):
         """File-level issue when mask is None; otherwise a row-level issue (errors exclude the rows)."""
@@ -64,20 +83,28 @@ class Report:
             return
         if exclude if exclude is not None else severity == "error":
             self.bad |= mask
+            for i in np.flatnonzero(mask):
+                self.why.setdefault(int(i), []).append(message)
         idx = np.flatnonzero(mask)
+        if check == "duplicate":
+            self.duplicate = len(idx)
         self.issues.append(dict(check=check, severity=severity, rows=int(len(idx)),
-                                examples=[int(i) + 2 for i in idx[:5]],  # CSV line numbers (header is line 1)
+                                examples=[self.line(i) for i in idx[:5]],
                                 message=message))
 
     def as_dict(self) -> dict:
         valid = 0 if self.fatal or self.bad is None else int((~self.bad).sum())
+        failed = [dict(line=self.line(i), label=self.labels[i] if i < len(self.labels) else "", reasons=self.why[i])
+                  for i in sorted(self.why)[:MAX_FAILED_ROWS]]
         return dict(kind=self.kind, rows_in=self.rows_in, rows_valid=valid, rows_excluded=self.rows_in - valid,
+                    rows_duplicate=self.duplicate, failed_rows=failed,
                     can_load=not self.fatal and valid > 0, forecast_blocked=self.forecast_blocked,
                     issues=self.issues, stats=self.stats)
 
 
-def read_csv(raw: bytes, kind: str) -> tuple[pd.DataFrame | None, Report]:
-    rep = Report(kind, 0)
+def read_csv(raw: bytes, kind: str, lines: list[int] | None = None, notes=()) -> tuple[pd.DataFrame | None, Report]:
+    """`lines` and `notes` come from the column mapping (app.factory.excel_import.apply_mapping)."""
+    rep = Report(kind, 0, lines=lines)
     try:
         txt = raw.decode("utf-8-sig")
     except UnicodeDecodeError as e:
@@ -95,6 +122,8 @@ def read_csv(raw: bytes, kind: str) -> tuple[pd.DataFrame | None, Report]:
     rep.bad = np.zeros(len(df), dtype=bool)
     if df.empty:
         rep.add("empty", "error", "The file has a header but no rows.")
+    for check, severity, message, rows in notes:
+        rep.add(check, severity, message, np.isin(np.arange(len(df)), rows) if rows else None)
     return df, rep
 
 
@@ -118,6 +147,9 @@ def validate(kind: str, df: pd.DataFrame, rep: Report, conn, company_id) -> pd.D
             df[c] = ""
     df = df[t["required"] + t["optional"]].copy()
 
+    for c in MONEY & set(df.columns):
+        df[c] = df[c].map(clean_money)
+    rep.labels = next((df[c].tolist() for c in ("name", *t["key"]) if c in df.columns), [])
     for c in t["required"]:
         if c not in ("lat", "lon"):  # missing GPS has its own rule
             rep.add("blank", "error", f"`{c}` is blank.", df[c] == "")
@@ -185,8 +217,23 @@ def _check_shops(df, rep, conn, company_id):
     return df
 
 
+PRODUCT_LIMITS = {"sku": 64, "name": 200, "category": 64, "pack_type": 16}  # column widths of the table
+MAX_PRICE = 1e10  # numeric(12, 2)
+
+
 def _check_products(df, rep, conn, company_id):
+    for c, most in PRODUCT_LIMITS.items():
+        rep.add("too_long", "error", f"`{c}` is longer than {most} characters.", df[c].str.len() > most)
+    for c in ("mrp", "ptr", "cogs"):
+        rep.add("price", "error", f"`{c}` is too large to be a price.", df[c] >= MAX_PRICE)
+    rep.add("case_size", "error", "`case_size` must be a whole number.", df.case_size.notna() & ((df.case_size % 1 != 0) | (df.case_size > 1e6)))
     rep.add("price", "warning", "`ptr` is above `mrp`.", df.ptr > df.mrp)
+    rep.add("no_price", "warning", "No price in this row; a price stored earlier stays as it is.", ~(df.ptr > 0) & ~(df.mrp > 0))
+    if conn is not None:
+        old = dict(conn.execute(text("select sku, name from products where company_id = :cid"), {"cid": company_id}).all())
+        norm = lambda v: re.sub(r"[\W_]+", "", str(v or "").lower())  # noqa: E731
+        rep.add("renamed", "warning", "This code belongs to a product with another name: loading changes its name and price. "
+                "Stop here if the code column is a row number.", [s in old and norm(old[s]) != norm(n) for s, n in zip(df.sku, df.name)])
     return df
 
 
@@ -269,6 +316,7 @@ def _rows(df: pd.DataFrame, p: dict) -> list[dict]:
     return [{**p, **r} for r in df.replace({np.nan: None}).to_dict("records")]
 
 
+# A blank cell keeps what is stored: a price list has no category or cost, and must not erase them.
 # A loader writes the valid rows of one upload kind and returns how many rows it wrote. `p` holds `cid` and `tag`.
 def _load_products(df: pd.DataFrame, conn, p: dict) -> int:
     rows = [{"volume": None, **r} for r in _rows(df, p)]
@@ -277,9 +325,11 @@ def _load_products(df: pd.DataFrame, conn, p: dict) -> int:
         nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g,
         case when nullif(:volume, '') is not null then jsonb_build_object('volume', cast(:volume as text)) else '{}'::jsonb end,
         :tag)
-        on conflict (company_id, sku) do update set name=excluded.name, category=excluded.category,
-        pack_type=excluded.pack_type, mrp=excluded.mrp, ptr=excluded.ptr, cogs=excluded.cogs,
-        case_size=excluded.case_size, weight_g=excluded.weight_g,
+        on conflict (company_id, sku) do update set name=excluded.name,
+        category=coalesce(excluded.category, products.category), pack_type=coalesce(excluded.pack_type, products.pack_type),
+        mrp=coalesce(excluded.mrp, products.mrp), ptr=coalesce(excluded.ptr, products.ptr),
+        cogs=coalesce(excluded.cogs, products.cogs), case_size=coalesce(excluded.case_size, products.case_size),
+        weight_g=coalesce(excluded.weight_g, products.weight_g),
         attrs=coalesce(products.attrs, '{}'::jsonb) || excluded.attrs, source_tag=excluded.source_tag"""), rows)
     return len(rows)
 

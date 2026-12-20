@@ -8,7 +8,8 @@ import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Table, inputCls } fr
 
 type Templates = { required_files: string[]; templates: Record<string, { required: string[]; optional: string[]; key: string[] }>; rules: Record<string, string> };
 type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; examples?: number[]; message: string };
-type Report = { kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
+type FailedRow = { line: number; label: string; reasons: string[] };
+type Report = { rows_duplicate?: number; failed_rows?: FailedRow[]; kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
 type UploadOut = { upload_id: string; status: string; report: Report };
 type UploadRow = { id: string; kind: string; filename: string; rows: number; status: string; created_at: string };
 type SavedMap = { sheet: string; header_row: number; subheader_row: boolean; mapping: Record<string, string> };
@@ -78,6 +79,7 @@ export default function UploadPage() {
     }
   }
 
+  const loaded = loadJob?.result as Record<string, number> | null | undefined;
   const activeTpl = tpl?.templates[kind];
   const missingReq = preview && activeTpl ? missingRequiredFields(kind, activeTpl, mapping) : [];
 
@@ -258,10 +260,11 @@ export default function UploadPage() {
         {err && <div className="mt-3"><ErrorBox error={err} /></div>}
         {res && (
           <div className="mt-4 space-y-3" data-testid="quality-report">
-            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <div><div className="text-xs text-slate-500">Rows in file</div>{num(res.report.rows_in)}</div>
-              <div><div className="text-xs text-slate-500">Valid rows</div>{num(res.report.rows_valid)}</div>
-              <div><div className="text-xs text-slate-500">Excluded rows</div>{num(res.report.rows_excluded)}</div>
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
+              <div><div className="text-xs text-slate-500">Total rows</div>{num(res.report.rows_in)}</div>
+              <div><div className="text-xs text-slate-500">Ready to import</div>{num(res.report.rows_valid)}</div>
+              <div><div className="text-xs text-slate-500">Failed (not imported)</div>{num(res.report.rows_excluded)}</div>
+              <div><div className="text-xs text-slate-500">of these, duplicates</div>{num(res.report.rows_duplicate ?? 0)}</div>
               <div><div className="text-xs text-slate-500">Forecast</div>{res.report.forecast_blocked ? <b className="text-rose-700">blocked (under 6 weeks)</b> : res.report.forecast_blocked === false ? "OK" : "–"}</div>
             </div>
             {res.report.issues.length ? (
@@ -271,6 +274,15 @@ export default function UploadPage() {
               />
             ) : (
               <p className="text-sm text-emerald-700">No problems found.</p>
+            )}
+            {!!res.report.failed_rows?.length && (
+              <div data-testid="failed-rows">
+                <h3 className="mb-1 text-sm font-semibold text-slate-900">Rows that will not be imported</h3>
+                <div className="max-h-72 overflow-y-auto">
+                  <Table head={["Line in file", "Row", "Reason"]} rows={res.report.failed_rows.map((f) => [num(f.line), f.label || "–", f.reasons.join(" ")])} />
+                </div>
+                {res.report.rows_excluded > res.report.failed_rows.length && <p className="mt-1 text-xs text-slate-500">The first {num(res.report.failed_rows.length)} of {num(res.report.rows_excluded)} are shown.</p>}
+              </div>
             )}
             <div className="flex items-center gap-3">
               <Button
@@ -290,6 +302,12 @@ export default function UploadPage() {
               {!res.report.can_load && <span className="text-sm text-rose-700">This file cannot be loaded. Fix the errors and upload again.</span>}
             </div>
             <JobLine job={loadJob} />
+            {loadJob?.status === "succeeded" && loaded && (
+              <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900" data-testid="import-result">
+                <b>{num(res.report.rows_in)}</b> rows in the file: <b>{num(loaded.rows_valid)}</b> imported
+                {loaded.rows_new != null && <> ({num(loaded.rows_new)} new, {num(loaded.rows_updated)} updated)</>}, <b>{num(loaded.rows_excluded)}</b> failed, {num(res.report.rows_duplicate ?? 0)} of them duplicates.
+              </p>
+            )}
           </div>
         )}
       </Card>

@@ -118,7 +118,7 @@ def test_price_list_fixture_cleans_and_validates_all_rows():
 
     df, stats = apply_mapping(headers, rows, "products", mapping)
     assert len(df) == 5 and stats["generated_skus"] == 5
-    assert df["sku"].nunique() == 5
+    assert df["sku"].nunique() == 4  # the fixture lists one product twice
     assert df["mrp"].tolist() == ["55.00", "10.00", "190.00", "1234", "55.00"]
     assert df["case_size"].tolist() == ["60", "144", "24", "12", "60"]
     assert df["ptr"].tolist() == ["48", "8.5", "160", "1100", "48"]
@@ -128,7 +128,7 @@ def test_price_list_fixture_cleans_and_validates_all_rows():
     csv_bytes = to_canonical_csv(df)
     parsed, rep = uploads.read_csv(csv_bytes, "products")
     clean = uploads.validate("products", parsed, rep, None, "00000000-0000-0000-0000-000000000001")
-    assert rep.as_dict()["can_load"] and len(clean) == 5 and not any(i["severity"] == "error" for i in rep.issues)
+    assert rep.as_dict()["can_load"] and len(clean) == 4 and rep.as_dict()["rows_duplicate"] == 1
 
 
 def test_order_format_unstacks_side_by_side_and_preserves_codes():
@@ -216,7 +216,7 @@ def test_excel_preview_import_saved_mapping_reuse_and_tenancy(world, eng):
                   files={"file": ("price_list.xls", raw_xls)})
     assert imp.status_code == 201, imp.text
     imp_data = imp.json()
-    assert imp_data["status"] == "validated" and imp_data["report"]["rows_valid"] == 5
+    assert imp_data["status"] == "validated" and imp_data["report"]["rows_valid"] == 4
 
     # Confirm and load into DB; verify MRP, case_size, weight_g, and attrs.volume ("170 ML")
     conf = cl.post(f"/uploads/{imp_data['upload_id']}/confirm", headers=ha)
@@ -238,4 +238,4 @@ def test_excel_preview_import_saved_mapping_reuse_and_tenancy(world, eng):
     imp2 = cl.post("/uploads", headers=ha, data={"kind": "products"},
                    files={"file": ("price_list.xlsx", raw_xlsx)})
     assert imp2.status_code == 201, imp2.text
-    assert imp2.json()["status"] == "validated" and imp2.json()["report"]["rows_valid"] == 5
+    assert imp2.json()["status"] == "validated" and imp2.json()["report"]["rows_valid"] == 4

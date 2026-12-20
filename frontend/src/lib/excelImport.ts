@@ -18,7 +18,8 @@ export function targetFieldsFor(kind: string, tpl: TemplateSpec): TargetField[] 
   return [...req, ...opt];
 }
 
-/** Pick initial mapping: prefer saved mapping columns that exist in `headers`, else fall back to suggested. */
+/** Pick initial mapping: the saved columns that exist in `headers`. A saved column that is gone (the file renamed it)
+ *  takes the suggested one, so a price column is not lost; with no saved column left, use the suggestions. */
 export function initialMapping(
   headers: string[],
   saved: Record<string, string> | null,
@@ -31,7 +32,13 @@ export function initialMapping(
       if (v && set.has(v)) fromSaved[k] = v;
     }
   }
-  if (Object.keys(fromSaved).length > 0) return fromSaved;
+  if (Object.keys(fromSaved).length > 0) {
+    for (const k of Object.keys(saved ?? {})) {
+      const s = suggested[k];
+      if (!fromSaved[k] && s && set.has(s) && !Object.values(fromSaved).includes(s)) fromSaved[k] = s;
+    }
+    return fromSaved;
+  }
   const fromSuggested: Record<string, string> = {};
   for (const [k, v] of Object.entries(suggested)) {
     if (v && set.has(v)) fromSuggested[k] = v;
