@@ -16,7 +16,8 @@ def company(eng):
     with eng.begin() as c:
         one = lambda sql, **p: c.execute(text(sql), p).scalar()  # noqa: E731
         unit = one("select id from admin_units order by id limit 1")
-        if unit is None:
+        created_unit = unit is None  # a leaked unit would make later tests skip their own cleanup
+        if created_unit:
             unit = f"b4-seed-{tag}"
             c.execute(text("""insert into admin_units (id, level, name, is_base_unit, geom_tag, stats)
                               values (:u, 'ward', 'seed', false, 'simulated', '{}')"""), {"u": unit})
@@ -40,6 +41,8 @@ def company(eng):
         for t in ("orders", "shops", "dealers", "markets", "salesmen", "products"):
             c.execute(text(f"delete from {t} where company_id = :c"), {"c": cid})
         c.execute(text("delete from companies where id = :c"), {"c": cid})
+        if created_unit:
+            c.execute(text("delete from admin_units where id = :u"), {"u": unit})
 
 
 def test_orders_for_tomorrow_on_the_routes_of_a_market_with_a_dealer(company, eng):
