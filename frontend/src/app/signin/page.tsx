@@ -102,7 +102,7 @@ export default function SignInPage() {
               {idErr ? <FieldError id="login-id-err">{idErr}</FieldError> : <p id="login-id-hint" className="mt-1.5 text-sm text-pretty text-ink-2">{HINT}</p>}
             </div>
             <div>
-              <label htmlFor="login-pw" className="mb-1 block text-sm font-medium text-slate-700">Password</label>
+              <label htmlFor="login-pw" className="mb-1 block text-sm font-medium text-ink-2">Password</label>
               <div className="relative">
                 <input
                   id="login-pw" ref={pwRef} name="password" type={show ? "text" : "password"} autoComplete="current-password" required
