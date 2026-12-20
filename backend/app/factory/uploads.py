@@ -3,6 +3,14 @@ import pandas as pd
 from sqlalchemy import text
 
 from app import uploads
+from app.factory.sr_targets import parse_month
+from app.factory.stock_uploads import (
+    check_company_delivery,
+    check_stock_adjustment,
+    load_company_delivery,
+    load_damaged_stock,
+    load_opening_stock,
+)
 
 
 def _check_raw_materials(df: pd.DataFrame, rep: uploads.Report, conn, company_id) -> pd.DataFrame:
@@ -38,8 +46,6 @@ uploads.register(
     check=_check_raw_materials,
     loader=_load_raw_materials,
 )
-
-from app.factory.sr_targets import parse_month  # noqa: E402
 
 
 def _check_sr_targets(df: pd.DataFrame, rep: uploads.Report, conn, company_id) -> pd.DataFrame:
@@ -80,4 +86,32 @@ uploads.register(
     numeric=("target_qty",),
     check=_check_sr_targets,
     loader=_load_sr_targets,
+)
+
+uploads.register(
+    "opening_stock",
+    required=["day", "sku", "cartons"],
+    optional=["note"],
+    key=["day", "sku"],
+    numeric=("cartons",),
+    check=check_stock_adjustment,
+    loader=load_opening_stock,
+)
+uploads.register(
+    "damaged_stock",
+    required=["day", "sku", "cartons"],
+    optional=["note"],
+    key=["day", "sku"],
+    numeric=("cartons",),
+    check=check_stock_adjustment,
+    loader=load_damaged_stock,
+)
+uploads.register(
+    "company_delivery",
+    required=["day", "sku", "cartons"],
+    optional=["dealer_code", "amount"],
+    key=["day", "sku", "dealer_code"],
+    numeric=("cartons", "amount"),
+    check=check_company_delivery,
+    loader=load_company_delivery,
 )

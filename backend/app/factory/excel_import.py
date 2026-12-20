@@ -5,6 +5,7 @@ Pure module: bytes/lists in, canonical DataFrames/CSV bytes out; no database or 
 from __future__ import annotations
 
 import csv
+from datetime import date, datetime
 import hashlib
 import io
 import re
@@ -41,12 +42,17 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "shop_id": ("shop_id", "shop code", "outlet id", "outlet code"),
     "salesman_id": ("salesman_id", "sr id", "sr code", "emp id"),
     "week_start": ("week_start", "date", "week", "day"),
+    "day": ("day", "date", "stock date", "delivery date"),
+    "cartons": ("cartons", "ctn", "qty", "quantity", "opening", "opening stock", "damaged", "damaged stock", "delivered", "delivery"),
+    "dealer_code": ("dealer_code", "dealer code", "dealer id", "distributor code", "party code"),
+    "amount": ("amount", "value", "total", "total amount", "net amount"),
+    "note": ("note", "notes", "remarks", "remark", "reason"),
     "lat": ("lat", "latitude"),
     "lon": ("lon", "lng", "longitude"),
 }
 
-_MONEY_COLS = {"mrp", "ptr", "cogs", "value", "qty", "qty_on_hand", "qty_on_order", "lines", "lat", "lon", "cartons"}
-_INT_CODE_COLS = {"sku", "code", "shop_id", "salesman_id", "case_size"}
+_MONEY_COLS = {"mrp", "ptr", "cogs", "value", "amount", "qty", "qty_on_hand", "qty_on_order", "lines", "lat", "lon", "cartons"}
+_INT_CODE_COLS = {"sku", "code", "shop_id", "salesman_id", "case_size", "dealer_code"}
 
 
 def is_spreadsheet(filename: str | None) -> bool:
@@ -58,6 +64,10 @@ def _cell_str(v) -> str:
         return ""
     if isinstance(v, bool):
         return "true" if v else "false"
+    if isinstance(v, datetime):
+        return v.date().isoformat() if (v.hour, v.minute, v.second, v.microsecond) == (0, 0, 0, 0) else v.isoformat(sep=" ")
+    if isinstance(v, date):
+        return v.isoformat()
     if isinstance(v, int):
         return str(v)
     if isinstance(v, float):
