@@ -1,12 +1,18 @@
 """Lane A: factory and data endpoints. Registered in app.main; add routes here, logic in app/factory/."""
 import json
+from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+import pandas as pd
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app import uploads
 from app.db import get_engine
+from app.clock import today
 from app.factory import excel_import
+from app.factory.sr_targets import parse_month, respond_achievement
+from app.report_frame import ReportQuery, report_query
 from app.factory.production_router import production_router
 from app.routers.uploads import store_checked_upload
 from app.security import CompanyCtx, company, writable_company
@@ -136,3 +142,145 @@ def import_mapped(
         res = store_checked_upload(conn, c, kind, fn, excel_import.to_canonical_csv(df))
     res["import_stats"] = stats
     return res
+
+
+class SrTargetIn(BaseModel):
+    salesman_id: int = Field(gt=0)
+    product_id: int = Field(gt=0)
+    month: str
+    target_qty: float = Field(ge=0)
+
+
+@router.get("/sr-targets")
+def list_sr_targets(
+    month: str | None = Query(None, description="YYYY-MM or YYYY-MM-DD (defaults to current month)"),
+    now: date = Depends(today),
+    c: CompanyCtx = Depends(_mgmt),
+):
+    try:
+        m = parse_month(month) if month else date(now.year, now.month, 1)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    with get_engine().connect() as conn:
+        items = conn.execute(text("""
+            select t.salesman_id, m.ext_id salesman_code, m.name salesman_name, m.phone salesman_phone,
+                   t.product_id, p.sku, p.name product_name, t.month, t.target_qty, t.source_tag
+            from sr_targets t
+            join salesmen m on m.id = t.salesman_id and m.company_id = t.company_id
+            join products p on p.id = t.product_id and p.company_id = t.company_id
+            where t.company_id = :cid and t.month = :month
+            order by m.name, p.name
+        """), {"cid": c.id, "month": m}).mappings().all()
+        salesmen = conn.execute(text("""
+            select id, ext_id, name, phone from salesmen where company_id = :cid order by name
+        """), {"cid": c.id}).mappings().all()
+        products = conn.execute(text("""
+            select id, sku, name from products where company_id = :cid order by name
+        """), {"cid": c.id}).mappings().all()
+    return {
+        "month": m.isoformat(),
+        "items": [{**r, "month": r["month"].isoformat(), "target_qty": float(r["target_qty"])} for r in items],
+        "salesmen": [dict(s) for s in salesmen],
+        "products": [dict(p) for p in products],
+    }
+
+
+@router.put("/sr-targets")
+def upsert_sr_target(body: SrTargetIn, c: CompanyCtx = Depends(_mgmt_write)):
+    try:
+        m = parse_month(body.month)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    with get_engine().begin() as conn:
+        sm = conn.execute(text("select 1 from salesmen where id = :id and company_id = :cid"),
+                          {"id": body.salesman_id, "cid": c.id}).scalar()
+        pr = conn.execute(text("select 1 from products where id = :id and company_id = :cid"),
+                          {"id": body.product_id, "cid": c.id}).scalar()
+        if sm is None or pr is None:
+            raise HTTPException(404, "Salesman or product not found in your company.")
+        conn.execute(text("""
+            insert into sr_targets (company_id, salesman_id, product_id, month, target_qty, source_tag)
+            values (:cid, :sid, :pid, :m, :qty, 'real')
+            on conflict (salesman_id, product_id, month) do update set
+              target_qty = excluded.target_qty, source_tag = 'real'
+        """), {"cid": c.id, "sid": body.salesman_id, "pid": body.product_id, "m": m, "qty": body.target_qty})
+    return {
+        "salesman_id": body.salesman_id,
+        "product_id": body.product_id,
+        "month": m.isoformat(),
+        "target_qty": float(body.target_qty),
+        "source_tag": "real",
+    }
+
+
+@router.delete("/sr-targets", status_code=204)
+def delete_sr_target(salesman_id: int = Query(gt=0), product_id: int = Query(gt=0), month: str = Query(...),
+                     c: CompanyCtx = Depends(_mgmt_write)):
+    try:
+        m = parse_month(month)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    with get_engine().begin() as conn:
+        n = conn.execute(text("""
+            delete from sr_targets where company_id = :cid and salesman_id = :sid
+              and product_id = :pid and month = :m
+        """), {"cid": c.id, "sid": salesman_id, "pid": product_id, "m": m}).rowcount
+        if not n:
+            raise HTTPException(404, "Target not found.")
+
+
+_ACHIEVEMENT_SQL = text("""
+with tgt as (
+    select salesman_id, product_id, sum(target_qty)::float8 target_qty, min(source_tag) source_tag
+    from sr_targets
+    where company_id = :cid and month between date_trunc('month', cast(:date_from as date))::date
+                                          and date_trunc('month', cast(:date_to as date))::date
+    group by salesman_id, product_id
+),
+ord as (
+    select o.salesman_id, ol.product_id,
+           sum(ol.qty)::float8 ordered_qty,
+           sum(coalesce(ol.delivered_qty, 0))::float8 delivered_qty,
+           min(ol.source_tag) source_tag
+    from orders o
+    join order_lines ol on ol.order_id = o.id and ol.company_id = o.company_id
+    where o.company_id = :cid and o.status <> 'cancelled'
+      and o.order_day between :date_from and :date_to
+    group by o.salesman_id, ol.product_id
+),
+pairs as (
+    select salesman_id, product_id from tgt
+    union
+    select salesman_id, product_id from ord
+),
+latest_market as (
+    select distinct on (a.salesman_id) a.salesman_id, a.market_id, mk.name market
+    from sr_assignments a
+    join markets mk on mk.id = a.market_id and mk.company_id = a.company_id
+    where a.company_id = :cid and a.day <= :date_to
+    order by a.salesman_id, a.day desc
+)
+select m.id sr_id, m.name sr, m.phone sr_phone,
+       lm.market_id, lm.market,
+       (select d.name from admin_units u join admin_units d on d.id = u.district_id
+        where u.id = m.base_union_or_ward_id) region,
+       p.sku, p.name product,
+       coalesce(t.target_qty, 0)::float8 target_qty,
+       coalesce(o.ordered_qty, 0)::float8 ordered_qty,
+       coalesce(o.delivered_qty, 0)::float8 delivered_qty,
+       coalesce(t.source_tag, o.source_tag, 'real') source_tag
+from pairs pr
+join salesmen m on m.id = pr.salesman_id and m.company_id = :cid
+join products p on p.id = pr.product_id and p.company_id = :cid
+left join tgt t on t.salesman_id = pr.salesman_id and t.product_id = pr.product_id
+left join ord o on o.salesman_id = pr.salesman_id and o.product_id = pr.product_id
+left join latest_market lm on lm.salesman_id = pr.salesman_id
+order by m.name, p.name
+""")
+
+
+@router.get("/sr-targets/report")
+def sr_targets_report(q: ReportQuery = Depends(report_query), c: CompanyCtx = Depends(_mgmt)):
+    with get_engine().connect() as conn:
+        df = pd.read_sql(_ACHIEVEMENT_SQL, conn, params=dict(cid=c.id, date_from=q.date_from, date_to=q.date_to))
+    return respond_achievement(df, q)

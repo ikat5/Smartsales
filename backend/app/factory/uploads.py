@@ -38,3 +38,46 @@ uploads.register(
     check=_check_raw_materials,
     loader=_load_raw_materials,
 )
+
+from app.factory.sr_targets import parse_month  # noqa: E402
+
+
+def _check_sr_targets(df: pd.DataFrame, rep: uploads.Report, conn, company_id) -> pd.DataFrame:
+    men = set(conn.execute(text("select ext_id from salesmen where company_id = :cid"), {"cid": company_id}).scalars())
+    skus = set(conn.execute(text("select sku from products where company_id = :cid"), {"cid": company_id}).scalars())
+    rep.add("unknown_salesman", "error", "Unknown `salesman_id`: upload salesmen first.", ~df.salesman_id.isin(men))
+    rep.add("unknown_product", "error", "Unknown `sku`: upload products first.", ~df.sku.isin(skus))
+    parsed, bad = [], []
+    for raw in df["month"]:
+        try:
+            parsed.append(parse_month(str(raw)))
+            bad.append(False)
+        except ValueError:
+            parsed.append(None)
+            bad.append(True)
+    rep.add("month", "error", "`month` must be YYYY-MM or YYYY-MM-DD.", bad)
+    df["month"] = parsed
+    return df
+
+
+def _load_sr_targets(df: pd.DataFrame, conn, p: dict) -> int:
+    rows = [{**p, **r} for r in df.to_dict("records")]
+    conn.execute(text("""insert into sr_targets (company_id, salesman_id, product_id, month, target_qty, source_tag)
+        select :cid, m.id, pr.id, :month, :target_qty, :tag
+        from salesmen m, products pr
+        where m.company_id = :cid and m.ext_id = :salesman_id
+          and pr.company_id = :cid and pr.sku = :sku
+        on conflict (salesman_id, product_id, month) do update set
+          target_qty = excluded.target_qty, source_tag = excluded.source_tag"""), rows)
+    return len(rows)
+
+
+uploads.register(
+    "sr_targets",
+    required=["salesman_id", "sku", "month", "target_qty"],
+    optional=[],
+    key=["salesman_id", "sku", "month"],
+    numeric=("target_qty",),
+    check=_check_sr_targets,
+    loader=_load_sr_targets,
+)
