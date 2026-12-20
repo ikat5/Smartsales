@@ -14,6 +14,7 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Order inbox** | The shop orders a dealer delivers on a day (tomorrow by default), through the dealer's markets, grouped by market and route and printed one order per page. | `GET /trade/inbox`, `orders.delivery_day` |
 | **Lifting** | The quantity a dealer buys from the company, in cartons. | `liftings` |
 | **Primary sales** | Sales from the company to a dealer, counted from lifting. | Σ `liftings.amount` |
+| **Cash book** | A dealer's money by day: cash in (payment received) and cash out (refund or credit), one row per entry with a note. The daily report adds total sales (lifting value) and total delivery (cartons lifted). | `dealer_cash`, `GET /trade/cash`, `/trade/reports/daily-trade` |
 | **Secondary sales (IMS)** | In-market sales: from a dealer to shops, counted from delivered order lines. | Σ `order_lines.delivered_qty × unit_price` |
 | **Market** | A trading area an SR works in, such as Colony Bazar. Called **area** when a report is grouped. | `markets` |
 | **Route** | A road or beat inside a market with its ordered list of shops. Not the route planner's driving order. | `routes`, `route_shops` |

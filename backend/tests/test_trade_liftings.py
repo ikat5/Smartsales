@@ -58,7 +58,7 @@ def lift(world, eng):
                                           {"c": world[who], "s": sku, "cs": cs, "p": ptr}).scalar()
     yield {**world, "ids": ids}
     with eng.begin() as c:
-        for t in ("liftings", "products", "dealers"):
+        for t in ("dealer_cash", "liftings", "products", "dealers"):
             c.execute(text(f"delete from {t} where company_id in (:a, :b)"), {"a": world["a"], "b": world["b"]})
 
 
