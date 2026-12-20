@@ -1,7 +1,9 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @theme {
-  --font-sans: var(--font-inter), "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), var(--font-bengali), "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Brand palette: royal blue to deep navy. The app's `teal-*` classes are the brand colour, so they draw in these. */
   --color-teal-50: #eef3ff;
   --color-teal-100: #dce6fe;
@@ -14,10 +16,119 @@
   --color-teal-800: #0b2a9c;
   --color-teal-900: #061a78;
   --color-teal-950: #020a3f;
+
+  /* Design tokens (docs/design/DESIGN.md section 2). brand-* carries the same values as the teal-* remap above. */
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dce6fe;
+  --color-brand-200: #b9cdfd;
+  --color-brand-300: #8eaefa;
+  --color-brand-400: #5f8af2;
+  --color-brand-500: #3c6ee9;
+  --color-brand-600: #2f5fdc;
+  --color-brand-700: #1d4ed8;
+  --color-brand-800: #0b2a9c;
+  --color-brand-900: #061a78;
+  --color-brand-950: #020a3f;
+  --color-marigold-300: #fde047;
+  --color-marigold-400: #facc15;
+  --color-good-50: #ecfdf5;
+  --color-good-700: #047857;
+  --color-watch-50: #fffbeb;
+  --color-watch-700: #b45309;
+  --color-problem-50: #fef2f2;
+  --color-problem-600: #dc2626;
+  --color-problem-700: #b91c1c;
+  --color-info-50: #f0f9ff;
+  --color-info-700: #0369a1;
+  --color-page: #f4f6fb;
+  --color-line: #e2e8f0;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 2px 8px rgb(15 23 42 / 0.04);
+  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 24px rgb(15 23 42 / 0.08);
+  --shadow-overlay: 0 12px 40px rgb(2 10 63 / 0.18);
+
+  --radius-card: 1rem;
+  --radius-control: 0.5rem;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* The names shadcn components use, pointed at our tokens. No radius or font overrides: Tailwind's defaults stay. */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #eef3ff;
+  --secondary-foreground: #0b2a9c;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #b91c1c;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #2f5fdc;
+  --radius: 0.5rem;
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Mobile baseline. Unlayered on purpose, so it beats text-sm on inputs: under 16 px, iPhones zoom the page on focus. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+@layer base {
+  /* No 300 ms double-tap wait on controls. Pinch zoom still works. */
+  a, button, input, select, textarea, label, summary, [role="button"] {
+    touch-action: manipulation;
+  }
+  /* A ring that shows on keyboard focus everywhere; components with their own focus style keep it. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Bangla needs more room between lines; children inherit it. */
+  [lang|="bn"] {
+    line-height: 1.6;
+  }
 }
 
 body {
@@ -156,8 +267,18 @@ body {
   .float, .marquee, .glow-ring { animation: none; }
   .tilt, .screen-3d { transition: none; }
 }
+/* Net for kit components (popovers, sheets, toasts): with reduced motion nothing moves, content still shows. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* Printing (dealer order sheets): the menu bar and page header stay off the paper. */
 @media print {
   header, nav { display: none !important; }
 }
+
