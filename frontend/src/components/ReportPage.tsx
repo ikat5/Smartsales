@@ -1,23 +1,33 @@
 "use client";
 import { useEffect, useState } from "react";
 import { download } from "@/lib/api";
-import { GROUPS, cellText, isNumeric, reportPath, type Filters, type GroupOption, type ReportData } from "@/lib/report";
+import { GROUPS, cellText, filterSummary, isNumeric, reportPath, type Filters, type GroupOption, type ReportData, type StatusRule } from "@/lib/report";
 import { useApi } from "@/lib/useApi";
 import type { IconName } from "./Icon";
+import { StatusPill } from "./kit/status-pill";
+import { Sheet } from "./kit/sheet";
 import { TagBadge } from "./Tag";
+import { longDate } from "@/lib/format";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Select, Table, inputCls } from "./ui";
+
+function RowPill({ look }: { look: ReturnType<StatusRule> }) {
+  return look ? <StatusPill status={look.status} label={look.label} /> : <span className="text-slate-500">–</span>;
+}
 
 /**
  * A report made with the backend's app/report_frame.py: dates, search, grouping, table and CSV.
  * `children` gets the loaded report, for a lane's own summary or chart above the table.
  * `group` is the grouping shown first; null hides the choice, for a report that has one fixed grouping.
+ * `status` adds a Status column: a word, icon and colour per row (StatusPill), decided by the lane's rule.
+ * Below 768 px the filters collapse into one sentence and open in a bottom sheet.
  */
-export function ReportPage({ title, intro, icon, endpoint, group = "overall", groups, back, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: string | null; groups?: GroupOption[]; back?: { href: string; label: string }; children?: (data: ReportData) => React.ReactNode }) {
+export function ReportPage({ title, intro, icon, endpoint, group = "overall", groups, back, status, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: string | null; groups?: GroupOption[]; back?: { href: string; label: string }; status?: StatusRule; children?: (data: ReportData) => React.ReactNode }) {
   const [filters, setFilters] = useState<Filters>({ q: "", group: group ?? "overall" });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
   const [shown, setShown] = useState<ReportData>(); // the last report stays on screen while the next one loads
-  const { data, error, loading } = useApi<ReportData>(reportPath(endpoint, filters));
+  const [sheet, setSheet] = useState(false);
+  const { data, error, loading, reload } = useApi<ReportData>(reportPath(endpoint, filters));
   useEffect(() => { if (data) setShown(data); }, [data]);
   useEffect(() => { // search when the typing stops
     const t = setTimeout(() => setFilters((f) => (f.q === typed ? f : { ...f, q: typed })), 300);
@@ -35,18 +45,31 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
     }
   }
 
+  const from = filters.date_from ?? report?.date_from, to = filters.date_to ?? report?.date_to;
+  const summary = filterSummary(filters, from, to, (groups ?? GROUPS).find((g) => g.value === filters.group)?.label ?? filters.group, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }));
+  const fields = (
+    <>
+      <Field label="From" hint={from ? longDate(from) : undefined}><input type="date" className={inputCls} value={from ?? ""} onChange={(e) => set({ date_from: e.target.value || undefined })} /></Field>
+      <Field label="To" hint={to ? longDate(to) : undefined}><input type="date" className={inputCls} value={to ?? ""} onChange={(e) => set({ date_to: e.target.value || undefined })} /></Field>
+      <Field label="Search"><input type="search" maxLength={100} className={inputCls} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+      {group && <Select<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groups ?? GROUPS} testId="group" />}
+    </>
+  );
+
   return (
     <Page title={title} intro={intro} icon={icon} back={back} ready={!!data}>
       <Card>
-        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[auto_auto_1fr_auto_auto]">
-          <Field label="From"><input type="date" className={inputCls} value={filters.date_from ?? report?.date_from ?? ""} onChange={(e) => set({ date_from: e.target.value || undefined })} /></Field>
-          <Field label="To"><input type="date" className={inputCls} value={filters.date_to ?? report?.date_to ?? ""} onChange={(e) => set({ date_to: e.target.value || undefined })} /></Field>
-          <div className="col-span-2 lg:col-span-1"><Field label="Search"><input type="search" maxLength={100} className={inputCls} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field></div>
-          {group && <Select<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groups ?? GROUPS} testId="group" />}
+        <div className="flex items-center gap-3 md:grid md:grid-cols-[auto_auto_1fr_auto_auto] md:items-start" data-testid="filters">
+          <p className="min-w-0 flex-1 text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
+          <button type="button" onClick={() => setSheet(true)} data-testid="open-filters" className="min-h-11 shrink-0 rounded-lg border border-line bg-white px-4 text-sm font-medium text-slate-900 md:hidden">Filters</button>
+          {!sheet && <div className="hidden md:contents">{fields}</div>}
           <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
         </div>
       </Card>
-      {(failed ?? error) && <ErrorBox error={(failed ?? error)!} />}
+      <Sheet open={sheet} onOpenChange={setSheet} title="Filters" description={summary} testId="filters-sheet">
+        <div className="space-y-4">{fields}<Button onClick={() => setSheet(false)}>Show results</Button></div>
+      </Sheet>
+      {(failed ?? error) && <ErrorBox error={(failed ?? error)!} onRetry={failed ? exportCsv : reload} />}
       {!report && !error && <Loading what="Loading the report" />}
       {report && !error && (
         <div className={loading ? "space-y-5 opacity-60" : "space-y-5"} aria-busy={loading}>
@@ -57,9 +80,10 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
             <Card>
               <Table
                 testId="report-table"
-                head={[...report.columns.map((c) => c.label), "Source"]}
+                head={[...report.columns.map((c) => c.label), ...(status ? ["Status"] : []), "Source"]}
                 rows={report.rows.map((r) => [
                   ...report.columns.map((c) => <span key={c.key} className={c.kind === "text" ? undefined : `whitespace-nowrap ${isNumeric(c) ? "tabular-nums" : ""}`}>{cellText(c.kind, r[c.key])}</span>),
+                  ...(status ? [<RowPill key="status" look={status(r)} />] : []),
                   <TagBadge key="tag" tag={r.source_tag} source={title} />,
                 ])}
               />

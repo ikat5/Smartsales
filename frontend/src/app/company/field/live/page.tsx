@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { agoLabel, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
@@ -9,6 +10,9 @@ import { useApi } from "@/lib/useApi";
 
 const REFRESH_MS = 30_000;
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
+
+// Same colours as the layers below; problems are red (NFR-08).
+const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop missed"]];
 
 export default function CompanyFieldLivePage() {
   const [typed, setTyped] = useState("");
@@ -53,7 +57,11 @@ export default function CompanyFieldLivePage() {
       </form>
       {live.error ? <ErrorBox error={live.error} /> : !srs ? <Loading what="Live map" /> : (
         <>
+          <p role="status" className="sr-only">{srs.length} salesmen shown, {srs.filter((s) => s.outside_fence).length} outside the market. Updated every 30 seconds.</p>
           <MapView onReady={setMap} className="h-[320px] sm:h-[460px]" />
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-700" aria-label="Map key">
+            {KEY.map(([color, word]) => <li key={word} className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: color }} />{word}</li>)}
+          </ul>
           {srs.length === 0 ? (
             <Empty title={q ? "No salesman has this mobile number" : "No salesman is on the map yet"}>
               {q ? "Check the number, or clear the search." : "Salesmen assigned to a market today, or who sent a location today, show here."}
@@ -62,7 +70,7 @@ export default function CompanyFieldLivePage() {
             <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
-                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}{!s.checked_in && s.assigned && " · not checked in"}{s.outside_fence && <b className="ml-2 rounded bg-red-600 px-1.5 py-0.5 text-xs text-white">Outside the market</b>}</span>,
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence && <StatusPill status="problem" label="Outside the market" />}</span></span>,
                 <Button key="b" kind={s.salesman_id === sel ? "primary" : "secondary"} onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}

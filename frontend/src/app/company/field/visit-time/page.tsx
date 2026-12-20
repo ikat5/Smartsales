@@ -4,12 +4,14 @@ import { ReportPage } from "@/components/ReportPage";
 import { Button, Card, ErrorBox, Field, Loading, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { visitRule } from "@/lib/report";
 import { alertLimits, parseVisitSettings, type VisitTimeSettings } from "@/lib/visitTime";
 
 const SETTINGS = "/field/settings/visit-time";
 
-function Settings() {
-  const { data, error, loading, reload } = useApi<VisitTimeSettings & { default: boolean }>(SETTINGS);
+type Loaded = ReturnType<typeof useApi<VisitTimeSettings & { default: boolean }>>;
+
+function Settings({ data, error, loading, reload }: Loaded) {
   const [planned, setPlanned] = useState("");
   const [tolerance, setTolerance] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -50,14 +52,16 @@ function Settings() {
 }
 
 export default function VisitTimePage() {
+  const settings = useApi<VisitTimeSettings & { default: boolean }>(SETTINGS); // one fetch: the settings card and the row rule share it
   return (
     <ReportPage
       title="Visit time"
       icon="chart"
       endpoint="/field/reports/visit-time"
+      status={visitRule(settings.data)}
       intro="How long each salesman stays in a shop, next to what they sell there. Group by person, market or region."
     >
-      {() => <Settings />}
+      {() => <Settings {...settings} />}
     </ReportPage>
   );
 }

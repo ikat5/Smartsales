@@ -90,7 +90,7 @@ export default function CompanyFieldPage() {
             <Link key={m.id} href={`/company/field/routes?market=${m.id}`} className="font-medium text-teal-800 hover:underline">{m.name}</Link>,
             `${m.lat.toFixed(4)}, ${m.lon.toFixed(4)}`,
             `${m.start_radius_m} m`,
-            m.work_start ? `${hhmm(m.work_start)}–${hhmm(m.work_end)}` : "—",
+            m.work_start ? `${hhmm(m.work_start)}–${hhmm(m.work_end)}` : "–",
             m.routes, m.shops,
             m.fence_source ?? "none yet",
             <TagBadge key="t" tag={m.source_tag} source="Entered by your team" />,
