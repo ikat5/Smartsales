@@ -125,7 +125,7 @@ def test_daily_sales_are_summed_into_weeks(clean_a, eng):
     rep = up["report"]
     assert rep["stats"]["daily_rows_aggregated"] and rep["forecast_blocked"] is False
     assert "history" not in _checks(rep, "warning")  # 14 weeks: no short-history warning
-    assert _load(clean_a, up)["rows_written"] == 14
+    assert _load(clean_a, up)["rows_written"] == 16  # every day is stored
     with eng.connect() as c:
         qty = c.execute(text("""select s.qty from sales_weekly s join products p on p.id = s.product_id
                                 join shops sh on sh.id = s.shop_id where s.company_id = :a and p.sku = 'P2'

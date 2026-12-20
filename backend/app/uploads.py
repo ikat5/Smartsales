@@ -263,12 +263,12 @@ def _check_sales(df, rep, conn, company_id):
     df, weeks = _check_weekly(df, rep, conn, company_id)
     rep.add("returns", "warning", "Negative `qty`: kept and treated as returns.", df.qty < 0)
     if "day" in df.columns:  # one day must not replace the total of a whole week
-        totals = set(conn.execute(text("""select w.week_start, s.ext_id, p.sku from sales_weekly w
+        totals = set(map(tuple, conn.execute(text("""select w.week_start, s.ext_id, p.sku from sales_weekly w
             join shops s on s.id = w.shop_id join products p on p.id = w.product_id
             where w.company_id = :cid and w.week_start = any(:weeks) and not exists (select 1 from sales_daily d
                 where d.company_id = w.company_id and d.shop_id = w.shop_id and d.product_id = w.product_id
                 and d.day between w.week_start and w.week_start + 6)"""),
-            {"cid": company_id, "weeks": [d.date() for d in df.week_start.dropna().unique()]}).tuples())
+            {"cid": company_id, "weeks": [d.date() for d in df.week_start.dropna().unique()]})))
         rep.add("weekly_total", "error", "A total for this whole week is already stored for this shop and product. "
                 "To change it, upload the week again with `week_start` in place of `date`.",
                 pd.Series([(w.date(), s, k) in totals if pd.notna(w) else False
