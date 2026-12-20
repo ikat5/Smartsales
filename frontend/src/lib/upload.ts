@@ -72,6 +72,12 @@ export function uploadSteps(s: { hasFile: boolean; checked: boolean; problems: b
   return ["Choose file", "Check", "Fix problems", "Save"].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "current" : "next" }));
 }
 
+/** First-time setup: the first step not done is the current one. Unknown (still loading) counts as not done. */
+export function setupSteps(done: [profile: boolean, products: boolean, analysed: boolean]): Step[] {
+  const at = done.indexOf(false);
+  return ["Company profile", "Products", "Upload data and run the analysis"].map((label, i) => ({ label, state: done[i] ? "done" : i === at ? "current" : "next" }));
+}
+
 /** An API error as a sentence that says what to do. */
 export function explainError(msg: string): string {
   if (!msg.trim()) return "Something went wrong. Try again.";

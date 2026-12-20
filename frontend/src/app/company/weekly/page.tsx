@@ -1,15 +1,21 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { api, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
 import { longDate, num, stamp, timeLeft } from "@/lib/format";
-import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Table, Empty, LinkButton, inputCls } from "@/components/ui";
+import { explainError, hasProblems, uploadSteps, type Report as FileReport } from "@/lib/upload";
+import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Empty, LinkButton, inputCls } from "@/components/ui";
+import { DropZone } from "@/components/kit/drop-zone";
+import { JobProgress } from "@/components/kit/job-progress";
+import { QualityReport } from "@/components/kit/quality-report";
+import { Stepper } from "@/components/kit/stepper";
 
 type Window = { interval_days: number; last_update_at: string | null; next_update_at: string | null; open: boolean; seconds_left: number };
 type History = { first_week: string | null; last_week: string | null; weeks: number; rows: number; next_week: string | null; ready_from: string | null; window: Window };
-type Issue = { check: string; severity: string; rows: number; message: string };
-type Report = { rows_in: number; rows_valid: number; can_load: boolean; issues: Issue[]; stats: { first_week?: string; last_week?: string; new_weeks?: number; updated_weeks?: number; history_weeks?: number } };
-type UploadOut = { upload_id: string; report: Report; filename: string };
+type Stats = { first_week?: string; last_week?: string; new_weeks?: number; updated_weeks?: number; history_weeks?: number };
+type UploadOut = { upload_id: string; report: FileReport & { stats: Stats }; filename: string };
 
 // Every kind of data a company can send in an update. The server loads them master data first.
 const KINDS: { kind: string; label: string; what: string }[] = [
@@ -24,6 +30,7 @@ const LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
 const STEP: Record<string, string> = { check: "Checking the file…", load: "Adding the rows to your data…", run: "Updating forecast, hotspots, distribution, targets, routes and stock (1–4 minutes)…", done: "Done. Every result now includes your new data.", failed: "Failed" };
 
 export default function Weekly() {
+  const router = useRouter();
   const hist = useApi<History>("/company/sales-history");
   const [kind, setKind] = useState("sales");
   const [file, setFile] = useState<File | null>(null);
@@ -33,6 +40,7 @@ export default function Weekly() {
   const [wait, setWait] = useState(false); // "Check file" was pressed while updates are locked
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [leaveOut, setLeaveOut] = useState(false); // add the good rows and leave the rows with errors out
   const [, setJob] = useState<Job | null>(null);
   const h = hist.data;
   if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, send an update here every {h.window.interval_days} days.</Empty>;
@@ -40,7 +48,8 @@ export default function Weekly() {
   const locked = !!w && !w.open; // unknown while loading: neither open nor locked
   const busy = step === "check" || step === "load" || step === "run";
   const list = KINDS.filter((k) => ready[k.kind]).map((k) => ready[k.kind]);
-  const canAdd = !!w?.open && list.length > 0 && list.every((r) => r.report.can_load);
+  const problems = list.some((r) => hasProblems(r.report));
+  const canAdd = !!w?.open && list.length > 0 && list.every((r) => r.report.can_load) && (!problems || leaveOut);
   const rep = shown ? ready[shown] : null;
   const st = rep?.report.stats;
   const lockMsg = w && <>Your last upload was on <b>{stamp(w.last_update_at)}</b>. You can upload new data once every {w.interval_days} days, so <b>{timeLeft(w.seconds_left)} left</b>: the next upload opens on <b>{stamp(w.next_update_at)}</b>.</>;
@@ -73,7 +82,8 @@ export default function Weekly() {
       clearCache();
       hist.reload();
       if (r.status !== "succeeded") { setStep("failed"); setErr(r.error ?? "The analysis failed"); return; }
-      setStep("done"); setReady({}); setShown(null);
+      setStep("done"); setReady({}); setShown(null); setLeaveOut(false);
+      toast.success("Your data is updated", { description: "Every result now includes the new data.", action: { label: "See the forecast", onClick: () => router.push("/company/forecast") } });
     } catch (x) { setStep("failed"); setErr((x as Error).message); hist.reload(); }
   }
 
@@ -99,19 +109,18 @@ export default function Weekly() {
         <Stat label="Next upload" value={!w ? "–" : locked ? `${timeLeft(w.seconds_left)} left` : "Open now"} sub={!w ? "" : locked ? `Opens ${stamp(w.next_update_at)}` : "You can upload now"} />
       </div>
       <Card title="Upload a file" aside="Choose what the file holds, then check it">
-        <div className="grid items-end gap-3 sm:grid-cols-[16rem_1fr_auto]">
+        <div className="max-w-xl space-y-5">
+          <Stepper label="Update steps" steps={uploadSteps(step === "done" ? { hasFile: true, checked: true, problems: false, saved: true } : { hasFile: !!file || list.length > 0, checked: list.length > 0, problems: problems && !leaveOut, saved: false })} />
           <Field label="What are you uploading?">
             <select data-testid="weekly-kind" className={inputCls} value={kind} onChange={(e) => { setKind(e.target.value); setWait(false); }}>
               {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}{ready[k.kind] ? " (checked)" : ""}</option>)}
             </select>
           </Field>
-          <Field label="CSV file" hint={`Columns: ${KINDS.find((k) => k.kind === kind)?.what}`}>
-            <input key={inputKey} data-testid="weekly-file" type="file" accept=".csv,text/csv" className="text-sm" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setWait(false); setStep(null); }} />
-          </Field>
-          <Button testId="weekly-check" onClick={check} disabled={!file || busy}>Check file</Button>
+          <DropZone key={inputKey} testId="weekly-file" file={file} accept=".csv,text/csv" hint={`CSV file, up to 50 MB. Columns: ${KINDS.find((k) => k.kind === kind)?.what}.`} onFile={(f) => { setFile(f); setWait(false); setStep(null); }} />
+          <Button testId="weekly-check" size="lg" onClick={check} loading={step === "check"} disabled={!file || busy}>Check file</Button>
         </div>
         {wait && locked && <div className="mt-3" data-testid="weekly-wait"><Notice kind="warn">{lockMsg} Please upload this file then.</Notice></div>}
-        {err && <div className="mt-3"><ErrorBox error={err} /></div>}
+        {err && <div className="mt-3"><ErrorBox error={explainError(err)} /></div>}
         {list.length > 0 && (
           <div className="mt-5 border-t border-slate-100 pt-4" data-testid="weekly-report">
             <div className="mb-2 text-sm font-semibold text-slate-800">Ready to add</div>
@@ -119,13 +128,13 @@ export default function Weekly() {
               {list.map((r) => {
                 const k = Object.keys(ready).find((x) => ready[x] === r)!;
                 return (
-                  <li key={k} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                  <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                     <b className="w-48">{LABEL[k]}</b>
                     <span className="text-slate-600">{r.filename}</span>
-                    <span className={r.report.can_load ? "text-emerald-700" : "text-rose-700"}>{r.report.can_load ? `${num(r.report.rows_valid)} of ${num(r.report.rows_in)} rows valid` : "Cannot be added"}</span>
-                    <span className="ml-auto flex gap-3 text-xs">
-                      {r.report.issues.length > 0 && <button className="text-teal-800 underline" onClick={() => setShown(shown === k ? null : k)}>{shown === k ? "Hide" : "Show"} problems</button>}
-                      <button className="text-slate-500 underline" onClick={() => { const n = { ...ready }; delete n[k]; setReady(n); if (shown === k) setShown(null); }}>Remove</button>
+                    <span className={r.report.can_load ? "text-good-700" : "text-problem-700"}>{r.report.can_load ? `${num(r.report.rows_valid)} of ${num(r.report.rows_in)} rows valid` : "Cannot be added"}</span>
+                    <span className="ml-auto flex gap-3 text-sm">
+                      {r.report.issues.length > 0 && <button className="min-h-11 px-1 text-brand-700 underline" onClick={() => setShown(shown === k ? null : k)}>{shown === k ? "Hide" : "Show"} problems</button>}
+                      <button className="min-h-11 px-1 text-slate-600 underline" onClick={() => { const n = { ...ready }; delete n[k]; setReady(n); if (shown === k) setShown(null); }}>Remove</button>
                     </span>
                   </li>
                 );
@@ -137,15 +146,22 @@ export default function Weekly() {
                 {" "}<b>{num(st?.new_weeks ?? 0)} new</b> week(s){st?.updated_weeks ? <>, and <b>{num(st.updated_weeks)}</b> week(s) you already had, whose rows will be replaced</> : null}. After this you will have {num(st?.history_weeks)} weeks.
               </p>
             )}
-            {rep && rep.report.issues.length > 0 && <div className="mt-3"><Table head={["Check", "Severity", "Rows", "What it means"]} rows={rep.report.issues.map((i) => [i.check, i.severity, num(i.rows), i.message])} /></div>}
+            {rep && rep.report.issues.length > 0 && <div className="mt-3"><QualityReport report={rep.report} /></div>}
             {list.some((r) => !r.report.can_load) && <div className="mt-3"><Notice kind="warn">A file cannot be added. Remove it, fix it and check it again.</Notice></div>}
+            {list.every((r) => r.report.can_load) && problems && (
+              <label className="mt-3 flex min-h-11 items-start gap-3 text-sm text-slate-800">
+                <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={leaveOut} onChange={(e) => setLeaveOut(e.target.checked)} />
+                <span>Some rows have errors. Add the good rows and leave those rows out. I will fix them and upload them again.</span>
+              </label>
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Button testId="weekly-add" disabled={!canAdd || busy} onClick={addAndUpdate}>Add {list.length > 1 ? `these ${list.length} files` : "this file"} and update everything</Button>
-              <span className="text-xs text-slate-500">To add another kind of data too, choose it above and check its file first.</span>
+              <Button testId="weekly-add" size="lg" loading={busy} disabled={!canAdd} onClick={addAndUpdate}>Add {list.length > 1 ? `these ${list.length} files` : "this file"} and update everything</Button>
+              <span className="text-sm text-slate-600">To add another kind of data too, choose it above and check its file first.</span>
             </div>
           </div>
         )}
-        {step && <p className={`mt-3 text-sm ${step === "done" ? "text-emerald-700" : step === "failed" ? "text-rose-700" : "text-slate-600"}`} data-testid="weekly-status">{STEP[step]}</p>}
+        {step && <div className="mt-3"><JobProgress testId="weekly-status" tone={step === "done" ? "done" : step === "failed" ? "failed" : "busy"}>{STEP[step]}</JobProgress></div>}
+        {step === "done" && <div className="mt-3"><LinkButton href="/company/forecast" kind="secondary">See the forecast</LinkButton></div>}
       </Card>
     </Page>
   );

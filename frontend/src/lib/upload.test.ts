@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSave, explainError, explainIssue, fileProblem, hasProblems, sizeLabel, summarize, uploadSteps, type Issue, type Report } from "./upload";
+import { canSave, explainError, explainIssue, fileProblem, hasProblems, setupSteps, sizeLabel, summarize, uploadSteps, type Issue, type Report } from "./upload";
 
 const issue = (o: Partial<Issue>): Issue => ({ check: "number", severity: "error", rows: 1, examples: [4], message: "`qty` is not a number.", ...o });
 const report = (o: Partial<Report> = {}): Report => ({ rows_in: 10, rows_valid: 10, rows_excluded: 0, can_load: true, forecast_blocked: null, issues: [], ...o });
@@ -122,4 +122,15 @@ describe("sizeLabel", () => {
     expect(sizeLabel(2048)).toBe("2.0 KB");
     expect(sizeLabel(5 * 2 ** 20)).toBe("5.0 MB");
   });
+});
+
+describe("setupSteps", () => {
+  const st = (d: [boolean, boolean, boolean]) => setupSteps(d).map((x) => x.state);
+  it("starts on the company profile", () => expect(st([false, false, false])).toEqual(["current", "next", "next"]));
+  it("moves on as each part is done", () => {
+    expect(st([true, false, false])).toEqual(["done", "current", "next"]);
+    expect(st([true, true, false])).toEqual(["done", "done", "current"]);
+    expect(st([true, true, true])).toEqual(["done", "done", "done"]);
+  });
+  it("points at the first gap when a later part is already done", () => expect(st([false, true, true])).toEqual(["current", "done", "done"]));
 });

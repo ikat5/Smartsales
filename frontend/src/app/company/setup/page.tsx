@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { explainError, setupSteps } from "@/lib/upload";
 import { bdt, num, stamp } from "@/lib/format";
 import { OPTION_LABEL } from "@/lib/format";
 import { useSession } from "@/components/Shell";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
+import { Stepper } from "@/components/kit/stepper";
 
 type Profile = {
   factory_city: string | null;
@@ -24,6 +27,12 @@ const CITIES = ["Dhaka", "Gazipur", "Narayanganj", "Chattogram", "Sylhet"];
 const FINANCE: Record<string, string> = { own_cash: "Own cash", sme_loan: "SME loan", bb_refinance: "Bangladesh Bank refinance scheme" };
 const CATEGORIES = ["lotion_cold_cream", "face_wash_sunscreen", "powder", "hair_care", "sachet_soap", "default"];
 
+/** A number field with its unit inside it, so nobody has to guess BDT or people. */
+function Unit({ unit, children }: { unit: string; children: React.ReactNode }) {
+  return <div className="relative">{children}<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-600">{unit}</span></div>;
+}
+const withUnit = `${inputCls} pr-16`;
+
 function ProfileForm() {
   const { company, readOnly, reloadCompany } = useSession();
   const [p, setP] = useState<Profile | null>(null);
@@ -38,16 +47,17 @@ function ProfileForm() {
   return (
     <Card title="Company profile" aside={<>Used by the distribution and targets pages <TagBadge tag={tag} source="Entered by your team" /></>}>
       <form
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="max-w-xl space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
           setMsg(null);
           try {
             await api("/company/profile", { method: "PUT", json: p });
             reloadCompany();
-            setMsg("Saved. Run the engines again on the Data upload page to use the new profile.");
+            setMsg("Saved. Run the analysis again on the Upload data page to use the new profile.");
+            toast.success("Company profile saved");
           } catch (err) {
-            setMsg((err as Error).message);
+            setMsg(explainError((err as Error).message));
           }
         }}
       >
@@ -57,11 +67,11 @@ function ProfileForm() {
             {CITIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>
-        <Field label="Monthly distribution budget (BDT)" hint="Leave empty for no limit">
-          <input className={inputCls} disabled={readOnly} type="number" min={0} value={p.monthly_budget_bdt ?? ""} onChange={(e) => set("monthly_budget_bdt", e.target.value)} />
+        <Field label="Monthly distribution budget" hint="Leave empty for no limit. Example: 250000">
+          <Unit unit="BDT"><input className={withUnit} disabled={readOnly} type="number" inputMode="numeric" min={0} value={p.monthly_budget_bdt ?? ""} onChange={(e) => set("monthly_budget_bdt", e.target.value)} /></Unit>
         </Field>
-        <Field label="Capex budget (BDT)" hint="Money available to buy or build; empty = no limit">
-          <input className={inputCls} disabled={readOnly} type="number" min={0} value={p.capex_budget_bdt ?? ""} onChange={(e) => set("capex_budget_bdt", e.target.value)} />
+        <Field label="Capex budget" hint="Money available to buy or build. Leave empty for no limit. Example: 1500000">
+          <Unit unit="BDT"><input className={withUnit} disabled={readOnly} type="number" inputMode="numeric" min={0} value={p.capex_budget_bdt ?? ""} onChange={(e) => set("capex_budget_bdt", e.target.value)} /></Unit>
         </Field>
         <Field label="Financing">
           <select className={inputCls} disabled={readOnly} value={p.financing_option ?? ""} onChange={(e) => set("financing_option", e.target.value)}>
@@ -75,24 +85,23 @@ function ProfileForm() {
             {Object.entries(OPTION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Salesmen today">
-          <input className={inputCls} disabled={readOnly} type="number" min={0} value={p.current_salesmen ?? ""} onChange={(e) => set("current_salesmen", e.target.value)} />
+        <Field label="Salesmen today" hint="Example: 12">
+          <Unit unit="people"><input className={withUnit} disabled={readOnly} type="number" inputMode="numeric" min={0} value={p.current_salesmen ?? ""} onChange={(e) => set("current_salesmen", e.target.value)} /></Unit>
         </Field>
-        <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-3">
-          <Button type="submit" disabled={readOnly}>Save profile</Button>
-          {msg && <span className="text-xs text-slate-700">{msg}</span>}
+        <div className="space-y-2">
+          <Button type="submit" size="lg" disabled={readOnly}>Save profile</Button>
+          {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
         </div>
       </form>
     </Card>
   );
 }
 
-function Products() {
+function Products({ products: { data, error, reload } }: { products: ReturnType<typeof useApi<Product[]>> }) {
   const { readOnly } = useSession();
-  const { data, error, reload } = useApi<Product[]>("/products");
   const [f, setF] = useState({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "" });
   const [msg, setMsg] = useState<string | null>(null);
-  if (error) return <ErrorBox error={error} />;
+  if (error) return <ErrorBox error={explainError(error)} onRetry={reload} />;
   if (!data) return <Loading what="Loading products" />;
   return (
     <Card title={`Products (${data.length})`} aside="MRP = maximum retail price; PTR = price to retailer">
@@ -109,7 +118,7 @@ function Products() {
           readOnly ? null : (
             <button
               key="d"
-              className="text-xs text-rose-700 hover:underline"
+              className="min-h-11 px-2 text-sm text-problem-700 hover:underline"
               onClick={async () => {
                 await api(`/products/${p.id}`, { method: "DELETE" }).catch((e) => setMsg(e.message));
                 reload();
@@ -122,7 +131,7 @@ function Products() {
       />
       {!readOnly && (
         <form
-          className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-7"
+          className="mt-5 max-w-xl space-y-4 border-t border-line pt-5"
           onSubmit={async (e) => {
             e.preventDefault();
             setMsg(null);
@@ -133,41 +142,52 @@ function Products() {
               });
               setF({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "" });
               reload();
+              toast.success("Product added");
             } catch (err) {
-              setMsg((err as Error).message);
+              setMsg(explainError((err as Error).message));
             }
           }}
         >
-          <input className={inputCls} placeholder="SKU" required value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
-          <input className={`${inputCls} lg:col-span-2`} placeholder="Name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-          <select className={inputCls} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} aria-label="Category">
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <input className={inputCls} placeholder="MRP" type="number" min={0} value={f.mrp} onChange={(e) => setF({ ...f, mrp: e.target.value })} />
-          <input className={inputCls} placeholder="PTR" type="number" min={0} value={f.ptr} onChange={(e) => setF({ ...f, ptr: e.target.value })} />
-          <Button type="submit">Add product</Button>
+          <h3 className="text-base font-semibold text-slate-900">Add a product</h3>
+          <Field label="SKU" hint="Your product code. Example: LOT-100G">
+            <input className={inputCls} required value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
+          </Field>
+          <Field label="Name" hint="Example: Cold cream 100 g">
+            <input className={inputCls} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </Field>
+          <Field label="Category">
+            <select className={inputCls} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </Field>
+          <Field label="MRP (maximum retail price)" hint="Example: 120">
+            <Unit unit="BDT"><input className={withUnit} type="number" inputMode="decimal" min={0} value={f.mrp} onChange={(e) => setF({ ...f, mrp: e.target.value })} /></Unit>
+          </Field>
+          <Field label="PTR (price to retailer)" hint="Example: 100">
+            <Unit unit="BDT"><input className={withUnit} type="number" inputMode="decimal" min={0} value={f.ptr} onChange={(e) => setF({ ...f, ptr: e.target.value })} /></Unit>
+          </Field>
+          <Button type="submit" size="lg">Add product</Button>
         </form>
       )}
-      {msg && <p className="mt-2 text-xs text-rose-700">{msg}</p>}
+      {msg && <p className="mt-2 text-sm text-problem-700" role="alert">{msg}</p>}
     </Card>
   );
 }
 
-function EngineStatus() {
-  const { data } = useApi<Engines>("/engines");
+function EngineStatus({ data }: { data: Engines | undefined }) {
   if (!data) return null;
   return (
-    <Card title="Engine results" aside={<Link className="underline" href="/upload">Rerun on the Data upload page</Link>}>
+    <Card title="Engine results" aside={<Link className="underline" href="/company/upload">Rerun on the Upload data page</Link>}>
       <ul className="grid gap-2 text-sm sm:grid-cols-5">
         {Object.entries(data).map(([k, v]) => (
           <li key={k} className="rounded-lg bg-slate-50 p-2">
             <div className="font-medium capitalize">{k}</div>
             {v ? (
               <div className="text-xs text-slate-600">
-                {v.blocked ? <span className="text-rose-700">{v.blocked}</span> : <>Ready · {stamp(v.finished_at)} · {num(v.seconds, 1)} s</>}
+                {v.blocked ? <span className="text-problem-700">{v.blocked}</span> : <>Ready · {stamp(v.finished_at)} · {num(v.seconds, 1)} s</>}
               </div>
             ) : (
-              <div className="text-xs text-amber-700">Not run yet</div>
+              <div className="text-xs text-watch-700">Not run yet</div>
             )}
           </li>
         ))}
@@ -178,11 +198,16 @@ function EngineStatus() {
 
 export default function SetupPage() {
   const { company } = useSession();
+  const products = useApi<Product[]>("/products");
+  const engines = useApi<Engines>("/engines");
+  const profileSet = !!company && Object.values(company.profile as unknown as Profile).some((v) => v != null && v !== "");
+  const steps = setupSteps([profileSet, (products.data?.length ?? 0) > 0, !!engines.data && Object.values(engines.data).some(Boolean)]);
   return (
-    <Page title="Company & products" back={DASH} icon="building" intro="Your company profile and the products you sell. The distribution and targets results use the profile; every page uses the product list. Products also come in with products.csv on the Upload page." ready={!!company}>
+    <Page title="Company & products" back={DASH} icon="building" intro="Your company profile and the products you sell. The distribution and targets results use the profile; every page uses the product list. Products also come in with products.csv on the Upload data page." ready={!!company}>
+      {steps.some((s) => s.state !== "done") && <Stepper label="First-time setup" steps={steps} />}
       <ProfileForm />
-      <Products />
-      <EngineStatus />
+      <Products products={products} />
+      <EngineStatus data={engines.data} />
     </Page>
   );
 }
