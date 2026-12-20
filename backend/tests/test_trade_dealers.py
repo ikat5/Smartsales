@@ -169,7 +169,7 @@ def test_demo_seeder_is_simulated_and_a_second_run_changes_nothing(trade, eng):
         for i in (1, 2):
             c.execute(text("""insert into shops (company_id, source, ext_id, name, union_or_ward_id, upazila_id, h3, gps_imputed, attrs, source_tag)
                               values (:c, 'upload', :e, 'Shop', :u, :u, 'h', false, '{}', 'simulated')"""), {"c": trade["a"], "e": f"{tag}-{i}", "u": f"u-{tag}"})
-        assert seeder.seed(c, trade["a"]) == {"dealers": 1, "liftings": 0}
-        assert seeder.seed(c, trade["a"]) == {"dealers": 0, "liftings": 0}
+        assert seeder.seed(c, trade["a"]) == {"dealers": 1, "liftings": 0, "cash": 0}
+        assert seeder.seed(c, trade["a"]) == {"dealers": 0, "liftings": 0, "cash": 0}
         assert c.execute(text("select area, source_tag from dealers where company_id = :c"), {"c": trade["a"]}).all() == [(f"u-{tag}", "simulated")]
         t.rollback()

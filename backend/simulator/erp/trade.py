@@ -26,4 +26,11 @@ def seed(conn, company_id, today: date | None = None) -> dict[str, int]:
         where d.company_id = :cid and d.source_tag = 'simulated'
           and not exists (select 1 from liftings where company_id = :cid and dealer_id is not null and source_tag = 'simulated')"""),
                          {"cid": company_id, "today": today}).rowcount
-    return {"dealers": n, "liftings": lifts}
+    # Each dealer pays 60 % of a day's lifting the same day; every fourth dealer also gets a 500 refund.
+    paid = conn.execute(text("""insert into dealer_cash (company_id, day, dealer_id, cash_in, cash_out, note, source_tag)
+        select :cid, l.day, l.dealer_id, round(sum(l.amount) * 0.6, 2), case when l.dealer_id % 4 = 0 then 500 else 0 end,
+               'Demo payment', 'simulated'
+        from liftings l where l.company_id = :cid and l.dealer_id is not null and l.source_tag = 'simulated'
+          and not exists (select 1 from dealer_cash where company_id = :cid and source_tag = 'simulated')
+        group by l.day, l.dealer_id"""), {"cid": company_id}).rowcount
+    return {"dealers": n, "liftings": lifts, "cash": paid}

@@ -33,7 +33,7 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
     { href: "/company/upload", label: "Data" },
   ],
   production: [{ href: "/production", label: "Production" }],
-  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/map", label: "Map", tr: "map" }],
+  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/cash", label: "Cash book", tr: "cashBook" }, { href: "/dealer/map", label: "Map", tr: "map" }],
   sr: [{ href: "/sr", label: "Today", tr: "today" }, { href: "/sr/shops", label: "Shops", tr: "shops" }],
 };
 
