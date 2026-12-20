@@ -24,6 +24,9 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Return (kick-back)** | Ordered goods the shopkeeper refused or gave back at delivery. | `returns` |
 | **Wastage** | Raw material put into production minus finished goods produced, in kg, per day. | derived, never stored |
 | **Hotspot** | An area where a product should sell well, estimated from public data. | `engines/hotspots.py` |
+| **Likely range** | The span the real figure should fall in most of the time: from the low to the high estimate of a forecast. | forecast `p10` to `p90` |
+| **Source badge** | The small label next to a number that says where it comes from (real, estimated, simulated and so on). Tap it for the source and the date. | `source_tag`, `TagBadge` |
+| **Simulated** | Made by the demo simulator, not taken from a real company. Every simulated figure carries this label. | `source_tag` = `simulated` |
 | **Region** | The district a shop lies in. Used when a report is grouped. | `admin_units`, level `district` |
 | **Check-in** | An SR pressing "Check in" at the market's starting point. Inside the start radius it is `on_time` (up to `work_start`, Bangladesh time) or `late`; outside it is refused. One per SR per day, stamped with the server's clock. | `attendance` |
 | **Ping** | The SR phone's location, sent every `ping_interval_s` while the SR page is open after check-in. Stored only from check-in, between the market's `work_start` and `work_end`; the time is the server's. | `location_pings` |

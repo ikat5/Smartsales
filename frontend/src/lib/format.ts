@@ -42,3 +42,18 @@ export function timeLeft(seconds: number) {
   if (h) return m ? `${p(h, "hour")} ${p(m, "minute")}` : p(h, "hour");
   return p(Math.max(1, m), "minute");
 }
+
+/** "12% more than last week" for a tile; words instead of a percentage when there is nothing to divide by. */
+export function deltaSentence(current: number | null | undefined, baseline: number | null | undefined, period = "last week"): { text: string; dir: "up" | "down" | "same" } | null {
+  if (current == null || baseline == null || Number.isNaN(current) || Number.isNaN(baseline)) return null;
+  if (current === baseline) return { text: `Same as ${period}`, dir: "same" };
+  if (baseline === 0) return { text: `${current > 0 ? "Up" : "Down"} from none ${period}`, dir: current > 0 ? "up" : "down" };
+  const change = ((current - baseline) / Math.abs(baseline)) * 100;
+  const whole = Math.round(Math.abs(change)); // half away from zero, the same both ways
+  if (whole === 0) return { text: `About the same as ${period}`, dir: "same" };
+  return change > 0 ? { text: `${whole}% more than ${period}`, dir: "up" } : { text: `${whole}% less than ${period}`, dir: "down" };
+}
+
+const rules = new Intl.PluralRules("en");
+/** "1 shop", "3 shops", with lakh grouping. */
+export const plural = (n: number, one: string, other: string) => `${nf(0).format(n)} ${rules.select(n) === "one" ? one : other}`;

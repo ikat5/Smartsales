@@ -1,8 +1,9 @@
 "use client";
 import { TAGS, type Tag } from "@/lib/tags";
 import { stamp } from "@/lib/format";
+import { Popover, PopoverContent, PopoverTrigger } from "./kit/popover";
 
-/** Source badge (hard rule 1): tag, with a tooltip naming the source and the date. */
+/** Source badge (hard rule 1, NFR-09): the tag; a tap, Enter or Space opens what it means, the source and the date. */
 export function TagBadge({ tag, source, date }: { tag?: string | null; source?: string; date?: string | null }) {
   const t = (tag && tag in TAGS ? tag : "estimated") as Tag;
   const info = TAGS[t];
@@ -10,21 +11,21 @@ export function TagBadge({ tag, source, date }: { tag?: string | null; source?: 
     .filter(Boolean)
     .join("\n");
   return (
-    <span
-      data-tag={t}
-      tabIndex={0}
-      title={tip}
-      aria-label={`${info.label}. ${tip}`}
-      className={`group relative ml-1 inline-flex cursor-help items-center rounded px-1.5 py-0.5 align-middle text-[10px] font-medium leading-none ring-1 ring-inset ${info.cls}`}
-    >
-      {info.label}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute left-1/2 top-full z-50 mt-1 hidden w-60 -translate-x-1/2 whitespace-pre-line rounded-md bg-slate-900 p-2 text-left text-[11px] font-normal leading-snug text-white shadow-lg group-hover:block group-focus:block"
+    <Popover>
+      <PopoverTrigger
+        nativeButton={false}
+        render={<span />}
+        data-tag={t}
+        aria-label={`${info.label}. ${tip}`}
+        className={`ml-1 inline-flex min-h-5 cursor-help items-center rounded px-1.5 py-0.5 align-middle text-xs font-medium leading-none ring-1 ring-inset ${info.cls}`}
       >
+        {info.label}
+      </PopoverTrigger>
+      <PopoverContent className="w-64 gap-1 whitespace-pre-line text-[13px] leading-snug text-slate-700">
+        <p className="font-semibold text-slate-900">{info.label}</p>
         {tip}
-      </span>
-    </span>
+      </PopoverContent>
+    </Popover>
   );
 }
 
