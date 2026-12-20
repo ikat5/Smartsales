@@ -72,6 +72,22 @@ def test_company_setting_overrides_the_default(world, eng, f, day):
     assert [a["kind"] for a in alerts(eng, f["hasan"], day)] == ["visit_long"]
 
 
+def test_an_alerting_failure_never_loses_the_order(world, eng, f, day, monkeypatch, caplog):
+    def boom(*a, **k):
+        raise RuntimeError("alert broke")
+    monkeypatch.setattr("app.field.orders.alert_on_end", boom)
+    at(day, 10, 0)
+    v = open_visit(world, f["h_hasan"], f["shops"][0]).json()["id"]
+    at(day, 10, 5)  # a short visit that would have alerted
+    r = end(world, f["h_hasan"], v, [line(f["p1"], 3)])
+    assert r.status_code == 200, r.text
+    assert rows(eng, "select left_at from visits where id = :v", v=v)[0]["left_at"] is not None
+    [o] = rows(eng, "select id from orders where visit_id = :v", v=v)
+    assert len(rows(eng, "select 1 from order_lines where order_id = :o", o=o["id"])) == 1
+    assert alerts(eng, f["hasan"], day) == []
+    assert "alert broke" in caplog.text
+
+
 def test_one_alert_per_visit_even_if_the_hook_runs_twice(world, eng, f, day):
     v = visit(world, f, day, 5)
     with eng.begin() as c:
