@@ -499,3 +499,10 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Known warts, not fixed:** the lane seeders are order-dependent (the bootstrap runs them twice); `field.seed` crashes on 25 or fewer shops; lane A's stock seeder adds a simulated product next to the real price list; local Playwright: `live.spec` "every analysis has results" expects 9 boxes and the dashboard shows 5, `app.spec` "uploads three files" needs the ETL worker (16 later serial tests did not run).
 - **State:** all tickets closed except Z1 #31. `main` Alembic head 0007, backend 914 passed with the same 28 failed + 1 error (need ETL data). Live API already serves the new routes (Render auto-deployed `main`); the live database is not migrated and has no Kohinoor company.
 - **Z1 live steps (need the live `DATABASE_URL`):** `alembic upgrade head`; create the admin; run the bootstrap with the price list; `npx playwright test live-erp`. Then close #31.
+
+## 2026-12-20 · Address search on the Add a market form (ikat5 session)
+- **Request:** type an address and pick a place from a list, as in a ride app, instead of entering latitude and longitude.
+- **Done:** `PlaceSearch` + `lib/places.ts` search OpenStreetMap data through the public Photon server (no key), limited to the Sylhet area. A pick fills latitude, longitude and an empty market name; a red dot shows the point and a map click still moves it.
+- **Checks:** Vitest, types, lint and build clean; Chromium at 1280 and 360 px with the real search and a faked API.
+- **Decision:** merged on the owner's instruction without the orchestrator's review.
+- **Limits:** house numbers are mostly not found; Photon is a free outside service with no uptime promise and receives the typed text.

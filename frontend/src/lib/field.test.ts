@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_MARKET, hhmm, marketBody, move, parseGeoJsonText, routeGeoJson, type MarketDetail } from "./field";
+import { EMPTY_MARKET, hhmm, marketBody, move, parseGeoJsonText, routeGeoJson, startPoint, type MarketDetail } from "./field";
 
 const ok = { ...EMPTY_MARKET, name: " Bazar ", lat: "24.9", lon: "91.8", radius: "150" };
 
@@ -21,6 +21,13 @@ describe("marketBody", () => {
   });
   it("accepts the exact limits", () => {
     expect(marketBody({ ...ok, lat: "-90", lon: "180", radius: "5000" }).ok).toBe(true);
+  });
+});
+
+describe("startPoint", () => {
+  it("is the point of the form, or nothing while the numbers are not a place", () => {
+    expect(startPoint({ lat: "24.9", lon: "91.8" }).features[0].geometry).toEqual({ type: "Point", coordinates: [91.8, 24.9] });
+    for (const f of [{ lat: "", lon: "" }, { lat: "24.9", lon: "" }, { lat: "91", lon: "91.8" }, { lat: "x", lon: "1" }]) expect(startPoint(f).features).toEqual([]);
   });
 });
 
