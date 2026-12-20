@@ -20,6 +20,7 @@ from app.field.breach_api import router as breach_router
 from app.field.orders_api import router as orders_router
 from app.field.store import refresh_auto_fence
 from app.field.tracking_api import router as tracking_router
+from app.field.visit_alerts_api import router as visit_alerts_router
 from app.report_frame import Column, Report, ReportQuery, fetch, report_query, respond
 from app.security import CompanyCtx, clear_auth_cache, company, company_for, create_user, normalize_phone, writable_company
 
@@ -27,6 +28,7 @@ router = APIRouter(prefix="/field", tags=["field"])
 router.include_router(tracking_router)  # C4: ping, live list, one SR's day
 router.include_router(breach_router)  # C5: breach report
 router.include_router(orders_router)  # C3: SR orders, visits, returns
+router.include_router(visit_alerts_router)  # C6: visit time settings, report
 
 
 class CheckInIn(BaseModel):
