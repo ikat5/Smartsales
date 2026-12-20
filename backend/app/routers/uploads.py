@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app import blobs, jobs, uploads
 from app.db import get_engine
+from app.factory import excel_import
 from app.security import CompanyCtx, company, writable_company
 
 router = APIRouter(tags=["uploads"])
@@ -28,10 +29,10 @@ def template_file(kind: Kind):
                              headers={"Content-Disposition": f'attachment; filename="{kind}.csv"'})
 
 
-def store_checked_upload(conn, c: CompanyCtx, kind: str, filename: str, raw_csv: bytes) -> dict:
+def store_checked_upload(conn, c: CompanyCtx, kind: str, filename: str, raw_csv: bytes, stats: dict | None = None) -> dict:
     """Validate canonical UTF-8 CSV bytes, store if loadable, and record upload + quality report."""
     upload_id = uuid.uuid4()
-    df, rep = uploads.read_csv(raw_csv, kind)
+    df, rep = uploads.read_csv(raw_csv, kind, (stats or {}).get("lines"), (stats or {}).get("notes", ()))
     if df is not None:
         uploads.validate(kind, df, rep, conn, c.id)
     report = rep.as_dict()
@@ -53,29 +54,58 @@ def store_checked_upload(conn, c: CompanyCtx, kind: str, filename: str, raw_csv:
     return {"upload_id": str(upload_id), "status": status, "report": report}
 
 
+def needs_mapping(raw: bytes, filename: str, kind: str) -> bool:
+    """An Excel file, or a CSV with a company's own headers instead of the template's."""
+    if excel_import.is_spreadsheet(filename):
+        return True
+    t = uploads.TEMPLATES[kind]
+    head = {c.strip().strip('"').lower() for c in raw[:20_000].decode("utf-8-sig", "ignore").split("\n", 1)[0].split(",")}
+    return not set(t["required"]) <= head | ({"week_start"} if "date" in head else set())
+
+
+def map_columns(conn, company_id, kind: str, raw: bytes, filename: str, sheet: str | None = None, header_row: int | None = None,
+                subheader_row: bool | None = None, mapping: dict | None = None) -> tuple[bytes, dict, dict]:
+    """(template CSV, import stats, the mapping used). What the caller leaves out comes from the mapping the company
+    saved, when its columns are in this file, else from the file itself. Raises ValueError."""
+    prof = conn.execute(text("select profile from companies where id = :id"), {"id": company_id}).scalar() or {}
+    saved = (prof.get("column_mappings") or {}).get(kind) or {}
+    try:
+        _, active, grid = excel_import.read_raw_grid(raw, filename, sheet or saved.get("sheet"))
+        auto = excel_import.detect_header_row(grid, kind)
+        tries = [(saved.get("header_row", auto[0]), bool(saved.get("subheader_row", auto[1]))), auto] if mapping is None else [auto]
+        for h, sub in tries:
+            h, sub = h if header_row is None else header_row, sub if subheader_row is None else subheader_row
+            if h < len(grid):
+                headers, rows = excel_import.extract_table(grid, h, sub)
+                old = saved.get("mapping") or {}
+                if mapping is None and old and set(old.values()) <= set(headers):
+                    mapping = old
+                    break
+        chosen = excel_import.validate_mapping(mapping or excel_import.suggest_mapping(headers, kind, rows), headers, kind)
+    except IndexError as e:
+        raise ValueError("No header row was found in this file.") from e
+    existing = [] if kind != "products" else [dict(r) for r in conn.execute(text(
+        "select sku, name, weight_g, attrs->>'volume' volume from products where company_id = :id"), {"id": company_id}).mappings()]
+    df, stats = excel_import.apply_mapping(headers, rows, kind, chosen, existing)
+    return excel_import.to_canonical_csv(df), stats, {"sheet": active, "header_row": h, "subheader_row": sub, "mapping": chosen}
+
+
 @router.post("/uploads", status_code=201)
 def upload(kind: Kind = Form(...), file: UploadFile = File(...), c: CompanyCtx = Depends(writable_company)):
-    from app.factory import excel_import
-
     raw = file.file.read(uploads.MAX_BYTES + 1)
     if len(raw) > uploads.MAX_BYTES:
         raise HTTPException(413, f"The file is larger than {uploads.MAX_BYTES // 2**20} MB.")
     fn = (file.filename or "upload.csv")[:255]
     with get_engine().begin() as conn:
-        raw_csv = raw
-        if excel_import.is_spreadsheet(fn):
+        stats = None
+        if needs_mapping(raw, fn, kind):
             try:
-                prof = conn.execute(text("select profile from companies where id = :id"), {"id": c.id}).scalar() or {}
-                saved = (prof.get("column_mappings") or {}).get(kind) or {}
-                _, _, grid = excel_import.read_raw_grid(raw, fn, saved.get("sheet"))
-                h_row, sub = (saved["header_row"], bool(saved.get("subheader_row"))) if "header_row" in saved else excel_import.detect_header_row(grid, kind)
-                headers, rows = excel_import.extract_table(grid, h_row, sub)
-                mapping = saved.get("mapping") or excel_import.suggest_mapping(headers, kind)
-                df, _ = excel_import.apply_mapping(headers, rows, kind, mapping)
-                raw_csv = excel_import.to_canonical_csv(df)
+                raw, stats, _ = map_columns(conn, c.id, kind, raw, fn)
             except ValueError as e:
-                raise HTTPException(422, str(e))
-        return store_checked_upload(conn, c, kind, fn, raw_csv)
+                if excel_import.is_spreadsheet(fn):
+                    raise HTTPException(422, str(e))
+                # a CSV whose columns cannot be guessed is stored as it is: its report names the missing columns
+        return store_checked_upload(conn, c, kind, fn, raw, stats)
 
 
 _SELECT = """select u.id, u.kind, u.filename, u.rows, u.status, u.created_at,

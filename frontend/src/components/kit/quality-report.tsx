@@ -1,4 +1,5 @@
 import { Icon } from "@/components/Icon";
+import { Table } from "@/components/ui";
 import { num } from "@/lib/format";
 import { explainIssue, hasProblems, summarize, type Report } from "@/lib/upload";
 import { StatusPill } from "./status-pill";
@@ -15,6 +16,7 @@ export function QualityReport({ report: r }: { report: Report }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
         <StatusPill status={bad ? "problem" : s.warning ? "watch" : "good"} label={bad ? "Fix before saving" : s.warning ? "Ready, with notes" : "Ready to save"} />
         <span className="tabular-nums">{num(r.rows_in)} rows in the file</span>
+        {!!r.rows_duplicate && <span className="tabular-nums text-slate-700">{num(r.rows_duplicate)} of the errors are duplicates</span>}
         {r.forecast_blocked != null && <span className="text-slate-700">Forecast: {r.forecast_blocked ? <b className="text-problem-700">blocked (under 6 weeks)</b> : "OK"}</span>}
       </div>
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -43,6 +45,15 @@ export function QualityReport({ report: r }: { report: Report }) {
         </ul>
       ) : (
         <p className="text-sm text-good-700">No problems found.</p>
+      )}
+      {!!r.failed_rows?.length && (
+        <div data-testid="failed-rows">
+          <h3 className="mb-1 text-sm font-semibold text-slate-900">Rows that will not be saved</h3>
+          <div className="max-h-72 overflow-y-auto rounded-xl border border-line">
+            <Table caption={<span className="sr-only">Every failed row with its line in the file and the reason</span>} head={["Line", "Row", "Reason"]} rows={r.failed_rows.map((f) => [num(f.line), f.label || "no name", f.reasons.join(" ")])} />
+          </div>
+          {r.rows_excluded > r.failed_rows.length && <p className="mt-1 text-[13px] text-slate-600">The first {num(r.failed_rows.length)} of {num(r.rows_excluded)} rows are listed.</p>}
+        </div>
       )}
     </div>
   );

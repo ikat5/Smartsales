@@ -15,7 +15,7 @@ from app.factory.sr_targets import parse_month, respond_achievement
 from app.report_frame import ReportQuery, report_query
 from app.factory.production_router import production_router
 from app.factory.stock_router import router as stock_router
-from app.routers.uploads import store_checked_upload
+from app.routers.uploads import map_columns, store_checked_upload
 from app.security import CompanyCtx, company, writable_company
 
 router = APIRouter(prefix="/factory", tags=["factory"])
@@ -91,7 +91,7 @@ def preview_import(
         "headers": headers,
         "preview_rows": rows[:10],
         "saved_mapping": saved,
-        "suggested_mapping": excel_import.suggest_mapping(headers, kind),
+        "suggested_mapping": excel_import.suggest_mapping(headers, kind, rows),
         "template": {
             "required": excel_import.required_targets(kind),
             "optional": [col for col in uploads.TEMPLATES[kind]["required"] + uploads.TEMPLATES[kind]["optional"]
@@ -127,22 +127,14 @@ def import_mapped(
             raise HTTPException(422, f"Invalid mapping JSON: {e}")
 
     with get_engine().begin() as conn:
-        saved = _load_saved_mappings(conn, c.id).get(kind) or {}
         try:
-            _, active, grid = excel_import.read_raw_grid(raw, fn, sheet or saved.get("sheet"))
-            auto_h, auto_sub = excel_import.detect_header_row(grid, kind)
-            h = header_row if header_row is not None else saved.get("header_row", auto_h)
-            sub = subheader_row if subheader_row is not None else saved.get("subheader_row", auto_sub)
-            headers, rows = excel_import.extract_table(grid, h, sub)
-            chosen_map = parsed_map if parsed_map is not None else (saved.get("mapping") or excel_import.suggest_mapping(headers, kind))
-            clean_map = excel_import.validate_mapping(chosen_map, headers, kind)
-            df, stats = excel_import.apply_mapping(headers, rows, kind, clean_map)
+            csv, stats, used = map_columns(conn, c.id, kind, raw, fn, sheet, header_row, subheader_row, parsed_map)
         except ValueError as e:
             raise HTTPException(422, str(e))
         if save_mapping:
-            _save_mapping(conn, c.id, kind, {"sheet": active, "header_row": h, "subheader_row": sub, "mapping": clean_map})
-        res = store_checked_upload(conn, c, kind, fn, excel_import.to_canonical_csv(df))
-    res["import_stats"] = stats
+            _save_mapping(conn, c.id, kind, used)
+        res = store_checked_upload(conn, c, kind, fn, csv, stats)
+    res["import_stats"] = {k: v for k, v in stats.items() if k not in ("lines", "notes")}
     return res
 
 

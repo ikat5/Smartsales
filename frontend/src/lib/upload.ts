@@ -1,8 +1,10 @@
 // Presentation logic for the upload pages: what the quality report means in plain words, and which step the user is on.
 import type { Step } from "@/components/kit/stepper";
+import { num } from "./format";
 
 export type Issue = { check: string; severity: "error" | "warning" | "info" | string; rows: number; examples?: number[]; message: string };
-export type Report = { rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[]; stats?: Record<string, string | number | undefined> };
+export type FailedRow = { line: number; label: string; reasons: string[] };
+export type Report = { rows_duplicate?: number; failed_rows?: FailedRow[]; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[]; stats?: Record<string, string | number | undefined> };
 
 export const MAX_MB = 50; // the server's limit (backend uploads.MAX_BYTES)
 
@@ -32,12 +34,18 @@ const TEXT: Record<string, [title: string, fix: string]> = {
   unknown_unit: ["A union or ward is not known", "Nothing blocks the upload: we left it empty. Correct the id if you want it kept."],
   tier: ["A shop tier is not A, B, C or D", "Nothing blocks the upload: we left it empty. Write A, B, C or D to keep it."],
   price: ["The trade price is above the maximum retail price", "Check ptr and mrp in these lines. The rows are still loaded."],
+  price_size: ["A price is too large", "Check the price in these lines: it is above any price we can store."],
+  case_size: ["Pieces per carton is not a whole number", "Write a whole number such as 24 in these lines."],
+  serial_number: ["The serial number is not a product code", "Nothing to fix: we recognise your products by name and size. Add a product code column if you have one."],
+  matched: ["Matched to products you already have", "Nothing to fix: the prices go to your existing products with the same name and size."],
+  ambiguous: ["Two of your products have this name and size", "Write the product code in these lines, so the price goes to the right one."],
+  renamed: ["A product code now has another name", "Check these lines. If the code column is only a row number, choose 'Not mapped' for sku and check the file again."],
   returns: ["A quantity is negative", "Nothing to fix if these are returns: they are kept as returns."],
   history: ["There are fewer than 13 weeks of sales", "Add older weeks if you have them. With under 6 weeks the forecast stays blocked."],
   phone: ["A phone number is not a Bangladesh mobile number", "Write 11 digits starting with 01, for example 01712345678."],
   assignment: ["A salesman assignment is wrong", "Read the line named here and correct the salesman, day or market."],
   cartons: ["Cartons must be more than zero", "Write a whole number of cartons above zero in these lines."],
-  no_price: ["There is no price to work out the amount", "Write the amount in these lines, or add pieces per carton and trade price to the product."],
+  no_price: ["There is no price", "Write the price (or the amount) in these lines, or add the trade price and pieces per carton to the product."],
   code_length: ["A code is too long", "Shorten the code in these lines."],
   name_length: ["A name is too long", "Shorten the name to 120 characters or fewer."],
   unit_length: ["A unit is too long", "Use a short unit such as kg or pcs (16 characters at most)."],
@@ -58,6 +66,13 @@ export function explainIssue(i: Issue): { title: string; fix: string; where: str
 export function summarize(r: Report): { good: number; warning: number; error: number } {
   const warning = Math.min(r.rows_valid, r.issues.filter((i) => i.severity === "warning").reduce((s, i) => s + i.rows, 0));
   return { good: r.rows_valid - warning, warning, error: r.rows_excluded };
+}
+
+/** What a finished load did, from the job's own counts: "5 rows in the file: 3 imported (1 new, 2 updated), 2 failed, 1 of them a duplicate." */
+export function importResult(r: Report, job: Record<string, number> | null | undefined): string {
+  const ok = job?.rows_valid ?? r.rows_valid, bad = job?.rows_excluded ?? r.rows_excluded, dup = r.rows_duplicate ?? 0;
+  const detail = job?.rows_new != null ? ` (${num(job.rows_new)} new, ${num(job.rows_updated)} updated)` : "";
+  return `${num(r.rows_in)} rows in the file: ${num(ok)} imported${detail}, ${num(bad)} failed${dup ? `, ${num(dup)} of them ${dup === 1 ? "a duplicate" : "duplicates"}` : ""}.`;
 }
 
 /** Red rows or a file the server cannot load. */

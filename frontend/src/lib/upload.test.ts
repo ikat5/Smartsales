@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSave, explainError, explainIssue, fileProblem, hasProblems, setupSteps, sizeLabel, summarize, uploadSteps, type Issue, type Report } from "./upload";
+import { canSave, explainError, explainIssue, fileProblem, hasProblems, importResult, setupSteps, sizeLabel, summarize, uploadSteps, type Issue, type Report } from "./upload";
 
 const issue = (o: Partial<Issue>): Issue => ({ check: "number", severity: "error", rows: 1, examples: [4], message: "`qty` is not a number.", ...o });
 const report = (o: Partial<Report> = {}): Report => ({ rows_in: 10, rows_valid: 10, rows_excluded: 0, can_load: true, forecast_blocked: null, issues: [], ...o });
@@ -20,6 +20,14 @@ describe("summarize", () => {
   it("does not count info issues as warnings", () => {
     expect(summarize(report({ issues: [issue({ severity: "info", rows: 5 })] })).warning).toBe(0);
   });
+});
+
+describe("importResult", () => {
+  const r = report({ rows_in: 5, rows_valid: 3, rows_excluded: 2, rows_duplicate: 1 });
+  it("uses the counts of the finished job", () => {
+    expect(importResult(r, { rows_valid: 3, rows_excluded: 2, rows_new: 1, rows_updated: 2 })).toBe("5 rows in the file: 3 imported (1 new, 2 updated), 2 failed, 1 of them a duplicate.");
+  });
+  it("falls back to the check when the job gives no counts", () => expect(importResult(report(), null)).toBe("10 rows in the file: 10 imported, 0 failed."));
 });
 
 describe("hasProblems and canSave", () => {

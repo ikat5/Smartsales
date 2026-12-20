@@ -111,7 +111,7 @@ def import_price_list(conn, cid, path: Path) -> dict:
     _, _, grid = excel_import.read_raw_grid(raw, path.name)
     h_row, sub = excel_import.detect_header_row(grid, "products")
     headers, rows = excel_import.extract_table(grid, h_row, sub)
-    df, _ = excel_import.apply_mapping(headers, rows, "products", excel_import.suggest_mapping(headers, "products"))
+    df, _ = excel_import.apply_mapping(headers, rows, "products", excel_import.suggest_mapping(headers, "products", rows))
     df, rep = uploads.read_csv(excel_import.to_canonical_csv(df), "products")
     valid = None if df is None else uploads.validate("products", df, rep, conn, cid)
     if valid is None or rep.fatal or valid.empty:

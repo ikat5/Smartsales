@@ -46,7 +46,13 @@ def load_upload(job) -> dict:
         if not report["can_load"]:
             raise ValueError("the file no longer passes the checks: " + "; ".join(
                 i["message"] for i in report["issues"] if i["severity"] == "error"))
+        listed = up.kind in ("products", "shops", "dealers", "salesmen")  # one row per code: say how many are new
+        count = text(f"select count(*) from {up.kind if listed else 'products'} where company_id = :cid")
+        before = conn.execute(count, {"cid": job.company_id}).scalar()
         written = uploads.load(up.kind, clean, conn, job.company_id)
+        if listed:
+            new = conn.execute(count, {"cid": job.company_id}).scalar() - before
+            written |= dict(rows_new=new, rows_updated=written["rows_written"] - new)
         conn.execute(text("update uploads set status = 'loaded', rows = :n where id = :id"),
                      {"n": report["rows_valid"], "id": up.id})
     return {**written, "rows_valid": report["rows_valid"], "rows_excluded": report["rows_excluded"]}

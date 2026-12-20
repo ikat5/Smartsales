@@ -7,7 +7,7 @@ import { api, download, waitForJob, type Job } from "@/lib/api";
 import { initialMapping, isSpreadsheetName, missingRequiredFields, targetFieldsFor } from "@/lib/excelImport";
 import { clearCache, useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
-import { canSave, explainError, hasProblems, uploadSteps, type Report } from "@/lib/upload";
+import { canSave, explainError, hasProblems, importResult, uploadSteps, type Report } from "@/lib/upload";
 import { Button, Card, DASH, ErrorBox, Field, LinkButton, Notice, Page, Table, inputCls } from "@/components/ui";
 import { DropZone } from "@/components/kit/drop-zone";
 import { JobProgress } from "@/components/kit/job-progress";
@@ -340,7 +340,7 @@ export default function UploadPage() {
           <div className="mt-6 space-y-3 border-t border-line pt-5">
             <JobLine job={loadJob} />
             <Notice kind="success">
-              {num(done.rows)} rows of {done.kind}.csv are saved. {next ? `Next, upload ${next}.csv.` : "Next, run the analysis below."}
+              <span data-testid="import-result">{res ? importResult(res.report, loadJob?.result as Record<string, number> | null) : `${num(done.rows)} rows saved.`}</span> {next ? `Next, upload ${next}.csv.` : "Next, run the analysis below."}
               {done.kind === "products" && <> <Link className="underline" href="/company/setup">See your products</Link></>}
             </Notice>
           </div>

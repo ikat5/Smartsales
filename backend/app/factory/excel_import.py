@@ -18,7 +18,8 @@ from app import uploads
 
 SPREADSHEET_EXTS = (".xls", ".xlsx")
 _SUBHEADER_TOKENS = {"pcs", "pack", "ctn", "per pcs", "gm", "g", "kg", "ml", "l", "bdt", "tk", "unit", "qty"}
-_CURRENCY_RE = re.compile(r"(?i)^\s*(?:tk\.?|bdt|৳)\s*")
+_SERIAL_HEADERS = {"sl", "s.l", "s.l.", "sl.", "sl no", "sl no.", "s.l no", "serial", "serial no", "no", "no.", "#"}
+_PER_CASE_RE = re.compile(r"\((?:ctn|carton|case|box|dozen|dz)\b", re.I)
 _WEIGHT_GRAM_RE = re.compile(r"(?i)^\s*(\d+(?:\.\d+)?)\s*(?:gm|g)\s*$")
 _WEIGHT_KG_RE = re.compile(r"(?i)^\s*(\d+(?:\.\d+)?)\s*kg\s*$")
 _VOLUME_RE = re.compile(r"(?i)^\s*(\d+(?:\.\d+)?\s*(?:ml|l|ltr))\s*$")
@@ -29,7 +30,7 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     "name": ("name", "name of products", "product name", "product", "item", "item name", "shop name", "salesman name", "raw material", "material name", "material"),
     "code": ("code", "material code", "rm code", "item code", "sl", "s.l", "s.l."),
     "unit": ("unit", "uom", "measure"),
-    "sku": ("sku", "product code", "item code", "code", "sl", "s.l", "s.l."),
+    "sku": ("sku", "product code", "item code", "code", "sl", "s.l", "s.l."),  # S.L only when it holds codes: see is_serial
     "weight_g": ("weight_g", "weight (pcs)", "weight", "wt", "size"),
     "case_size": ("case_size", "pack (pcs)", "pack", "pack size", "pcs/ctn", "pieces per carton"),
     "ptr": ("ptr", "trade price (pcs)", "trade price pcs", "trade price", "tp"),
@@ -71,7 +72,8 @@ def _cell_str(v) -> str:
     if isinstance(v, int):
         return str(v)
     if isinstance(v, float):
-        return str(int(v)) if v.is_integer() else f"{v:g}"
+        v = round(v, 6)  # drops binary noise (47.99999999999), keeps every decimal of a price
+        return str(int(v)) if v.is_integer() else repr(v)
     return str(v).strip()
 
 
@@ -121,10 +123,7 @@ def read_raw_grid(raw: bytes, filename: str, sheet: str | None = None) -> tuple[
     return ["CSV"], "CSV", grid
 
 
-def clean_money(raw: str) -> str:
-    """Strip 'Tk.'/'BDT'/'৳' currency prefixes and thousands commas ('Tk. 1,234.50' -> '1234.50')."""
-    s = _CURRENCY_RE.sub("", (raw or "").strip()).replace(",", "").strip()
-    return s
+clean_money = uploads.clean_money
 
 
 def clean_weight(raw: str) -> tuple[str, str]:
@@ -181,6 +180,34 @@ def _is_subheader_row(row: list[str]) -> bool:
         return False
     hits = sum(1 for c in non_empty if c in _SUBHEADER_TOKENS)
     return hits >= max(2, len(non_empty) // 2)
+
+
+def is_serial(values: list[str]) -> bool:
+    """True for a running row number: 1, 2, 3, ... (it may start again at 1 in a new section)."""
+    nums = [v.strip() for v in values if (v or "").strip()]
+    if not nums or not all(re.fullmatch(r"\d+(?:\.0+)?", v) for v in nums):
+        return False
+    n = [int(float(v)) for v in nums]
+    return n[0] == 1 and all(b in (a + 1, 1) for a, b in zip(n, n[1:]))
+
+
+def _is_serial_column(src: str, headers: list[str], rows: list[list[str]] | None) -> bool:
+    """A column headed S.L is a row number unless its values show that it holds codes."""
+    if _norm_header(src) not in _SERIAL_HEADERS:
+        return False
+    i = headers.index(src)
+    return rows is None or is_serial([r[i] for r in rows if i < len(r)])
+
+
+class Row(list):
+    """Cells of one row, and the line it has in the file, so a report can point at it."""
+    line: int = 0
+
+
+def _row(cells: list[str], line: int) -> Row:
+    out = Row(cells)
+    out.line = line
+    return out
 
 
 def detect_header_row(grid: list[list[str]], kind: str) -> tuple[int, bool]:
@@ -241,15 +268,15 @@ def extract_table(grid: list[list[str]], header_row: int, subheader_row: bool = 
         raise ValueError(f"Header row {header_row} is out of range (file has {len(grid)} rows).")
     raw_headers = _build_headers(grid, header_row, subheader_row)
     start = header_row + (2 if subheader_row else 1)
-    data = [r for r in grid[start:] if any((c or "").strip() for c in r)]
+    data = [_row(r, n) for n, r in enumerate(grid[start:], start + 1) if any((c or "").strip() for c in r)]
 
     # Detect exact side-by-side repeated header blocks (e.g. SL|Product Name|WT|Pack|Ctn repeated twice)
     n = len(raw_headers)
     if n >= 4 and n % 2 == 0:
         half = n // 2
         if [_norm_header(h) for h in raw_headers[:half]] == [_norm_header(h) for h in raw_headers[half:]]:
-            lefts = [r[:half] for r in data if any(c.strip() for c in r[:half])]
-            rights = [r[half:n] for r in data if any(c.strip() for c in r[half:n])]
+            lefts = [_row(r[:half], r.line) for r in data if any(c.strip() for c in r[:half])]
+            rights = [_row(r[half:n], r.line) for r in data if any(c.strip() for c in r[half:n])]
             return raw_headers[:half], lefts + rights
 
     # Disambiguate any duplicate header names cleanly
@@ -270,21 +297,27 @@ def required_targets(kind: str) -> list[str]:
     return req
 
 
-def suggest_mapping(headers: list[str], kind: str) -> dict[str, str]:
-    """Auto-suggest {template_col: source_header} from exact matches and synonyms."""
+def _loose(h: str) -> str:
+    """Header without its unit and dots: 'M.R.P. (Tk)' -> 'mrp'. A price per carton is left alone: it is not a piece price."""
+    return h if _PER_CASE_RE.search(h) else re.sub(r"\(.*?\)|[.]", "", h).strip()
+
+
+def suggest_mapping(headers: list[str], kind: str, rows: list[list[str]] | None = None) -> dict[str, str]:
+    """Auto-suggest {template_col: source_header} from exact matches and synonyms, then from headers without their unit.
+    With `rows`, a column headed S.L is suggested as the code only when it holds codes."""
     tpl = uploads.TEMPLATES[kind]
     targets = tpl["required"] + tpl["optional"]
-    by_norm = {_norm_header(h): h for h in headers}
     out: dict[str, str] = {}
-    used: set[str] = set()
-    for t in targets:
-        candidates = (t.lower(),) + SYNONYMS.get(t, ())
-        for cand in candidates:
-            src = by_norm.get(cand)
-            if src and src not in used:
-                out[t] = src
-                used.add(src)
-                break
+    for form in (lambda h: h, _loose):
+        by_norm = {form(_norm_header(h)): h for h in reversed(headers)}
+        for t in targets:
+            if t in out:
+                continue
+            for cand in (t.lower(),) + SYNONYMS.get(t, ()):
+                src = by_norm.get(form(cand))
+                if src and src not in out.values() and not (t in ("sku", "code") and _is_serial_column(src, headers, rows)):
+                    out[t] = src
+                    break
     return out
 
 
@@ -310,22 +343,55 @@ def validate_mapping(mapping: dict[str, str], headers: list[str], kind: str) -> 
     return clean
 
 
+def _ident(name: str, size: object = None) -> str:
+    """Name and size as one comparable text: 'Body Lotion' + '200 ML' and 'Body lotion 200 ml' are equal."""
+    def norm(x) -> str:
+        x = re.sub(r"(?<=\d)\s*(?:gms?|grams?)\b", "g", str(x).lower())
+        return re.sub(r"[\W_]+", "", re.sub(r"(?<=\d)\.0+(?=\D|$)", "", x))
+    n, z = norm(name), norm(size) if size not in (None, "") else ""
+    z = z + "g" if z.isdigit() else z
+    return n if z and n.endswith(z) else n + z
+
+
+def match_existing(name: str, size: str, existing: list[dict]) -> list[str]:
+    """Codes of the company's products that this row names. Another size is another product; a size missing on one side fits."""
+    full, bare = _ident(name, size), _ident(name)
+    same, near = [], []
+    for e in existing:
+        e_size = e.get("volume") or e.get("weight_g")
+        e_full, e_bare = _ident(e["name"], e_size), _ident(e["name"])
+        if full == e_full:
+            same.append(e["sku"])
+        elif full == e_bare or (not e_size and bare == e_full):
+            near.append(e["sku"])
+    return same or near
+
+
 def apply_mapping(
     headers: list[str],
     rows: list[list[str]],
     kind: str,
     mapping: dict[str, str],
+    existing: list[dict] | tuple = (),
 ) -> tuple[pd.DataFrame, dict]:
-    """Apply validated column mapping and value cleaners, returning canonical DataFrame + import stats."""
+    """Apply validated column mapping and value cleaners, returning canonical DataFrame + import stats.
+
+    `existing` (sku, name, weight_g, volume of the company's products) gives a product without a code the code it
+    already has. Stats: `lines` is the file line of each row, `notes` are (check, severity, message, row numbers)."""
     clean_map = validate_mapping(mapping, headers, kind)
+    notes: list[tuple[str, str, str, list[int]]] = []
+    if kind == "products" and clean_map.get("sku") and _is_serial_column(clean_map["sku"], headers, rows):
+        src = clean_map.pop("sku")
+        notes.append(("serial_number", "warning", f"Column `{src}` is a row number, not a product code, so it was not used as the code. "
+                      "Products are recognised by name and size.", []))
     idx = {h: i for i, h in enumerate(headers)}
     tpl = uploads.TEMPLATES[kind]
     out_cols = list(tpl["required"] + tpl["optional"])
     records: list[dict[str, str]] = []
-    seen_skus: set[str] = set()
-    generated_skus = 0
+    lines: list[int] = []
+    generated_skus, matched = 0, []
 
-    for r in rows:
+    for n, r in enumerate(rows, 1):
         rec = {c: "" for c in out_cols}
         raw_weight = ""
         for target, src in clean_map.items():
@@ -343,19 +409,27 @@ def apply_mapping(
                 rec[target] = clean_money(val)
             else:
                 rec[target] = val
-        # Skip trailing blank/subtotal rows where required mapped fields are all blank
-        if not any(rec[c] for c in required_targets(kind)):
+        if not any(rec.values()):  # nothing in the mapped columns; a row with only part of its values is kept and reported
             continue
-        if kind == "products":
-            if not rec["sku"]:
-                rec["sku"] = generate_sku(rec["name"], raw_weight, seen_skus)
+        if kind == "products" and not rec["sku"] and rec["name"]:
+            codes = match_existing(rec["name"], raw_weight, existing)
+            made = generate_sku(rec["name"], raw_weight, set())
+            if made in codes or not codes:
+                rec["sku"] = made
                 generated_skus += 1
+            elif len(codes) == 1:
+                rec["sku"] = codes[0]
+                matched.append(len(records))
             else:
-                seen_skus.add(rec["sku"])
+                notes.append(("ambiguous", "error", f"Your products {', '.join(sorted(codes))} have this name and size: "
+                              "add the product code to this row.", [len(records)]))
         records.append(rec)
+        lines.append(getattr(r, "line", n) or n)
 
+    if matched:
+        notes.append(("matched", "info", "No code in the file: matched to your existing products by name and size.", matched))
     df = pd.DataFrame(records, columns=out_cols)
-    return df, {"rows_mapped": len(df), "generated_skus": generated_skus}
+    return df, {"rows_mapped": len(df), "generated_skus": generated_skus, "matched_existing": len(matched), "lines": lines, "notes": notes}
 
 
 def to_canonical_csv(df: pd.DataFrame) -> bytes:
