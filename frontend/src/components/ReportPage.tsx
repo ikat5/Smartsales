@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { download } from "@/lib/api";
-import { GROUPS, cellText, isNumeric, reportPath, type Filters, type Group, type ReportData } from "@/lib/report";
+import { GROUPS, cellText, isNumeric, reportPath, type Filters, type GroupOption, type ReportData } from "@/lib/report";
 import { useApi } from "@/lib/useApi";
 import type { IconName } from "./Icon";
 import { TagBadge } from "./Tag";
@@ -12,7 +12,7 @@ import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Select, Table, inp
  * `children` gets the loaded report, for a lane's own summary or chart above the table.
  * `group` is the grouping shown first; null hides the choice, for a report that has one fixed grouping.
  */
-export function ReportPage({ title, intro, icon, endpoint, group = "overall", back, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: Group | null; back?: { href: string; label: string }; children?: (data: ReportData) => React.ReactNode }) {
+export function ReportPage({ title, intro, icon, endpoint, group = "overall", groups, back, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: string | null; groups?: GroupOption[]; back?: { href: string; label: string }; children?: (data: ReportData) => React.ReactNode }) {
   const [filters, setFilters] = useState<Filters>({ q: "", group: group ?? "overall" });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", ba
           <Field label="From"><input type="date" className={inputCls} value={filters.date_from ?? report?.date_from ?? ""} onChange={(e) => set({ date_from: e.target.value || undefined })} /></Field>
           <Field label="To"><input type="date" className={inputCls} value={filters.date_to ?? report?.date_to ?? ""} onChange={(e) => set({ date_to: e.target.value || undefined })} /></Field>
           <div className="col-span-2 lg:col-span-1"><Field label="Search"><input type="search" maxLength={100} className={inputCls} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field></div>
-          {group && <Select<Group> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={GROUPS} testId="group" />}
+          {group && <Select<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groups ?? GROUPS} testId="group" />}
           <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
         </div>
       </Card>

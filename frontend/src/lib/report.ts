@@ -1,10 +1,11 @@
 import { bdt, longDate, num, pct } from "./format";
 
 export type Group = "person" | "area" | "region" | "overall";
+export type GroupOption = { value: string; label: string };
 export type ReportColumn = { key: string; label: string; kind: "text" | "number" | "money" | "pct" | "date" };
 export type ReportRow = Record<string, unknown> & { source_tag: string };
-export type ReportData = { date_from: string; date_to: string; group: Group; columns: ReportColumn[]; rows: ReportRow[] };
-export type Filters = { date_from?: string; date_to?: string; q: string; group: Group };
+export type ReportData = { date_from: string; date_to: string; group: string; columns: ReportColumn[]; rows: ReportRow[] };
+export type Filters = { date_from?: string; date_to?: string; q: string; group: string };
 
 export const GROUPS: { value: Group; label: string }[] = [
   { value: "overall", label: "Overall" },
