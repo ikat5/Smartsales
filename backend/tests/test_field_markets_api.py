@@ -274,6 +274,29 @@ def _run(eng, kind, csv_rows, cid, header):
     return rep.as_dict(), n
 
 
+def test_markets_upload_links_dealers_updates_by_name_and_then_takes_routes(world, fx, eng):
+    tag, cid = secrets.token_hex(3), fx["cid"]
+    with eng.begin() as c:
+        c.execute(text("insert into dealers (company_id, code, name, source_tag) values (:c, :k, 'Upload dealer', 'real')"),
+                  {"c": cid, "k": f"D{tag}"})
+    head = ["market", "start_lat", "start_lon", "dealer_code", "start_radius_m", "work_start", "work_end"]
+    good = [f"Up {tag}", "24.9", "91.87", f"D{tag}", "100", "09:00", "17:00"]
+    bad = [[f"X1 {tag}", "24.9", "91.87", "NOPE", "", "", ""], [f"X2 {tag}", "95", "91.87", "", "", "", ""],
+           [f"X3 {tag}", "24.9", "91.87", "", "0", "", ""], [f"X4 {tag}", "24.9", "91.87", "", "", "17:00", "09:00"],
+           [f"X5 {tag}", "24.9", "91.87", "", "", "morning", ""], [f"UP {tag}", "24.9", "91.87", "", "", "", ""]]
+    rep, n = _run(eng, "markets", [good, *bad], cid, head)
+    assert n == 1 and {"unknown_dealer", "position", "radius", "hours", "time", "duplicate_name"} <= {i["check"] for i in rep["issues"]}, rep
+
+    mine = lambda: [m for m in world["client"].get("/field/markets", headers=world["h_a"]).json() if tag in m["name"]]  # noqa: E731
+    m = mine()[0]
+    assert (m["lat"], m["lon"], m["start_radius_m"], m["work_start"][:5]) == (24.9, 91.87, 100, "09:00") and m["dealer_id"]
+    _run(eng, "markets", [[f"up {tag}", "24.8", "91.8", "", "", "", ""]], cid, head)  # blanks keep what is stored
+    again = mine()
+    assert len(again) == 1 and again[0]["lat"] == 24.8 and again[0]["dealer_id"] == m["dealer_id"] and again[0]["start_radius_m"] == 100
+    _, n = _run(eng, "route_shops", [[f"Up {tag}", "R", "1", "S001", "", ""]], cid, ["market", "route", "seq", "shop_id", "owner_name", "phone"])
+    assert n == 1 and mine()[0]["shops"] == 1
+
+
 def test_the_two_kinds_are_registered_with_templates():
     assert uploads.TEMPLATES["route_shops"]["required"] == ["market", "route", "seq", "shop_id"]
     assert uploads.TEMPLATES["sr_assignments"]["required"] == ["salesman_id", "day", "market"]
