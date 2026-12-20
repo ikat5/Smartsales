@@ -77,7 +77,7 @@ export default function SrTargetsPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <Link href="/company/targets" className="font-medium text-teal-800 underline hover:text-teal-900">
-              View engine shop targets &amp; territories →
+              View engine shop targets &amp; territories
             </Link>
             <Link href="/company/upload" className="text-slate-600 underline hover:text-slate-900">
               Bulk upload sr_targets (CSV / Excel)
@@ -107,10 +107,11 @@ export default function SrTargetsPage() {
               <Button type="submit" disabled={busy || !salesmanId || !productId}>{busy ? "Saving…" : "Save target"}</Button>
             </form>
             {data && data.items.length > 0 && (
-              <div className="mt-4 overflow-x-auto">
+              <div className="mt-4">
                 <Table
                   testId="sr-targets-list"
                   head={["SR", "Product", "Month", "Target (pcs)", "Source", ""]}
+                  align={["left", "left", "left", "right", "left", "right"]}
                   rows={data.items.map((it) => [
                     `${it.salesman_name} (${it.salesman_code})`,
                     `${it.product_name} (${it.sku})`,
