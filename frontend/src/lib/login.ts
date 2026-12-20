@@ -23,7 +23,7 @@ export function classifyLogin(raw: string): ClassifiedLogin {
 
 /** What to tell the person and which field to put it under. `status` is null when the request never got an answer. */
 export function loginError(status: number | null): { field: LoginField; message: string } {
-  if (status === 401) return { field: "password", message: "That login and password do not match. Check both and try again, or ask your administrator to reset your password." };
+  if (status === 401) return { field: "password", message: "Wrong email or password. Check your email or mobile number, or ask your administrator to reset your password." };
   if (status === 422) return { field: "identifier", message: "The server did not accept that email or mobile number. Check it and try again." };
   if (status === 429) return { field: "password", message: "Too many tries. Wait a minute, then try again." };
   if (status !== null && status >= 500) return { field: "password", message: "The server is busy. Wait a moment, then try again." };
