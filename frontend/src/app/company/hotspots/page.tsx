@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { cellToBoundary } from "h3-js";
-import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cellToBoundary, cellToLatLng } from "h3-js";
+import type { Map as MLMap } from "maplibre-gl";
 import { api, waitForJob } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
@@ -9,23 +9,30 @@ import { useUnits } from "@/lib/geo";
 import { bdt, num } from "@/lib/format";
 import { MapLegend } from "@/components/kit/map-legend";
 import { Term } from "@/components/kit/term";
-import { MapView, RAMP, nameLayer, ramp100, setLayer, fitTo } from "@/components/MapView";
+import { MARK, SUPPLY_LABEL, areaOptions, dealerCard, dealerFeatures, depotCard, depotFeatures, esc, fc, inArea, inGeometry, shopCard, shopFeatures, spotCard, type Net, type Supply } from "@/lib/supply";
+import { HotspotIntelligence, type Intelligence } from "@/components/HotspotIntelligence";
+import { MapView, RAMP, nameLayer, popupCards, ramp100, setFactories, setLayer, setPoints, fitTo } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
-import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Table, Toggle } from "@/components/ui";
+import { Button, Card, DASH, Details, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Table, Toggle } from "@/components/ui";
 
 type Cells = { h3: string[]; potential: number[]; sales_value: number[]; sales_pct: number[]; combined: number[]; gi: string[]; opportunity: boolean[]; wholesale_outlier: boolean[] };
 type UnitRow = { unit_id: string; pop: number; sales_value: number; opportunity_cells: number; hot_cells: number; potential: number; sales_pct: number };
-type Top = { kind: string; rank: number; h3: string; lat: number; lon: number; potential: number; sales_value: number; sales_pct: number; gi: string; population: number; reasons: string[]; has_sales: boolean; pack_mix: string; label: string; locality: string; union_or_ward: string; upazila: string };
-type Place = { rank: number; lat: number; lon: number; potential: number; shops_nearby: number; people_nearby: number; market_km: number | null; label: string; union_or_ward: string; upazila: string };
+type Top = { kind: string; rank: number; h3: string; lat: number; lon: number; potential: number; sales_value: number; sales_pct: number; gi: string; population: number; reasons: string[]; has_sales: boolean; pack_mix: string; label: string; locality: string; union_or_ward: string; upazila: string; district?: string; supply?: Supply };
+type Place = { rank: number; lat: number; lon: number; potential: number; shops_nearby: number; people_nearby: number; market_km: number | null; label: string; locality?: string; union_or_ward: string; upazila: string; district?: string; supply?: Supply };
 type Cluster = { cluster: number; shops: number; sales_value: number; lat: number; lon: number; label: string };
 type Hot = {
   tag_potential: string; tag_sales: string; sales_basis: string; finished_at: string; layer: string;
   basis: "sales" | "starter"; locations: Place[];
   data: Cells | UnitRow[]; hotspots: Top[]; opportunities: Top[]; clusters: Cluster[];
+  intelligence?: Intelligence;
   category: string; weights: Record<string, number>; default_weights: Record<string, number>; feature_labels: Record<string, string>; pack_mix_source: string;
 };
 type Layer = "cell" | "union_or_ward" | "upazila";
+type Show = "hotspots" | "opportunities" | "shops" | "dealers" | "factory" | "clusters";
 type Mode = "potential" | "sales_pct" | "combined" | "gi" | "opportunity";
+
+const SHOW: [Show, string][] = [["hotspots", "Top hotspots"], ["opportunities", "New opportunities"], ["shops", "Shops"], ["dealers", "Dealers"], ["factory", "Factory"], ["clusters", "Sales clusters"]];
+const cellIn = (h: string, shapes: GeoJSON.Geometry[]) => { const [lat, lon] = cellToLatLng(h); return shapes.some((g) => inGeometry(lon, lat, g)); };
 
 const MODES: { value: Mode; label: string }[] = [
   { value: "potential", label: "Potential" },
@@ -60,6 +67,15 @@ export default function HotspotsPage() {
   const [weights, setWeights] = useState<Record<string, number> | null>(null);
   const [preview, setPreview] = useState<{ h3: string[]; potential: number[] } | null>(null);
   const [job, setJob] = useState<string | null>(null);
+  const net = useApi<Net>("/trade/supply-map").data;
+  const [show, setShow] = useState<Record<Show, boolean>>({ hotspots: true, opportunities: true, shops: true, dealers: true, factory: true, clusters: false });
+  const [district, setDistrict] = useState("");
+  const [upazila, setUpazila] = useState("");
+  const [minPot, setMinPot] = useState(0);
+  const [cover, setCover] = useState<Supply["type"] | "">("");
+  const upGeo = useUnits("upazila", true).data;
+  const cityGeo = useUnits("city_corporation", true).data; // the wards of the city belong to no upazila
+  const distList = useUnits("district").data;
 
   useEffect(() => {
     setWeights(null);
@@ -69,13 +85,26 @@ export default function HotspotsPage() {
     if (data && !weights) setWeights({ ...data.weights });
   }, [data, weights]);
 
+  // names of the area filters: every upazila of the division, with its district
+  const areas = useMemo(() => {
+    const d = new Map((distList?.features ?? []).map((f) => [f.properties.id, f.properties.name]));
+    return [...(upGeo?.features ?? []), ...(cityGeo?.features ?? [])].map((f) => ({ upazila: f.properties.name, district: d.get(f.properties.district_id ?? "") ?? null, id: f.properties.id, districtId: f.properties.district_id, shape: f.geometry }));
+  }, [upGeo, cityGeo, distList]);
+  const chosen = useMemo(() => (district || upazila ? areas.filter((a) => inArea(a, district, upazila)) : null), [areas, district, upazila]);
+  const spots = useMemo(() => {
+    const keep = <T extends Top | Place>(rows: T[] | undefined, byCover: boolean) => (rows ?? []).filter((r) => inArea(r, district, upazila) && r.potential >= minPot && (!byCover || !cover || r.supply?.type === cover));
+    return { hotspots: keep(data?.hotspots, false), opportunities: keep(data?.opportunities, true), locations: keep(data?.locations, true) };
+  }, [data, district, upazila, minPot, cover]);
+  const seen = useMemo(() => net?.shops && { ...net, shops: net.shops.filter((s) => inArea(s, district, upazila)), dealers: net.dealers.filter((d) => inArea(d, district, upazila)) }, [net, district, upazila]);
+
   const geo = useMemo((): GeoJSON.FeatureCollection | null => {
     if (!data || data.layer !== layer) return null; // data for another layer is still loading
     if (layer === "cell") {
       const c = data.data as Cells;
       const pv = preview ? new Map(preview.h3.map((h, i) => [h, preview.potential[i]])) : null;
-      const ids = preview ? preview.h3 : c.h3;
       const idx = new Map(c.h3.map((h, i) => [h, i]));
+      const shapes = chosen?.flatMap((a) => a.shape ?? []);
+      const ids = (preview ? preview.h3 : c.h3).filter((h) => (pv ? pv.get(h)! : c.potential[idx.get(h)!]) >= minPot && (!shapes || cellIn(h, shapes)));
       return {
         type: "FeatureCollection",
         features: ids.map((h) => {
@@ -100,9 +129,9 @@ export default function HotspotsPage() {
     const rows = new Map((data.data as UnitRow[]).map((r) => [r.unit_id, r]));
     return {
       type: "FeatureCollection",
-      features: unitGeo.features.filter((f) => f.geometry).map((f) => ({ ...f, properties: { ...f.properties, ...(rows.get(f.properties.id) ?? {}) } })) as GeoJSON.Feature[],
+      features: unitGeo.features.filter((f) => f.geometry && (rows.get(f.properties.id)?.potential ?? 0) >= minPot && (!chosen || chosen.some((a) => a.id === (layer === "upazila" ? f.properties.id : f.properties.upazila_id)))).map((f) => ({ ...f, properties: { ...f.properties, ...(rows.get(f.properties.id) ?? {}) } })) as GeoJSON.Feature[],
     };
-  }, [data, layer, unitGeo, preview]);
+  }, [data, layer, unitGeo, preview, chosen, minPot]);
 
   const showMode: Mode = preview ? "potential" : mode;
   useEffect(() => {
@@ -115,32 +144,44 @@ export default function HotspotsPage() {
       type: "FeatureCollection" as const,
       features: rows.map((r) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [r.lon, r.lat] }, properties: { k, ...extra(r as never) } })),
     });
-    setLayer(map, "cl", pts("cluster", data.clusters, (r: Cluster) => ({ shops: r.shops, label: r.label })), [
-      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 4, 60, 12], "circle-color": "rgba(124,58,237,0.25)", "circle-stroke-color": "#7c3aed", "circle-stroke-width": 1 } },
+    setLayer(map, "cl", pts("cluster", show.clusters ? data.clusters : [], (r: Cluster) => ({ shops: r.shops, label: r.label })), [
+      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 6, 60, 16], "circle-color": "rgba(15,118,110,0.2)", "circle-stroke-color": "#0f766e", "circle-stroke-width": 2 } },
     ]);
-    setLayer(map, "top", pts("top", [...data.hotspots.map((r) => ({ ...r, kind: "hotspot" })), ...(data.basis === "starter" ? data.locations.map((r) => ({ ...r, kind: "possible shop location" })) : data.opportunities)], (r: Top) => ({ rank: r.rank, kind: r.kind, label: r.label, name: [...new Set([r.union_or_ward, r.upazila])].filter(Boolean).join(", ") })), [
-      { id: "top-c", type: "circle", paint: { "circle-radius": 6, "circle-color": ["match", ["get", "kind"], "hotspot", "#be123c", "#ea580c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
-      nameLayer("top-t"),
+    setPoints(map, "shops", shopFeatures((show.shops && seen?.shops) || []), MARK.shop, { r: 5 });
+    setPoints(map, "dealers", dealerFeatures((show.dealers && seen?.dealers) || []), MARK.dealer, { r: 8, namesFrom: 10 });
+    setFactories(map, "factory", show.factory && seen ? depotFeatures(seen as Net) : fc([]));
+    const name = (r: Top | Place) => [...new Set([r.union_or_ward, r.upazila])].filter(Boolean).join(", ");
+    const found = data.basis === "starter" ? spots.locations : spots.opportunities;
+    setLayer(map, "top", pts("top", [...(show.hotspots ? spots.hotspots.map((r) => ({ ...r, list: "hotspots" })) : []), ...(show.opportunities ? found.map((r) => ({ ...r, list: "found" })) : [])], (r: Top & { list: string }) => ({ rank: r.rank, list: r.list, name: name(r) })), [
+      { id: "top-c", type: "circle", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "list"], "hotspots", MARK.hotspot, MARK.opportunity], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+      { ...nameLayer("top-t"), minzoom: 8.5 },
     ]);
-  }, [map, geo, data, layer, showMode]);
+  }, [map, geo, data, layer, showMode, show, seen, spots]);
 
-  const onReady = useCallback((m: MLMap) => {
-    setMap(m);
-    m.on("click", (e: MapMouseEvent) => {
-      const f = m.queryRenderedFeatures(e.point, { layers: ["top-c", "cl-c", "hs-fill"].filter((l) => m.getLayer(l)) })[0];
-      if (!f) return;
-      const p = f.properties as Record<string, unknown>;
-      const html =
-        f.layer.id === "top-c" ? `<b>#${p.rank} ${p.kind}</b><br/>${p.label}` :
-        f.layer.id === "cl-c" ? `<b>Shop cluster</b> · ${p.shops} shops<br/>${p.label}` :
-        `${p.name ? `<b>${p.name}</b><br/>` : ""}Potential ${num(Number(p.potential), 0)} / 100<br/>Sales rank ${num(Number(p.sales_pct ?? 0), 0)} / 100${p.gi ? `<br/>${p.gi === "not_significant" ? "Not a significant cluster" : `${p.gi} spot`}` : ""}`;
-      import("maplibre-gl").then(({ Popup }) => new Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(html).addTo(m));
-    });
-  }, []);
+  // the cards read the latest data through this ref, because the map's listeners are added once
+  const pname = products?.find((p) => p.id === product)?.name ?? "this product";
+  const cards = useRef<Parameters<typeof popupCards>[1]>(() => ({}));
+  cards.current = () => ({
+    "top-c": (p) => {
+      const hot = p.list === "hotspots", starterList = data?.basis === "starter";
+      const t = (hot ? data?.hotspots : starterList ? data?.locations : data?.opportunities)?.find((x) => x.rank === p.rank);
+      return t ? spotCard(t, hot ? "Top hotspot" : starterList ? "Possible shop location" : "New opportunity", hot || !starterList ? pname : "Your whole range") : null;
+    },
+    "dealers-c": (p) => { const d = net?.dealers.find((x) => x.id === p.id); return d && net ? dealerCard(d, net) : null; },
+    "factory-c": (p) => (net ? depotCard([net.factory, ...net.depots][Number(p.i)]) : null),
+    "shops-c": (p) => { const x = net?.shops.find((q) => q.id === p.id); return x && net ? shopCard(x, net) : null; },
+    "cl-c": (p) => `<b>Sales cluster</b> · ${num(Number(p.shops))} shops<br/>${esc(p.label)}`,
+    "hs-fill": (p) => `${p.name ? `<b>${esc(p.name)}</b><br/>` : ""}Potential ${num(Number(p.potential), 0)} / 100<br/>Sales rank ${num(Number(p.sales_pct ?? 0), 0)} / 100${p.gi ? `<br/>${p.gi === "not_significant" ? "Not a significant cluster" : `${esc(p.gi)} spot`}` : ""}`,
+  });
+  const onReady = useCallback((m: MLMap) => { setMap(m); popupCards(m, () => cards.current()); }, []);
 
   useEffect(() => {
-    if (map && data?.hotspots.length) fitTo(map, data.hotspots.map((h) => [h.lon, h.lat]), 30);
-  }, [map, data?.hotspots]);
+    if (!map) return;
+    const ring = (g: GeoJSON.Geometry | null) => (g?.type === "Polygon" ? g.coordinates[0] : g?.type === "MultiPolygon" ? g.coordinates.flatMap((x) => x[0]) : []) as [number, number][];
+    const area = chosen?.flatMap((a) => ring(a.shape)) ?? [];
+    if (area.length) fitTo(map, area, 20);
+    else if (data?.hotspots.length) fitTo(map, data.hotspots.map((h) => [h.lon, h.lat]), 30);
+  }, [map, data?.hotspots, chosen]);
 
   const tp = data?.tag_potential;
   const ts = data?.tag_sales;
@@ -149,13 +190,14 @@ export default function HotspotsPage() {
   const topTable = (rows: Top[], id: string) => (
     <Table
       testId={id}
-      head={["#", "Where", "Potential", "Sales", "Why", "Pack mix"]}
+      head={["#", "Where", "Potential", "Sales", "Why", "How to supply it", "Pack mix"]}
       rows={rows.map((r) => [
         r.rank,
         <span key="w" className="text-sm">{r.label}</span>,
         <Num key="p" tag={tp} source="Potential score from public area data and hotspot weights" date={data?.finished_at}>{num(r.potential)}</Num>,
         r.has_sales ? <Num key="s" tag={ts} source={`Sales, ${data?.sales_basis}`}>{r.sales_value > 0 ? bdt(r.sales_value) : "none yet"}</Num> : <span key="s" className="text-xs text-slate-500">potential only</span>,
         <ul key="r" className="list-disc space-y-0.5 pl-4 text-xs text-slate-700">{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>,
+        <span key="d" className="block min-w-48 text-xs text-slate-700">{r.supply ? <><b>{SUPPLY_LABEL[r.supply.type]}</b><br />{r.supply.advice}</> : "–"}</span>,
         <span key="m">{r.pack_mix}<TagBadge tag="estimated" source={data?.pack_mix_source} /></span>,
       ])}
     />
@@ -185,20 +227,34 @@ export default function HotspotsPage() {
           <div><div className="mb-1 text-sm font-medium text-slate-700">View by</div><Toggle label="View by" value={layer} onChange={setLayerKind} options={[{ value: "cell", label: "Small hexagons" }, { value: "union_or_ward", label: "Union / ward" }, { value: "upazila", label: "Upazila" }]} testId="layer" /></div>
           <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle label="Colour by" value={mode} onChange={setMode} options={modes} testId="mode" /></div>
         </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Select label="District" value={district} onChange={(v) => { setDistrict(v); setUpazila(""); }} options={areaOptions(areas, "").districts} testId="district" />
+          <Select label="Upazila" value={upazila} onChange={setUpazila} options={areaOptions(areas, district).upazilas} testId="upazila" />
+          <Select label="Market potential" value={minPot} onChange={setMinPot} options={[{ value: 0, label: "All" }, { value: 40, label: "Medium or better, 40 and up" }, { value: 60, label: "High or better, 60 and up" }, { value: 80, label: "Top only, 80 and up" }]} testId="min-potential" />
+          <Select label="Supply of opportunities" value={cover} onChange={setCover} options={[{ value: "", label: "All opportunities" }, ...(Object.keys(SUPPLY_LABEL) as Supply["type"][]).map((k) => ({ value: k, label: SUPPLY_LABEL[k] }))]} testId="cover" />
+        </div>
       </Card>
       {error && <ErrorBox error={error} />}
       {starter && <Notice>Estimate without sales data: potential comes from population, income, age, weather and the shops already there. Upload your sales and run the analysis again to check it against what you sell.</Notice>}
       {!data && !error && !notFound && <Loading what="Loading hotspots" />}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title={preview ? "Preview: potential with your weights" : "Map"} aside={<>Potential <TagBadge tag={tp} source="Public area data + weights" date={data?.finished_at} /> · Sales <TagBadge tag={ts} source={data?.sales_basis} /></>}>
-          <MapView onReady={onReady} className="h-[460px]" label="Map of hotspots. The top places are listed in the tables below" />
-          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: "#be123c", label: "Top hotspot, one of the best places to sell" }, { color: "#ea580c", label: starter ? "Possible shop location" : "Top opportunity" }, ...(starter ? [] : [{ color: "#7c3aed", label: "Shop cluster" }])]} />
-          <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. Tap a cell, dot or circle for details. Sales basis: {data?.sales_basis}.</p>
+          <fieldset className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700" data-testid="show">
+            <legend className="sr-only">Show on the map</legend>
+            {SHOW.filter(([k]) => !(starter && k === "clusters")).map(([k, word]) => (
+              <label key={k} className="inline-flex min-h-9 items-center gap-1.5"><input type="checkbox" className="h-4 w-4 accent-teal-700" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} />{starter && k === "opportunities" ? "Possible shop locations" : word}</label>
+            ))}
+          </fieldset>
+          <MapView onReady={onReady} className="h-[460px]" label="Map of hotspots, shops and dealers. The top places are listed in the tables below" />
+          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: MARK.hotspot, label: "Top hotspot, one of the best places to sell" }, { color: MARK.opportunity, label: starter ? "Possible shop location" : "New opportunity" }, { color: MARK.shop, label: "Your shop" }, { color: MARK.dealer, label: "Dealer (place from their address)" }, { color: MARK.factory, label: "Factory", shape: "factory" as const }, ...(net?.depots?.length ? [{ color: MARK.depot, label: "Planned warehouse, not built yet", shape: "factory" as const }] : []), ...(show.clusters && !starter ? [{ color: "#0f766e", label: "Sales cluster", shape: "ring" as const }] : [])]} />
+          {net?.dealers && !net.dealers.length && <div className="mt-2"><Notice>No dealer is recorded yet, so the map has no dealer markers. Add dealers on the Trade page to see who can supply each opportunity.</Notice></div>}
+          <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. A dot with a number is a group: click it to zoom in. Point at or tap a marker or cell for details. Sales basis: {data?.sales_basis}.</p>
         </Card>
         {data && weights && (
-          <Card title="Weights" aside={`Category: ${data.category}`}>
+          <HotspotIntelligence info={data.intelligence ?? { features: [], sales_used: !starter, method: "" }} category={data.category} product={pname} salesTag={ts} salesBasis={data.sales_basis}>
+            <Details summary="Change the weights (advanced)">
             <p className="mb-3 text-xs text-slate-600">How much each factor counts toward potential. Negative = less is better.</p>
-            <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+            <div className="max-h-[300px] space-y-2 overflow-y-auto pr-1">
               {Object.entries(data.feature_labels).map(([k, label]) => (
                 <label key={k} className="block text-xs">
                   <span className="flex justify-between"><span>{label}</span><span className="font-mono">{(weights[k] ?? 0).toFixed(2)}</span></span>
@@ -236,31 +292,33 @@ export default function HotspotsPage() {
               </Button>
             </div>
             {preview && <Notice>Preview shows potential only. Hot spots, clusters and the top lists change after a rerun.</Notice>}
-          </Card>
+            </Details>
+          </HotspotIntelligence>
         )}
       </div>
       {data && (
         <>
           {starter && (
-            <Card title={`Possible shop locations (${data.locations.length})`} aside="Best areas for your whole range where shops already trade, at least 3 km apart">
+            <Card title={`Possible shop locations (${spots.locations.length})`} aside="Best areas for your whole range where shops already trade, at least 3 km apart">
               <Table
                 testId="shop-locations"
-                head={["#", "Where", "Potential", "Shops around", "People around", "Nearest market", "Map"]}
-                rows={data.locations.map((r) => [
+                head={["#", "Where", "Potential", "Shops around", "People around", "Nearest market", "How to supply it", "Map"]}
+                rows={spots.locations.map((r) => [
                   r.rank,
                   r.label,
                   <Num key="p" tag={tp} source="Mean potential over all products" date={data.finished_at}>{num(r.potential)}</Num>,
                   num(r.shops_nearby),
                   num(r.people_nearby),
                   r.market_km == null ? "–" : `${num(r.market_km, 1)} km`,
+                  <span key="d" className="block min-w-48 text-xs text-slate-700">{r.supply ? <><b>{SUPPLY_LABEL[r.supply.type]}</b><br />{r.supply.advice}</> : "–"}</span>,
                   <a key="m" className="text-teal-800 underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${r.lat},${r.lon}`}>Open</a>,
                 ])}
               />
               <p className="mt-2 text-xs text-slate-500">Around = this hexagon and the six next to it (about 1 km). A starting list for a field visit: rent, empty shops and rivals&apos; brands are not in the data.</p>
             </Card>
           )}
-          <Card title="Top 20 hotspots" aside="Best places to sell this product now">{topTable(data.hotspots, "top-hotspots")}</Card>
-          {!starter && <Card title="Top 10 opportunities" aside="High potential but low or no sales: places to open">{data.opportunities.length ? topTable(data.opportunities, "top-opportunities") : <p className="text-sm text-slate-500">No opportunity cells for this product.</p>}</Card>}
+          <Card title="Top 20 hotspots" aside="Best places to sell this product now">{spots.hotspots.length ? topTable(spots.hotspots, "top-hotspots") : <p className="text-sm text-slate-600">No top hotspot matches these filters.</p>}</Card>
+          {!starter && <Card title="Top 10 opportunities" aside="High potential but low or no sales: places to open">{spots.opportunities.length ? topTable(spots.opportunities, "top-opportunities") : <p className="text-sm text-slate-600">{data.opportunities.length ? "No opportunity matches these filters." : "No opportunity cells for this product."}</p>}</Card>}
           {!starter && <Card title={`Shop clusters (${data.clusters.length})`} aside="Groups of selling shops found by HDBSCAN, weighted by sales">
             <Table head={["Cluster", "Shops", "Sales", "Near"]} rows={[...data.clusters].sort((a, b) => b.sales_value - a.sales_value).slice(0, 10).map((c) => [c.cluster + 1, c.shops, <Num key="v" tag={ts} source={data.sales_basis}>{bdt(c.sales_value)}</Num>, c.label])} />
             {data.clusters.length > 10 && <p className="mt-1 text-xs text-slate-500">Top 10 by sales shown; all clusters are on the map.</p>}

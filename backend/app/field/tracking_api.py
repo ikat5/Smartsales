@@ -1,7 +1,8 @@
 """GPS tracking endpoints (lane C, ticket C4): the SR's ping, and management's live list and one SR's day.
 NFR-04: only salesmen are tracked; a shop's phone is a contact and never read here."""
+import json
 import logging
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -11,9 +12,11 @@ from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field.attendance import attendance_of, today_market
+from app.field import day_route
 from app.field.breach_api import sync_breach
 from app.field.tracking import drop_reason, phone_matches, route_adherence
 from app.security import CompanyCtx, company_for
+from app.trade import supply
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["field"])  # included by routers/field.py, which adds the /field prefix
@@ -120,3 +123,61 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
             "adherence": adherence and adherence | dict(
                 missed=[{k: names[s][k] for k in ("shop_id", "name", "lon", "lat")} for s in adherence["missed"]],
                 planned=len(adherence["planned"]), visited=len(adherence["visited"]), outside=len(outside))}
+
+
+DAY_LIST_SQL = """select s.id, s.ext_id, s.name, s.phone, s.source_tag,
+    (select coalesce(json_agg(a.day order by a.day), '[]') from sr_assignments a where a.company_id = s.company_id and a.salesman_id = s.id
+       and a.day between :lo and :hi) days,
+    (select coalesce(json_agg(distinct (v.visit_ts at time zone 'Asia/Dhaka')::date), '[]') from visits v where v.company_id = s.company_id
+       and v.salesman_id = s.id and v.visit_ts >= :lo) active
+    from salesmen s where s.company_id = :c order by s.name, s.id"""
+DAY_MARKET_SQL = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, st_y(m.start_point) lat, st_asgeojson(m.fence, 6) fence, m.fence_source
+    from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
+    where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
+DAY_PLAN_SQL = """select r.id route_id, r.name route, rs.seq, s.id shop_id from routes r
+    join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
+    where r.company_id = :cid and r.market_id = :mid order by r.id, rs.seq"""
+DAY_VISITS_SQL = """select v.shop_id, coalesce(s.name, s.ext_id) as name, v.visit_ts ts, v.left_at, v.distance_m, v.source_tag, st_x(s.geom) lon, st_y(s.geom) lat,
+    st_x(v.arrive_point) at_lon, st_y(v.arrive_point) at_lat from visits v join shops s on s.id = v.shop_id
+    where v.company_id = :cid and v.salesman_id = :sid and v.visit_ts between :lo and :hi order by v.visit_ts, v.id"""
+
+
+@router.get("/day-routes")
+def day_routes(c: CompanyCtx = Depends(company_for("company_user")), day: date = Depends(today)):
+    """The salesmen to choose from, the days they were assigned (30 days back, 14 ahead) and the day to show first."""
+    with get_engine().connect() as conn:
+        rows = conn.execute(text(DAY_LIST_SQL), dict(c=c.id, lo=day - timedelta(days=30), hi=day + timedelta(days=14))).mappings().all()
+    out = []
+    for r in rows:
+        days, active = ([date.fromisoformat(x) for x in r[k]] for k in ("days", "active"))
+        out.append({k: r[k] for k in ("id", "ext_id", "name", "phone", "source_tag")}
+                   | dict(days=sorted({*days, *active}, reverse=True), default_day=day_route.default_day(days, active, day)))
+    return {"today": day, "salesmen": out}
+
+
+@router.get("/day-routes/{salesman_id}")
+def day_route_of(salesman_id: int, day: date, c: CompanyCtx = Depends(company_for("company_user")), at: datetime = Depends(now)):
+    """One salesman's day: supplying dealer, assigned shops with their visit status, the planned route and the recorded one."""
+    p, cfg = dict(cid=c.id, sid=salesman_id, day=day, **_span(day)), {k: v.value for k, v in get_erp_config().items()}
+    with get_engine().connect() as conn:
+        def rows(sql, **more):
+            return [dict(r) for r in conn.execute(text(sql), p | more).mappings()]
+        sr = next(iter(rows("select id, ext_id, name, phone, source_tag from salesmen where id = :sid and company_id = :cid")), None)
+        if sr is None:
+            raise HTTPException(404, "No such salesman in your company.")
+        market = next(iter(rows(DAY_MARKET_SQL)), None)
+        plan = rows(DAY_PLAN_SQL, mid=market["id"]) if market else []
+        visits, pings = rows(DAY_VISITS_SQL), rows(PINGS_SQL)
+        net = supply.load(conn, c.id, day)
+    shops = {s["id"]: s for s in net["shops"]}
+    plan = [x | {k: shops[x["shop_id"]][k] for k in ("name", "address", "area", "upazila", "lon", "lat")} for x in plan if x["shop_id"] in shops]
+    dealer = next((d for d in net["dealers"] if market and d["id"] == market["dealer_id"]), None)
+    out = day_route.build(plan, visits, pings, dealer, supply.stored_chain(c.id)[0], day, today(at), float(cfg["shop_radius_m"]),
+                          float(cfg["field_speed_kmh"]), float(cfg["road_detour"]), float(cfg["planned_visit_min"]))
+    if dealer:
+        live = out["live"]
+        dealer = {k: v for k, v in dealer.items() if k != "factory_leg"} | dict(
+            assigned_shops=out["assigned"], from_salesman_km=live and dealer["lon"] is not None and day_route._km(dealer["lon"], dealer["lat"], (live["lon"], live["lat"])) or None)
+    fence = market and market["fence"] and json.loads(market["fence"])
+    return dict(day=day, today=today(at), salesman=sr, dealer=dealer, radius_m=cfg["shop_radius_m"],
+                market=market and dict(id=market["id"], name=market["name"], lon=market["lon"], lat=market["lat"], fence=fence, fence_source=market["fence_source"]), **out)

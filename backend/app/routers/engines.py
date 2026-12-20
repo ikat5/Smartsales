@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+from datetime import date
 from typing import Literal
 
 import h3
@@ -17,9 +18,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app import jobs
+from app.clock import today
 from app.db import get_engine
+from app.erp_config import get_erp_config
 from app.routers.costs import _costs
 from app.security import CompanyCtx, Principal, company, current_user, writable_company
+from app.trade import supply
 from engines.run import ENGINES, load_result
 
 router = APIRouter(prefix="/engines", tags=["engines"])
@@ -159,9 +163,39 @@ def forecast_shop(shop_id: int, c: CompanyCtx = Depends(company)):
 
 
 # ---------- hotspots ----------
+def _features(c: CompanyCtx) -> pd.DataFrame:
+    """Standardised features per cell of the last run; empty for results saved before they were stored."""
+    try:
+        return load_result(c.id, "hotspots", ("features",))["features"].set_index("h3")
+    except FileNotFoundError:
+        return pd.DataFrame()
+
+
+def contributions(z, weights: dict[str, float], labels: dict[str, str]) -> list[dict]:
+    """What each feature adds to a place's score: weight x standardised value / sum of weights, the engine's own formula."""
+    tot = sum(abs(w) for w in weights.values()) or 1.0
+    out = [dict(key=k, label=labels.get(k, k), value=round(float(w * z[k] / tot), 3)) for k, w in weights.items() if w and k in z]
+    return sorted(out, key=lambda x: -x["value"])
+
+
+def intelligence(prof: dict, weights: dict[str, float], hotspots: list[dict], starter: bool) -> dict:
+    """The features that really make the score of this product's category, the biggest weight first."""
+    tot = sum(abs(w) for w in weights.values()) or 1.0
+    info, per = prof.get("feature_info", {}), {}
+    for t in hotspots:
+        for x in t.get("contributions", []):
+            per.setdefault(x["key"], []).append(x["value"])
+    feats = [dict(key=k, label=prof["features"].get(k, k), weight=w, share_pct=round(100 * abs(w) / tot, 1), direction="more" if w > 0 else "less",
+                  in_top_places=round(sum(per[k]) / len(per[k]), 3) if per.get(k) else None, **info.get(k, {"why": None, "source": None, "tag": "estimated"}))
+             for k, w in sorted(weights.items(), key=lambda i: -abs(i[1])) if w]
+    return dict(features=feats, sales_used=not starter,
+                method="Potential = the sum of weight x how far the area is above or below the average area, ranked from 0 to 100. "
+                       "The weights are our team's assumptions for this product category; they are not learned by a model.")
+
+
 @router.get("/hotspots")
 def hotspots(product_id: int, c: CompanyCtx = Depends(company),
-             layer: Literal["cell", "union_or_ward", "upazila"] = "cell"):
+             layer: Literal["cell", "union_or_ward", "upazila"] = "cell", day: date = Depends(today)):
     """Map layer (cells as columns: h3, potential, sales_pct, combined, gi, opportunity, wholesale_outlier),
     top 20 hotspots, top 10 opportunities, clusters and the weights used."""
     from engines.data import load_yaml
@@ -181,12 +215,23 @@ def hotspots(product_id: int, c: CompanyCtx = Depends(company),
     prof = load_yaml("hotspot_profiles.yaml")
     cat = s.get("product_category", {}).get(str(product_id))
     cat = cat if cat in prof["profiles"] else "default"
-    return {"tag_potential": s["tag_potential"], "tag_sales": s["tag_sales"], "sales_basis": s["sales_basis"],
+    weights = s["weights"].get(cat, prof["profiles"][cat])
+    z = _features(c)
+    rows = {k: _records(top[top.kind == k]) for k in ("hotspot", "opportunity")}
+    locations = _records(_need(c, "hotspots", ("locations",))["locations"]) if starter else []
+    cfg = get_erp_config()
+    with get_engine().connect() as conn:
+        net = supply.load(conn, c.id, day)
+    for t in [*rows["hotspot"], *rows["opportunity"], *locations]:
+        t["supply"] = supply.opportunity(t["lon"], t["lat"], net, *(float(cfg[k].value) for k in ("dealer_reach_km", "direct_supply_km", "opportunity_around_km")))
+        if t.get("h3") in z.index:
+            t["contributions"] = contributions(z.loc[t["h3"]], weights, prof["features"])
+    return {"intelligence": intelligence(prof, weights, rows["hotspot"], starter), "tag_potential": s["tag_potential"], "tag_sales": s["tag_sales"], "sales_basis": s["sales_basis"],
             "finished_at": s.get("finished_at"), "layer": layer, "data": layer_out, "basis": s.get("basis", "sales"),
-            "locations": _records(_need(c, "hotspots", ("locations",))["locations"]) if starter else [],
-            "hotspots": _records(top[top.kind == "hotspot"]), "opportunities": _records(top[top.kind == "opportunity"]),
+            "locations": locations,
+            "hotspots": rows["hotspot"], "opportunities": rows["opportunity"],
             "clusters": _records(cl[cl.product_id == product_id]) if len(cl) else [],
-            "category": cat, "weights": s["weights"].get(cat, prof["profiles"][cat]),
+            "category": cat, "weights": weights,
             "default_weights": prof["profiles"][cat], "feature_labels": prof["features"],
             "pack_mix_source": s["pack_mix_source"]}
 

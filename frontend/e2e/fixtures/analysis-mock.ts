@@ -35,6 +35,7 @@ export const HOTSPOTS = {
   data: { h3: ["883c26a5a1fffff"], potential: [85], sales_value: [12000], sales_pct: [70], combined: [78], gi: ["hot"], opportunity: [false], wholesale_outlier: [false] },
   hotspots: [{ kind: "hotspot", rank: 1, h3: "883c26a5a1fffff", lat: 24.89, lon: 91.87, potential: 85, sales_value: 12000, sales_pct: 70, gi: "hot", population: 5000, reasons: ["High population density"], has_sales: true, pack_mix: "Standard", label: "Zindabazar, Sylhet", locality: "Zindabazar", union_or_ward: "Ward 1", upazila: "Sylhet Sadar" }],
   opportunities: [], clusters: [], category: "soap", weights: { pop: 0.3 }, default_weights: { pop: 0.3 }, feature_labels: { pop: "Population" }, pack_mix_source: "mock",
+  intelligence: { sales_used: true, method: "Mock method.", features: [{ key: "pop", label: "Population", weight: 0.3, share_pct: 100, direction: "more", in_top_places: 0.8, why: "More people, more buyers.", source: "Mock census", tag: "estimated" }] },
 };
 
 export const TARGETS = {
@@ -63,4 +64,20 @@ export const INVENTORY_SUMMARY = {
 export const INVENTORY_RISK = {
   tag: "simulated", total: 1, page: 1, page_size: 25,
   items: [{ shop_id: 1, shop_name: "Rahim Store", tier: "A", upazila: "Sylhet Sadar", product_id: 1, sku: "SOAP-100", product: "Soap 100g", status: "out_of_stock", action: "Send 24 units", why: ["On hand is 0 units."], has_stock: true, on_hand: 0, on_order: 0, forecast_week: 12, min: 6, reorder_point: 12, max: 24, replenish: 24, replenish_value: 2400, stockout_risk: 1, stockout_date: "2026-06-22", days_left: 0, cover_weeks: 0, excess: 0, excess_value: 0, holding_cost_month: 0, lead_days: 2, review_days: 7, tag: "simulated" }],
+};
+
+const FACTORY = { name: "Factory, Mock city", kind: "factory", address: "Mock city", lon: 91.6, lat: 24.6, location_note: "Centre of Mock city." };
+const DEALER = { id: 1, code: "D1", name: "Mock Dealer", area: "Mock area", address: "Road 1", phone: null, source_tag: "simulated", lon: 91.85, lat: 24.88, upazila: "Sylhet Sadar", district: "Sylhet", location: "approximate", location_note: "Centre of the area.", shops: 1, factory_leg: { km: 40, kind: "straight line", path: null } };
+export const SUPPLY = {
+  factory: FACTORY, depots: [], dealers: [DEALER],
+  shops: [1, 2].map((i) => ({ id: i, name: `Mock shop ${i}`, shop_type: null, source_tag: "simulated", address: null, lon: 91.87 + i / 100, lat: 24.9, area: "Ward 1", upazila: "Sylhet Sadar", district: "Sylhet", route: "R1", market: "M1", dealer_id: i === 1 ? 1 : null, salesmen: ["Mock SR"], dealer_leg: i === 1 ? { km: 3.1, kind: "straight line", path: null } : null, nearest_dealer_id: 1, nearest_dealer_km: 3.1 })),
+};
+
+const dayShop = (i: number, status: string, o = {}) => ({ shop_id: i, name: `Mock shop ${i}`, address: null, area: "Ward 1", upazila: "Sylhet Sadar", lon: 91.87 + i / 100, lat: 24.9, route: "R1", on_market: true, plan_no: i, visit_no: null, status, arrived: null, left: null, minutes: null, visit_distance_m: null, visit_point: null, entered_at: null, exited_at: null, source_tag: null, planned_leg: { km: 2, kind: "straight line", path: null, minutes: 8 }, from_previous_km: null, from_dealer_km: 3, from_salesman_km: null, ...o });
+export const DAY_LIST = { today: "2026-12-20", salesmen: [{ id: 7, ext_id: "SR-7", name: "Mock SR", source_tag: "simulated", days: ["2026-12-19"], default_day: "2026-12-19" }] };
+export const DAY_ROUTE = {
+  day: "2026-12-19", today: "2026-12-20", salesman: { id: 7, ext_id: "SR-7", name: "Mock SR", phone: null, source_tag: "simulated" }, dealer: { ...DEALER, assigned_shops: 2, from_salesman_km: null }, market: { id: 1, name: "M1", fence: null, fence_source: null }, radius_m: 100,
+  shops: [dayShop(1, "verified", { visit_no: 1, arrived: "2026-12-19T04:30:00Z", left: "2026-12-19T04:45:00Z", minutes: 15, visit_distance_m: 12, source_tag: "simulated", from_previous_km: 2.4 }), dayShop(2, "missed")], counts: { verified: 1, missed: 1 },
+  planned: { order: [1, 2], km: 4, kind: "straight line", travel_min: 16, visit_min: 40, tag: "estimated", legs: [1, 2].map((to) => ({ to, km: 2, kind: "straight line", path: null, minutes: 8 })) },
+  actual: { order: [1], km: 2.6, in_order: true, tag: "simulated", path: [{ ts: "2026-12-19T04:00:00Z", lon: 91.85, lat: 24.88, source_tag: "simulated" }, { ts: "2026-12-19T04:30:00Z", lon: 91.88, lat: 24.9, source_tag: "simulated" }] }, live: null, visited: 1, assigned: 2,
 };

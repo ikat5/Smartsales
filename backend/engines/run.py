@@ -180,6 +180,7 @@ def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                                 json.dumps(cfg["roads"]), dc["road_detour"], dc["max_lastmile_km"])
     links = pd.DataFrame([dict(site_id=places[i].id, place_id=places[j].id, path=v) for (i, j), v in lines.items()],
                          columns=["site_id", "place_id", "path"])
+    chain = _chain_lines(snap.company_id, cfg)
     r = DI.run(places, km, snap.costs, dc, snap.profile, snap.data_tag, unserved)
     if len(unserved) and len(r.sites):   # how far each unserved hotspot place is from the nearest chosen warehouse
         from engines.roads import haversine_km
@@ -195,7 +196,38 @@ def run_distribution(snap: D.Snapshot, params: dict) -> tuple[dict, dict]:
                    places_input=[p.__dict__ for p in places], km=np.round(km, 2).tolist(), profile=snap.profile,
                    **r.meta)
     return {"places": r.places, "sites": r.sites, "lines": r.lines, "sensitivity": r.sensitivity,
-            "links": links}, summary
+            "links": links, "chain": chain}, summary
+
+
+def _chain_lines(company_id, cfg) -> pd.DataFrame:
+    """Road lines of the company's real supply chain (factory, dealers, shops), so the maps need no routing at run time."""
+    from app.clock import DHAKA, now
+    from app.trade import supply
+    from engines import roads
+    cols = ["a", "b", "km", "path"]
+    with get_engine().connect() as conn:
+        net = supply.load(conn, company_id, now().astimezone(DHAKA).date())
+        stops = conn.execute(text("select route_id, shop_id from route_shops where company_id = :c order by route_id, seq"), {"c": company_id}).all()
+    if not net["dealers"] and not stops:
+        return pd.DataFrame(columns=cols)
+    routes: dict[int, list[int]] = {}
+    for r, s in stops:
+        routes.setdefault(r, []).append(s)
+    try:
+        road, (x0, y0, x1, y1) = roads.network("normal", json.dumps(cfg["roads"]), "[]", "km"), roads.load_graph()["bbox"]
+    except FileNotFoundError:
+        return pd.DataFrame(columns=cols)
+    pairs = supply.road_pairs(net, list(routes.values()), lambda lon, lat: x0 <= lon <= x1 and y0 <= lat <= y1)
+    if not pairs:
+        return pd.DataFrame(columns=cols)
+    pts = [p for *_, a, b in pairs for p in (a, b)]
+    lines = road.paths([p[0] for p in pts], [p[1] for p in pts], [(2 * i, 2 * i + 1) for i in range(len(pairs))])
+    out = []
+    for i, (a, b, *_) in enumerate(pairs):
+        if path := lines.get((2 * i, 2 * i + 1)):
+            xy = np.array(path)
+            out.append(dict(a=a, b=b, path=path, km=float(roads.haversine_km(xy[:-1, 0], xy[:-1, 1], xy[1:, 0], xy[1:, 1]).sum())))
+    return pd.DataFrame(out, columns=cols)
 
 
 def _times_fn(cfg):

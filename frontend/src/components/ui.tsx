@@ -183,7 +183,7 @@ export function Notice({ children, kind = "info" }: { children: React.ReactNode;
   return (
     <div className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${n.cls}`}>
       <Icon name={n.icon} className={`mt-px h-[18px] w-[18px] shrink-0 ${n.ic}`} />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 break-words">{children}</div>
     </div>
   );
 }

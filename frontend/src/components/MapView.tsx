@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
-import type { Map as MLMap } from "maplibre-gl";
+import type { Map as MLMap, MapMouseEvent, Popup } from "maplibre-gl";
+import { MARK } from "@/lib/supply";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 // OpenStreetMap raster basemap (needs internet; attribution shown on the map).
@@ -42,16 +43,16 @@ export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <div ref={el} className={`w-full overflow-hidden rounded-lg border border-slate-200 ${className}`} role="region" aria-label={label} data-testid="map" />;
+  return <div ref={el} className={`map-box w-full rounded-lg border border-slate-200 ${className}`} role="region" aria-label={label} data-testid="map" />;
 }
 
 type GJ = GeoJSON.FeatureCollection;
 
-/** Add or replace a GeoJSON source and its layers. */
-export function setLayer(map: MLMap, id: string, data: GJ, layers: Record<string, unknown>[]) {
+/** Add or replace a GeoJSON source and its layers. `opts` (such as clustering) count only when the source is new. */
+export function setLayer(map: MLMap, id: string, data: GJ, layers: Record<string, unknown>[], opts: object = {}) {
   const src = map.getSource(id) as { setData?: (d: GJ) => void } | undefined;
   if (src?.setData) src.setData(data);
-  else map.addSource(id, { type: "geojson", data });
+  else map.addSource(id, { type: "geojson", data, ...opts });
   for (const l of layers) {
     const lid = (l as { id: string }).id;
     if (map.getLayer(lid)) map.removeLayer(lid);
@@ -67,7 +68,7 @@ export const nameLayer = (id: string, offset: unknown = 1) => ({
 });
 
 /** Uploaded text (shop names) must be escaped before it goes into a popup's HTML. */
-export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export { esc } from "@/lib/supply";
 
 export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
   if (!pts.length) return;
@@ -76,6 +77,82 @@ export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }
   map.fitBounds([[x0, y0], [x1, y1]], { padding: pad, maxZoom: 13, duration: 0 });
+}
+
+/** Points of one kind (shops, dealers): grouped with a count when far out, single dots when near, names only when nearer still. */
+export function setPoints(map: MLMap, id: string, data: GJ, color: string | unknown[], { r = 6, namesFrom = 12, cluster = true, groupColor }: { r?: number; namesFrom?: number; cluster?: boolean; groupColor?: string } = {}) {
+  const one = ["!", ["has", "point_count"]];
+  setLayer(map, id, data, [
+    { id: `${id}-cluster`, type: "circle", filter: ["has", "point_count"], paint: { "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 2, 11, 50, 20], "circle-color": groupColor ?? color, "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+    { id: `${id}-count`, type: "symbol", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-size": 12, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } },
+    { id: `${id}-c`, type: "circle", filter: one, paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+    { ...nameLayer(`${id}-t`), filter: one, minzoom: namesFrom },
+  ], cluster ? { cluster: true, clusterRadius: 36, clusterMaxZoom: 11 } : {});
+}
+
+/** Small arrows along a line, in the direction of travel. */
+export const arrowLayer = (id: string, color: string) => ({
+  id, type: "symbol",
+  layout: { "symbol-placement": "line", "symbol-spacing": 90, "text-field": "▶", "text-size": 12, "text-font": ["Noto Sans Regular"], "text-keep-upright": false, "text-max-angle": 180, "text-allow-overlap": true, "text-ignore-placement": true },
+  paint: { "text-color": color, "text-halo-color": "#fff", "text-halo-width": 2 },
+});
+
+/** The factory (dark) and planned warehouses (grey) as a building sign, not a dot. */
+export function setFactories(map: MLMap, id: string, data: GJ) {
+  for (const [name, color] of [["factory-icon", MARK.factory], ["depot-icon", MARK.depot]]) {
+    if (map.hasImage(name)) continue;
+    const c = document.createElement("canvas");
+    c.width = c.height = 52;
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 52, 52);
+    g.fillStyle = color; g.fillRect(3, 3, 46, 46);
+    g.fillStyle = "#fff"; g.beginPath(); // a saw-tooth roof and a chimney
+    for (const [x, y] of [[10, 42], [10, 26], [20, 19], [20, 26], [30, 19], [30, 26], [34, 23], [34, 10], [42, 10], [42, 42]]) g.lineTo(x, y);
+    g.fill();
+    map.addImage(name, g.getImageData(0, 0, 52, 52), { pixelRatio: 2 });
+  }
+  setLayer(map, id, data, [
+    { id: `${id}-c`, type: "symbol", layout: { "icon-image": ["match", ["get", "kind"], "factory", "factory-icon", "depot-icon"], "icon-allow-overlap": true } },
+    { ...nameLayer(`${id}-t`, 1.6), minzoom: 8 },
+  ]);
+}
+
+/**
+ * Information cards: on hover with a mouse, on tap or click they stay open. `html` gives the card per layer id, first match on top.
+ * Call once per map; it reads `html()` each time, so it always shows the latest data. Clicking a group zooms into it.
+ */
+export function popupCards(map: MLMap, html: () => Record<string, (p: Record<string, unknown>) => string | null>) {
+  let hover: Popup | undefined, pinned: Popup | undefined, last = "";
+  const lib = import("maplibre-gl");
+  const hit = (e: MapMouseEvent) => {
+    const cards = html();
+    for (const [layer, card] of Object.entries(cards)) {
+      if (!map.getLayer(layer)) continue;
+      const f = map.queryRenderedFeatures(e.point, { layers: [layer] })[0];
+      const body = f && card(f.properties as Record<string, unknown>);
+      if (body) return { body, at: f.geometry.type === "Point" ? (f.geometry.coordinates as [number, number]) : e.lngLat };
+    }
+    return null;
+  };
+  map.on("mousemove", (e) => {
+    const h = hit(e);
+    map.getCanvas().style.cursor = h ? "pointer" : "";
+    if ((h?.body ?? "") === last) return;
+    last = h?.body ?? "";
+    hover?.remove();
+    if (h && !pinned?.isOpen()) void lib.then(({ Popup: P }) => { if (h.body === last) hover = new P({ closeButton: false, closeOnClick: false, maxWidth: "330px", offset: 10 }).setLngLat(h.at).setHTML(h.body).addTo(map); });
+  });
+  map.on("click", (e) => {
+    const groups = map.getStyle().layers.map((l) => l.id).filter((l) => l.endsWith("-cluster"));
+    const h = hit(e);
+    const g = !h && groups.length ? map.queryRenderedFeatures(e.point, { layers: groups })[0] : undefined;
+    if (g) return void map.easeTo({ center: (g.geometry as GeoJSON.Point).coordinates as [number, number], zoom: Math.min(map.getZoom() + 2.5, 14) });
+    pinned?.remove();
+    if (!h) return;
+    hover?.remove();
+    void lib.then(({ Popup: P }) => { pinned = new P({ maxWidth: "330px", offset: 10 }).setLngLat(h.at).setHTML(h.body).addTo(map); });
+  });
 }
 
 /** The old name, kept for pages that import it: the key is the always-visible kit MapLegend. */

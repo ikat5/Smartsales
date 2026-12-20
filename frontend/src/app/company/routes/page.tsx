@@ -6,6 +6,8 @@ import { useProduct } from "@/lib/product";
 import { bdt, longDate, minutesToClock, num } from "@/lib/format";
 import Link from "next/link";
 import { MapLegend } from "@/components/kit/map-legend";
+import { SalesmanDay } from "@/components/SalesmanDay";
+import type { DayList } from "@/lib/dayRoute";
 import { MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num } from "@/components/Tag";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table, Toggle } from "@/components/ui";
@@ -24,7 +26,19 @@ type Resp = {
 };
 const DAYS = [1, 2, 3, 4, 5, 6].map((d) => `Day ${d}`); // the beat has 6 working days; no weekday is assumed
 
+type View = "day" | "plan";
+
+/** Two views of the same salesmen: their day with the dealer, shops and visits, and the route the analysis suggests for the week. */
 export default function RoutesPage() {
+  const list = useApi<DayList>("/field/day-routes");
+  const [picked, setPicked] = useState<View | null>(null);
+  const view: View = picked ?? (list.data?.salesmen?.some((s) => s.days.length) ? "day" : "plan");
+  const toggle = <Toggle label="View" value={view} onChange={setPicked} options={[{ value: "day", label: "Salesman's day" }, { value: "plan", label: "Route planner" }]} testId="route-view" />;
+  if (view === "day") return <Page title="Salesman routes" back={DASH} icon="route" action={toggle} intro="Which dealer supplies each salesman, the shops assigned to them, and what was visited: the plan beside the recorded visits."><SalesmanDay list={list} /></Page>;
+  return <Planner toggle={toggle} />;
+}
+
+function Planner({ toggle }: { toggle: React.ReactNode }) {
   const [net, setNet] = useState<Net>("normal");
   const all = useApi<Resp>(`/engines/routes?network=${net}`);
   const hist = useApi<{ next_week: string | null }>("/company/sales-history").data;
@@ -94,13 +108,14 @@ export default function RoutesPage() {
   const osrm = !!one.data?.travel_times.includes("osrm");
   const roadSrc = osrm ? "OSRM car routing on OpenStreetMap roads" : "our OpenStreetMap road graph with a set speed per road class";
   const src = `OR-Tools order of visits; distances from ${roadSrc}; costs from salary and motorbike cost items`;
-  if (all.notFound) return <Page title="Route planner" back={DASH} icon="route"><NeedsAnalysis what="routes" /></Page>;
+  if (all.notFound) return <Page title="Route planner" back={DASH} icon="route" action={toggle}><NeedsAnalysis what="routes" /></Page>;
 
   return (
     <Page
       title="Route planner"
       back={DASH}
       icon="route"
+      action={toggle}
       intro="Each salesman's plan for the coming week: which areas he visits on which day, and the best order of shops. The plan covers 7 days; after the week, add its sales on the weekly update page and the plan is made again. Switch to Monsoon to see flooded roads removed and boat trips added."
       ready={!!one.data || !!one.error}
       summary={tot && (

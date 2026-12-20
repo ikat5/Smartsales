@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import type { Map as MLMap } from "maplibre-gl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PALETTE } from "@/lib/palette";
 import { axisMin, costTrendSentence } from "@/lib/sentences";
@@ -10,7 +10,9 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { OPTION_LABEL, bdt, num, pct, plural } from "@/lib/format";
-import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { MapView, arrowLayer, fitTo, nameLayer, popupCards, setFactories, setLayer } from "@/components/MapView";
+import { SupplyChainMap } from "@/components/SupplyChainMap";
+import { MARK, card } from "@/lib/supply";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
@@ -80,8 +82,10 @@ export default function DistributionPage() {
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     const pt = (lon: number, lat: number, props: Record<string, unknown>): GeoJSON.Feature => ({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: props });
     const siteAt = Object.fromEntries(sites.map((s) => [s.site_id, s]));
-    setLayer(map, "links", fc(places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature", geometry: { type: "LineString", coordinates: p.path ?? [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: { c: MODE_COLOR[p.mode] } }))),
-      [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": ["get", "c"], "line-width": 2.5, "line-opacity": 0.8 } }]);
+    // one colour from the factory to the place; the marker colours still show how each place is served
+    setLayer(map, "links", fc([...sites.map((s) => ({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: [[data.factory.lon, data.factory.lat], [s.lon, s.lat]] }, properties: {} })), ...places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: p.path ?? [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: {} }))]),
+      [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": MARK.chain, "line-width": 2.5 } }, arrowLayer("links-a", MARK.chain)]);
+    setFactories(map, "plan-factory", fc([pt(data.factory.lon, data.factory.lat, { kind: "factory", name: `Factory, ${data.factory.city}` })]));
     setLayer(map, "unserved", fc(data.unserved.map((u) => pt(u.lon, u.lat, { name: u.name, pot: u.potential, near: u.nearest_site ?? "", km: u.nearest_site_km ?? "" }))),
       [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#94a3b8", "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
     setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? "#334155", r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
@@ -95,15 +99,12 @@ export default function DistributionPage() {
 
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
-    m.on("click", (e: MapMouseEvent) => {
-      const f = m.queryRenderedFeatures(e.point, { layers: ["sites-c", "places-c", "unserved-c"].filter((l) => m.getLayer(l)) })[0];
-      if (!f) return;
-      const p = f.properties as Record<string, unknown>;
-      const html = f.layer.id === "sites-c" ? `<b>Warehouse: ${p.name}</b><br/>${p.kind}, serves ${p.n} places`
-        : f.layer.id === "places-c" ? `<b>${p.name}</b><br/>${p.mode}${p.via ? ` from ${p.via}` : ""}<br/>${bdt(Number(p.cost))}/month · ৳${num(Number(p.unit), 2)}/unit`
-        : `<b>${p.name}</b> (no sales yet)<br/>Hotspot potential ${p.pot}${p.near ? `<br/>Nearest warehouse: ${p.near}, ~${p.km} km` : ""}`;
-      import("maplibre-gl").then(({ Popup }) => new Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(html).addTo(m));
-    });
+    popupCards(m, () => ({
+      "sites-c": (p) => card({ title: String(p.name), kind: `Planned warehouse, ${String(p.kind).toLowerCase()}`, color: "#111827", rows: [["Serves", `${p.n} places`]], note: "Suggested by this analysis. It does not exist yet." }),
+      "places-c": (p) => card({ title: String(p.name), kind: "Place you sell to", color: String(p.c), rows: [["Best way", String(p.mode)], ["From", String(p.via)], ["Cost a month", bdt(Number(p.cost))], ["Cost per unit", `৳${num(Number(p.unit), 2)}`]] }),
+      "unserved-c": (p) => card({ title: String(p.name), kind: "Hotspot place, no sales yet", color: "#64748b", rows: [["Potential", `${p.pot} of 100`], ["Nearest warehouse", p.near ? `${p.near}, about ${p.km} km by road (estimate)` : null]] }),
+      "plan-factory-c": (p) => card({ title: String(p.name), kind: "Factory", color: MARK.factory, rows: [], note: "Centre of the city: the exact address is not stored." }),
+    }));
   }, []);
 
   const byMode = useMemo(() => {
@@ -165,11 +166,12 @@ export default function DistributionPage() {
         <Stat label="Warehouses to open" value={<Num tag={data.tag} source={src}>{num(tot.sites)}</Num>} sub={(sites ?? []).map((s) => s.name).join(", ") || "none"} />
         <Stat label="Capex needed" value={<Num tag={data.tag} source={src}>{bdt(tot.capex_bdt)}</Num>} sub={`${num(vol ?? baseVolume)} units/day (forecast P50)`} />
       </div>
+      <SupplyChainMap />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2" title="The network" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
+        <Card className="lg:col-span-2" title="The suggested warehouse plan" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
           <MapView onReady={onReady} className="h-[460px]" label="Map of warehouses and the places they serve" />
-          <MapLegend title="Map key: colour is how a place is served" items={[{ color: "#111827", label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place with no sales yet", shape: "ring" }]} />
-          <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines show the road from the warehouse to each place it serves." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Tap a dot for its cost.</p>
+          <MapLegend title="Map key: colour is how a place is served" items={[{ color: "#111827", label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place with no sales yet", shape: "ring" }, { color: MARK.chain, label: "Way of the goods: factory, warehouse, place", shape: "line" }, { color: MARK.factory, label: "Factory", shape: "factory" }]} />
+          <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines follow the road from the warehouse to each place it serves; the line from the factory to a warehouse is straight." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Point at or tap a dot for its cost.</p>
         </Card>
         <Card title="What if?" aside="Recalculated now, not saved">
           <div className="space-y-4 text-sm">
