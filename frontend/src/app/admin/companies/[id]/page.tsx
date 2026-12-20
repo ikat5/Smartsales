@@ -50,7 +50,7 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   const [gone, setGone] = useState<Set<string>>(new Set()); // removed users disappear at once, before the refresh returns
   const [days, setDays] = useState<number | null>(null);
 
-  if (error) return <Page title="Company" back={{ href: "/admin", label: "All companies" }}><ErrorBox error={error} /></Page>;
+  if (error) return <Page title="Company" back={{ href: "/admin", label: "All companies" }}><ErrorBox error={error} onRetry={reload} /></Page>;
   if (!data) return <Page title="Company" ready={false} back={{ href: "/admin", label: "All companies" }}><Loading /></Page>;
   const c = data.company;
   const status = companyStatus(c);
@@ -145,6 +145,7 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
                   dealer_id: role === "dealer" && dealerId ? Number(dealerId) : null,
                 };
                 await api(`/admin/companies/${id}/users`, { method: "POST", json: body });
+                toast.success("User added. Copy the sign-in below."); // never the password
                 setCred({ email: body.email?.toLowerCase() ?? null, phone: body.phone, password });
                 setEmail(""); setPhone(""); setSalesmanId(""); setDealerId(""); setPassword(newPassword());
               });
@@ -203,11 +204,11 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
         </p>
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
-          onSubmit={(e) => { e.preventDefault(); act(() => api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: days ?? data.window.interval_days } })); }}
+          onSubmit={(e) => { e.preventDefault(); act(async () => { await api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: days ?? data.window.interval_days } }); toast.success("Update interval saved."); }); }}
         >
           <Field label="Days between updates"><input className={`${inputCls} w-32`} type="number" min={1} max={90} value={days ?? data.window.interval_days} onChange={(e) => setDays(Number(e.target.value))} required /></Field>
           <Button type="submit" testId="save-window">Save interval</Button>
-          {!data.window.open && <Button kind="secondary" onClick={() => act(() => api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: data.window.interval_days, reopen: true } }))}>Allow an update now</Button>}
+          {!data.window.open && <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: data.window.interval_days, reopen: true } }); toast.success("Update window opened."); })}>Allow an update now</Button>}
         </form>
       </Card>
       <Card title="Uploads">

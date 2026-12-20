@@ -1,7 +1,7 @@
 "use client";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { useId, useRef, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, inputCls } from "@/components/ui";
 import { confirmMatches } from "@/lib/admin";
 
 type Props = {
@@ -43,7 +43,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, conseque
           initialFocus={typed ? undefined : cancel}
           className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-5 shadow-overlay transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
         >
-          <AlertDialog.Title className="text-lg font-semibold text-slate-900">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-balance text-lg font-semibold text-slate-900">{title}</AlertDialog.Title>
           {description && <AlertDialog.Description className="mt-1.5 text-[15px] text-slate-700">{description}</AlertDialog.Description>}
           {consequences && (
             <ul className="mt-3 list-disc space-y-1 pl-5 text-[15px] text-slate-800" data-testid="consequences">
@@ -53,7 +53,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, conseque
           {typed && (
             <div className="mt-4">
               <label htmlFor={field} className="block text-sm font-medium text-slate-800">{typed.label}</label>
-              <input id={field} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} />
+              <input id={field} className={`${inputCls} mt-1`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" spellCheck={false} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(); } }} />
             </div>
           )}
           <div className="mt-5 flex flex-wrap justify-end gap-2">

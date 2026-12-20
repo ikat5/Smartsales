@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { num, stamp } from "@/lib/format";
+import { num, plural, stamp } from "@/lib/format";
 import { newPassword } from "@/lib/password";
 import { companyStatus, type CompanyRow } from "@/lib/admin";
 import { Credentials } from "@/components/Credentials";
@@ -61,12 +61,12 @@ export default function AdminHome() {
   const { data, error, reload } = useApi<Overview>("/admin/overview");
   const [open, setOpen] = useState(false);
   return (
-    <Page title="Companies" intro="Create company accounts, give people access, and see whose data is in and analysed. Admins do not see a company's analysis pages; each company sees only its own." ready={!!data}>
+    <Page title="Companies" icon="building" intro="Create company accounts, give people access, and see whose data is in and analysed. Admins do not see a company's analysis pages; each company sees only its own." ready={!!data}>
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Companies" value={num(data.totals.companies)} />
-          <Stat label="Company users" value={num(data.totals.users)} sub={`${data.totals.admins} administrator${data.totals.admins === 1 ? "" : "s"}`} />
+          <Stat label="Company users" value={num(data.totals.users)} sub={plural(data.totals.admins, "administrator", "administrators")} />
           <Stat label="With data uploaded" value={num(data.totals.with_data)} />
           <Stat label="Fully analysed" value={num(data.totals.analysed)} />
         </div>
@@ -80,17 +80,14 @@ export default function AdminHome() {
         ) : (
           <Table
             testId="companies"
-            caption="Companies"
-            align={["left", "right", "left", "left", "right"]}
-            head={["Company", "Users", "Last upload", "Status", ""]}
+            align={["left", "right", "left"]}
+            head={["Company", "Users", "Last upload"]}
             rows={data.companies.map((c) => {
               const s = companyStatus(c);
               return [
-                <div key="n"><Link href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline sm:min-h-0">{c.name}</Link><div className="text-xs text-slate-600">{c.slug}</div></div>,
+                <div key="n"><Link href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline sm:min-h-0">{c.name}</Link><div className="text-xs text-slate-600">{c.slug}</div><div className="mt-1"><StatusPill status={s.status} label={s.label} /></div></div>,
                 num(c.users),
                 stamp(c.last_upload) || "–",
-                <StatusPill key="s" status={s.status} label={s.label} />,
-                <Link key="m" href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center text-brand-700 hover:underline sm:min-h-0">Manage <Icon name="arrow" className="h-4 w-4" /></Link>,
               ];
             })}
           />
