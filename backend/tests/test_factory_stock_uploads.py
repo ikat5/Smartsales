@@ -477,6 +477,7 @@ def test_daily_update_consecutive_days_and_operational_entry_unrestricted(world,
     cl, ha_admin, pw = world["client"], world["h_admin"], world["pw"]
     tag = secrets.token_hex(4)
     cid, h = _make_company(eng, cl, pw, f"daily-{tag}")
+    created_unit = None
     try:
         with eng.begin() as c:
             pid = c.execute(
@@ -489,8 +490,18 @@ def test_daily_update_consecutive_days_and_operational_entry_unrestricted(world,
             ).first()
             if unit_row is None:
                 unit_row = c.execute(text("select id, coalesce(upazila_id, id) from admin_units limit 1")).first()
-            assert unit_row is not None
-            unit_id, upazila_id = unit_row
+            if unit_row is None:
+                created_unit = f"u-a6-{tag}"
+                c.execute(
+                    text("""insert into admin_units (id, level, name, upazila_id, is_base_unit, stats, geom_tag, geom, centroid)
+                            values (:id, 'union', 'Test Union', :id, true, '{}', 'simulated',
+                                    st_geomfromtext('MULTIPOLYGON(((91.8 24.8,91.9 24.8,91.9 24.9,91.8 24.9,91.8 24.8)))', 4326),
+                                    st_geomfromtext('POINT(91.87 24.9)', 4326))"""),
+                    {"id": created_unit},
+                )
+                unit_id, upazila_id = created_unit, created_unit
+            else:
+                unit_id, upazila_id = unit_row
             c.execute(
                 text("""insert into shops (company_id, source, ext_id, name, union_or_ward_id, upazila_id, h3,
                                            gps_imputed, attrs, source_tag, geom)
@@ -569,3 +580,5 @@ def test_daily_update_consecutive_days_and_operational_entry_unrestricted(world,
         with eng.begin() as c:
             c.execute(text("delete from users where company_id = :cid"), {"cid": cid})
             c.execute(text("delete from companies where id = :cid"), {"cid": cid})
+            if created_unit is not None:
+                c.execute(text("delete from admin_units where id = :uid"), {"uid": created_unit})
