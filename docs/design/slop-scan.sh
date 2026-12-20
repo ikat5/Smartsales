@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Slop scan: lists the visual and copy patterns banned in docs/design/PROMPT.md (Guardrails, "Never").
+# Slop scan: lists the visual and copy patterns banned in docs/design/SALESGATE.md section 10 and docs/design/PROMPT.md.
 # Usage, from the repo root:  bash docs/design/slop-scan.sh [frontend/src]
 # Exit code 1 when anything is found, so it can run in CI or before a PR.
 # A hit is a question, not always a bug: fix it, or keep it and say why in the PR.
@@ -11,7 +11,7 @@ FOUND=0
 check() {
   local title="$1" pattern="$2"
   local hits
-  hits=$(grep -rnE --include='*.tsx' --include='*.ts' --include='*.css' -- "$pattern" "$SRC" 2>/dev/null | grep -v '\.test\.ts' || true)
+  hits=$(grep -rnE --include='*.tsx' --include='*.ts' --include='*.css' -- "$pattern" "$SRC" 2>/dev/null | grep -v '\.test\.ts' | grep -v 'slop-ok:' || true)
   if [ -n "$hits" ]; then
     FOUND=1
     printf '\n## %s\n' "$title"
@@ -26,7 +26,7 @@ check() {
 check_p() {
   local title="$1" pattern="$2"
   local hits
-  hits=$(LC_ALL=C.UTF-8 grep -rnP --include='*.tsx' --include='*.ts' -- "$pattern" "$SRC" 2>/dev/null | grep -v '\.test\.ts' || true)
+  hits=$(LC_ALL=C.UTF-8 grep -rnP --include='*.tsx' --include='*.ts' -- "$pattern" "$SRC" 2>/dev/null | grep -v '\.test\.ts' | grep -v 'slop-ok:' || true)
   if [ -n "$hits" ]; then
     FOUND=1
     printf '\n## %s\n' "$title"
@@ -50,6 +50,11 @@ check "Glassmorphism" 'backdrop-blur-(md|lg|xl|2xl|3xl)'
 check "Placeholder copy" 'lorem|ipsum|Unlock the power|Revolutioni[sz]e|Seamless(ly)?|Supercharge|Elevate your|game-?chang'
 check "Native browser dialogs" 'window\.(alert|confirm|prompt)\('
 check "Inputs below 16px on phones (iOS zooms the page)" 'inputCls *= *"[^"]*text-sm'
+check "Arbitrary colour classes (use tokens)" '(bg|text|border|ring|fill|stroke)-\[#'
+check "Tailwind slate-900 hex (#0f172a)" '#0f172a'
+check "Pure black canvas" 'bg-black\b|#000000'
+check "Heavy shadows" 'shadow-(lg|xl|2xl)\b'
+check "Pink, indigo or cyan gradients" '(from|via|to)-(pink|rose|indigo|cyan|fuchsia)-[0-9]'
 
 if [ "$FOUND" = 0 ]; then
   echo "Slop scan: clean."

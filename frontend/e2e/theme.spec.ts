@@ -1,0 +1,175 @@
+import { expect, test } from "@playwright/test";
+import { composite, contrast, minContrast, parseRgb } from "../src/lib/contrast";
+import { NAV, type Role } from "../src/lib/nav";
+import { openAs, openPublic, type Theme } from "./fake-api";
+
+// Share a location so SR pages pass the location gate (C2).
+test.use({ permissions: ["geolocation"], geolocation: { latitude: 24.8949, longitude: 91.8687 } });
+
+type Entry = { path: string; role: Role | null };
+
+const THEMES: Theme[] = ["dark", "light"];
+const VIEWPORTS = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+];
+
+function collectRoutes(): Entry[] {
+  const seen = new Map<string, Entry>();
+  const add = (path: string, role: Role | null) => {
+    if (!seen.has(path)) seen.set(path, { path, role });
+  };
+
+  add("/", null);
+  add("/signin", null);
+
+  for (const role of Object.keys(NAV) as (keyof typeof NAV)[]) {
+    for (const item of NAV[role]) {
+      for (const page of item.pages ?? [item]) add(page.href, role);
+    }
+  }
+
+  add("/admin", "admin");
+  add("/admin/data", "admin");
+  add("/admin/companies/c", "admin");
+  add("/company/trade/reports/daily-trade", "company_user");
+
+  const filter = (process.env.THEME_ROUTES ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const all = [...seen.values()];
+  if (!filter.length) return all;
+  return all.filter(({ path }) =>
+    filter.some((rule) => (rule.endsWith("$") ? path === rule.slice(0, -1) : path.startsWith(rule))),
+  );
+}
+
+const slugFor = (path: string) => (path === "/" ? "home" : path.slice(1).replaceAll("/", "_"));
+
+for (const { path, role } of collectRoutes()) {
+  for (const theme of THEMES) {
+    for (const vp of VIEWPORTS) {
+      test(`${path} [${theme} ${vp.width}px]`, async ({ page }) => {
+        const pageErrors: string[] = [];
+        page.on("pageerror", (e) => pageErrors.push(e.message));
+
+        await page.setViewportSize(vp);
+        if (role === null) await openPublic(page, path, theme);
+        else await openAs(page, role, path, undefined, theme);
+
+        await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+        await page.waitForTimeout(600);
+
+        await page.screenshot({
+          path: `test-results/shots/${theme}/${vp.width}/${slugFor(path)}.png`,
+          fullPage: true,
+        });
+
+        const { isDark, overflow, bodyBg, samples } = await page.evaluate(() => {
+          const hasAlpha = (c: string) =>
+            Boolean(c) &&
+            c !== "transparent" &&
+            c !== "rgba(0, 0, 0, 0)" &&
+            !/,\s*0(?:\.0+)?\s*\)$/.test(c) &&
+            !/\/\s*0(?:\.0+)?%?\s*\)$/.test(c);
+
+          const bodyBg = getComputedStyle(document.body).backgroundColor;
+          const out: { text: string; color: string; bg: string; size: number; weight: number }[] = [];
+
+          for (const el of document.body.querySelectorAll("*")) {
+            let direct = "";
+            for (const n of el.childNodes) {
+              if (n.nodeType === Node.TEXT_NODE && n.textContent) direct += n.textContent;
+            }
+            const text = direct.replace(/\s+/g, " ").trim();
+            if (!text) continue;
+            if (!el.checkVisibility()) continue;
+            if (el.closest('[aria-hidden="true"], :disabled, [data-contrast-skip], svg')) continue;
+
+            let opaque = true;
+            for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+              if (parseFloat(getComputedStyle(cur).opacity) < 1) {
+                opaque = false;
+                break;
+              }
+            }
+            if (!opaque) continue;
+
+            let bg = bodyBg;
+            for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+              const cs = getComputedStyle(cur);
+              if (cs.backgroundImage && cs.backgroundImage !== "none") {
+                bg = "image";
+                break;
+              }
+              if (hasAlpha(cs.backgroundColor)) {
+                bg = cs.backgroundColor;
+                break;
+              }
+            }
+
+            const cs = getComputedStyle(el);
+            out.push({
+              text: text.slice(0, 40),
+              color: cs.color,
+              bg,
+              size: parseFloat(cs.fontSize),
+              weight: Number(cs.fontWeight) || 400,
+            });
+          }
+
+          return {
+            isDark: document.documentElement.classList.contains("dark"),
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+            bodyBg,
+            samples: out,
+          };
+        });
+
+        const baseParsed = parseRgb(bodyBg);
+        const fallback = theme === "dark" ? { r: 10, g: 13, b: 20 } : { r: 246, g: 248, b: 251 };
+        const pageBase = baseParsed && baseParsed.a > 0 ? baseParsed : fallback;
+
+        const contrastFailures: string[] = [];
+        for (const s of samples) {
+          if (s.bg === "image") continue;
+          const fgRgb = parseRgb(s.color);
+          const bgRgb = parseRgb(s.bg);
+          if (!fgRgb || !bgRgb) continue;
+
+          const bgHex = bgRgb.a < 1 ? composite(bgRgb, pageBase) : composite({ ...bgRgb, a: 1 }, pageBase);
+          const bgOpaque = {
+            r: parseInt(bgHex.slice(1, 3), 16),
+            g: parseInt(bgHex.slice(3, 5), 16),
+            b: parseInt(bgHex.slice(5, 7), 16),
+          };
+          const fgHex = composite(fgRgb, bgOpaque);
+          const ratio = contrast(fgHex, bgHex);
+          const needed = minContrast(s.size, s.weight);
+          if (ratio < needed) {
+            contrastFailures.push(`"${s.text}" ${fgHex} on ${bgHex} = ${ratio.toFixed(2)} (needs ${needed})`);
+          }
+        }
+
+        const problems: string[] = [];
+        if (isDark !== (theme === "dark")) {
+          problems.push(`Expected html.dark=${theme === "dark"}, got ${isDark}`);
+        }
+        if (pageErrors.length) {
+          problems.push(`Page errors (${pageErrors.length}):\n  ${pageErrors.join("\n  ")}`);
+        }
+        if (overflow > 1) {
+          problems.push(`Horizontal overflow: ${overflow}px (max 1px)`);
+        }
+        if (contrastFailures.length) {
+          const shown = contrastFailures.slice(0, 20).join("\n  ");
+          const more = contrastFailures.length > 20 ? `\n  ... and ${contrastFailures.length - 20} more` : "";
+          problems.push(`Contrast failures (${contrastFailures.length}):\n  ${shown}${more}`);
+        }
+
+        expect(problems, problems.join("\n\n")).toEqual([]);
+      });
+    }
+  }
+}
