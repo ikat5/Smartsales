@@ -116,13 +116,14 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
         visits = [dict(r) for r in conn.execute(text(VISITS_SQL), p).mappings()]
         plan = conn.execute(text(PLAN_SQL), dict(cid=c.id, mid=m["id"])).mappings().all() if m else []
         fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m"), {"m": m["id"]}).scalar() if m else None
+    visit_path = day_route.road_line([(v["shop_id"], v["lon"], v["lat"]) for v in visits if v["lon"] is not None], supply.stored_chain(c.id)[0])
     names = {r["shop_id"]: dict(r) for r in plan}
     routes: dict[int, list[int]] = {}
     for r in plan:
         routes.setdefault(r["route_id"], []).append(r["shop_id"])
     adherence = route_adherence(list(routes.values()), [v["shop_id"] for v in visits]) if m else None
     outside = set(adherence["outside"]) if adherence else set()
-    return {"day": day, "sr": dict(sr), "market": m["name"] if m else None, "path": path, "fence": fence and json.loads(fence),
+    return {"day": day, "sr": dict(sr), "market": m["name"] if m else None, "path": path, "visit_path": visit_path, "fence": fence and json.loads(fence),
             "areas": area_cover([(r["shop_id"], r["area"]) for r in plan], {v["shop_id"] for v in visits}),
             "visits": [v | dict(outside=v["shop_id"] in outside) for v in visits],
             "adherence": adherence and adherence | dict(
@@ -202,8 +203,11 @@ def day_route_of(salesman_id: int, day: date, c: CompanyCtx = Depends(company_fo
     shops = {s["id"]: s for s in net["shops"]}
     plan = [x | {k: shops[x["shop_id"]][k] for k in ("name", "address", "area", "upazila", "lon", "lat")} for x in plan if x["shop_id"] in shops]
     dealer = next((d for d in net["dealers"] if market and d["id"] == market["dealer_id"]), None)
-    out = day_route.build(plan, visits, pings, dealer, supply.stored_chain(c.id)[0], day, today(at), float(cfg["shop_radius_m"]),
+    stored = supply.stored_chain(c.id)[0]
+    out = day_route.build(plan, visits, pings, dealer, stored, day, today(at), float(cfg["shop_radius_m"]),
                           float(cfg["field_speed_kmh"]), float(cfg["road_detour"]), float(cfg["planned_visit_min"]))
+    at_shop = {s["shop_id"]: (s["lon"], s["lat"]) for s in out["shops"]}
+    out["actual"]["visit_path"] = day_route.road_line([(i, *at_shop[i]) for i in out["actual"]["order"] if i in at_shop], stored)
     if dealer:
         live = out["live"]
         dealer = {k: v for k, v in dealer.items() if k != "factory_leg"} | dict(

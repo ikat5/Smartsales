@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { statusFor } from "@/lib/status";
+import { lines } from "@/lib/routeMap";
 import { fc } from "@/lib/supply";
 import { agoLabel, coveredAreas, fencePoints, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
 import { useApi } from "@/lib/useApi";
@@ -14,7 +15,7 @@ const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // in click mode a manager w
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 // Same colours as the layers below; problems are red (NFR-08).
-const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop not visited"], ["#0f766e", "Way the salesman went (location points)"], ["#16a34a", "Shops visited, joined in visit order"]];
+const KEY = [["#2563eb", "Salesman, inside the market"], ["#dc2626", "Salesman, outside the market"], ["#16a34a", "Shop visited"], ["#f59e0b", "Visit outside the market"], ["#e11d48", "Shop not visited"], ["#0f766e", "Way the salesman went (location points)"], ["#16a34a", "Shops visited in order, along the roads"]];
 
 export default function CompanyFieldLivePage() {
   const [typed, setTyped] = useState("");
@@ -40,7 +41,7 @@ export default function CompanyFieldLivePage() {
     setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
     setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], "#dc2626", "#2563eb"], 8), nameLayer("srs-t", 1.2)]);
     setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": "#0f766e", "line-width": 3 } }, arrowLayer("path-a", "#0f766e")]);
-    setLayer(map, "visit-line", pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 3 } }, arrowLayer("visit-line-a", "#16a34a")]);
+    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#16a34a", "line-width": 3 } }, arrowLayer("visit-line-a", "#16a34a")]);
     setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", "#16a34a"), nameLayer("visited-t")]);
     setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", "#f59e0b", 7), nameLayer("outside-t")]);
     setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", "#e11d48"), nameLayer("missed-t")]);

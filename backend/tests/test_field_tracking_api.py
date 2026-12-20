@@ -327,12 +327,13 @@ def test_clicks_start_the_day_move_the_live_map_raise_the_fence_alert_and_reset(
     at(day, 21, 5)
     assert step(world, sr, shop_id=shops[2]).status_code == 200
     d = cl.get(f"/field/live/{track['hasan']}", headers=h).json()
-    assert len(d["path"]) == 4 and d["adherence"]["visited"] == 3 and d["fence"]["type"] == "Polygon"
+    assert len(d["path"]) == 4 and d["adherence"]["visited"] == 3 and len(d["visit_path"]) == 3 and d["fence"]["type"] == "Polygon"
     assert [(a["planned"], a["visited"]) for a in d["areas"]] == [(4, 3)]
     a = rows(eng, "select detail from alerts where salesman_id = :s and day = :d and kind = 'geofence_exit'", s=track["hasan"], d=day)
     assert len(a) == 1 and a[0]["detail"]["returned_at"]
     m = cl.get("/field/sr/route-map", headers=sr).json()
     assert [s["visited"] for s in m["shops"]] == [True, True, True, False] and len(m["path"]) == 4
+    assert len(m["plan_paths"]) == 1 and len(m["plan_paths"][0]) == 4 and len(m["visit_path"]) == 3  # no stored roads: straight
     assert {r["source_tag"] for r in rows(eng, "select source_tag from visits where salesman_id = :s and visit_ts > :d", s=track["hasan"], d=day)} == {"simulated"}
 
     assert cl.post("/field/sr/demo/reset", headers=sr).status_code == 200

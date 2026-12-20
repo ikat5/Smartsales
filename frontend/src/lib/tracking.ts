@@ -56,7 +56,7 @@ export const hhmm = (iso: string | number) =>
   new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
 
 export type SrDay = {
-  fence: GeoJSON.Geometry | null; areas: { name: string; planned: number; visited: number }[];
+  fence: GeoJSON.Geometry | null; visit_path?: number[][]; areas: { name: string; planned: number; visited: number }[];
   day: string; sr: { id: number; name: string | null; phone: string | null }; market: string | null;
   path: { ts: string; lon: number; lat: number; accuracy: number | null; source_tag: string }[];
   visits: { shop_id: number; name: string | null; ts: string; lon: number | null; lat: number | null; outside: boolean }[];

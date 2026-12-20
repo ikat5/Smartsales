@@ -195,7 +195,31 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
 
 const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route" };
 
-/** Frame for production staff, dealers and SRs. Dealers and SRs (Bangla, phone first) get a bottom tab bar and 48 px controls. */
+/** The pages of a dealer or an SR as a list down the left side of a wide screen. */
+function RoleSideNav({ nav, active, sub }: { nav: NavItem[]; active?: string; sub: string }) {
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-5 overflow-y-auto border-r border-line bg-white p-3 lg:flex print:hidden" data-testid="role-sidenav">
+      <Link href={nav[0].href} className="flex items-center gap-2.5 px-1 pt-1">
+        <GateMark className="h-7 w-7 shrink-0" />
+        <span className="leading-tight"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{sub}</span></span>
+      </Link>
+      <nav aria-label={sub} className="flex flex-col gap-1">
+        {nav.map((n) => {
+          const on = n.href === active;
+          return (
+            <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
+              className={`flex min-h-12 items-center gap-3 rounded-lg px-3 ${on ? "bg-brand-50 font-semibold text-brand-800" : "text-slate-700 hover:bg-slate-50"}`}>
+              {TAB_ICON[n.href] && <Icon name={TAB_ICON[n.href]} className="h-5 w-5" />} {n.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+
+/** Frame for production staff, dealers and SRs. Dealers and SRs (Bangla, phone first) get a bottom tab bar and 48 px controls;
+ * on a wide screen the tabs become a list on the left and the header names the page. */
 export function RoleShell({ role, children }: { role: "production" | "dealer" | "sr"; children: React.ReactNode }) {
   const me = useGuard(role);
   const path = usePathname();
@@ -206,11 +230,13 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
   const active = activeItem(nav, path);
   return (
     <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
-      <div className="min-h-screen" lang={translated ? lang : undefined}>
+      <div className={`min-h-screen ${translated ? "lg:pl-60" : ""}`} lang={translated ? lang : undefined}>
+        {translated && <RoleSideNav nav={nav} active={active?.href} sub={t(role === "sr" ? "roleSr" : "roleDealer")} />}
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
           {translated ? (
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
-              <Link href={nav[0].href} aria-label="Salesgate" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5">
+              <h2 className="hidden text-lg font-semibold text-slate-900 lg:block" data-testid="role-page-title">{active?.label}</h2>
+              <Link href={nav[0].href} aria-label="Salesgate" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5 lg:hidden">
                 <GateMark className="h-7 w-7 shrink-0" />
                 <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
               </Link>
@@ -231,8 +257,8 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
             </>
           )}
         </header>
-        <main className={translated ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))]" : undefined}>{children}</main>
-        {translated && <TabBar label={t("tabs")} tabs={nav.map((n) => ({ href: n.href, label: n.label, icon: TAB_ICON[n.href] }))} active={active?.href} />}
+        <main className={translated ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0" : undefined}>{children}</main>
+        {translated && <div className="lg:hidden"><TabBar label={t("tabs")} tabs={nav.map((n) => ({ href: n.href, label: n.label, icon: TAB_ICON[n.href] }))} active={active?.href} /></div>}
       </div>
     </C.Provider>
   );

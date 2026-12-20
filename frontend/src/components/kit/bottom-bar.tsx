@@ -35,7 +35,7 @@ export function BottomBar({ children, cover = false }: { children: React.ReactNo
   return (
     <>
       <div aria-hidden className="h-24" />
-      <div data-testid="bottom-bar" className={`fixed inset-x-0 z-50 border-t border-line bg-white shadow-raised print:hidden ${cover ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]"}`}>
+      <div data-testid="bottom-bar" className={`fixed inset-x-0 z-50 border-t border-line bg-white shadow-raised print:hidden ${cover ? "bottom-0 pb-[env(safe-area-inset-bottom)]" : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0 lg:left-60"}`}>
         <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-3 px-4 py-3">{children}</div>
       </div>
     </>

@@ -15,7 +15,7 @@ export type DayRoute = {
   dealer: (Omit<Dealer, "factory_leg"> & { assigned_shops: number; from_salesman_km: number | null }) | null;
   market: { id: number; name: string; fence: GeoJSON.Geometry | null; fence_source: string | null } | null; radius_m: number; shops: DayShop[]; counts: Partial<Record<DayStatus, number>>;
   planned: { order: number[]; km: number; kind: string; travel_min: number; visit_min: number; tag: string; legs: (Leg & { to: number; minutes: number })[] };
-  actual: { order: number[]; km: number | null; in_order: boolean; tag: string | null; path: { ts: string; lon: number; lat: number; source_tag: string }[] };
+  actual: { order: number[]; km: number | null; in_order: boolean; tag: string | null; path: { ts: string; lon: number; lat: number; source_tag: string }[]; visit_path?: number[][] };
   live: { ts: string; lon: number; lat: number } | null; visited: number; assigned: number;
 };
 export type DayList = { today: string; salesmen: { id: number; ext_id: string; name: string | null; source_tag: string; days: string[]; default_day: string }[] };
@@ -60,8 +60,9 @@ export function plannedLine(d: Pick<DayRoute, "dealer" | "shops" | "planned">): 
   return fc(line.length > 1 ? [lineFeature(line)] : []);
 }
 
-/** Straight lines between the visited shops in the order of their visit times, for a day with no plan and no GPS. */
+/** The visited shops in the order of their visit times, along the stored roads (straight where none), for a day with no plan and no GPS. */
 export function visitLine(d: Pick<DayRoute, "shops" | "actual">): GeoJSON.FeatureCollection {
+  if ((d.actual.visit_path?.length ?? 0) > 1) return fc([lineFeature(d.actual.visit_path!)]);
   const at = new Map(d.shops.map((s) => [s.shop_id, [s.lon, s.lat]]));
   const line = d.actual.order.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
   return fc(line.length > 1 ? [lineFeature(line)] : []);

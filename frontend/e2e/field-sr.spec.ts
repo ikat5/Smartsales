@@ -188,3 +188,17 @@ test("tap mode: a tap on a shop sends it to the server, and the route shows it a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
 });
+
+test("wide screen: the SR pages are listed on the left and the header names the page; phones keep the tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openAs(page, "/sr/shops");
+  const side = page.getByTestId("role-sidenav");
+  await expect(side.getByRole("link", { name: bn.today })).toBeVisible();
+  await expect(side.getByRole("link", { name: bn.shops })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("role-page-title")).toHaveText(bn.shops);
+  await side.getByRole("link", { name: bn.today }).click();
+  await expect(page.getByTestId("role-page-title")).toHaveText(bn.today);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(side).toBeHidden();
+  await expect(page.getByRole("navigation", { name: bn.tabs })).toBeVisible();
+});
