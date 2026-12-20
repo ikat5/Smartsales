@@ -56,4 +56,6 @@ export function deltaSentence(current: number | null | undefined, baseline: numb
 
 const rules = new Intl.PluralRules("en");
 /** "1 shop", "3 shops", with lakh grouping. */
+/** How often a company may update: 1 gives "once a day", 7 gives "once every 7 days". */
+export const howOften = (days: number) => (days === 1 ? "once a day" : `once every ${days} days`);
 export const plural = (n: number, one: string, other: string) => `${nf(0).format(n)} ${rules.select(n) === "one" ? one : other}`;

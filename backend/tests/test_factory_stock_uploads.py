@@ -254,25 +254,26 @@ def test_one_day_window_allows_consecutive_days_and_blocks_same_day(monkeypatch)
     d0 = datetime(2026, 3, 1, 9, 0, tzinfo=timezone.utc)
     profile = {"update_interval_days": 1, "last_update_at": d0.isoformat()}
 
-    # Same day (6 hours later): blocked
+    # d0 is 15:00 in Bangladesh. Same day (6 hours later): blocked until midnight
+    midnight = datetime(2026, 3, 1, 18, 0, tzinfo=timezone.utc)
     _freeze_company_clock(monkeypatch, d0 + timedelta(hours=6))
     w_same = company_router.update_window(profile)
     assert w_same["interval_days"] == 1
     assert w_same["open"] is False
-    assert w_same["seconds_left"] == 18 * 3600
+    assert w_same["seconds_left"] == 3 * 3600
 
-    # Exact boundary: 1 second before 24 hours -> still closed
-    _freeze_company_clock(monkeypatch, d0 + timedelta(days=1) - timedelta(seconds=1))
+    # Exact boundary: 1 second before midnight -> still closed
+    _freeze_company_clock(monkeypatch, midnight - timedelta(seconds=1))
     w_edge = company_router.update_window(profile)
     assert w_edge["open"] is False and w_edge["seconds_left"] == 1
 
-    # Day d + 1 (24 hours later): open
-    _freeze_company_clock(monkeypatch, d0 + timedelta(days=1))
+    # The next calendar day is open, although 24 hours have not passed
+    _freeze_company_clock(monkeypatch, midnight)
     w_next = company_router.update_window(profile)
     assert w_next["open"] is True and w_next["seconds_left"] == 0
 
     # Also applies when last activity came from last_load timestamp
-    _freeze_company_clock(monkeypatch, d0 + timedelta(hours=12))
+    _freeze_company_clock(monkeypatch, d0 + timedelta(hours=8))
     assert company_router.update_window({"update_interval_days": 1}, last_load=d0)["open"] is False
     _freeze_company_clock(monkeypatch, d0 + timedelta(days=1))
     assert company_router.update_window({"update_interval_days": 1}, last_load=d0)["open"] is True
@@ -282,12 +283,12 @@ def test_seven_day_window_blocks_second_day_and_opens_on_day_seven(monkeypatch):
     d0 = datetime(2026, 3, 1, 9, 0, tzinfo=timezone.utc)
     profile = {"update_interval_days": 7, "last_update_at": d0.isoformat()}
 
-    # Day d + 1: blocked with 6 days remaining
+    # Day d + 1: blocked until midnight of day 7
     _freeze_company_clock(monkeypatch, d0 + timedelta(days=1))
     w_d1 = company_router.update_window(profile)
     assert w_d1["interval_days"] == 7
     assert w_d1["open"] is False
-    assert w_d1["seconds_left"] == 6 * 86400
+    assert w_d1["seconds_left"] == 6 * 86400 - 15 * 3600
 
     # Day d + 7: open
     _freeze_company_clock(monkeypatch, d0 + timedelta(days=7))

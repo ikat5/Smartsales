@@ -22,7 +22,7 @@ How to read this plan:
 | Schema | Alembic `0001`–`0005`, one linear chain. Company-owned rows carry `company_id`; public reference rows have `company_id IS NULL`. Every fact row carries `source_tag` (`real`, `estimated`, `simulated`, `quote_needed`, `benchmark`). | — |
 | Roles | `admin`, `company_user` only (`app/security.py`). An admin passes `?company_id=` and acts on any company (`scope()`). | NFR-02 conflict confirmed |
 | Uploads | CSV only (`app/uploads.py`): kinds `shops, products, sales, stock, salesmen, visits`. `openpyxl` is installed but unused; no `.xls` reader. Sales accept a `date` column and are summed into Monday weeks. | FR-DAT partial: confirmed |
-| Update window | Admin sets `interval_days` 1–90 per company (`admin.py` `WindowIn`), default 7. Daily updates are therefore already possible by setting 1. | FR-DAT-03 mostly built (see A6) |
+| Update window | Admin sets `interval_days` 1–90 per company (`admin.py` `WindowIn`), default 1 (Bangladesh calendar days). Daily sales are kept in `sales_daily` and summed into `sales_weekly`. | FR-DAT-03 mostly built (see A6) |
 | Products | `sku, name, category, pack_type, mrp, ptr, cogs, case_size, weight_g`. `case_size` = pieces per carton. | Enough for cartons |
 | Shops | Name, type, tier, admin unit, H3, point geometry. **No shopkeeper name, no mobile, no route.** | FR-ORD-02 gap |
 | Salesmen | `ext_id, name, base_union_or_ward_id`. **No mobile number.** | FR-CHK-01 gap |

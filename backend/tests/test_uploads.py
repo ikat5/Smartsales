@@ -133,6 +133,31 @@ def test_daily_sales_are_summed_into_weeks(clean_a, eng):
     assert qty == 6
 
 
+def _week_qty(eng, cid, week):
+    with eng.connect() as c:
+        return c.execute(text("""select s.qty from sales_weekly s join products p on p.id = s.product_id join shops sh
+            on sh.id = s.shop_id where s.company_id = :a and p.sku = 'P2' and sh.ext_id = 'S1' and s.week_start = :w"""),
+                         {"a": cid, "w": week}).scalar()
+
+
+def test_days_uploaded_one_by_one_add_up(clean_a, eng):
+    week, head = MON + timedelta(weeks=20), ["date", "shop_id", "sku", "qty"]
+    day = lambda d, q: _up(clean_a, "sales", _csv(head, [[week + timedelta(days=d), "S1", "P2", q]]))  # noqa: E731
+    _load(clean_a, day(0, 10))
+    _load(clean_a, day(1, 5))
+    assert _week_qty(eng, clean_a["a"], week) == 15
+    _load(clean_a, day(1, 6))  # a corrected Tuesday replaces Tuesday only
+    assert _week_qty(eng, clean_a["a"], week) == 16
+    h = clean_a["client"].get("/company/sales-history", headers=clean_a["h_a"]).json()
+    assert h["open_week_last_day"] == str(week + timedelta(days=1)) and h["next_week"] == str(week)
+
+    _load(clean_a, _up(clean_a, "sales", _csv(["week_start", "shop_id", "sku", "qty"], [[week, "S1", "P2", 40]])))
+    assert _week_qty(eng, clean_a["a"], week) == 40  # a weekly total replaces the days
+    rep = day(2, 3)["report"]
+    assert "weekly_total" in _checks(rep, "error") and rep["rows_valid"] == 0
+    assert clean_a["client"].get("/company/sales-history", headers=clean_a["h_a"]).json()["open_week_last_day"] is None
+
+
 def test_salesmen_and_visits(clean_a, eng):
     _load(clean_a, _up(clean_a, "salesmen", _csv(["salesman_id", "name"], [["M1", "Rahim"]])))
     up = _up(clean_a, "visits", _csv(["salesman_id", "shop_id", "visit_ts", "productive", "lines"],

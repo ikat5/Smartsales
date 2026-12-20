@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from app import blobs, uploads
+from app.clock import DHAKA
 from app.config import DERIVED_DIR
 from app.db import get_engine
 from app.models import Base
@@ -92,15 +93,16 @@ def delete_all_data(c: CompanyCtx = Depends(writable_company)):
     return {"deleted": delete_company_data(c.id)}
 
 
-DEFAULT_UPDATE_DAYS = 7
+DEFAULT_UPDATE_DAYS = 1
 # load order: master data before the rows that point at it
 UPDATE_ORDER = ("shops", "products", "salesmen", "sales", "stock", "visits")
 UPDATE_ORDER += tuple(k for k in uploads.TEMPLATES if k not in UPDATE_ORDER)  # kinds the lanes registered
 
 
 def update_window(profile: dict, last_load: datetime | None = None) -> dict:
-    """The company may load new data once every `update_interval_days` (set by the admin, default 7), counted
-    from its last data load: an update sent here or a file loaded on the Data page. An admin reopen wins."""
+    """The company may load new data once every `update_interval_days` (set by the admin, default 1), counted
+    in Bangladesh calendar days from its last data load: an update sent here or a file loaded on the Data page. With
+    1 day, the next update opens at midnight, whatever the time of the last one. An admin reopen wins."""
     days = int(profile.get("update_interval_days") or DEFAULT_UPDATE_DAYS)
     times = [datetime.fromisoformat(profile["last_update_at"])] if profile.get("last_update_at") else []
     times += [last_load] if last_load else []
@@ -109,7 +111,10 @@ def update_window(profile: dict, last_load: datetime | None = None) -> dict:
     if last and reopened and datetime.fromisoformat(reopened) >= last:
         last = None
     now = datetime.now(timezone.utc)
-    nxt = last + timedelta(days=days) if last else None
+    nxt = None
+    if last:
+        day = last.astimezone(DHAKA).replace(hour=0, minute=0, second=0, microsecond=0)
+        nxt = (day + timedelta(days=days)).astimezone(timezone.utc)
     left = max(0.0, (nxt - now).total_seconds()) if nxt else 0.0
     return {"interval_days": days, "last_update_at": last.isoformat() if last else None,
             "next_update_at": nxt.isoformat() if nxt else None, "open": left == 0,
@@ -135,14 +140,18 @@ def sales_history(c: CompanyCtx = Depends(company)):
         r = conn.execute(text("""select min(week_start) first_week, max(week_start) last_week,
             count(distinct week_start) weeks, count(*) rows from sales_weekly where company_id = :cid"""),
                          {"cid": c.id}).mappings().one()
+        last_day = conn.execute(text("select max(day) from sales_daily where company_id = :cid"), {"cid": c.id}).scalar()
         window = window_of(conn, c.id)
     if r["last_week"] is None:
         return {"first_week": None, "last_week": None, "weeks": 0, "rows": 0, "next_week": None, "ready_from": None,
-                "window": window}
+                "open_week_last_day": None, "window": window}
     nxt = r["last_week"] + timedelta(days=7)
+    unfinished = last_day is not None and r["weeks"] > 1 and r["last_week"] <= last_day < nxt - timedelta(days=1)
+    if unfinished:  # the same rule as engines.data.drop_unfinished_week: the forecast starts with this week
+        nxt = r["last_week"]
     return {"first_week": r["first_week"].isoformat(), "last_week": r["last_week"].isoformat(), "weeks": r["weeks"],
             "rows": r["rows"], "next_week": nxt.isoformat(), "ready_from": (nxt + timedelta(days=7)).isoformat(),
-            "window": window}
+            "open_week_last_day": last_day.isoformat() if unfinished else None, "window": window}
 
 
 class UpdateIn(BaseModel):
@@ -157,7 +166,7 @@ def weekly_update(body: UpdateIn, c: CompanyCtx = Depends(writable_company)):
         w = window_of(conn, c.id, lock=True)
         if not w["open"]:
             raise HTTPException(409, f"Your next update is allowed from {w['next_update_at']} "
-                                     f"(one update every {w['interval_days']} days).")
+                                     f"({'one update a day' if w['interval_days'] == 1 else f"one update every {w['interval_days']} days"}).")
         ups = conn.execute(text("select id, kind, status from uploads where company_id = :cid and id = any(:ids)"),
                            {"cid": c.id, "ids": body.upload_ids}).mappings().all()
         if len(ups) != len(set(body.upload_ids)):
