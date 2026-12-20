@@ -1,14 +1,21 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { api, download, waitForJob, type Job } from "@/lib/api";
 import { initialMapping, isSpreadsheetName, missingRequiredFields, targetFieldsFor } from "@/lib/excelImport";
 import { clearCache, useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
-import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Table, inputCls } from "@/components/ui";
+import { canSave, explainError, hasProblems, uploadSteps, type Report } from "@/lib/upload";
+import { Button, Card, DASH, ErrorBox, Field, LinkButton, Notice, Page, Table, inputCls } from "@/components/ui";
+import { DropZone } from "@/components/kit/drop-zone";
+import { JobProgress } from "@/components/kit/job-progress";
+import { QualityReport } from "@/components/kit/quality-report";
+import { StatusPill } from "@/components/kit/status-pill";
+import { Stepper } from "@/components/kit/stepper";
 
 type Templates = { required_files: string[]; templates: Record<string, { required: string[]; optional: string[]; key: string[] }>; rules: Record<string, string> };
-type Issue = { check: string; severity: "error" | "warning" | "info"; rows: number; examples?: number[]; message: string };
-type Report = { kind: string; rows_in: number; rows_valid: number; rows_excluded: number; can_load: boolean; forecast_blocked: boolean | null; issues: Issue[] };
 type UploadOut = { upload_id: string; status: string; report: Report };
 type UploadRow = { id: string; kind: string; filename: string; rows: number; status: string; created_at: string };
 type SavedMap = { sheet: string; header_row: number; subheader_row: boolean; mapping: Record<string, string> };
@@ -27,19 +34,22 @@ type PreviewOut = {
   template: { required: string[]; optional: string[] };
 };
 
+const JOB_WORDS: Record<string, string> = { queued: "Waiting for the background worker to start…", running: "Working…", succeeded: "Done.", failed: "Failed" };
+const ORDER = ["products", "shops", "sales"];
+
 function JobLine({ job }: { job: Job | null }) {
   if (!job) return null;
-  const ok = job.status === "succeeded";
+  const busy = ["queued", "running"].includes(job.status);
   return (
-    <p className={`text-sm ${ok ? "text-emerald-700" : ["queued", "running"].includes(job.status) ? "text-slate-600" : "text-rose-700"}`} data-testid="job-status">
-      {{ queued: "Waiting for the background worker to start…", running: "Working…", succeeded: "Done.", failed: "Failed" }[job.status] ?? job.status}{job.error ? `: ${job.error}` : ""}
-    </p>
+    <JobProgress testId="job-status" tone={busy ? "busy" : job.status === "succeeded" ? "done" : "failed"}>
+      {JOB_WORDS[job.status] ?? job.status}{job.error ? ` ${explainError(job.error)}` : ""}
+    </JobProgress>
   );
 }
 
 export default function UploadPage() {
   const readOnly = false;
-  const ORDER = ["products", "shops", "sales"];
+  const router = useRouter();
   const tpl = useApi<Templates>("/uploads/templates").data;
   const history = useApi<UploadRow[]>("/uploads");
   const [kind, setKind] = useState("products");
@@ -49,11 +59,16 @@ export default function UploadPage() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [res, setRes] = useState<UploadOut | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [leaveOut, setLeaveOut] = useState(false); // save the good rows and leave the red ones out
+  const [done, setDone] = useState<{ kind: string; rows: number } | null>(null);
   const [loadJob, setLoadJob] = useState<Job | null>(null);
   const [runJob, setRunJob] = useState<Job | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [deleted, setDeleted] = useState<string | null>(null);
   const loadedKinds = new Set((history.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
+  const running = !!runJob && ["queued", "running"].includes(runJob.status);
 
   async function fetchPreview(f: File, k: string, opts?: { sheet?: string; headerRow?: number; subheaderRow?: boolean }) {
     setPreviewBusy(true);
@@ -78,27 +93,105 @@ export default function UploadPage() {
     }
   }
 
+  // Choosing or dropping a file only selects it: the check starts when the user presses "Check file", and nothing is saved before Save.
+  function pick(f: File | null) {
+    setFile(f);
+    setPreview(null);
+    setRes(null);
+    setLoadJob(null);
+    setDone(null);
+    setLeaveOut(false);
+    setErr(null);
+    if (f && isSpreadsheetName(f.name)) void fetchPreview(f, kind);
+  }
+
+  async function check() {
+    if (!file) return;
+    if (isSpreadsheetName(file.name) && !preview) return void (await fetchPreview(file, kind));
+    setErr(null);
+    setRes(null);
+    setLoadJob(null);
+    setDone(null);
+    setLeaveOut(false);
+    setChecking(true);
+    const fd = new FormData();
+    fd.append("kind", kind);
+    fd.append("file", file);
+    try {
+      if (preview) {
+        fd.append("sheet", preview.sheet);
+        fd.append("header_row", String(preview.header_row));
+        fd.append("subheader_row", String(preview.subheader_row));
+        fd.append("mapping", JSON.stringify(mapping));
+        fd.append("save_mapping", "true");
+        setRes(await api<UploadOut>("/factory/import", { method: "POST", body: fd }));
+      } else {
+        setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd }));
+      }
+      history.reload();
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function save() {
+    if (!res) return;
+    setSaving(true);
+    setErr(null);
+    try {
+      const r = await api<{ job_id: string }>(`/uploads/${res.upload_id}/confirm`, { method: "POST" });
+      const j = await waitForJob(r.job_id, setLoadJob);
+      setLoadJob(j);
+      history.reload();
+      if (j.status === "succeeded") {
+        const next = ORDER[ORDER.indexOf(kind) + 1]; // undefined for the last kind and for kinds outside the three
+        setDone({ kind, rows: res.report.rows_valid });
+        toast.success(`${num(res.report.rows_valid)} rows of ${kind} saved`, { description: next ? `Next, upload ${next}.` : "Now run the analysis below." });
+        if (next) { setKind(next); setFile(null); }
+      }
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function runAnalysis() {
+    setErr(null);
+    try {
+      const r = await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } });
+      const j = await waitForJob(r.job_id, setRunJob, 3000);
+      setRunJob(j);
+      clearCache();
+      if (j.status === "succeeded") toast.success("The analysis is finished", { description: "Every page now uses your data.", action: { label: "See the forecast", onClick: () => router.push("/company/forecast") } });
+    } catch (x) {
+      setRunJob(null);
+      setErr((x as Error).message);
+    }
+  }
+
   const activeTpl = tpl?.templates[kind];
   const missingReq = preview && activeTpl ? missingRequiredFields(kind, activeTpl, mapping) : [];
+  const problems = !!res && hasProblems(res.report) && !leaveOut;
+  const next = ORDER[ORDER.indexOf(kind) + 1];
 
   return (
     <Page
       title="Upload data"
       back={DASH}
       icon="upload"
-      intro="Upload your products, shops and sales as CSV or Excel (.xls, .xlsx) files, in that order. Each file is checked first and you see a quality report; nothing is saved until you press Confirm. Then run the analysis."
+      intro="Upload your products, shops and sales as CSV or Excel (.xls, .xlsx) files, in that order. Each file is checked first and you see a quality report; nothing is saved until you press Save. Then run the analysis."
       ready={!!tpl}
       summary={history.data && (
         <div className="flex flex-wrap gap-2" data-testid="upload-progress">
-          {ORDER.map((k, i) => {
-            const done = loadedKinds.has(k);
-            return <span key={k} className={`rounded-full px-3 py-1 text-sm ring-1 ring-inset ${done ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20" : "bg-white text-slate-600 ring-slate-300"}`}>{done ? "✓" : i + 1}. {k}.csv {done ? "loaded" : "not loaded yet"}</span>;
-          })}
-          {ORDER.every((k) => loadedKinds.has(k)) && <span className="rounded-full bg-teal-700 px-3 py-1 text-sm text-white">All three are in: run the analysis (step 3)</span>}
+          {ORDER.map((k) => <StatusPill key={k} status={loadedKinds.has(k) ? "good" : "watch"} label={`${k}.csv ${loadedKinds.has(k) ? "loaded" : "not loaded yet"}`} />)}
+          {ORDER.every((k) => loadedKinds.has(k)) && <span className="font-medium">All three are in. Run the analysis below.</span>}
         </div>
       )}
     >
-      <Card title="1. Templates" aside={tpl ? `Required: ${tpl.required_files.join(", ")}` : ""}>
+      <Card title="Templates" aside={tpl ? `Required: ${tpl.required_files.join(", ")}` : ""}>
         {tpl && (
           <Table
             testId="templates"
@@ -106,12 +199,12 @@ export default function UploadPage() {
             rows={Object.entries(tpl.templates).map(([k, v]) => [
               <b key="k">{k}.csv</b>,
               <span key="r" className="font-mono text-xs">{v.required.join(", ")}</span>,
-              <span key="o" className="font-mono text-xs text-slate-500">{v.optional.join(", ") || "–"}</span>,
-              <button key="d" className="text-xs text-teal-800 underline" onClick={() => download(`/uploads/templates/${k}.csv`, `${k}.csv`)}>Download</button>,
+              <span key="o" className="font-mono text-xs text-slate-600">{v.optional.join(", ") || "–"}</span>,
+              <button key="d" className="min-h-11 whitespace-nowrap px-2 text-sm text-brand-700 underline" onClick={() => download(`/uploads/templates/${k}.csv`, `${k}.csv`)}>Download template</button>,
             ])}
           />
         )}
-        {tpl && <ul className="mt-2 list-disc pl-5 text-xs text-slate-600">{Object.entries(tpl.rules).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>}
+        {tpl && <ul className="mt-2 list-disc pl-5 text-[13px] text-slate-600">{Object.entries(tpl.rules).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>}
         <div className="mt-3" data-testid="daily-updates-help">
           <Notice kind="info">
             <p className="font-medium">Daily updates &amp; operational entry</p>
@@ -124,41 +217,11 @@ export default function UploadPage() {
           </Notice>
         </div>
       </Card>
-      <Card title="2. Upload and check">
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!file) return;
-            if (isSpreadsheetName(file.name) && !preview) {
-              await fetchPreview(file, kind);
-              return;
-            }
-            setErr(null);
-            setRes(null);
-            setLoadJob(null);
-            const fd = new FormData();
-            fd.append("kind", kind);
-            fd.append("file", file);
-            try {
-              if (preview) {
-                fd.append("sheet", preview.sheet);
-                fd.append("header_row", String(preview.header_row));
-                fd.append("subheader_row", String(preview.subheader_row));
-                fd.append("mapping", JSON.stringify(mapping));
-                fd.append("save_mapping", "true");
-                setRes(await api<UploadOut>("/factory/import", { method: "POST", body: fd }));
-              } else {
-                setRes(await api<UploadOut>("/uploads", { method: "POST", body: fd }));
-              }
-              history.reload();
-            } catch (x) {
-              setErr((x as Error).message);
-            }
-          }}
-        >
-          <div className="w-40">
-            <Field label="File type">
+      <Card title="Upload and check">
+        <div className="max-w-xl space-y-5">
+          <Stepper label="Upload steps" steps={uploadSteps({ hasFile: !!file, checked: !!res, problems, saved: !!done })} />
+          <div className="space-y-4">
+            <Field label="File type" hint="Upload products first, then shops, then sales.">
               <select
                 className={inputCls}
                 value={kind}
@@ -166,6 +229,7 @@ export default function UploadPage() {
                   const nk = e.target.value;
                   setKind(nk);
                   setPreview(null);
+                  setRes(null);
                   if (file && isSpreadsheetName(file.name)) void fetchPreview(file, nk);
                 }}
                 disabled={readOnly}
@@ -173,30 +237,16 @@ export default function UploadPage() {
                 {Object.keys(tpl?.templates ?? { shops: 1 }).map((k) => <option key={k}>{k}</option>)}
               </select>
             </Field>
-          </div>
-          <Field label="CSV or Excel file (.csv, .xlsx, .xls)">
-            <input
-              type="file"
-              accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            <button type="button" className="-mt-2 min-h-11 text-sm text-brand-700 underline" onClick={() => download(`/uploads/templates/${kind}.csv`, `${kind}.csv`)}>Download the {kind} template</button>
+            <DropZone
+              file={file}
+              onFile={pick}
+              sheets
               disabled={readOnly}
-              onChange={(e) => {
-                const f = e.target.files?.[0] ?? null;
-                setFile(f);
-                setPreview(null);
-                setRes(null);
-                if (f && isSpreadsheetName(f.name)) void fetchPreview(f, kind);
-              }}
-              className="text-sm"
+              accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              hint={`CSV or Excel (.csv, .xlsx, .xls), up to 50 MB. Columns for ${kind}.csv: ${activeTpl?.required.join(", ") ?? "see the template"}.`}
             />
-          </Field>
-          <Button type="submit" disabled={readOnly || !file || previewBusy || (!!preview && missingReq.length > 0)}>
-            {preview ? "Check mapped file" : "Check file"}
-          </Button>
-          {file && !preview && !isSpreadsheetName(file.name) && (
-            <Button kind="secondary" disabled={previewBusy} onClick={() => void fetchPreview(file, kind)}>Map columns</Button>
-          )}
-        </form>
-        {previewBusy && <p className="mt-3 text-sm text-slate-600">Reading spreadsheet…</p>}
+            {(previewBusy || checking) && <JobProgress tone="busy">{previewBusy ? "Reading your spreadsheet…" : "Checking your file. Nothing is saved yet."}</JobProgress>}
         {preview && activeTpl && file && (
           <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4" data-testid="column-mapper">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -255,65 +305,54 @@ export default function UploadPage() {
             )}
           </div>
         )}
-        {err && <div className="mt-3"><ErrorBox error={err} /></div>}
-        {res && (
-          <div className="mt-4 space-y-3" data-testid="quality-report">
-            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-              <div><div className="text-xs text-slate-500">Rows in file</div>{num(res.report.rows_in)}</div>
-              <div><div className="text-xs text-slate-500">Valid rows</div>{num(res.report.rows_valid)}</div>
-              <div><div className="text-xs text-slate-500">Excluded rows</div>{num(res.report.rows_excluded)}</div>
-              <div><div className="text-xs text-slate-500">Forecast</div>{res.report.forecast_blocked ? <b className="text-rose-700">blocked (under 6 weeks)</b> : res.report.forecast_blocked === false ? "OK" : "–"}</div>
-            </div>
-            {res.report.issues.length ? (
-              <Table
-                head={["Check", "Severity", "Rows", "What it means"]}
-                rows={res.report.issues.map((i) => [i.check, <span key="s" className={i.severity === "error" ? "text-rose-700" : i.severity === "warning" ? "text-amber-700" : "text-slate-600"}>{i.severity}</span>, num(i.rows), i.examples?.length ? `${i.message} (line ${i.examples.join(", ")}${i.rows > i.examples.length ? ", …" : ""})` : i.message])}
-              />
-            ) : (
-              <p className="text-sm text-emerald-700">No problems found.</p>
-            )}
-            <div className="flex items-center gap-3">
-              <Button
-                testId="confirm-upload"
-                disabled={!res.report.can_load || !!loadJob}
-                onClick={async () => {
-                  const r = await api<{ job_id: string }>(`/uploads/${res.upload_id}/confirm`, { method: "POST" });
-                  const j = await waitForJob(r.job_id, setLoadJob);
-                  setLoadJob(j);
-                  history.reload();
-                  const next = ORDER[ORDER.indexOf(kind) + 1];
-                  if (j.status === "succeeded" && next) { setKind(next); setFile(null); }
-                }}
-              >
-                Confirm and load {num(res.report.rows_valid)} rows
+            {err && <ErrorBox error={explainError(err)} />}
+            <div className="flex flex-wrap gap-3">
+              <Button size="lg" onClick={() => void check()} loading={checking || previewBusy} disabled={readOnly || !file || (!!preview && missingReq.length > 0)}>
+                {preview ? "Check mapped file" : "Check file"}
               </Button>
-              {!res.report.can_load && <span className="text-sm text-rose-700">This file cannot be loaded. Fix the errors and upload again.</span>}
+              {file && !preview && !isSpreadsheetName(file.name) && (
+                <Button kind="secondary" size="lg" disabled={previewBusy} onClick={() => void fetchPreview(file, kind)}>Map columns</Button>
+              )}
             </div>
+          </div>
+        </div>
+        {res && !done && (
+          <div className="mt-6 max-w-3xl space-y-4 border-t border-line pt-5" data-testid="quality-report">
+            <QualityReport report={res.report} />
+            {res.report.can_load && hasProblems(res.report) && (
+              <label className="flex min-h-11 items-start gap-3 text-sm text-slate-800">
+                <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={leaveOut} onChange={(e) => setLeaveOut(e.target.checked)} />
+                <span>Save the {num(res.report.rows_valid)} good rows and leave out the {num(res.report.rows_excluded)} rows with errors. I will fix those rows and upload them again.</span>
+              </label>
+            )}
+            {!res.report.can_load ? <Notice kind="problem">This file cannot be saved. Fix the errors above in your file, then choose it again.</Notice> : problems && <Notice kind="warn">Save is off while rows have errors. Fix them in your file and choose it again, or leave those rows out.</Notice>}
+            <Button testId="confirm-upload" size="lg" onClick={save} loading={saving} disabled={!canSave(res.report, leaveOut) || !!loadJob}>
+              Save {num(res.report.rows_valid)} rows
+            </Button>
+          </div>
+        )}
+        {res && !done && <div className="mt-3"><JobLine job={loadJob} /></div>}
+        {done && (
+          <div className="mt-6 space-y-3 border-t border-line pt-5">
             <JobLine job={loadJob} />
+            <Notice kind="success">
+              {num(done.rows)} rows of {done.kind}.csv are saved. {next ? `Next, upload ${next}.csv.` : "Next, run the analysis below."}
+              {done.kind === "products" && <> <Link className="underline" href="/company/setup">See your products</Link></>}
+            </Notice>
           </div>
         )}
       </Card>
-      <Card title="3. Run the analysis" aside="Forecast, hotspots, distribution, targets and routes, all from your data">
-        <div className="flex items-center gap-3">
-          <Button
-            testId="rerun-all"
-            disabled={readOnly || (!!runJob && ["queued", "running"].includes(runJob.status))}
-            onClick={async () => {
-              const r = await api<{ job_id: string }>("/engines/all/run", { method: "POST", json: { params: {} } });
-              const j = await waitForJob(r.job_id, setRunJob, 3000);
-              setRunJob(j);
-              clearCache();
-            }}
-          >
-            Run analysis
-          </Button>
-          <span className="text-xs text-slate-500">Usually 1–4 minutes. You can also start it from the dashboard. Without sales data it gives an estimated forecast, hotspots and possible shop locations.</span>
+      <Card title="Run the analysis" aside="Forecast, hotspots, distribution, targets and routes, all from your data">
+        <div className="max-w-xl space-y-3">
+          <p className="text-sm text-slate-700">Usually 1 to 4 minutes. You can also start it from the dashboard. Without sales data it gives an estimated forecast, hotspots and possible shop locations.</p>
+          <Button testId="rerun-all" size="lg" loading={running} disabled={readOnly} onClick={runAnalysis}>Run analysis</Button>
+          <JobLine job={runJob} />
+          {runJob?.status === "succeeded" && <LinkButton href="/company/forecast" kind="secondary">See the forecast</LinkButton>}
         </div>
-        <JobLine job={runJob} />
       </Card>
       <Card title="Upload history">
-        <Table head={["When", "File", "Type", "Rows", "Status"]} rows={(history.data ?? []).map((u) => [stamp(u.created_at), u.filename, u.kind, num(u.rows), u.status])} />
-        {history.data && !history.data.length && <p className="text-sm text-slate-500">No uploads yet.</p>}
+        <Table head={["When", "File", "Type", "Rows", "Status"]} rows={(history.data ?? []).map((u) => [stamp(u.created_at), u.filename, u.kind, num(u.rows), u.status === "loaded" ? <StatusPill key="s" status="good" label="Loaded" /> : u.status])} />
+        {history.data && !history.data.length && <p className="text-sm text-slate-600">No uploads yet. Your first file will show here.</p>}
       </Card>
       <Card title="Delete all my data">
         <p className="text-sm text-slate-700">This deletes every shop, product, sales row, upload and engine result of your company. Your user account stays. It cannot be undone.</p>
