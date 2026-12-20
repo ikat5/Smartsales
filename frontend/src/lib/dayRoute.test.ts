@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, visitLine, type DayRoute, type DayShop } from "./dayRoute";
+import { MARK_DARK } from "./supply";
 
 const shop = (o: Partial<DayShop> = {}): DayShop => ({ shop_id: 1, name: "Shop 1", address: null, area: "U", upazila: "Alpha", lon: 91.1, lat: 24, route: "R", on_market: true, plan_no: 1, visit_no: null, status: "pending", arrived: null, left: null, minutes: null, visit_distance_m: null, visit_point: null, entered_at: null, exited_at: null, source_tag: null, planned_leg: { km: 2, kind: "straight line", path: null, minutes: 8 }, from_previous_km: null, from_dealer_km: 2, from_salesman_km: null, ...o });
 const dealer = { id: 9, code: "D9", name: "Dealer", area: "Alpha", address: "Road 1", phone: null, source_tag: "real", lon: 91, lat: 24, upazila: "Alpha", district: "D", location: "approximate", location_note: "Centre of Alpha.", shops: 3, assigned_shops: 2, from_salesman_km: null };
@@ -45,3 +46,12 @@ describe("map lines", () => {
 });
 
 it("legend lists only the statuses on the map, with counts", () => expect(dayLegend({ verified: 2, missed: 1 }).map((x) => x.label)).toEqual(["Visited, verified (2)", "Missed (1)"]));
+
+it("uses dark marker colours when dark theme is passed", () => {
+  const s = shop({ plan_no: 2, status: "missed" });
+  expect(dayShopFeatures([s], "plan_no", "dark").features[0].properties?.c).toBe(MARK_DARK.missed);
+  expect(geofences({ shops: [s], radius_m: 100 }, "dark").features[0].properties?.c).toBe(MARK_DARK.missed);
+  expect(dayLegend({ verified: 1 }, "dark")[0].color).toBe(MARK_DARK.visited);
+  expect(dayShopCard(s, day(), "dark")).toContain(MARK_DARK.missed);
+  expect(dayDealerCard(dealer, "Rahim", "dark")).toContain(MARK_DARK.dealer);
+});

@@ -1,8 +1,9 @@
 // One salesman's day (GET /field/day-routes/{id}): status words, colours, cards and map lines.
 import { num } from "./format";
-import { MARK, card, circle, dist, fc, lineFeature, type Dealer, type Leg } from "./supply";
+import { MARK, card, circle, dist, fc, lineFeature, markFor, type Dealer, type Leg, type MarkPalette } from "./supply";
 import { hhmm } from "./tracking";
 import type { Status } from "./status";
+import type { Theme } from "./theme";
 
 export type DayStatus = "verified" | "visited" | "outside_location" | "entered" | "skipped" | "missed" | "pending" | "other_route";
 export type DayShop = {
@@ -31,10 +32,16 @@ export const DAY_STATUS: Record<DayStatus, { label: string; color: string; pill:
   other_route: { label: "Assigned, on another route", color: MARK.other, pill: null, means: "not on the route worked this day" },
 };
 
-export function dayShopCard(s: DayShop, d: Pick<DayRoute, "dealer" | "radius_m" | "day">): string {
+const STATUS_MARK: Record<DayStatus, keyof MarkPalette> = {
+  verified: "visited", visited: "visited", entered: "pending", pending: "pending",
+  outside_location: "missed", skipped: "missed", missed: "missed", other_route: "other",
+};
+const statusColor = (status: DayStatus, t: Theme) => markFor(t)[STATUS_MARK[status]];
+
+export function dayShopCard(s: DayShop, d: Pick<DayRoute, "dealer" | "radius_m" | "day">, t: Theme = "light"): string {
   const st = DAY_STATUS[s.status];
   return card({
-    title: s.name, kind: "Shop", color: st.color, tag: s.source_tag,
+    title: s.name, kind: "Shop", color: statusColor(s.status, t), tag: s.source_tag,
     rows: [
       ["Address", s.address ?? ([s.area, s.upazila].filter(Boolean).join(", ") || null)], ["Area", s.area], ["Assigned dealer", s.on_market ? (d.dealer?.name ?? "none") : "not in this market"], ["Status", st.label], ["Planned stop", s.plan_no],
       ["Visit date", s.arrived && d.day], ["Arrival", s.arrived && hhmm(s.arrived)], ["Departure", s.arrived && (s.left ? hhmm(s.left) : "not recorded")], ["Time in the shop", s.minutes != null && `${num(s.minutes)} min`],
@@ -46,8 +53,8 @@ export function dayShopCard(s: DayShop, d: Pick<DayRoute, "dealer" | "radius_m" 
   });
 }
 
-export const dayDealerCard = (d: NonNullable<DayRoute["dealer"]>, salesman: string) => card({
-  title: d.name, kind: `Supplying dealer ${d.code}`, color: MARK.dealer, tag: d.source_tag, note: d.location_note,
+export const dayDealerCard = (d: NonNullable<DayRoute["dealer"]>, salesman: string, t: Theme = "light") => card({
+  title: d.name, kind: `Supplying dealer ${d.code}`, color: markFor(t).dealer, tag: d.source_tag, note: d.location_note,
   rows: [["Address", d.address ?? "not stored"], ["Area", d.area], ["Upazila", d.upazila], ["Salesman", salesman], ["Shops of this salesman", num(d.assigned_shops)], ["From the salesman now", dist(d.from_salesman_km)]],
 });
 
@@ -68,8 +75,8 @@ export function visitLine(d: Pick<DayRoute, "shops" | "actual">): GeoJSON.Featur
   return fc(line.length > 1 ? [lineFeature(line)] : []);
 }
 
-export const dayShopFeatures = (shops: DayShop[], by: "plan_no" | "visit_no") => fc(shops.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, name: s.name, n: s[by] ? String(s[by]) : "", c: DAY_STATUS[s.status].color } })));
-export const geofences = (d: Pick<DayRoute, "shops" | "radius_m">) => fc(d.shops.map((s) => circle(s.lon, s.lat, d.radius_m, { c: DAY_STATUS[s.status].color })));
+export const dayShopFeatures = (shops: DayShop[], by: "plan_no" | "visit_no", t: Theme = "light") => fc(shops.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, name: s.name, n: s[by] ? String(s[by]) : "", c: statusColor(s.status, t) } })));
+export const geofences = (d: Pick<DayRoute, "shops" | "radius_m">, t: Theme = "light") => fc(d.shops.map((s) => circle(s.lon, s.lat, d.radius_m, { c: statusColor(s.status, t) })));
 
 /** Legend rows for the statuses that are on the map, worst last. */
-export const dayLegend = (counts: DayRoute["counts"]) => (Object.keys(DAY_STATUS) as DayStatus[]).filter((k) => counts[k]).map((k) => ({ color: DAY_STATUS[k].color, label: `${DAY_STATUS[k].label} (${counts[k]})` }));
+export const dayLegend = (counts: DayRoute["counts"], t: Theme = "light") => (Object.keys(DAY_STATUS) as DayStatus[]).filter((k) => counts[k]).map((k) => ({ color: statusColor(k, t), label: `${DAY_STATUS[k].label} (${counts[k]})` }));

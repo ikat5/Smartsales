@@ -323,6 +323,28 @@ body {
   font-size: 12px;
   padding: 8px 10px;
   max-width: min(330px, 80vw);
+  background: var(--sg-raised);
+  color: var(--sg-ink);
+  border: 1px solid var(--sg-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-raised);
+}
+.maplibregl-popup-tip {
+  border-top-color: var(--sg-raised) !important;
+  border-bottom-color: var(--sg-raised) !important;
+}
+.maplibregl-ctrl-group {
+  background: var(--sg-raised);
+}
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--sg-surface) 80%, transparent) !important;
+  color: var(--sg-ink-2);
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--sg-ink-2);
 }
 
 /* ---------- Home journey: the dashed path between scenes draws once, left to right, in under 1 s. Scenes are visible from the first frame. ---------- */
