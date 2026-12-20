@@ -3,12 +3,14 @@ import { useState } from "react";
 import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
 import { StatusPill } from "@/components/kit/status-pill";
 import { PingStatus } from "@/components/PingStatus";
+import { SrRouteMap } from "@/components/SrRouteMap";
 import { Button, Card, Empty, ErrorBox, LinkButton, Loading, Notice, Page } from "@/components/ui";
 import { api } from "@/lib/api";
 import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
 import { digits } from "@/lib/order";
+import type { RouteMap } from "@/lib/routeMap";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
 import { LoadFailed } from "./LoadFailed";
@@ -22,6 +24,8 @@ type Today = {
 export default function SrPage() {
   const { t, lang } = useLang();
   const today = useApi<Today>("/field/sr/today");
+  const route = useApi<RouteMap>("/field/sr/route-map");
+  const demo = !!route.data?.demo; // the clicks give the position, so the GPS must not
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<CheckInReply | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -63,8 +67,9 @@ export default function SrPage() {
           </Card>
           {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
-          {at && <PingStatus />}
-          <BottomBar>
+          {at && route.data && !demo && <PingStatus />}
+          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={route.data} reload={route.reload} onMoved={today.reload} />}
+          {(at || (route.data && !demo)) && <BottomBar>
             <BarAction>
               {at ? (
                 <LinkButton href="/sr/shops" size="lg">{t("goShops")}</LinkButton>
@@ -72,7 +77,7 @@ export default function SrPage() {
                 <Button size="lg" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Button>
               )}
             </BarAction>
-          </BottomBar>
+          </BottomBar>}
         </>
       )}
     </Page>

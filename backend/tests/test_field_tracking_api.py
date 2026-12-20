@@ -7,6 +7,8 @@ from sqlalchemy import text
 
 from app import clock
 from app.field.checkin import BD
+from app.field.store import refresh_auto_fence
+from app.field.tracking import area_cover
 from app.main import app
 from app.security import create_user
 
@@ -277,3 +279,73 @@ def test_day_route_errors_and_roles(world, track, day):
     assert cl.get(f"{url}?day={day}", headers=world["h_b"]).status_code == 404
     assert cl.get(f"{url}?day={day}", headers=track["h_hasan"]).status_code == 403
     assert cl.get("/field/day-routes", headers=track["h_dealer"]).status_code == 403
+
+
+# ---- demo mode: a click on the SR's route map stands in for the GPS ----
+@pytest.fixture
+def demo(world, eng, track):
+    with eng.begin() as c:
+        refresh_auto_fence(c, world["a"], track["market"])
+    put = lambda on: world["client"].put("/field/settings/demo-mode", headers=world["h_a"], json={"on": on})  # noqa: E731
+    assert put(True).status_code == 200
+    yield
+    put(False)
+
+
+def step(world, who, **body):
+    return world["client"].post("/field/sr/demo/step", headers=who, json=body)
+
+
+def test_area_cover_counts_each_shop_once_and_names_a_missing_area():
+    got = area_cover([(1, "North"), (2, "North"), (3, None), (1, "North")], {1, 9})
+    assert got == [dict(name="North", planned=2, visited=1), dict(name="Unknown area", planned=1, visited=0)]
+    assert area_cover([], {1}) == []
+
+
+def test_clicks_do_nothing_until_the_company_turns_demo_mode_on(world, eng, track, day):
+    at(day, 10)
+    assert step(world, track["h_hasan"], shop_id=track["shops"][0]).status_code == 403
+    assert world["client"].post("/field/sr/demo/reset", headers=track["h_hasan"]).status_code == 403
+    assert rows(eng, "select 1 from location_pings where salesman_id = :s and ts::date = :d", s=track["hasan"], d=day) == []
+    assert world["client"].put("/field/settings/demo-mode", headers=track["h_hasan"], json={"on": True}).status_code == 403  # only management
+    m = world["client"].get("/field/sr/route-map", headers=track["h_hasan"]).json()
+    assert m["demo"] is False and [s["id"] for s in m["shops"]] == track["shops"]  # the route itself is always shown
+
+
+def test_clicks_start_the_day_move_the_live_map_raise_the_fence_alert_and_reset(world, eng, track, day, demo):
+    cl, sr, h, shops = world["client"], track["h_hasan"], world["h_a"], track["shops"]
+    at(day, 21)  # after work end: the demo still works
+    assert step(world, sr, shop_id=shops[0]).status_code == 200
+    at(day, 21, 2)
+    assert step(world, sr, shop_id=shops[1]).status_code == 200
+    live = cl.get("/field/live", headers=h, params={"q": "01711000001"}).json()
+    me = live["srs"][0]
+    assert live["demo"] and me["checked_in"] and round(me["lon"], 3) == 91.872 and me["source_tag"] == "simulated" and not me["outside_fence"]
+    at(day, 21, 3)
+    assert step(world, sr, lon=92.5, lat=24.9).status_code == 200
+    assert cl.get("/field/live", headers=h, params={"q": "01711000001"}).json()["srs"][0]["outside_fence"]
+    at(day, 21, 5)
+    assert step(world, sr, shop_id=shops[2]).status_code == 200
+    d = cl.get(f"/field/live/{track['hasan']}", headers=h).json()
+    assert len(d["path"]) == 4 and d["adherence"]["visited"] == 3 and d["fence"]["type"] == "Polygon"
+    assert [(a["planned"], a["visited"]) for a in d["areas"]] == [(4, 3)]
+    a = rows(eng, "select detail from alerts where salesman_id = :s and day = :d and kind = 'geofence_exit'", s=track["hasan"], d=day)
+    assert len(a) == 1 and a[0]["detail"]["returned_at"]
+    m = cl.get("/field/sr/route-map", headers=sr).json()
+    assert [s["visited"] for s in m["shops"]] == [True, True, True, False] and len(m["path"]) == 4
+    assert {r["source_tag"] for r in rows(eng, "select source_tag from visits where salesman_id = :s and visit_ts > :d", s=track["hasan"], d=day)} == {"simulated"}
+
+    assert cl.post("/field/sr/demo/reset", headers=sr).status_code == 200
+    m = cl.get("/field/sr/route-map", headers=sr).json()
+    assert m["path"] == [] and not any(s["visited"] for s in m["shops"])
+
+
+def test_bad_places_and_other_roles_are_refused(world, track, day, demo):
+    at(day, 10)
+    sr = track["h_hasan"]
+    for bad in ({}, {"lon": 91.8}, {"shop_id": track["shops"][0], "lon": 91.8, "lat": 24.9}, {"lon": 200, "lat": 24.9}):
+        assert step(world, sr, **bad).status_code == 422, bad
+    assert step(world, sr, shop_id=track["stray"]).status_code == 403  # not on today's market
+    assert step(world, world["h_a"], shop_id=track["shops"][0]).status_code == 403
+    assert step(world, {}, shop_id=track["shops"][0]).status_code == 401
+    assert step(world, track["h_bela"], shop_id=track["shops"][0]).status_code == 403  # company B has no demo mode

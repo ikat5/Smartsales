@@ -15,6 +15,7 @@ from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field.attendance import attendance_of, check_in_sr, today_market
+from app.field.demo_walk import router as demo_router
 from app.field.geofence import parse_fence_geojson
 from app.field.breach_api import router as breach_router
 from app.field.orders_api import router as orders_router
@@ -26,6 +27,7 @@ from app.security import CompanyCtx, clear_auth_cache, company, company_for, cre
 
 router = APIRouter(prefix="/field", tags=["field"])
 router.include_router(tracking_router)  # C4: ping, live list, one SR's day
+router.include_router(demo_router)  # the SR's route map and the demo mode
 router.include_router(breach_router)  # C5: breach report
 router.include_router(orders_router)  # C3: SR orders, visits, returns
 router.include_router(visit_alerts_router)  # C6: visit time settings, report

@@ -56,6 +56,7 @@ export const hhmm = (iso: string | number) =>
   new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
 
 export type SrDay = {
+  fence: GeoJSON.Geometry | null; areas: { name: string; planned: number; visited: number }[];
   day: string; sr: { id: number; name: string | null; phone: string | null }; market: string | null;
   path: { ts: string; lon: number; lat: number; accuracy: number | null; source_tag: string }[];
   visits: { shop_id: number; name: string | null; ts: string; lon: number | null; lat: number | null; outside: boolean }[];
@@ -68,6 +69,12 @@ export function shopPoints(shops: { name: string | null; lon: number | null; lat
   return { type: "FeatureCollection", features: shops.flatMap((s) => s.lon == null || s.lat == null ? [] : [{ type: "Feature" as const,
     geometry: { type: "Point" as const, coordinates: [s.lon, s.lat] }, properties: { name: s.name ?? "", outside: s.outside ? 1 : 0 } }]) };
 }
+
+/** "Uttar Bangshikunda (3 of 5 shops), ...": the areas with at least one visit. */
+export const coveredAreas = (areas: SrDay["areas"]) => areas.filter((a) => a.visited).map((a) => `${a.name} (${a.visited} of ${a.planned} shops)`).join(", ");
+
+/** Corner points of a fence, to fit the map to it. */
+export const fencePoints = (f: GeoJSON.Geometry | null | undefined) => (f?.type === "Polygon" ? (f.coordinates[0] as [number, number][]) : []);
 
 /** Notes the breach report sends with its rows, such as a market without a fence; anything else is ignored. */
 export function breachWarnings(data: unknown): string[] {
