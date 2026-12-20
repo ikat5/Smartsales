@@ -6,6 +6,7 @@ import { homeFor } from "@/lib/nav";
 import { classifyLogin, EMPTY_PASSWORD, HINT, loginError, type LoginField } from "@/lib/login";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { GateMark, Wordmark } from "@/components/kit/gate-mark";
 import { Button } from "@/components/ui";
 
 // 16 px text and 48 px height at every width: iOS does not zoom on focus and a thumb hits it.
@@ -74,8 +75,8 @@ export default function SignInPage() {
     <main className="hero-navy flex min-h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-2.5 rounded-lg text-white focus-visible:outline-white">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-brand-800"><Icon name="chart" /></span>
-          <span className="text-lg font-bold tracking-tight">Sylhet SmartSales</span>
+          <GateMark className="h-7 w-7 shrink-0" />
+          <Wordmark />
         </Link>
         <Link href="/" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-blue-100 transition-colors duration-150 hover:text-white focus-visible:outline-white"><Icon name="back" className="h-4 w-4" /> Home</Link>
       </header>

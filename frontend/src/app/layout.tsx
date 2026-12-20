@@ -10,11 +10,19 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["700", "800"], 
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Sylhet SmartSales",
-  description: "Planning and intelligence for cosmetics and personal-care sales in Sylhet Division",
+  title: { default: "Salesgate", template: "%s · Salesgate" },
+  description: "Sales and distribution command for FMCG companies in Sylhet Division",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1d4ed8" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0C193B" },
+    { media: "(prefers-color-scheme: light)", color: "#F6F8FB" },
+  ],
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

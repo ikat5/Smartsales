@@ -367,6 +367,12 @@ body {
   overflow: hidden;
   border-radius: 0.5rem;
 }
+.sg-gate-l, .sg-gate-r { transition: transform 180ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  a:hover .sg-gate .sg-gate-l, .sg-gate:hover .sg-gate-l { transform: translateX(-1.5px); }
+  a:hover .sg-gate .sg-gate-r, .sg-gate:hover .sg-gate-r { transform: translateX(1.5px); }
+}
+
 .map-box .maplibregl-popup {
   z-index: 5;
 }

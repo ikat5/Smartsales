@@ -10,6 +10,7 @@ import { AlertBell } from "./AlertBell";
 import { Icon, type IconName } from "./Icon";
 import { LangSwitch, TabBar } from "./kit/bottom-bar";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
+import { GateMark, Wordmark } from "./kit/gate-mark";
 import { JumpTo } from "./kit/jump-to";
 
 type Company = { id: string; slug: string; name: string; source_tag: string; has_sales: boolean; profile: Record<string, unknown> };
@@ -39,10 +40,10 @@ function signOut() {
 function Brand({ sub }: { sub: string }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-700 text-white"><Icon name="chart" /></span>
+      <GateMark className="h-7 w-7 shrink-0" />
       <span className="leading-tight">
-        <span className="block font-bold tracking-tight text-teal-800">Sylhet SmartSales</span>
-        <span className="block text-xs text-slate-500">{sub}</span>
+        <Wordmark className="block" />
+        <span className="block text-[13px] text-ink-3">{sub}</span>
       </span>
     </div>
   );
@@ -82,10 +83,10 @@ const MenuIcon = () => (
 function CompanyBrand({ sub, compact = false }: { sub: string; compact?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-700 text-white"><Icon name="chart" /></span>
+      <GateMark className="h-7 w-7 shrink-0" />
       <span className={`min-w-0 leading-tight ${compact ? "max-sm:sr-only" : ""}`}>
-        <span className="block font-bold tracking-tight text-brand-900">Sylhet SmartSales</span>
-        <span className="block truncate text-xs text-slate-600">{sub}</span>
+        <Wordmark className="block" />
+        <span className="block truncate text-[13px] text-ink-3">{sub}</span>
       </span>
     </span>
   );
@@ -209,9 +210,9 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
         <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
           {translated ? (
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
-              <Link href={nav[0].href} aria-label="Sylhet SmartSales" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-700 text-white"><Icon name="chart" /></span>
-                <span className="hidden leading-tight sm:block"><span className="block font-bold text-teal-800">Sylhet SmartSales</span><span className="block text-base text-slate-600">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
+              <Link href={nav[0].href} aria-label="Salesgate" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5">
+                <GateMark className="h-7 w-7 shrink-0" />
+                <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
               </Link>
               <div className="flex items-center gap-2">
                 <LangSwitch value={lang} onChange={setLang} label={t("language")} />
@@ -252,8 +253,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-40 bg-[#020a3f] text-white shadow-md">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <Link href="/admin" className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-slate-900"><Icon name="shield" /></span>
-              <span className="leading-tight"><span className="block font-semibold">Sylhet SmartSales</span><span className="block text-xs text-slate-300">Admin console</span></span>
+              <GateMark className="h-7 w-7 shrink-0" />
+              <span className="leading-tight"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">Admin console</span></span>
             </Link>
             <div className="flex items-center gap-3">
               <span className="hidden text-xs text-slate-300 sm:block">{me.email ?? me.phone}</span>
