@@ -45,12 +45,14 @@ def test_seed_fills_every_c1_table_and_a_second_run_changes_nothing(eng, company
     with eng.begin() as c:
         first = field.seed(c, company, today=day)
     snap = _snapshot(eng, company)
+    track = {k: first.pop(k) for k in ("attendance", "location_pings", "visits")}
     assert first == {"markets": 4, "routes": 8, "route_shops": 200, "salesmen": 6, "sr_assignments": 42}
-    assert snap == {"markets": 4, "routes": 8, "route_shops": 200, "salesmen": 6, "sr_assignments": 42,
+    assert track["attendance"] == 18 and track["visits"] >= 18 and track["location_pings"] > track["visits"]  # 6 SRs x 3 finished days
+    assert snap == {"markets": 4, "routes": 8, "route_shops": 200, "salesmen": 6, "sr_assignments": 60,
                     "owners": 200, "fences": 4, "tags": 0}
     with eng.begin() as c:
         again = field.seed(c, company, today=day)
-    assert again == dict.fromkeys(first, 0) and _snapshot(eng, company) == snap
+    assert again == dict.fromkeys([*first, *track], 0) and _snapshot(eng, company) == snap
 
 
 def test_seed_is_deterministic_and_phones_are_valid_bd_numbers(eng, company):

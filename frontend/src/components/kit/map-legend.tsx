@@ -1,10 +1,11 @@
 import { Icon } from "@/components/Icon";
 
-export type MapKey = { color: string; label: string; shape?: "dot" | "line" | "ring" | "area"; dashed?: boolean; problem?: boolean };
+export type MapKey = { color: string; label: string; shape?: "dot" | "line" | "ring" | "area" | "factory"; dashed?: boolean; problem?: boolean };
 
 function Swatch({ i }: { i: MapKey }) {
   const shape = i.shape ?? (i.dashed ? "line" : "dot");
   if (shape === "line") return <span aria-hidden className={`inline-block w-5 border-t-[3px] ${i.dashed ? "border-dashed" : "border-solid"}`} style={{ borderColor: i.color }} />;
+  if (shape === "factory") return <span aria-hidden className="inline-grid h-4 w-4 place-items-center rounded-sm text-white" style={{ background: i.color }}><Icon name="building" className="h-3 w-3" /></span>;
   if (shape === "area") return <span aria-hidden className="inline-block h-3 w-5 rounded-sm" style={{ background: i.color }} />;
   if (shape === "ring") return <span aria-hidden className="inline-block h-3.5 w-3.5 rounded-full border-[3px] bg-slate-900" style={{ borderColor: i.color }} />;
   return <span aria-hidden className="inline-block h-3 w-3 rounded-full ring-1 ring-white" style={{ background: i.color }} />;

@@ -172,7 +172,7 @@ body {
 .maplibregl-popup-content {
   font-size: 12px;
   padding: 8px 10px;
-  max-width: 260px;
+  max-width: min(330px, 80vw);
 }
 
 /* ---------- Home journey: the dashed path between scenes draws once, left to right, in under 1 s. Scenes are visible from the first frame. ---------- */
@@ -209,3 +209,14 @@ body {
   header, nav { display: none !important; }
 }
 
+/* an information card may be taller than its map: let it reach over the edge, and round the map picture itself */
+.map-box.maplibregl-map {
+  overflow: visible;
+}
+.map-box .maplibregl-canvas-container {
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+.map-box .maplibregl-popup {
+  z-index: 5;
+}

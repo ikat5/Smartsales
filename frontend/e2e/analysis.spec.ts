@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DISTRIBUTION, FORECAST, HOTSPOTS, INVENTORY_RISK, INVENTORY_SUMMARY, ROUTES, TARGETS } from "./fixtures/analysis-mock";
+import { DAY_LIST, DAY_ROUTE, DISTRIBUTION, FORECAST, HOTSPOTS, INVENTORY_RISK, INVENTORY_SUMMARY, ROUTES, SUPPLY, TARGETS } from "./fixtures/analysis-mock";
 
 // Analysis pages with a faked API. The loaded state uses MOCK data (the demo company has none); the empty state is the real "not analysed yet" answer (404).
 const COMPANY = { id: "c", slug: "c", name: "Test company", source_tag: "real", has_sales: true, profile: {} };
@@ -36,9 +36,13 @@ for (const width of [360, 1280]) {
 
   test(`distribution with mock data: cost sentence, map legend and no overflow at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, "/company/distribution", { "/engines/distribution": DISTRIBUTION });
+    await open(page, "/company/distribution", { "/engines/distribution": DISTRIBUTION, "/trade/supply-map": SUPPLY });
     await expect(page.getByTestId("chart-answer")).toHaveText("The cost per unit falls from ৳41.5 at 300 units a day to ৳22.25 at 35,000 units a day.");
-    await expect(page.getByTestId("map-legend")).toContainText("Warehouse");
+    await expect(page.getByTestId("map-legend").last()).toContainText("Warehouse");
+    await expect(page.getByTestId("map-legend").first()).toContainText("factory, dealer, shop");
+    await page.getByTestId("chain-shop").selectOption("1");
+    await expect(page.getByTestId("chain-one")).toContainText("Mock Dealer (40 km (straight line)) → Mock shop 1 (3.1 km (straight line))");
+    await expect(page.getByTestId("chain-dealers")).toContainText("Road 1");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -46,8 +50,13 @@ for (const width of [360, 1280]) {
 test("hotspots, targets, routes, inventory with mock data at 360 px: legends, status pills and no overflow", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
 
-  await open(page, "/company/hotspots", { "/engines/products": [{ id: 1, name: "Soap 100g" }], "/engines/hotspots": HOTSPOTS });
+  await open(page, "/company/hotspots", { "/engines/products": [{ id: 1, name: "Soap 100g" }], "/engines/hotspots": HOTSPOTS, "/trade/supply-map": SUPPLY, "/geo/units": { features: [] } });
   await expect(page.getByTestId("map-legend")).toContainText("Top hotspot");
+  await expect(page.getByTestId("map-legend")).toContainText("Dealer");
+  await expect(page.getByTestId("intelligence")).toContainText("More of it raises the potential");
+  await expect(page.getByRole("slider")).toHaveCount(0); // the weights are closed, not gone
+  await page.getByText("Change the weights (advanced)").click();
+  await expect(page.getByRole("slider", { name: "Population" })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
   await open(page, "/company/targets", { "/engines/targets": TARGETS, "/geo/units": { features: [] } });
@@ -63,6 +72,21 @@ test("hotspots, targets, routes, inventory with mock data at 360 px: legends, st
   await open(page, "/company/inventory", { "/engines/inventory/stockout-risk": INVENTORY_RISK, "/engines/inventory": INVENTORY_SUMMARY });
   await expect(page.getByTestId("inv-risk")).toContainText("Out of stock");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("salesman's day with mock data at 360 px: dealer, statuses, recorded times and the simulated label", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await open(page, "/company/routes", { "/engines/routes": ROUTES, "/company/sales-history": { next_week: null }, "/field/day-routes/7": DAY_ROUTE, "/field/day-routes": DAY_LIST });
+  await expect(page.getByTestId("day-cards")).toContainText("Mock Dealer");
+  await expect(page.getByText("Simulated demo data.")).toBeVisible();
+  const table = page.getByTestId("day-table");
+  await expect(table).toContainText("10:30");
+  await expect(table).toContainText("Missed");
+  await page.getByTestId("day-status").selectOption("missed");
+  await expect(table).not.toContainText("10:30");
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await page.getByRole("radio", { name: "Route planner" }).click();
+  await expect(page.getByTestId("map-legend")).toContainText("Visit dropped today"); // the planner is still there
 });
 
 for (const path of ["forecast", "hotspots", "distribution", "targets", "routes", "inventory"]) {

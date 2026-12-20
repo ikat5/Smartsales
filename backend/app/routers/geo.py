@@ -20,10 +20,11 @@ from app.security import Principal, current_user
 from engines.data import REF_FP
 
 router = APIRouter(prefix="/geo", tags=["geo"])
-Level = Literal["division", "district", "upazila", "union_or_ward"]
+Level = Literal["division", "district", "upazila", "city_corporation", "union_or_ward"]
 LEVEL_SQL = {"division": "level = 'division'", "district": "level = 'district'", "upazila": "level = 'upazila'",
+             "city_corporation": "level = 'city_corporation'",  # wards belong to it, not to an upazila
              "union_or_ward": "is_base_unit"}
-TOLERANCE_DEG = {"division": 0.003, "district": 0.002, "upazila": 0.001, "union_or_ward": 0.0005}  # ~50-300 m
+TOLERANCE_DEG = {"division": 0.003, "district": 0.002, "upazila": 0.001, "city_corporation": 0.0005, "union_or_ward": 0.0005}  # ~50-300 m
 
 
 @lru_cache(maxsize=1)

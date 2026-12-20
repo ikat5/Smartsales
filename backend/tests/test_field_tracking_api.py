@@ -248,3 +248,32 @@ def test_another_companys_sr_is_not_found(world, track, day):
     assert world["client"].get(f"/field/live/{track['bela']}", headers=world["h_a"]).status_code == 404
     assert world["client"].get("/field/live/999999999", headers=world["h_a"]).status_code == 404
     assert world["client"].get("/field/live/abc", headers=world["h_a"]).status_code == 422
+
+
+# ---------- day routes: any day of one salesman (logic in test_field_day_route.py) ----------
+def test_day_route_endpoint(world, eng, track, day):
+    h, cl = world["h_a"], world["client"]
+    s1, s2 = track["shops"][:2]
+    with eng.begin() as c:
+        c.execute(text("""insert into visits (company_id, salesman_id, shop_id, visit_ts, left_at, arrive_point, distance_m, source_tag)
+            values (:c, :s, :h, :a, :l, st_setsrid(st_point(91.872, 24.9), 4326), 12, 'simulated')"""), dict(c=world["a"], s=track["hasan"], h=s2, a=bd(day, 10, 30), l=bd(day, 10, 45)))
+    add_ping(eng, world, track["hasan"], bd(day, 10, 31), START[0] + 2 / 1000)
+    at(day, 11)
+    r = cl.get(f"/field/day-routes/{track['hasan']}?day={day}", headers=h)
+    assert r.status_code == 200, r.text
+    got = r.json()
+    by = {s["shop_id"]: s for s in got["shops"]}
+    assert by[s2]["status"] == "verified" and by[s2]["minutes"] == 15 and by[s1]["status"] == "skipped" and len(by) == 4
+    assert got["market"]["name"] == "Colony Bazar" and got["dealer"] is None and got["live"]["lon"] == pytest.approx(START[0] + 0.002) and got["radius_m"] == 100
+    ls = cl.get("/field/day-routes", headers=h).json()
+    me = next(s for s in ls["salesmen"] if s["id"] == track["hasan"])
+    assert me["default_day"] == str(day) and str(day) in me["days"] and track["bela"] not in [s["id"] for s in ls["salesmen"]]
+
+
+def test_day_route_errors_and_roles(world, track, day):
+    cl, url = world["client"], f"/field/day-routes/{track['hasan']}"
+    assert cl.get(f"{url}?day={day}").status_code == 401
+    assert cl.get(f"{url}?day=soon", headers=world["h_a"]).status_code == 422
+    assert cl.get(f"{url}?day={day}", headers=world["h_b"]).status_code == 404
+    assert cl.get(f"{url}?day={day}", headers=track["h_hasan"]).status_code == 403
+    assert cl.get("/field/day-routes", headers=track["h_dealer"]).status_code == 403

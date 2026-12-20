@@ -31,3 +31,25 @@ profiles:
   hair_care: {affluence: 0.25, women: 0.15, pop_density: 0.35, shop_density: 0.25}
   sachet_soap: {pop_density: 0.35, worker_areas: 0.20, market_density: 0.15, rural: 0.15, affluence: -0.15}
   default: {pop_density: 0.50, shop_density: 0.30, affluence: 0.20}
+# Why each feature counts, where it comes from and its source tag: shown on the Hotspots page.
+feature_info:
+  cold: {why: "Skin gets dry in cold weather, so people buy more lotion and cold cream.", source: "NASA POWER daily weather", tag: real}
+  heat: {why: "Sweat and heat raise the use of powder and freshness products.", source: "NASA POWER daily weather", tag: real}
+  humidity: {why: "Humid weather raises the use of powder.", source: "NASA POWER daily weather", tag: real}
+  affluence: {why: "Households with more income can spend more on cosmetics.", source: "Flowminder income estimates", tag: real}
+  women_15_49: {why: "Women aged 15 to 49 are the main users of these products.", source: "Meta population maps", tag: estimated}
+  youth: {why: "Young people try and use more face care products.", source: "Meta population maps", tag: estimated}
+  women: {why: "Women buy most hair care products.", source: "Meta population maps", tag: estimated}
+  pop_density: {why: "More people in a small area means more possible buyers for each shop.", source: "Meta population maps", tag: estimated}
+  near_university: {why: "Students buy face care near their campus.", source: "OpenStreetMap", tag: real}
+  near_college: {why: "Students buy face care near their college.", source: "OpenStreetMap", tag: real}
+  near_girls_hostel: {why: "Many young women live and shop close to hostels.", source: "OpenStreetMap", tag: real}
+  near_beauty_parlour: {why: "Parlours show that people here already spend on beauty.", source: "OpenStreetMap", tag: real}
+  near_market: {why: "People from a wide area shop at a bazar.", source: "OpenStreetMap", tag: real}
+  pharmacy_density: {why: "Pharmacies sell a large part of skin care.", source: "OpenStreetMap", tag: real}
+  cosmetics_density: {why: "Cosmetics shops and parlours show existing demand.", source: "OpenStreetMap", tag: real}
+  shop_density: {why: "More retail shops means more places to sell.", source: "Mendeley shop survey and OpenStreetMap", tag: real}
+  market_density: {why: "Markets bring many buyers together.", source: "OpenStreetMap", tag: real}
+  worker_areas: {why: "Workers with small daily budgets buy sachets.", source: "OpenStreetMap", tag: real}
+  rural: {why: "Rural households often buy small packs.", source: "Meta population maps", tag: estimated}
+  students: {why: "Areas with many students buy more youth products.", source: "BBS Census 2022", tag: real}
