@@ -7,6 +7,7 @@ import {
   trendDirection,
   trendMeta,
   wastageStatus,
+  wastageVerdict,
   type ConsumptionRow,
   type MaterialTotal,
   type WastageRow,
@@ -146,5 +147,51 @@ describe("chart builders", () => {
     expect(data[0].high_wastage).toBe(true);
     expect(data[1].wastage_pct).toBeNull();
     expect(data[1].data_error).toBe(true);
+  });
+});
+
+describe("wastageVerdict", () => {
+  it("is on the limit at the threshold, a problem just above, good just below", () => {
+    expect(wastageVerdict(100, 85, 15)).toMatchObject({ status: "good", word: "Within limit", pct: 15 });
+    expect(wastageVerdict(1000, 849, 15)).toMatchObject({ status: "problem", word: "High wastage" });
+    expect(wastageVerdict(1000, 851, 15)).toMatchObject({ status: "good" });
+  });
+
+  it("states the figure and the limit from the API in a sentence", () => {
+    expect(wastageVerdict(961.2, 760.8, 15).sentence).toBe("Wastage is 20.9%, above the 15% limit.");
+    expect(wastageVerdict(100, 90, 12.5).sentence).toBe("Wastage is 10%, within the 12.5% limit.");
+  });
+
+  it("uses the threshold it is given, never a typed one", () => {
+    expect(wastageVerdict(100, 80, 25).status).toBe("good");
+    expect(wastageVerdict(100, 80, 10).status).toBe("problem");
+  });
+
+  it("gives no status for nothing entered or no limit loaded yet", () => {
+    expect(wastageVerdict(0, 0, 15)).toMatchObject({ status: null, word: null, pct: null });
+    expect(wastageVerdict(100, 80, null)).toMatchObject({ status: null, word: null, pct: 20 });
+    expect(wastageVerdict(100, 80, undefined).sentence).toBe("Wastage is 20%.");
+  });
+
+  it("asks to check the entries when output is larger than input", () => {
+    const v = wastageVerdict(100, 120, 15);
+    expect(v).toMatchObject({ status: "watch", word: "Check entries", pct: null });
+    expect(v.sentence).toBe("Finished goods weigh more than the raw materials. Check the kilograms.");
+    expect(wastageVerdict(0, 5, 15).status).toBe("watch");
+  });
+
+  it("treats all output as 100% wastage of nothing made", () => {
+    expect(wastageVerdict(100, 0, 15)).toMatchObject({ status: "problem", pct: 100 });
+  });
+
+  it("flags negative input or output as an entry check instead of a bogus percentage", () => {
+    expect(dayWastage(-5, -10, 15)).toMatchObject({ dataError: true, wastagePct: null, highWastage: false });
+    expect(dayWastage(100, -10, 15)).toMatchObject({ dataError: true, wastagePct: null, highWastage: false });
+    expect(wastageVerdict(-5, -10, 15)).toMatchObject({
+      status: "watch",
+      word: "Check entries",
+      pct: null,
+      sentence: "Kilograms cannot be negative. Check the entries.",
+    });
   });
 });

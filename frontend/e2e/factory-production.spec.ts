@@ -83,6 +83,8 @@ for (const width of [1280, 360]) {
           output_kg: outKg,
           wastage_kg: wastageKg,
           wastage_pct: wastagePct,
+          threshold_pct: 15,
+          threshold_tag: "estimated",
           recent_days: [
             {
               day,
@@ -113,6 +115,8 @@ for (const width of [1280, 360]) {
             output_kg: 0,
             wastage_kg: 0,
             wastage_pct: null,
+            threshold_pct: 15,
+            threshold_tag: "estimated",
             recent_days: [],
           },
         });
@@ -162,9 +166,13 @@ for (const width of [1280, 360]) {
     await expect(page.getByTestId("wastage-out")).toContainText("70 kg");
     await expect(page.getByTestId("wastage-kg")).toContainText("30 kg");
     await expect(page.getByTestId("wastage-pct")).toContainText("30%");
+    // 30% is above the 15% limit from the API: the problem pill carries the word, and the sentence names the limit
+    await expect(page.getByTestId("wastage-status")).toHaveText("High wastage");
+    await expect(page.getByTestId("wastage-gauge")).toContainText("above the 15% limit");
 
     await page.getByTestId("save-production").click();
     await expect(page.getByTestId("save-success")).toContainText("30 kg wastage");
+    await expect(page.locator("[data-sonner-toast]")).toContainText("30 kg wastage");
     expect(puts.length).toBe(1);
 
     // 2. Switch to Raw materials tab: search 100+ items and add a new material
@@ -180,3 +188,66 @@ for (const width of [1280, 360]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("production entry: a failed save keeps every typed value and says what to fix", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  let fail = true;
+  const puts: unknown[] = [];
+  await page.route("**/api/**", (route) => {
+    const req = route.request();
+    const p = new URL(req.url()).pathname.replace("/api", "");
+    if (p === "/factory/production/options") {
+      return route.fulfill({ json: { products: PRODUCTS, raw_materials: RAW_MATERIALS } });
+    }
+    if (p.startsWith("/factory/production/") && req.method() === "PUT") {
+      puts.push(req.postDataJSON());
+      if (fail) return route.fulfill({ status: 422, json: { detail: "Output weighs more than input. Check the kilograms." } });
+      return route.fulfill({ json: { day: "2026-12-20", exists: true, manpower: 12, note: null, source_tag: "real", inputs: [], outputs: [], input_kg: 100, output_kg: 70, wastage_kg: 30, wastage_pct: 30, threshold_pct: 15, recent_days: [] } });
+    }
+    if (p === "/factory/production") {
+      return route.fulfill({ json: { day: "2026-12-20", exists: false, manpower: null, note: null, source_tag: null, inputs: [], outputs: [], input_kg: 0, output_kg: 0, wastage_kg: 0, wastage_pct: null, threshold_pct: 15, threshold_tag: "estimated", recent_days: [] } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("ss_token", "t");
+    localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: "p@test.local", role: "production", company_id: "c", company_slug: "c" }));
+  });
+  await page.goto("/production");
+  await page.getByTestId("manpower-input").fill("12");
+  await page.getByTestId("input-rm-select-0").selectOption("1");
+  await page.getByTestId("input-kg-0").fill("100");
+  await page.getByTestId("output-prod-select-0").selectOption("1");
+  await page.getByTestId("output-cartons-0").fill("10");
+  await page.getByTestId("output-kg-0").fill("70");
+
+  // odd figures: output above input asks for a check, zero input shows no status, a negative is flagged and blocks save without clearing values
+  await expect(page.locator('input[type="range"]')).toHaveCount(0);
+  await page.getByTestId("output-kg-0").fill("120");
+  await expect(page.getByTestId("wastage-status")).toHaveText("Check entries");
+  await page.getByTestId("input-kg-0").fill("-5");
+  await expect(page.getByTestId("input-kg-0")).toHaveAttribute("aria-invalid", "true");
+  await page.getByTestId("save-production").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not saved" })).toContainText("non-negative kg");
+  await expect(page.getByTestId("input-kg-0")).toHaveValue("-5");
+  expect(puts.length).toBe(0);
+  await page.getByTestId("input-kg-0").fill("0");
+  await page.getByTestId("output-kg-0").fill("0");
+  await expect(page.getByTestId("wastage-status")).toHaveCount(0);
+  await page.getByTestId("input-kg-0").fill("100");
+  await page.getByTestId("output-kg-0").fill("70");
+  await expect(page.getByTestId("wastage-status")).toHaveText("High wastage");
+
+  await page.getByTestId("save-production").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not saved" })).toContainText("Check the kilograms");
+  await expect(page.getByTestId("manpower-input")).toHaveValue("12");
+  await expect(page.getByTestId("input-kg-0")).toHaveValue("100");
+  await expect(page.getByTestId("output-cartons-0")).toHaveValue("10");
+  await expect(page.getByTestId("output-kg-0")).toHaveValue("70");
+  await expect(page.getByTestId("save-success")).toHaveCount(0);
+
+  fail = false;
+  await page.getByTestId("save-production").click();
+  await expect(page.getByTestId("save-success")).toContainText("30 kg wastage");
+  expect(puts.length).toBe(2);
+});

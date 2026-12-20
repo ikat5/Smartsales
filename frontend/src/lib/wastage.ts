@@ -82,6 +82,9 @@ export type DayWastageResult = {
   dataError: boolean;
 };
 
+import { pct } from "./format";
+import { statusFor, type Status } from "./status";
+
 const SLOPE_EPS = 0.05;
 
 function roundTo(v: number, decimals: number): number {
@@ -93,7 +96,7 @@ function roundTo(v: number, decimals: number): number {
 export function dayWastage(inputKg: number, outputKg: number, thresholdPct = 15): DayWastageResult {
   const inVal = roundTo(inputKg, 3);
   const outVal = roundTo(outputKg, 3);
-  if (outVal > inVal) {
+  if (inVal < 0 || outVal < 0 || outVal > inVal) {
     return {
       inputKg: inVal,
       outputKg: outVal,
@@ -277,4 +280,31 @@ export function buildWastageChartData(rows: WastageRow[]): WastageChartPoint[] {
     high_wastage: r.high_wastage,
     data_error: r.data_error,
   }));
+}
+
+export type WastageVerdict = { status: Status | null; word: string | null; sentence: string; pct: number | null };
+
+/** One day's wastage as a status, its word and a plain sentence. The limit is the API's `threshold_pct`; without it there is no status. */
+export function wastageVerdict(inputKg: number, outputKg: number, thresholdPct: number | null | undefined): WastageVerdict {
+  const d = dayWastage(inputKg, outputKg, thresholdPct ?? 15);
+  if (d.dataError) {
+    const sentence =
+      d.inputKg < 0 || d.outputKg < 0
+        ? "Kilograms cannot be negative. Check the entries."
+        : "Finished goods weigh more than the raw materials. Check the kilograms.";
+    return { status: "watch", word: "Check entries", pct: null, sentence };
+  }
+  if (d.wastagePct == null) {
+    return { status: null, word: null, pct: null, sentence: "Enter the raw materials used to see the wastage." };
+  }
+  const figure = `Wastage is ${pct(d.wastagePct)}`;
+  const status = statusFor(d.wastagePct, thresholdPct == null ? null : { problem: thresholdPct }, "lower");
+  if (!status || thresholdPct == null) return { status: null, word: null, pct: d.wastagePct, sentence: `${figure}.` };
+  const high = status === "problem";
+  return {
+    status,
+    word: high ? "High wastage" : "Within limit",
+    pct: d.wastagePct,
+    sentence: `${figure}, ${high ? "above" : "within"} the ${pct(thresholdPct)} limit.`,
+  };
 }
