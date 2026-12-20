@@ -8,6 +8,7 @@ import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem 
 import { clearCache, useApi } from "@/lib/useApi";
 import { AlertBell } from "./AlertBell";
 import { Icon, type IconName } from "./Icon";
+import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TabBar } from "./kit/bottom-bar";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
 import { GateMark, Wordmark } from "./kit/gate-mark";
@@ -158,6 +159,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
               <div className="ml-auto flex items-center gap-2">
                 <JumpTo targets={targets} />
                 <Link href="/company/weekly" className={`${DATA_UPDATE} hidden md:inline-flex`}><Icon name="plus" className="h-4 w-4" /> Data update</Link>
+                <ThemeToggle />
                 <AlertBell />
                 <UserBox me={me} />
               </div>
@@ -241,6 +243,7 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
                 <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
               </Link>
               <div className="flex items-center gap-2">
+                <ThemeToggle size="lg" label={{ toLight: t("themeToLight"), toDark: t("themeToDark") }} />
                 <LangSwitch value={lang} onChange={setLang} label={t("language")} />
                 <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-slate-700 ring-1 ring-slate-200 active:bg-slate-100" data-testid="sign-out">
                   <Icon name="logout" />
@@ -251,7 +254,10 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
             <>
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                 <Link href={nav[0].href}><Brand sub={ROLE_LABEL[role]} /></Link>
-                <UserBox me={me} />
+                <div className="flex items-center gap-2">
+                  <ThemeToggle />
+                  <UserBox me={me} />
+                </div>
               </div>
               {nav.length > 1 && <NavRow items={nav} active={active} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
             </>
@@ -283,6 +289,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span className="leading-tight"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">Admin console</span></span>
             </Link>
             <div className="flex items-center gap-3">
+              <ThemeToggle />
               <span className="hidden text-xs text-slate-300 sm:block">{me.email ?? me.phone}</span>
               <button onClick={signOut} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-200 ring-1 ring-white/25 hover:bg-white/10" data-testid="sign-out">
                 <Icon name="logout" className="h-4 w-4" /> Sign out
