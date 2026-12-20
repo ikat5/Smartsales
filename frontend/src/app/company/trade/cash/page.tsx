@@ -4,6 +4,7 @@ import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Stat, Tabl
 import { api } from "@/lib/api";
 import { cashPayload, taka, type CashBook, type DailyRow } from "@/lib/cash";
 import type { Dealer } from "@/lib/dealers";
+import { longDate } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the user's own day
@@ -70,7 +71,7 @@ export default function CashPage() {
                   {dealers.data.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
                 </select>
               </Field>
-              <Field label="Date"><input type="date" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+              <Field label="Date" hint={day ? longDate(day) : undefined}><input type="date" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
               <Field label="Note"><input className={inputCls} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
               <Field label="Cash in"><input aria-label="Cash in" inputMode="decimal" className={inputCls} value={cashIn} onChange={(e) => setCashIn(e.target.value)} data-testid="cash-in" /></Field>
               <Field label="Cash out"><input aria-label="Cash out" inputMode="decimal" className={inputCls} value={cashOut} onChange={(e) => setCashOut(e.target.value)} data-testid="cash-out" /></Field>
@@ -86,6 +87,8 @@ export default function CashPage() {
             <Card title={dealerId ? "Last 30 days of this dealer" : "Last 30 days, all dealers"}
               aside={`Cash in ${taka(book.data.cash_in)} · Cash out ${taka(book.data.cash_out)}`}>
               <Table testId="cash-entries" head={["Date", "Dealer", "Cash in", "Cash out", "Note", ""]}
+                align={["left", "left", "right", "right", "left", "right"]}
+                foot={["Total", "", taka(book.data.cash_in), taka(book.data.cash_out), "", ""]}
                 rows={book.data.entries.map((e) => [e.day, `${e.dealer_code} · ${e.dealer}`, taka(e.cash_in), taka(e.cash_out), e.note ?? "–",
                   <Button key={e.id} kind="secondary" onClick={() => remove(e.id)} testId="delete-cash">Delete</Button>])} />
             </Card>

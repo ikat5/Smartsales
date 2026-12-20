@@ -34,6 +34,11 @@ it("flags a count above zero as a problem and zero as fine, and shows a dash for
   expect(late({ late: 2, source_tag: "real" })).toEqual({ status: "problem", label: "Late" });
   expect(late({ late: 0, source_tag: "real" })).toEqual({ status: "good", label: "On time" });
   expect(late({ late: null, source_tag: "real" })).toBeNull();
+  expect(late({ late: "", source_tag: "real" })).toBeNull();
+
+  const breach = countRule("breaches", "Left the market", "Stayed inside");
+  expect(breach({ breaches: 1, source_tag: "real" })).toEqual({ status: "problem", label: "Left the market" });
+  expect(breach({ breaches: 0, source_tag: "real" })).toEqual({ status: "good", label: "Stayed inside" });
 });
 
 it("rates average visit minutes at the configured edges: the limits themselves are fine", () => {

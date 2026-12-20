@@ -59,11 +59,15 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
   return (
     <Page title={title} intro={intro} icon={icon} back={back} ready={!!data}>
       <Card>
-        <div className="flex items-center gap-3 md:grid md:grid-cols-[auto_auto_1fr_auto_auto] md:items-start" data-testid="filters">
-          <p className="min-w-0 flex-1 text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
-          <button type="button" onClick={() => setSheet(true)} data-testid="open-filters" className="min-h-11 shrink-0 rounded-lg border border-line bg-white px-4 text-sm font-medium text-slate-900 md:hidden">Filters</button>
+        <div className={`flex flex-wrap items-center gap-3 md:grid ${group ? "md:grid-cols-[auto_auto_1fr_auto_auto]" : "md:grid-cols-[auto_auto_1fr_auto]"} md:items-start`} data-testid="filters">
+          <p className="w-full text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
+          <div className="md:hidden">
+            <Button kind="secondary" onClick={() => setSheet(true)} testId="open-filters">Filters</Button>
+          </div>
           {!sheet && <div className="hidden md:contents">{fields}</div>}
-          <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
+          <div className="md:mt-6">
+            <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
+          </div>
         </div>
       </Card>
       <Sheet open={sheet} onOpenChange={setSheet} title="Filters" description={summary} testId="filters-sheet">
@@ -81,6 +85,7 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
               <Table
                 testId="report-table"
                 head={[...report.columns.map((c) => c.label), ...(status ? ["Status"] : []), "Source"]}
+                align={[...report.columns.map((c) => (isNumeric(c) ? "right" as const : "left" as const)), ...(status ? ["left" as const] : []), "left"]}
                 rows={report.rows.map((r) => [
                   ...report.columns.map((c) => <span key={c.key} className={c.kind === "text" ? undefined : `whitespace-nowrap ${isNumeric(c) ? "tabular-nums" : ""}`}>{cellText(c.kind, r[c.key])}</span>),
                   ...(status ? [<RowPill key="status" look={status(r)} />] : []),

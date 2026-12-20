@@ -5,6 +5,7 @@ import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
+import { statusFor } from "@/lib/status";
 import { agoLabel, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
 import { useApi } from "@/lib/useApi";
 
@@ -55,7 +56,7 @@ export default function CompanyFieldLivePage() {
         <Button type="submit" testId="live-search-go">Search</Button>
         {q && <Button kind="secondary" onClick={() => { setTyped(""); setQ(""); }}>Show all salesmen today</Button>}
       </form>
-      {live.error ? <ErrorBox error={live.error} /> : !srs ? <Loading what="Live map" /> : (
+      {live.error ? <ErrorBox error={live.error} onRetry={live.reload} /> : !srs ? <Loading what="Live map" /> : (
         <>
           <p role="status" className="sr-only">{srs.length} salesmen shown, {srs.filter((s) => s.outside_fence).length} outside the market. Updated every 30 seconds.</p>
           <MapView onReady={setMap} className="h-[320px] sm:h-[460px]" />
@@ -70,11 +71,11 @@ export default function CompanyFieldLivePage() {
             <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
-                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence && <StatusPill status="problem" label="Outside the market" />}</span></span>,
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence ? <StatusPill status="problem" label="Outside the market" /> : s.checked_in && <StatusPill status="good" label="In market" />}</span></span>,
                 <Button key="b" kind={s.salesman_id === sel ? "primary" : "secondary"} onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}
-          {sel && (day.error ? <ErrorBox error={day.error} /> : !d ? <Loading what="Today's path" /> : <DayCard d={d} />)}
+          {sel && (day.error ? <ErrorBox error={day.error} onRetry={day.reload} /> : !d ? <Loading what="Today's path" /> : <DayCard d={d} />)}
         </>
       )}
     </Page>
@@ -92,13 +93,13 @@ function DayCard({ d }: { d: SrDay }) {
           <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Stat label="Planned shops visited" value={`${a.visited} of ${a.planned}`} sub={a.share == null ? undefined : `${Math.round(a.share * 100)} %`} />
             <Stat label="In route order" value={a.in_order ? "Yes" : "No"} />
-            <Stat label="Visits outside the market" value={a.outside} />
+            <Stat label="Visits outside the market" value={a.outside} status={statusFor(a.outside, { problem: 0 }, "lower")} />
           </div>
           {a.missed.length > 0 && <Notice kind="warn">Missed: {a.missed.map((m) => m.name ?? `#${m.shop_id}`).join(", ")}</Notice>}
         </>
       ) : <Notice>No market is assigned today, so there is no planned route to compare with.</Notice>}
       {d.visits.length > 0 ? (
-        <Table head={["Time", "Shop (visit order)", ""]} rows={d.visits.map((v) => [hhmm(v.ts), v.name ?? `#${v.shop_id}`, v.outside ? "Outside the assigned market" : ""])} />
+        <Table head={["Time", "Shop (visit order)", "Status"]} rows={d.visits.map((v) => [hhmm(v.ts), v.name ?? `#${v.shop_id}`, v.outside ? <StatusPill key="s" status="problem" label="Outside the assigned market" /> : <StatusPill key="s" status="good" label="Inside market" />])} />
       ) : <div className="mt-2 text-sm text-slate-600">No shop visits recorded today.</div>}
     </Card>
   );

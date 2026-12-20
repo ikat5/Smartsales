@@ -103,7 +103,7 @@ for (const width of [1280, 360]) {
     });
     await expect(page.getByTestId("report-table")).toContainText("Late arrival");
     await expect(page.getByLabel("From")).toHaveValue("2026-12-14"); // the server's default dates
-    const filters = async (go: () => Promise<void>) => { // below 768 px the filters live in a bottom sheet
+    const filters = async (go: () => Promise<unknown>) => { // below 768 px the filters live in a bottom sheet
       if (width < 768) await page.getByTestId("open-filters").click();
       await go();
       if (width < 768) await page.getByRole("button", { name: "Show results" }).click();

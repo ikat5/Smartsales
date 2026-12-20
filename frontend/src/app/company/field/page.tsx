@@ -86,6 +86,7 @@ export default function CompanyFieldPage() {
         <Table
           testId="markets"
           head={["Market", "Start point", "Radius", "Hours", "Routes", "Shops", "Fence", "Source"]}
+          align={["left", "left", "right", "left", "right", "right", "left", "left"]}
           rows={data.map((m) => [
             <Link key={m.id} href={`/company/field/routes?market=${m.id}`} className="font-medium text-teal-800 hover:underline">{m.name}</Link>,
             `${m.lat.toFixed(4)}, ${m.lon.toFixed(4)}`,

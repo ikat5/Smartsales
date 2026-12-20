@@ -200,21 +200,23 @@ export function Details({ summary, children }: { summary: string; children: Reac
   );
 }
 
-// On phones the first column stays put while the rest scrolls sideways.
-const PIN = "first:sticky first:left-0 first:z-[1] first:bg-white sm:first:static";
+// Sticky header on scroll; on phones the first column stays pinned while the rest scrolls sideways.
+const PIN_HEAD = "sticky top-0 z-[2] bg-white shadow-[inset_0_-1px_0_var(--color-line)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
+const PIN_CELL = "first:sticky first:left-0 first:z-[1] first:bg-white sm:first:static sm:first:bg-transparent";
+const PIN_FOOT = "sticky bottom-0 z-[2] bg-slate-50 shadow-[inset_0_1px_0_var(--color-line)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
 const ALIGN = { left: "text-left", right: "text-right", center: "text-center" };
 
-/** `align` per column (numbers "right"); `caption` names the table for screen readers and shows above it. */
-export function Table({ head, rows, testId, align, caption }: { head: React.ReactNode[]; rows: React.ReactNode[][]; testId?: string; align?: ("left" | "right" | "center")[]; caption?: React.ReactNode }) {
+/** `align` per column (numbers "right"); `caption` names the table for screen readers; `foot` keeps a totals row visible. */
+export function Table({ head, rows, foot, testId, align, caption }: { head: React.ReactNode[]; rows: React.ReactNode[][]; foot?: React.ReactNode[]; testId?: string; align?: ("left" | "right" | "center")[]; caption?: React.ReactNode }) {
   const al = (j: number) => ALIGN[align?.[j] ?? "left"];
   return (
-    <div className="overflow-x-auto" data-testid={testId}>
+    <div className="max-h-[75vh] overflow-auto" data-testid={testId}>
       <table className="min-w-full text-sm tabular-nums">
         {caption && <caption className="pb-2 text-left text-sm text-slate-600">{caption}</caption>}
         <thead>
-          <tr className="border-b border-line text-[13px] text-slate-600">
+          <tr className="text-[13px] text-slate-600">
             {head.map((h, i) => (
-              <th key={i} scope="col" className={`whitespace-nowrap px-2 py-2 font-medium ${PIN} ${al(i)}`}>{h}</th>
+              <th key={i} scope="col" className={`whitespace-nowrap px-2 py-2 font-medium ${PIN_HEAD} ${al(i)}`}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -222,11 +224,20 @@ export function Table({ head, rows, testId, align, caption }: { head: React.Reac
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-slate-100 align-top last:border-0 hover:bg-slate-50">
               {r.map((c, j) => (
-                <td key={j} className={`px-2 py-2 ${PIN} ${al(j)}`}>{c}</td>
+                <td key={j} className={`px-2 py-2 ${PIN_CELL} ${al(j)}`}>{c}</td>
               ))}
             </tr>
           ))}
         </tbody>
+        {foot && (
+          <tfoot>
+            <tr className="font-semibold text-slate-900">
+              {foot.map((c, j) => (
+                <td key={j} className={`whitespace-nowrap px-2 py-2 ${PIN_FOOT} ${al(j)}`}>{c}</td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );

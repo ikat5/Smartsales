@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, ErrorBox, Field, Loading, Notice, Page, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Dealer } from "@/lib/dealers";
+import { longDate } from "@/lib/format";
 import { amountOf, entryOf, payload, totalOf, type Entry, type LiftingRow } from "@/lib/liftings";
 import { useApi } from "@/lib/useApi";
 
@@ -30,11 +31,14 @@ function Sheet({ form, onSaved }: { form: Form; onSaved: () => void }) {
 
   return (
     <Card title={`${form.dealer.code} · ${form.dealer.name}, ${form.day}`} aside="Lifting counts as primary sales">
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-sm" data-testid="lifting-sheet">
-          <thead><tr className="border-b border-slate-200 text-left text-[13px] text-slate-600">
-            <th className="py-2 pr-3">Product</th><th className="py-2 pr-3">Pieces per carton</th><th className="py-2 pr-3">Trade price</th>
-            <th className="py-2 pr-3">Cartons</th><th className="py-2">Amount</th>
+      <div className="max-h-[75vh] overflow-auto">
+        <table className="min-w-full text-sm tabular-nums" data-testid="lifting-sheet">
+          <thead><tr className="text-[13px] text-slate-600">
+            <th scope="col" className="sticky top-0 left-0 z-[3] whitespace-nowrap bg-white py-2 pr-3 text-left font-medium shadow-[inset_0_-1px_0_var(--color-line)] sm:left-auto sm:z-[2]">Product</th>
+            <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white py-2 pr-3 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Pieces per carton</th>
+            <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white py-2 pr-3 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Trade price</th>
+            <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white py-2 pr-3 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Cartons</th>
+            <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white py-2 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Amount</th>
           </tr></thead>
           <tbody>
             {form.lines.map((r) => {
@@ -42,11 +46,11 @@ function Sheet({ form, onSaved }: { form: Form; onSaved: () => void }) {
               const shown = e.amount ?? (amountOf(r, e) ?? "");
               return (
                 <tr key={r.product_id} className="border-b border-slate-100">
-                  <td className="py-1.5 pr-3"><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{r.sku}</div></td>
-                  <td className="py-1.5 pr-3">{r.case_size ?? "–"}</td>
-                  <td className="py-1.5 pr-3">{r.ptr ?? "no price"}</td>
-                  <td className="py-1.5 pr-3"><input aria-label={`Cartons of ${r.name}`} inputMode="decimal" className={`${inputCls} w-24`} value={e.cartons} onChange={(x) => set(r.product_id, { cartons: x.target.value })} /></td>
-                  <td className="py-1.5"><input aria-label={`Amount of ${r.name}`} inputMode="decimal" className={`${inputCls} w-32`} value={shown} placeholder={r.ptr ? "" : "enter amount"} onChange={(x) => set(r.product_id, { amount: x.target.value })} /></td>
+                  <td className="sticky left-0 z-[1] bg-white py-1.5 pr-3 sm:static sm:bg-transparent"><div className="font-medium">{r.name}</div><div className="text-xs text-slate-500">{r.sku}</div></td>
+                  <td className="py-1.5 pr-3 text-right">{r.case_size ?? "–"}</td>
+                  <td className="py-1.5 pr-3 text-right">{r.ptr ?? "no price"}</td>
+                  <td className="py-1.5 pr-3 text-right"><input aria-label={`Cartons of ${r.name}`} inputMode="decimal" className={`${inputCls} w-24 text-right tabular-nums`} value={e.cartons} onChange={(x) => set(r.product_id, { cartons: x.target.value })} /></td>
+                  <td className="py-1.5 text-right"><input aria-label={`Amount of ${r.name}`} inputMode="decimal" className={`${inputCls} w-32 text-right tabular-nums`} value={shown} placeholder={r.ptr ? "" : "enter amount"} onChange={(x) => set(r.product_id, { amount: x.target.value })} /></td>
                 </tr>
               );
             })}
@@ -84,7 +88,7 @@ export default function LiftingPage() {
                   {dealers.data.map((d) => <option key={d.id} value={d.id}>{d.code} · {d.name}</option>)}
                 </select>
               </Field>
-              <Field label="Date"><input type="date" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+              <Field label="Date" hint={day ? longDate(day) : undefined}><input type="date" className={inputCls} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
             </div>
             <p className="mt-2 text-xs text-slate-500">Many days at once? Upload a CSV or Excel file of the type <b>lifting</b> on the <Link href="/company/upload" className="text-teal-800 hover:underline">Data</Link> page.</p>
           </Card>

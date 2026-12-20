@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Sheet } from "@/components/kit/sheet";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import {
@@ -19,7 +20,8 @@ import {
   inputCls,
 } from "@/components/ui";
 import { api, download } from "@/lib/api";
-import { shortDate } from "@/lib/format";
+import { longDate, shortDate } from "@/lib/format";
+import { filterSummary } from "@/lib/report";
 import { statusFor } from "@/lib/status";
 import {
   ADJUSTMENT_KINDS,
@@ -51,6 +53,7 @@ export default function CompanyFactoryStockPage() {
   const [q, setQ] = useState("");
   const [view, setView] = useState<"summary" | "daily">("summary");
   const [dailyProductId, setDailyProductId] = useState<number>(0);
+  const [sheet, setSheet] = useState(false);
 
   // Adjustment form state
   const [adjDay, setAdjDay] = useState<string>("");
@@ -97,6 +100,45 @@ export default function CompanyFactoryStockPage() {
   const summaryRows = ledger?.summary ?? [];
   const dailyRows = filterDailyByProduct(ledger?.daily ?? [], dailyProductId);
   const warnings = ledger?.warnings ?? [];
+  const from = dateFrom || ledger?.date_from;
+  const to = dateTo || ledger?.date_to;
+  const summary = filterSummary(
+    { q, group: "overall" },
+    from,
+    to,
+    "Overall",
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }),
+  );
+  const filterFields = (
+    <>
+      <Field label="From" hint={from ? longDate(from) : undefined}>
+        <input
+          type="date"
+          className={inputCls}
+          value={from ?? ""}
+          onChange={(e) => setDateFrom(e.target.value)}
+        />
+      </Field>
+      <Field label="To" hint={to ? longDate(to) : undefined}>
+        <input
+          type="date"
+          className={inputCls}
+          value={to ?? ""}
+          onChange={(e) => setDateTo(e.target.value)}
+        />
+      </Field>
+      <Field label="Search">
+        <input
+          type="search"
+          maxLength={100}
+          className={inputCls}
+          placeholder="Product name or SKU"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      </Field>
+    </>
+  );
 
   async function handleExportCsv() {
     try {
@@ -173,47 +215,37 @@ export default function CompanyFactoryStockPage() {
       summary={totals ? ledgerSummaryText(totals) : undefined}
     >
       <Card>
-        <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[auto_auto_1fr_auto]">
-          <Field label="From">
-            <input
-              type="date"
-              className={inputCls}
-              value={dateFrom || ledger?.date_from || ""}
-              onChange={(e) => setDateFrom(e.target.value)}
-            />
-          </Field>
-          <Field label="To">
-            <input
-              type="date"
-              className={inputCls}
-              value={dateTo || ledger?.date_to || ""}
-              onChange={(e) => setDateTo(e.target.value)}
-            />
-          </Field>
-          <div className="col-span-2 lg:col-span-1">
-            <Field label="Search">
-              <input
-                type="search"
-                maxLength={100}
-                className={inputCls}
-                placeholder="Product name or SKU"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-            </Field>
+        <div className="flex flex-wrap items-center gap-3 md:grid md:grid-cols-[auto_auto_1fr_auto] md:items-start" data-testid="filters">
+          <p className="w-full text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
+          <div className="md:hidden">
+            <Button kind="secondary" onClick={() => setSheet(true)} testId="open-filters">Filters</Button>
           </div>
-          <Button
-            kind="secondary"
-            onClick={handleExportCsv}
-            disabled={!summaryRows.length}
-            testId="export-csv"
-          >
-            Export CSV
-          </Button>
+          {!sheet && <div className="hidden md:contents">{filterFields}</div>}
+          <div className="md:mt-6">
+            <Button
+              kind="secondary"
+              onClick={handleExportCsv}
+              disabled={!summaryRows.length}
+              testId="export-csv"
+            >
+              Export CSV
+            </Button>
+          </div>
         </div>
       </Card>
+      <Sheet open={sheet} onOpenChange={setSheet} title="Filters" description={summary} testId="filters-sheet">
+        <div className="space-y-4">
+          {filterFields}
+          <Button onClick={() => setSheet(false)}>Show results</Button>
+        </div>
+      </Sheet>
 
-      {(exportError ?? ledgerReq.error) && <ErrorBox error={(exportError ?? ledgerReq.error)!} />}
+      {(exportError ?? ledgerReq.error) && (
+        <ErrorBox
+          error={(exportError ?? ledgerReq.error)!}
+          onRetry={exportError ? handleExportCsv : ledgerReq.reload}
+        />
+      )}
       {!ledger && !ledgerReq.error && ledgerReq.loading && <Loading what="Loading company stock ledger" />}
 
       {totals && (
@@ -330,6 +362,24 @@ export default function CompanyFactoryStockPage() {
                   "Holding cost / mo",
                   "Source",
                 ]}
+                align={["left", "right", "right", "right", "right", "right", "right", "right", "right", "right", "left"]}
+                foot={
+                  totals
+                    ? [
+                        "Total",
+                        formatCartons(totals.opening),
+                        formatCartons(totals.produced),
+                        formatCartons(totals.delivered),
+                        formatCartons(totals.damaged),
+                        formatCartons(totals.returned),
+                        formatCartons(totals.closing),
+                        formatDeliveryRate(totals.delivery_rate_pct),
+                        totals.at_risk_count ? `${totals.at_risk_count} at risk` : "–",
+                        formatHoldingCost(totals.total_monthly_holding_cost),
+                        <TagBadge key="t" tag={totals.source_tag} source="Company stock ledger" />,
+                      ]
+                    : undefined
+                }
                 rows={summaryRows.map((r) => [
                   <div key="p" className="min-w-36">
                     <div className="font-medium text-slate-900">{r.product}</div>
@@ -390,6 +440,7 @@ export default function CompanyFactoryStockPage() {
                 <Table
                   testId="daily-table"
                   head={["Day", "Product", "Opening", "Produced", "Sold", "Damaged", "Returned", "Closing", "Source"]}
+                  align={["left", "left", "right", "right", "right", "right", "right", "right", "left"]}
                   rows={dailyRows.map((r) => [
                     <span key="dy" className="whitespace-nowrap">{shortDate(r.day)}</span>,
                     <span key="pr" className="font-medium text-slate-900">{r.product}</span>,
@@ -416,7 +467,7 @@ export default function CompanyFactoryStockPage() {
       <Card title="Record opening, damaged or stock count">
         {formError && <div className="mb-3"><ErrorBox error={formError} /></div>}
         <form onSubmit={handleAddAdjustment} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6" data-testid="adjustment-form">
-          <Field label="Date">
+          <Field label="Date" hint={adjDay ? longDate(adjDay) : undefined}>
             <input
               type="date"
               className={inputCls}
@@ -482,6 +533,7 @@ export default function CompanyFactoryStockPage() {
             <Table
               testId="adjustments-table"
               head={["Day", "Product", "Type", "Cartons", "Note", "Source", ""]}
+              align={["left", "left", "left", "right", "left", "left", "right"]}
               rows={adjustments.map((a) => [
                 <span key="d" className="whitespace-nowrap">{shortDate(a.day)}</span>,
                 <span key="p" className="font-medium text-slate-900">{a.product}</span>,
