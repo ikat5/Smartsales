@@ -35,6 +35,24 @@ def test_geo_units_need_login_and_give_geojson(world):
     assert cl.get("/geo/units", headers=h, params={"level": "planet"}).status_code == 422
 
 
+def test_a_unit_without_a_shape_is_left_out_and_does_not_break_the_map(eng, monkeypatch, tmp_path):
+    import json
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from sqlalchemy import text
+
+    from app.routers import geo
+    with eng.connect() as c, c.begin() as tx:  # rolled back: other users of this database never see the unit
+        c.execute(text("insert into admin_units (id, level, name, is_base_unit, stats, geom_tag) values ('t-noshape', 'district', 'No shape', false, '{}', 'simulated')"))
+        monkeypatch.setattr(geo, "get_engine", lambda: SimpleNamespace(connect=lambda: nullcontext(c)))
+        monkeypatch.setattr(geo, "DERIVED_DIR", tmp_path)
+        monkeypatch.setattr(geo, "_version", lambda: "t")
+        ids = [f["id"] for f in json.loads(geo._payload.__wrapped__("district", False))["features"]]
+        tx.rollback()
+    assert ids and "t-noshape" not in ids
+
+
 def test_hotspot_preview_is_estimated_and_checks_features(world, demo):
     cl, h = world["client"], demo
     pid = cl.get("/products", headers=h).json()[0]["id"]

@@ -43,7 +43,7 @@ def _payload(level: str, geometry: bool) -> bytes:
     with get_engine().connect() as c:
         rows = c.execute(text(f"""select id, name, name_bn, level, district_id, upazila_id, zone, population,
             pop_tag, geom_tag, round(st_x(centroid)::numeric, 5) lon, round(st_y(centroid)::numeric, 5) lat,
-            {geom} g from admin_units where {LEVEL_SQL[level]} order by id""")).mappings().all()
+            {geom} g from admin_units where {LEVEL_SQL[level]} and geom is not null and centroid is not null order by id""")).mappings().all()
     feats = [{"type": "Feature", "id": r["id"], "geometry": json.loads(r["g"]) if r["g"] else None,
               "properties": {k: (float(r[k]) if k in ("lon", "lat") else r[k]) for k in r if k != "g"}} for r in rows]
     out = json.dumps({"type": "FeatureCollection", "level": level, "features": feats}, separators=(",", ":")).encode()
