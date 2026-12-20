@@ -5,7 +5,7 @@ History lives in `PROGRESS_LOG.md` (append-only; this project's lab notebook). P
 
 ## Phase (2026-12-20)
 
-- Foundation F1-F4 and lane C (C1-C6) merged. Lane A: A1, A2, A5, A7 merged; A3, A4, A6 merged; A8 remains. Lane B: B1, B8 merged; B2-B7 unclaimed, no open PR.
+- Every ticket except Z1 (#31) is merged and closed: F1-F4, A1-A8, B1-B8, C1-C6. `main` has Alembic head 0007. Z1 code half (Kohinoor bootstrap, e2e location fix) is in progress on branch `release/Z1-kohinoor-demo`.
 - Local review database: docker container `ss-pg` (Postgres 17 + PostGIS + H3, port 55432, user postgres / password dev, scratch only). Baseline of failing tests with no ETL data: 30 (28 failed + 1 error + 1 more on older runs).
 - Review script (scratchpad, not in repo): merge the PR into `main` locally, build a fresh database from the migrations, run the suite and diff failures against the baseline, then ruff, ESLint, tsc and Vitest.
 
@@ -15,13 +15,13 @@ Nothing from this session. Other agents work lane A and lane B.
 
 ## Next
 
-1. Review and merge each new PR from other agents with the same method; send back any new failure with the exact trace.
-2. Z1 (#31) release once the lane A and B tickets are closed: migrate the live Neon branch to the head, load the Kohinoor demo company, live check. Needs the live database access and the owner's CI secrets.
-3. Fix `e2e/shell.spec.ts` for the SR location gate (grant geolocation in the test context).
+1. Review and merge the Z1 PR (bootstrap + e2e fix).
+2. Z1 live steps: migrate the live Neon branch to 0007, redeploy, run `python -m simulator.erp.kohinoor`, live Playwright. Needs the live `DATABASE_URL` and the owner's CI secrets.
+3. Re-run the A8 scale check on a Neon branch (timings so far are local).
 
 ## Open (gates progress)
 
-0. **Live Neon branch is not migrated to 0006** (no access from this session): run `alembic upgrade head` there; until then "delete all my data" fails live.
+0. **Live Neon branch is not migrated (0006, 0007)** (no access from this session): run `alembic upgrade head` there; until then "delete all my data" fails live and the new pages have no tables.
 1. **CI secrets**: owner ikat5 must add secret `NEON_API_KEY` and variable `NEON_PROJECT_ID` (user's account has write, not admin). Gates F3's acceptance.
 2. **Neon dev branches** `dev-lane-a/b/c` from main, connection strings to each agent. Not created. Gates all testing.
 3. **Advisor confirmations**: the interpreted numbers in plan section 2 (radius 100 m, fence buffer 300 m, wastage 15 %, visit tolerance ±10 min, ping 60 s, return reasons).
