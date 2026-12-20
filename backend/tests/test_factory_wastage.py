@@ -528,41 +528,43 @@ def test_consumption_wastage_reports_alerts_roles_and_tenancy(world, eng):
             {"cid": cid_a, "sku": f"SOAP-{tag}", "n": f"Bar Soap {tag}"},
         ).scalar()
 
+    # Dedicated date window (2027-08-10..12) far from A1 (2026-12), A3 (2027-06), and Lane C (2028-05)
     # Day 1: 200 -> 180 (10%, OK — no alert)
-    assert cl.put("/factory/production/2026-12-10", headers=hp, json={
+    assert cl.put("/factory/production/2027-08-10", headers=hp, json={
         "manpower": 20,
         "inputs": [{"raw_material_id": rm1, "kg": 120.0}, {"raw_material_id": rm2, "kg": 80.0}],
         "outputs": [{"product_id": prod, "cartons": 36.0, "kg": 180.0}],
     }).status_code == 200
 
     # Day 2: 100 -> 85 (15.0%, exact threshold — no alert)
-    assert cl.put("/factory/production/2026-12-11", headers=hp, json={
+    assert cl.put("/factory/production/2027-08-11", headers=hp, json={
         "manpower": 18,
         "inputs": [{"raw_material_id": rm1, "kg": 100.0}],
         "outputs": [{"product_id": prod, "cartons": 17.0, "kg": 85.0}],
     }).status_code == 200
 
     # Day 3: 100 -> 70 (30%, > 15% — MUST create high_wastage alert)
-    assert cl.put("/factory/production/2026-12-12", headers=hp, json={
+    assert cl.put("/factory/production/2027-08-12", headers=hp, json={
         "manpower": 16,
         "inputs": [{"raw_material_id": rm1, "kg": 60.0}, {"raw_material_id": rm2, "kg": 40.0}],
         "outputs": [{"product_id": prod, "cartons": 14.0, "kg": 70.0}],
     }).status_code == 200
 
     # Re-saving Day 3 does NOT duplicate the alert
-    assert cl.put("/factory/production/2026-12-12", headers=hp, json={
+    assert cl.put("/factory/production/2027-08-12", headers=hp, json={
         "manpower": 16,
         "inputs": [{"raw_material_id": rm1, "kg": 60.0}, {"raw_material_id": rm2, "kg": 40.0}],
         "outputs": [{"product_id": prod, "cartons": 14.0, "kg": 70.0}],
     }).status_code == 200
 
-    # Verify alerts: only Day 3 alerted for Company A, and 0 for Company B
+    # Verify alerts: only Day 3 alerted for Company A, and 0 for Company B in this date window
     alerts_a = cl.get("/alerts", headers=ha, params={"kind": "high_wastage"}).json()["items"]
-    day3_alerts = [a for a in alerts_a if a["detail"].get("day") == "2026-12-12"]
+    day3_alerts = [a for a in alerts_a if a["detail"].get("day") == "2027-08-12"]
     assert len(day3_alerts) == 1
     assert day3_alerts[0]["detail"]["pct"] == 30.0
-    assert all(a["detail"].get("day") not in ("2026-12-10", "2026-12-11") for a in alerts_a)
-    assert cl.get("/alerts", headers=hb, params={"kind": "high_wastage"}).json()["items"] == []
+    assert all(a["detail"].get("day") not in ("2027-08-10", "2027-08-11") for a in alerts_a)
+    alerts_b = cl.get("/alerts", headers=hb, params={"kind": "high_wastage"}).json()["items"]
+    assert [a for a in alerts_b if a["detail"].get("day") in ("2027-08-10", "2027-08-11", "2027-08-12")] == []
 
     # Production role cannot access management reports (403)
     assert cl.get("/factory/production/consumption", headers=hp).status_code == 403
@@ -570,30 +572,30 @@ def test_consumption_wastage_reports_alerts_roles_and_tenancy(world, eng):
 
     # RPT-01: consumption report + search + CSV + tenancy
     cons = cl.get("/factory/production/consumption", headers=ha,
-                  params={"date_from": "2026-12-10", "date_to": "2026-12-12"}).json()
+                  params={"date_from": "2027-08-10", "date_to": "2027-08-12"}).json()
     assert cons["total_kg"] == 400.0
     assert cons["materials_count"] == 2 and cons["days_count"] == 3
     cons_q = cl.get("/factory/production/consumption", headers=ha,
-                    params={"date_from": "2026-12-10", "date_to": "2026-12-12", "q": f"Caustic Soda {tag}"}).json()
+                    params={"date_from": "2027-08-10", "date_to": "2027-08-12", "q": f"Caustic Soda {tag}"}).json()
     assert cons_q["total_kg"] == 120.0 and len(cons_q["rows"]) == 2
     cons_csv = cl.get("/factory/production/consumption", headers=ha,
-                      params={"date_from": "2026-12-10", "date_to": "2026-12-12", "format": "csv"})
+                      params={"date_from": "2027-08-10", "date_to": "2027-08-12", "format": "csv"})
     assert cons_csv.status_code == 200 and "text/csv" in cons_csv.headers["content-type"]
     assert f"Palm Oil {tag}" in cons_csv.text
     assert cl.get("/factory/production/consumption", headers=hb,
-                  params={"date_from": "2026-12-10", "date_to": "2026-12-12"}).json()["rows"] == []
+                  params={"date_from": "2027-08-10", "date_to": "2027-08-12"}).json()["rows"] == []
 
     # RPT-02: wastage report + trend + CSV + tenancy
     wast = cl.get("/factory/production/wastage", headers=ha,
-                  params={"date_from": "2026-12-10", "date_to": "2026-12-12"}).json()
-    assert [r["day"] for r in wast["rows"]] == ["2026-12-10", "2026-12-11", "2026-12-12"]
+                  params={"date_from": "2027-08-10", "date_to": "2027-08-12"}).json()
+    assert [r["day"] for r in wast["rows"]] == ["2027-08-10", "2027-08-11", "2027-08-12"]
     assert [r["wastage_pct"] for r in wast["rows"]] == [10.0, 15.0, 30.0]
     assert [r["high_wastage"] for r in wast["rows"]] == [False, False, True]
     assert wast["trend"] == "rising"
     assert wast["threshold_pct"] == 15.0 and wast["threshold_tag"] == "estimated"
     assert wast["high_wastage_days"] == 1 and wast["data_error_days"] == 0
     wast_csv = cl.get("/factory/production/wastage", headers=ha,
-                      params={"date_from": "2026-12-10", "date_to": "2026-12-12", "format": "csv"})
+                      params={"date_from": "2027-08-10", "date_to": "2027-08-12", "format": "csv"})
     assert wast_csv.status_code == 200 and "High wastage" in wast_csv.text
     assert cl.get("/factory/production/wastage", headers=hb,
-                  params={"date_from": "2026-12-10", "date_to": "2026-12-12"}).json()["rows"] == []
+                  params={"date_from": "2027-08-10", "date_to": "2027-08-12"}).json()["rows"] == []
