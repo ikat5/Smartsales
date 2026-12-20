@@ -3,14 +3,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { session, type Me } from "@/lib/api";
-import { setLang, useLang, type Lang } from "@/lib/i18n";
+import { setLang, useLang } from "@/lib/i18n";
 import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem } from "@/lib/nav";
 import { clearCache, useApi } from "@/lib/useApi";
 import { AlertBell } from "./AlertBell";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
+import { LangSwitch, TabBar } from "./kit/bottom-bar";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
 import { JumpTo } from "./kit/jump-to";
-import { Toggle } from "./ui";
 
 type Company = { id: string; slug: string; name: string; source_tag: string; has_sales: boolean; profile: Record<string, unknown> };
 type Ctx = { me: Me; company?: Company; readOnly: boolean; reloadCompany: () => void };
@@ -192,7 +192,9 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Frame for production staff, dealers and SRs: a brand bar and the few pages of that role. */
+const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route" };
+
+/** Frame for production staff, dealers and SRs. Dealers and SRs (Bangla, phone first) get a bottom tab bar and 48 px controls. */
 export function RoleShell({ role, children }: { role: "production" | "dealer" | "sr"; children: React.ReactNode }) {
   const me = useGuard(role);
   const path = usePathname();
@@ -200,20 +202,36 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
   if (!me) return null;
   const translated = role !== "production"; // production works in English, like management
   const nav = NAV[role].map((n) => (n.tr ? { ...n, label: t(n.tr) } : n));
+  const active = activeItem(nav, path);
   return (
     <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
       <div className="min-h-screen" lang={translated ? lang : undefined}>
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <Link href={nav[0].href}><Brand sub={translated ? t(role === "sr" ? "roleSr" : "roleDealer") : ROLE_LABEL[role]} /></Link>
-            <div className="flex items-center gap-2">
-              {translated && <Toggle<Lang> value={lang} onChange={setLang} options={[{ value: "bn", label: "বাং" }, { value: "en", label: "EN" }]} label={t("language")} testId="language" />}
-              <UserBox me={me} signOutLabel={translated ? t("signOut") : undefined} />
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
+          {translated ? (
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+              <Link href={nav[0].href} aria-label="Sylhet SmartSales" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-700 text-white"><Icon name="chart" /></span>
+                <span className="hidden leading-tight sm:block"><span className="block font-bold text-teal-800">Sylhet SmartSales</span><span className="block text-base text-slate-600">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
+              </Link>
+              <div className="flex items-center gap-2">
+                <LangSwitch value={lang} onChange={setLang} label={t("language")} />
+                <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-slate-700 ring-1 ring-slate-200 active:bg-slate-100" data-testid="sign-out">
+                  <Icon name="logout" />
+                </button>
+              </div>
             </div>
-          </div>
-          {nav.length > 1 && <NavRow items={nav} active={activeItem(nav, path)} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
+          ) : (
+            <>
+              <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <Link href={nav[0].href}><Brand sub={ROLE_LABEL[role]} /></Link>
+                <UserBox me={me} />
+              </div>
+              {nav.length > 1 && <NavRow items={nav} active={active} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
+            </>
+          )}
         </header>
-        <main>{children}</main>
+        <main className={translated ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))]" : undefined}>{children}</main>
+        {translated && <TabBar label={t("tabs")} tabs={nav.map((n) => ({ href: n.href, label: n.label, icon: TAB_ICON[n.href] }))} active={active?.href} />}
       </div>
     </C.Provider>
   );

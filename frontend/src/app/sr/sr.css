@@ -1,0 +1,9 @@
+/* SR pages: no text under 16 px and a 1.6 line height for Bangla (PROMPT.md, rule 14).
+   Unlayered on purpose: it beats the utility classes of the shared parts (Notice, Card, Details) without editing them. */
+.sr-field { line-height: 1.6; }
+.sr-field :is(.text-xs, .text-sm, [class*="text-[12px]"], [class*="text-[13px]"], [class*="text-[14px]"], [class*="text-[15px]"], input, select, textarea, button) {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+/* 48 px targets (the shared parts are 44 px on phones) */
+.sr-field :is(button, input:not([type="checkbox"]), select, textarea, a.inline-flex, [data-testid="back"]) { min-height: 3rem; }

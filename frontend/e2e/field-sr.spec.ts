@@ -1,26 +1,47 @@
 import { expect, test, type Page } from "@playwright/test";
+import { bn } from "../src/lib/i18n";
 
 // SR order flow (C3). The API is faked in the browser, so this needs no login and no database.
+test.use({ permissions: ["geolocation"], geolocation: { latitude: 24.8949, longitude: 91.8687 } });
 const PRODUCTS = [{ id: 1, name: "Biscuit", price: 10.5, case_size: 12 }, { id: 2, name: "Chips", price: 25, case_size: 24 }, { id: 3, name: "Juice", price: 8, case_size: 24 }];
-const PLAN = { day: "2026-12-20", market: { id: 1, name: "Colony Bazar" }, routes: [{ id: 1, name: "R1", shops: [{ id: 7, name: "Rahim Store", owner_name: "Rahim", seq: 1, visit_id: null, status: null }] }] };
+const PLAN = {
+  day: "2026-12-20",
+  market: { id: 1, name: "Colony Bazar" },
+  routes: [{
+    id: 1, name: "R1",
+    shops: [
+      { id: 7, name: "Rahim Store", owner_name: "Rahim", seq: 1, visit_id: null, status: null },
+      { id: 8, name: "Karim Store", owner_name: "Karim", seq: 2, visit_id: 12, status: "ordered" },
+    ],
+  }],
+};
 
-async function openAs(page: Page, path: string, ended: unknown[] = []) {
+const TODAY = { value: { name: null as string | null, market: "Colony Bazar", attendance: null as unknown } };
+
+async function openAs(page: Page, path: string, ended: unknown[] = [], permission = "granted") {
+  TODAY.value = { name: null, market: "Colony Bazar", attendance: null };
   await page.route("**/api/**", async (r) => {
     const p = new URL(r.request().url()).pathname.replace("/api", "");
     if (p === "/field/sr/routes") return r.fulfill({ json: PLAN });
     if (p === "/field/sr/products") return r.fulfill({ json: PRODUCTS });
+    if (p === "/field/sr/today") return r.fulfill({ json: TODAY.value });
+    if (p === "/field/sr/check-in") {
+      TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 20 } };
+      return r.fulfill({ json: { result: "on_time", status: "on_time", market: "Colony Bazar", radius_m: 100, work_start: "09:00", distance_m: 20, checked_in_at: "2026-12-20T03:05:00Z" } });
+    }
+    if (p === "/field/sr/visits") return r.fulfill({ json: { id: 5 } });
     if (p === "/field/sr/visits/5/end") {
       ended.push(r.request().postDataJSON());
       return r.fulfill({ json: { visit_id: 5, minutes: 12, failed: 1, failed_today: 1, order: { id: 9, order_no: "261220-9", status: "placed", delivery_day: "2026-12-21", total: 153, lines: 2 } } });
     }
     return r.fulfill({ json: [] });
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((perm) => {
     localStorage.setItem("ss_token", "t");
     localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "sr", company_id: "c", company_slug: "c", salesman_id: 1 }));
     // the SR page is locked until location is allowed
-    Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: "granted", addEventListener() {}, removeEventListener() {} }) } });
-  });
+    Object.defineProperty(navigator, "permissions", { value: { query: async () => ({ state: perm, addEventListener() {}, removeEventListener() {} }) } });
+  }, permission);
   await page.goto(path);
 }
 
@@ -28,15 +49,19 @@ test("SR lists shops in route order and submits an order with one refused line",
   const ended: unknown[] = [];
   await page.setViewportSize({ width: 360, height: 740 });
   await openAs(page, "/sr/shops", ended);
-  await expect(page.getByTestId("shop-row")).toHaveCount(1);
+  await expect(page.getByTestId("shop-row")).toHaveCount(2);
   await page.goto("/sr/shops/order?visit=5&shop=7");
   const rows = page.getByTestId("product-row");
   await rows.nth(0).getByTestId("qty").fill("10");
   await rows.nth(1).getByTestId("qty").fill("4");
   await rows.nth(1).getByTestId("refuse").check();
   await rows.nth(2).getByTestId("qty").fill("6");
-  await expect(page.getByTestId("total")).toContainText("153");
+  await expect(page.getByTestId("total")).toContainText("১৫৩"); // Bangla is the default: Bengali digits
   await page.getByTestId("submit-order").click();
+  await expect(page.getByTestId("review-lines")).toContainText("Chips"); // the review step sends nothing yet
+  expect(ended).toEqual([]);
+  await page.getByTestId("confirm-order").click();
+  await expect(page.getByText(bn.orderSent)).toBeVisible(); // Sonner confirmation toast in Bangla
   await expect(page.getByText("261220-9")).toBeVisible();
   expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 10, refused: false }, { product_id: 2, qty: 4, refused: true }, { product_id: 3, qty: 6, refused: false }], cancel: false }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -48,4 +73,83 @@ test("submitting with nothing entered asks for a quantity and sends nothing", as
   await page.getByTestId("submit-order").click();
   await expect(page.getByRole("alert").filter({ hasText: "অর্ডার" })).toBeVisible();
   expect(ended).toEqual([]);
+});
+
+test("check in, open a shop, set two quantities, review and send: 7 taps at 360 px", async ({ page }) => {
+  const ended: unknown[] = [];
+  let taps = 0;
+  const tap = async (l: ReturnType<Page["locator"]>) => { taps++; await l.click(); };
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openAs(page, "/sr", ended);
+  await tap(page.getByTestId("check-in"));
+  await expect(page.getByTestId("check-in-state")).toContainText("সময়মতো");
+  await tap(page.getByRole("link", { name: bn.goShops }));
+  await tap(page.getByTestId("open-shop").first());
+  await page.waitForURL("**/sr/shops/order**");
+  await tap(page.getByTestId("qty-more").nth(0));
+  await tap(page.getByTestId("qty-more").nth(1));
+  await tap(page.getByTestId("submit-order"));
+  await tap(page.getByTestId("confirm-order"));
+  await expect(page.getByText(bn.orderSent)).toBeVisible();
+  await expect(page.getByText("261220-9")).toBeVisible();
+  expect(taps).toBe(7); // check in, shops, start visit, two quantities, review, send
+  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 1, refused: false }, { product_id: 2, qty: 1, refused: false }], cancel: false }]);
+});
+
+test("every button, link and field is at least 48 px and every text at least 16 px, in both languages", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const lang of ["bn", "en"]) {
+    await page.addInitScript((l) => localStorage.setItem("ss_lang", l), lang);
+    for (const path of ["/sr", "/sr/shops", "/sr/shops/order?visit=5&shop=7"]) {
+      await openAs(page, path);
+      if (path.includes("order")) {
+        await page.getByTestId("qty").first().fill("2"); // shows the refuse box too
+        const bar = await page.getByTestId("bottom-bar").boundingBox();
+        expect(bar && bar.y).toBeGreaterThan(370); // sticky bottom bar in thumb zone
+      } else if (path === "/sr") {
+        const bar = await page.getByTestId("bottom-bar").boundingBox();
+        expect(bar && bar.y).toBeGreaterThan(370); // main check-in action in thumb zone
+      }
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const small = await page.evaluate(() => {
+        const out: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>("main button, main a, main input:not([type=checkbox]), main select, main summary, header button, header a, nav a, nav button, [data-slot=drawer-popup] button")) {
+          const r = el.getBoundingClientRect();
+          if (r.width && (r.height < 47.5 || r.width < 47.5)) out.push(`${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement!;
+          if (!n.textContent?.trim() || ["SCRIPT", "STYLE", "NEXT-ROUTE-ANNOUNCER"].includes(el.tagName) || el.closest("[hidden], .sr-only, nextjs-portal")) continue;
+          if (parseFloat(getComputedStyle(el).fontSize) < 15.99 && el.getBoundingClientRect().width) out.push(`text ${n.textContent.trim().slice(0, 20)} ${getComputedStyle(el).fontSize}`);
+        }
+        return out;
+      });
+      expect(small, `${lang} ${path}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test("review drawer keeps 48 px targets, 16 px text and closes on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openAs(page, "/sr/shops/order?visit=5&shop=7");
+  await page.getByTestId("qty-more").first().click();
+  await page.getByTestId("submit-order").click();
+  await expect(page.getByTestId("review-lines")).toBeVisible();
+  for (const id of ["confirm-order", "review-back"]) {
+    const box = await page.getByTestId(id).boundingBox();
+    expect(box && box.height).toBeGreaterThanOrEqual(47.5);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("review-lines")).toHaveCount(0);
+});
+
+test("location denied: the gate shows the steps for Android and iPhone and blocks the page", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openAs(page, "/sr", [], "denied");
+  await expect(page.getByTestId("location-gate")).toContainText(bn.locAndroid1);
+  await expect(page.getByTestId("location-gate")).toContainText(bn.locIphone1);
+  await expect(page.getByTestId("check-in")).toHaveCount(0);
+  await expect(page.getByTestId("location-allow")).toBeVisible();
 });
