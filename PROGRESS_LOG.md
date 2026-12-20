@@ -537,3 +537,9 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Done:** no waiting period by default; the admin can still set a limit, which then counts Bangladesh calendar days. New table `sales_daily` (migration 0008, additive) keeps each day of a sales file with a `date` column, and `sales_weekly` holds the sum. A weekly total replaces the days of its week; a day is refused when a weekly total is already stored for that shop and product. The analyses leave the newest week out until its Sunday is in.
 - **Checks:** unit tests, types, lint, build and Playwright (upload pages). The loading rules ran on the real database in a transaction that was rolled back. The new API test needs migration 0008.
 - **Limits:** the forecast moves once a week, when the week is complete; stock moves every day. Daily files sent before this change stay stored as weekly totals.
+
+## 2026-12-21 · Markets upload and visit order on the route map (ikat5 session)
+- **Request:** the salesman's day showed shops without a route.
+- **Cause:** markets could only be typed one by one, so the `route_shops` and `sr_assignments` files of a new company were refused and no day had a market.
+- **Done:** new upload kind `markets` (position, dealer code, radius, hours; same limits as the form; updates by name, empty cells keep what is stored). A day with visits but no plan and no GPS now joins the shops in visit order and says that this is not the real path.
+- **Checks:** unit and API tests, Vitest, Playwright. No migration.

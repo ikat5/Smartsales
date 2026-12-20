@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, type DayRoute, type DayShop } from "./dayRoute";
+import { dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, visitLine, type DayRoute, type DayShop } from "./dayRoute";
 
 const shop = (o: Partial<DayShop> = {}): DayShop => ({ shop_id: 1, name: "Shop 1", address: null, area: "U", upazila: "Alpha", lon: 91.1, lat: 24, route: "R", on_market: true, plan_no: 1, visit_no: null, status: "pending", arrived: null, left: null, minutes: null, visit_distance_m: null, visit_point: null, entered_at: null, exited_at: null, source_tag: null, planned_leg: { km: 2, kind: "straight line", path: null, minutes: 8 }, from_previous_km: null, from_dealer_km: 2, from_salesman_km: null, ...o });
 const dealer = { id: 9, code: "D9", name: "Dealer", area: "Alpha", address: "Road 1", phone: null, source_tag: "real", lon: 91, lat: 24, upazila: "Alpha", district: "D", location: "approximate", location_note: "Centre of Alpha.", shops: 3, assigned_shops: 2, from_salesman_km: null };
@@ -29,6 +29,12 @@ describe("map lines", () => {
     const road = day(); road.planned.legs[0].path = [[91, 24], [91.05, 24.02], [91.1, 24]];
     expect(line(road)).toHaveLength(4);
     expect(line(day({ dealer: null }))).toBeUndefined(); // one shop and no dealer: no line
+  });
+  it("without a plan the line joins the shops in visit order", () => {
+    const shops = [shop(), shop({ shop_id: 2, lon: 91.2 })];
+    const line = (order: number[]) => (visitLine({ shops, actual: { order } as DayRoute["actual"] }).features[0]?.geometry as GeoJSON.LineString | undefined)?.coordinates;
+    expect(line([2, 1])).toEqual([[91.2, 24], [91.1, 24]]);
+    expect(line([1])).toBeUndefined();
   });
   it("numbers follow the plan or the visits; colours follow the status", () => {
     const s = shop({ plan_no: 3, visit_no: 1, status: "missed" });

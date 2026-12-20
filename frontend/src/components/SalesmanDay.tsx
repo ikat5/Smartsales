@@ -7,7 +7,7 @@ import { StatusPill } from "@/components/kit/status-pill";
 import { MapView, arrowLayer, fitTo, popupCards, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Card, Empty, ErrorBox, Loading, Notice, Select, Stat, Table, Toggle } from "@/components/ui";
-import { DAY_STATUS, dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, type DayList, type DayRoute } from "@/lib/dayRoute";
+import { DAY_STATUS, dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, visitLine, type DayList, type DayRoute } from "@/lib/dayRoute";
 import { longDate, num } from "@/lib/format";
 import { MARK, card, dealerFeatures, dist, fc } from "@/lib/supply";
 import { hhmm, pathLine } from "@/lib/tracking";
@@ -30,6 +30,7 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   const { data: d, error, reload } = useApi<DayRoute>(sr ? `/field/day-routes/${sr.id}?day=${day}` : null);
   const hasGps = !!d?.actual.path.length;
   const shown = hasGps ? mode : "plan";
+  const byVisits = !!d && !hasGps && !d.planned.order.length && d.actual.order.length > 0; // no plan, no GPS: show the order of the visits
   const shops = d?.shops.filter((s) => !only || s.status === only);
 
   useEffect(() => {
@@ -45,11 +46,11 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
     setLayer(map, "fences", geofences({ shops, radius_m: d.radius_m }), [
       { id: "fences-f", type: "fill", paint: { "fill-color": ["get", "c"], "fill-opacity": 0.12 } }, { id: "fences-l", type: "line", paint: { "line-color": ["get", "c"], "line-width": 1 } },
     ]);
-    setLayer(map, "planned", actual ? fc([]) : plannedLine(d), [{ id: "planned-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.chain, "line-width": 3, "line-dasharray": [2, 1.5] } }, arrowLayer("planned-a", MARK.chain)]);
+    setLayer(map, "planned", actual ? fc([]) : byVisits ? visitLine(d) : plannedLine(d), [{ id: "planned-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.chain, "line-width": 3, "line-dasharray": [2, 1.5] } }, arrowLayer("planned-a", MARK.chain)]);
     setLayer(map, "gps", shown === "plan" ? fc([]) : pathLine(d.actual.path), [{ id: "gps-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1d4ed8", "line-width": 3.5 } }, arrowLayer("gps-a", "#1d4ed8")]);
     setLayer(map, "starts", fc(actual || shown === "both" ? shops.flatMap((s) => (s.status === "outside_location" && s.visit_point ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: s.visit_point }, properties: { name: s.name, m: s.visit_distance_m } }] : [])) : []),
       [{ id: "starts-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#fff", "circle-stroke-color": MARK.missed, "circle-stroke-width": 2.5 } }]);
-    setLayer(map, "day-shops", dayShopFeatures(shops, actual ? "visit_no" : "plan_no"), [
+    setLayer(map, "day-shops", dayShopFeatures(shops, actual || byVisits ? "visit_no" : "plan_no"), [
       { id: "day-shops-c", type: "circle", paint: { "circle-radius": 10, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
       { id: "day-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } },
       { id: "day-shops-t", type: "symbol", minzoom: 12, layout: { "text-field": ["get", "name"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2 }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 } },
@@ -82,7 +83,7 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />;
   if (!people) return <Loading what="Loading salesmen" />;
   if (!sr) return <Empty title="No salesman yet">Add a salesman and assign a market on the <Link className="underline" href="/company/field/salesmen">Salesmen page</Link>.</Empty>;
-  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: MARK.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts), ...(shown !== "actual" ? [{ color: MARK.chain, label: "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: "#1d4ed8", label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
+  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: MARK.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts), ...(shown !== "actual" ? [{ color: MARK.chain, label: byVisits ? "Order of the visits (straight lines, not the real path)" : "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: "#1d4ed8", label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
     ...(d.live ? [{ color: MARK.live, label: `Salesman now (${hhmm(d.live.ts)})` }] : []), { color: "rgba(100,116,139,.35)", label: `Geofence, ${num(d.radius_m)} m around each shop`, shape: "area" as const }, ...(d.market?.fence ? [{ color: "#64748b", label: "Market border", dashed: true }] : [])] : [];
   return (
     <>
@@ -99,17 +100,17 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
       {d && (
         <>
           {d.actual.tag === "simulated" && <Notice kind="warn"><b>Simulated demo data.</b> The location points and visits of this day were made by the demo data generator. No real person was tracked.</Notice>}
-          {!d.market && <Notice>No market is assigned to {name} on this day, so there is no planned route. <Link className="underline" href="/company/field/salesmen">Assign a market</Link>.</Notice>}
+          {!d.market && <Notice>No market is assigned to {name} on this day, so there is no planned route{byVisits ? "; the map joins the shops in the order they were visited" : ""}. <Link className="underline" href="/company/field/salesmen">Assign a market</Link>, or upload <code>markets</code>, <code>route_shops</code> and <code>sr_assignments</code> on the <Link className="underline" href="/company/upload">Data page</Link>.</Notice>}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="day-cards">
             <Stat label="Supplying dealer" value={<span className="text-lg">{d.dealer?.name ?? "None"}</span>} sub={d.dealer ? (d.dealer.address ?? d.dealer.area ?? "no address stored") : d.market ? `The market ${d.market.name} has no dealer` : "No market on this day"} />
-            <Stat label="Shops visited" value={`${d.visited} of ${d.planned.order.length}`} sub={`${d.assigned} shops assigned in ${d.market?.name ?? "no market"}`} />
-            <Stat label="Planned route" value={<Num tag="estimated" source={`${d.planned.kind}; travel at the set field speed`}>{num(d.planned.km, 1)} km</Num>} sub={`${d.planned.kind} distance. About ${hours(d.planned.travel_min)} travel and ${hours(d.planned.visit_min)} in shops`} />
+            <Stat label="Shops visited" value={d.planned.order.length ? `${d.visited} of ${d.planned.order.length}` : num(d.visited)} sub={`${d.assigned} shops assigned in ${d.market?.name ?? "no market"}`} />
+            <Stat label="Planned route" value={d.planned.order.length ? <Num tag="estimated" source={`${d.planned.kind}; travel at the set field speed`}>{num(d.planned.km, 1)} km</Num> : "No plan"} sub={!d.planned.order.length ? "No route is planned for this day" : `${d.planned.kind} distance. About ${hours(d.planned.travel_min)} travel and ${hours(d.planned.visit_min)} in shops`} />
             <Stat label="Recorded distance" value={d.actual.km == null ? "no GPS" : <Num tag={d.actual.tag} source="Sum of the distances between the recorded location points">{num(d.actual.km, 1)} km</Num>} sub={d.actual.km == null ? "No location points on this day" : d.actual.in_order ? "Shops visited in the planned order" : "Shops visited in another order"} />
           </div>
           <Card title={`${name}, ${longDate(d.day)}`} aside={d.dealer ? `${d.dealer.name} → ${d.planned.order.length} shops` : undefined}>
             <MapView onReady={onReady} className="h-[480px]" label="Map of the salesman's dealer, shops and route. The same facts are in the table below" />
             <MapLegend title="Map key" items={legend} />
-            <p className="mt-1 text-xs text-slate-500">Numbers show the {shown === "actual" ? "order of the recorded visits" : "planned order"}. Point at or tap a marker for times and distances. {hasGps ? "" : "No location points are stored for this day, so only the plan is drawn. "}{d.dealer?.location_note ? `Dealer: ${d.dealer.location_note}` : ""}</p>
+            <p className="mt-1 text-xs text-slate-500">Numbers show the {shown === "actual" || byVisits ? "order of the recorded visits" : "planned order"}. Point at or tap a marker for times and distances. {hasGps ? "" : "No location points are stored for this day. "}{d.dealer?.location_note ? `Dealer: ${d.dealer.location_note}` : ""}</p>
           </Card>
           <Card title="Shops of the day" aside="Times are recorded visits. A dash means nothing was recorded">
             {shops!.length ? <Table testId="day-table" head={["Plan", "Visit", "Shop", "Status", "Arrival", "Departure", "In the shop", "From the point before", "From the dealer", "Location check"]}

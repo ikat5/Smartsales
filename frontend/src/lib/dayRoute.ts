@@ -60,6 +60,13 @@ export function plannedLine(d: Pick<DayRoute, "dealer" | "shops" | "planned">): 
   return fc(line.length > 1 ? [lineFeature(line)] : []);
 }
 
+/** Straight lines between the visited shops in the order of their visit times, for a day with no plan and no GPS. */
+export function visitLine(d: Pick<DayRoute, "shops" | "actual">): GeoJSON.FeatureCollection {
+  const at = new Map(d.shops.map((s) => [s.shop_id, [s.lon, s.lat]]));
+  const line = d.actual.order.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
+  return fc(line.length > 1 ? [lineFeature(line)] : []);
+}
+
 export const dayShopFeatures = (shops: DayShop[], by: "plan_no" | "visit_no") => fc(shops.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, name: s.name, n: s[by] ? String(s[by]) : "", c: DAY_STATUS[s.status].color } })));
 export const geofences = (d: Pick<DayRoute, "shops" | "radius_m">) => fc(d.shops.map((s) => circle(s.lon, s.lat, d.radius_m, { c: DAY_STATUS[s.status].color })));
 
