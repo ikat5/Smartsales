@@ -200,7 +200,7 @@ export default function UploadPage() {
               <b key="k">{k}.csv</b>,
               <span key="r" className="font-mono text-xs">{v.required.join(", ")}</span>,
               <span key="o" className="font-mono text-xs text-slate-600">{v.optional.join(", ") || "–"}</span>,
-              <button key="d" className="min-h-11 whitespace-nowrap px-2 text-sm text-brand-700 underline" onClick={() => download(`/uploads/templates/${k}.csv`, `${k}.csv`)}>Download template</button>,
+              <button key="d" type="button" className="min-h-11 whitespace-nowrap px-2 text-sm text-brand-700 underline" onClick={() => void download(`/uploads/templates/${k}.csv`, `${k}.csv`).catch((x) => setErr((x as Error).message))}>Download template</button>,
             ])}
           />
         )}
@@ -211,7 +211,7 @@ export default function UploadPage() {
             <p className="mt-1">
               When your admin sets the update interval to <b>1 day</b>, you can upload daily sales, company stock (
               <code>opening_stock</code>, <code>damaged_stock</code>) and deliveries (<code>company_delivery</code>) on
-              consecutive days. Direct operational entries — daily production, stock adjustments, lifting and SR orders —
+              consecutive days. Direct operational entries (daily production, stock adjustments, lifting and SR orders)
               are never limited by the data-update window.
             </p>
           </Notice>
@@ -230,6 +230,10 @@ export default function UploadPage() {
                   setKind(nk);
                   setPreview(null);
                   setRes(null);
+                  setLoadJob(null);
+                  setDone(null);
+                  setLeaveOut(false);
+                  setErr(null);
                   if (file && isSpreadsheetName(file.name)) void fetchPreview(file, nk);
                 }}
                 disabled={readOnly}
@@ -237,7 +241,7 @@ export default function UploadPage() {
                 {Object.keys(tpl?.templates ?? { shops: 1 }).map((k) => <option key={k}>{k}</option>)}
               </select>
             </Field>
-            <button type="button" className="-mt-2 min-h-11 text-sm text-brand-700 underline" onClick={() => download(`/uploads/templates/${kind}.csv`, `${kind}.csv`)}>Download the {kind} template</button>
+            <button type="button" className="-mt-2 min-h-11 text-sm text-brand-700 underline" onClick={() => void download(`/uploads/templates/${kind}.csv`, `${kind}.csv`).catch((x) => setErr((x as Error).message))}>Download the {kind} template</button>
             <DropZone
               file={file}
               onFile={pick}
@@ -291,7 +295,7 @@ export default function UploadPage() {
                     onChange={(e) => setMapping((m) => ({ ...m, [f.key]: e.target.value }))}
                     data-testid={`map-${f.key}`}
                   >
-                    <option value="">— not mapped —</option>
+                    <option value="">Not mapped</option>
                     {preview.headers.map((h) => <option key={h} value={h}>{h}</option>)}
                   </select>
                 </Field>
@@ -362,10 +366,15 @@ export default function UploadPage() {
             kind="danger"
             disabled={readOnly || confirmText !== "DELETE"}
             onClick={async () => {
-              const r = await api<{ deleted: Record<string, number> }>("/company/data", { method: "DELETE" });
-              clearCache();
-              setConfirmText("");
-              setDeleted(Object.entries(r.deleted).filter(([, n]) => n).map(([t, n]) => `${t} ${num(n)}`).join(", ") || "nothing to delete");
+              setErr(null);
+              try {
+                const r = await api<{ deleted: Record<string, number> }>("/company/data", { method: "DELETE" });
+                clearCache();
+                setConfirmText("");
+                setDeleted(Object.entries(r.deleted).filter(([, n]) => n).map(([t, n]) => `${t} ${num(n)}`).join(", ") || "nothing to delete");
+              } catch (x) {
+                setErr((x as Error).message);
+              }
             }}
           >
             Delete all my data

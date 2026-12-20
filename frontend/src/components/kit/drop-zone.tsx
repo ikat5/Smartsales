@@ -23,11 +23,11 @@ export function DropZone({ file, onFile, accept, sheets = false, hint, testId, d
       <label
         onDragOver={(e) => e.preventDefault()}
         onDragEnter={(e) => { e.preventDefault(); if (!disabled) setOver(true); }}
-        onDragLeave={() => setOver(false)}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (!disabled) take(e.dataTransfer.files[0]); }}
-        className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-colors duration-150 focus-within:ring-2 focus-within:ring-brand-600/40 ${over ? "border-brand-600 bg-brand-50" : "border-slate-300 bg-white"} ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
+        className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition-colors duration-150 focus-within:ring-2 focus-within:ring-brand-600 focus-within:ring-offset-2 ${over ? "border-brand-600 bg-brand-50" : "border-slate-300 bg-white"} ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
       >
-        <input ref={input} id={id} data-testid={testId} type="file" accept={accept} disabled={disabled} className="sr-only" aria-describedby={`${id}-hint`} onChange={(e) => take(e.target.files?.[0])} />
+        <input ref={input} id={id} data-testid={testId} type="file" accept={accept} disabled={disabled} className="sr-only" aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-hint ${id}-error` : `${id}-hint`} onChange={(e) => take(e.target.files?.[0])} />
         <Icon name="upload" className="h-8 w-8 text-brand-700" />
         {file ? (
           <>
@@ -40,7 +40,7 @@ export function DropZone({ file, onFile, accept, sheets = false, hint, testId, d
         <span className="inline-flex min-h-11 items-center rounded-lg bg-white px-4 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300">{file ? "Choose a different file" : "Or choose a file"}</span>
         <span id={`${id}-hint`} className="max-w-[48ch] text-[13px] text-slate-600">{hint}</span>
       </label>
-      {problem && <p role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-problem-700"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{problem}</p>}
+      {problem && <p id={`${id}-error`} role="alert" className="mt-2 flex items-start gap-1.5 text-sm text-problem-700"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{problem}</p>}
     </div>
   );
 }

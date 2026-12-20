@@ -17,7 +17,7 @@ export function QualityReport({ report: r }: { report: Report }) {
         <span className="tabular-nums">{num(r.rows_in)} rows in the file</span>
         {r.forecast_blocked != null && <span className="text-slate-700">Forecast: {r.forecast_blocked ? <b className="text-problem-700">blocked (under 6 weeks)</b> : "OK"}</span>}
       </div>
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {([["good", "Good rows", s.good], ["watch", "Warnings", s.warning], ["problem", "Errors", s.error]] as const).map(([st, label, n]) => (
           <div key={st} className="min-w-0 rounded-xl border border-line p-3">
             <dt><StatusPill status={st} label={label} /></dt>
@@ -27,10 +27,10 @@ export function QualityReport({ report: r }: { report: Report }) {
       </dl>
       {issues.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line">
-          {issues.map((i) => {
+          {issues.map((i, idx) => {
             const x = explainIssue(i);
             return (
-              <li key={i.check + i.message} className="space-y-1 p-3 text-sm">
+              <li key={`${i.check}-${i.severity}-${idx}`} className="space-y-1 p-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   {i.severity === "error" ? <StatusPill status="problem" label="Error" /> : i.severity === "warning" ? <StatusPill status="watch" label="Warning" /> : <span className="inline-flex items-center gap-1 text-[13px] text-slate-700"><Icon name="info" className="h-3.5 w-3.5" />Note</span>}
                   <b className="text-slate-900">{x.title}</b>

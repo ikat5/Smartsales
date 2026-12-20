@@ -72,8 +72,9 @@ describe("explainIssue", () => {
     expect(x.column).toBe("qty");
     expect(x.where).toBe("Lines 4, 9, 12, 13 and 20, and 2 more");
   });
-  it("says 'Line' for one line and 'the whole file' for a file-level problem", () => {
+  it("says 'Line' for one line, 'N rows' when no examples exist, and 'the whole file' for a file-level problem", () => {
     expect(explainIssue(issue({ rows: 1, examples: [6] })).where).toBe("Line 6");
+    expect(explainIssue(issue({ rows: 4, examples: [] })).where).toBe("4 rows");
     expect(explainIssue(issue({ check: "columns", rows: 0, examples: [], message: "Missing required columns: sku." })).where).toBe("The whole file");
   });
   it("lists up to three lines with 'and' before the last", () => {
@@ -94,11 +95,14 @@ describe("explainError", () => {
   it("explains a generic server failure by status", () => {
     expect(explainError("Request failed (500)")).toMatch(/our side/i);
     expect(explainError("Request failed (413)")).toMatch(/too large|50 MB/i);
+    expect(explainError("Request failed (403)")).toMatch(/not allowed/i);
+    expect(explainError("Request failed (422)")).toMatch(/code 422/i);
   });
   it("keeps the server's own sentence and adds what to do", () => {
     const e = explainError("The file is larger than 50 MB.");
     expect(e).toContain("The file is larger than 50 MB.");
     expect(e).toMatch(/try again/i);
+    expect(explainError("Bad header")).toMatch(/^Bad header\. Try again/i);
   });
   it("handles an empty message", () => expect(explainError("")).toMatch(/something went wrong/i));
 });
@@ -113,7 +117,10 @@ describe("fileProblem", () => {
   it("rejects a file over 50 MB and says its size", () => expect(fileProblem({ name: "a.csv", size: 51 * MB }, false)).toMatch(/51\.0 MB.*50 MB/));
   it("accepts exactly 50 MB", () => expect(fileProblem({ name: "a.csv", size: 50 * MB }, false)).toBeNull());
   it("rejects a spreadsheet where only csv is allowed", () => expect(fileProblem({ name: "a.xlsx", size: 5 }, false)).toMatch(/CSV UTF-8/));
-  it("rejects other types", () => expect(fileProblem({ name: "a.pdf", size: 5 }, true)).toMatch(/\.csv/));
+  it("rejects other types", () => {
+    expect(fileProblem({ name: "a.pdf", size: 5 }, true)).toMatch(/\.csv, \.xlsx or \.xls/);
+    expect(fileProblem({ name: "a.pdf", size: 5 }, false)).toMatch(/Choose a \.csv file/);
+  });
 });
 
 describe("sizeLabel", () => {

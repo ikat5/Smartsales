@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, waitForJob, type Job } from "@/lib/api";
+import { api, download, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
 import { longDate, num, stamp, timeLeft } from "@/lib/format";
 import { explainError, hasProblems, uploadSteps, type Report as FileReport } from "@/lib/upload";
@@ -27,7 +27,7 @@ const KINDS: { kind: string; label: string; what: string }[] = [
   { kind: "visits", label: "Salesman visits", what: "salesman_id, shop_id, visit_ts, productive, lines" },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
-const STEP: Record<string, string> = { check: "Checking the file…", load: "Adding the rows to your data…", run: "Updating forecast, hotspots, distribution, targets, routes and stock (1–4 minutes)…", done: "Done. Every result now includes your new data.", failed: "Failed" };
+const STEP: Record<string, string> = { check: "Checking the file…", load: "Adding the rows to your data…", run: "Updating forecast, hotspots, distribution, targets, routes and stock (1 to 4 minutes)…", done: "Done. Every result now includes your new data.", failed: "Failed" };
 
 export default function Weekly() {
   const router = useRouter();
@@ -65,6 +65,7 @@ export default function Weekly() {
       fd.append("file", file);
       const r = await api<UploadOut>("/uploads", { method: "POST", body: fd });
       setReady({ ...ready, [kind]: { ...r, filename: file.name } });
+      setLeaveOut(false);
       setShown(kind); setFile(null); setInputKey((k) => k + 1); setStep(null);
     } catch (x) { setErr((x as Error).message); setStep(null); }
   }
@@ -116,6 +117,13 @@ export default function Weekly() {
               {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}{ready[k.kind] ? " (checked)" : ""}</option>)}
             </select>
           </Field>
+          <button
+            type="button"
+            className="-mt-2 min-h-11 text-sm text-brand-700 underline"
+            onClick={() => void download(`/uploads/templates/${kind}.csv`, `${kind}.csv`).catch((x) => setErr((x as Error).message))}
+          >
+            Download the {LABEL[kind].toLowerCase()} template
+          </button>
           <DropZone key={inputKey} testId="weekly-file" file={file} accept=".csv,text/csv" hint={`CSV file, up to 50 MB. Columns: ${KINDS.find((k) => k.kind === kind)?.what}.`} onFile={(f) => { setFile(f); setWait(false); setStep(null); }} />
           <Button testId="weekly-check" size="lg" onClick={check} loading={step === "check"} disabled={!file || busy}>Check file</Button>
         </div>
@@ -133,8 +141,8 @@ export default function Weekly() {
                     <span className="text-slate-600">{r.filename}</span>
                     <span className={r.report.can_load ? "text-good-700" : "text-problem-700"}>{r.report.can_load ? `${num(r.report.rows_valid)} of ${num(r.report.rows_in)} rows valid` : "Cannot be added"}</span>
                     <span className="ml-auto flex gap-3 text-sm">
-                      {r.report.issues.length > 0 && <button className="min-h-11 px-1 text-brand-700 underline" onClick={() => setShown(shown === k ? null : k)}>{shown === k ? "Hide" : "Show"} problems</button>}
-                      <button className="min-h-11 px-1 text-slate-600 underline" onClick={() => { const n = { ...ready }; delete n[k]; setReady(n); if (shown === k) setShown(null); }}>Remove</button>
+                      {r.report.issues.length > 0 && <button type="button" className="min-h-11 px-1 text-brand-700 underline" onClick={() => setShown(shown === k ? null : k)}>{shown === k ? "Hide" : "Show"} problems</button>}
+                      <button type="button" className="min-h-11 px-1 text-slate-600 underline" onClick={() => { const n = { ...ready }; delete n[k]; setReady(n); setLeaveOut(false); if (shown === k) setShown(null); }}>Remove</button>
                     </span>
                   </li>
                 );

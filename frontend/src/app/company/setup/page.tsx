@@ -37,6 +37,7 @@ function ProfileForm() {
   const { company, readOnly, reloadCompany } = useSession();
   const [p, setP] = useState<Profile | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (company) setP(company.profile as unknown as Profile);
   }, [company]);
@@ -51,13 +52,14 @@ function ProfileForm() {
         onSubmit={async (e) => {
           e.preventDefault();
           setMsg(null);
+          setErr(null);
           try {
             await api("/company/profile", { method: "PUT", json: p });
             reloadCompany();
             setMsg("Saved. Run the analysis again on the Upload data page to use the new profile.");
             toast.success("Company profile saved");
-          } catch (err) {
-            setMsg(explainError((err as Error).message));
+          } catch (e) {
+            setErr(explainError((e as Error).message));
           }
         }}
       >
@@ -90,6 +92,7 @@ function ProfileForm() {
         </Field>
         <div className="space-y-2">
           <Button type="submit" size="lg" disabled={readOnly}>Save profile</Button>
+          {err && <ErrorBox error={err} />}
           {msg && <p className="text-sm text-slate-700" role="status">{msg}</p>}
         </div>
       </form>
@@ -118,9 +121,11 @@ function Products({ products: { data, error, reload } }: { products: ReturnType<
           readOnly ? null : (
             <button
               key="d"
+              type="button"
               className="min-h-11 px-2 text-sm text-problem-700 hover:underline"
               onClick={async () => {
-                await api(`/products/${p.id}`, { method: "DELETE" }).catch((e) => setMsg(e.message));
+                setMsg(null);
+                await api(`/products/${p.id}`, { method: "DELETE" }).catch((e) => setMsg(explainError((e as Error).message)));
                 reload();
               }}
             >

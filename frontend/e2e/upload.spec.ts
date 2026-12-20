@@ -102,6 +102,7 @@ test("weekly update: stepper, plain problems and Save only after the user leaves
     if (url.pathname === "/api/company/sales-history") return { first_week: "2026-01-05", last_week: "2026-12-14", weeks: 50, rows: 1000, next_week: "2026-12-21", ready_from: null, window };
     if (url.pathname === "/api/uploads" && r.request().method() === "POST") return { upload_id: "w1", filename: "w.csv", report: report({ stats: { first_week: "2026-12-21", last_week: "2026-12-21", new_weeks: 1, updated_weeks: 0, history_weeks: 51 } }) };
   });
+  await expect(page.getByRole("button", { name: "Download the sales template" })).toBeVisible();
   await page.getByTestId("weekly-file").setInputFiles(csv("w.csv"));
   await page.getByTestId("weekly-check").click();
   await expect(page.getByTestId("weekly-report")).toContainText("1 new");
