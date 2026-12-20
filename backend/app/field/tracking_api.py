@@ -10,6 +10,7 @@ from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field.attendance import attendance_of, today_market
+from app.field.breach_api import sync_breach
 from app.field.tracking import drop_reason, phone_matches, route_adherence
 from app.security import CompanyCtx, company_for
 
@@ -42,17 +43,20 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
                           (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value), hrs and hrs["work_end"])
         if why:
             return reply | dict(stored=False, reason=why)
+        tag = "simulated" if c.is_demo else "real"
         conn.execute(text("""insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, source_tag)
                              values (:c, :s, :ts, st_setsrid(st_makepoint(:lon, :lat), 4326), :acc, :tag)"""),
-                     dict(c=c.id, s=sid, ts=at, lon=body.lon, lat=body.lat, acc=body.accuracy,
-                          tag="simulated" if c.is_demo else "real"))
+                     dict(c=c.id, s=sid, ts=at, lon=body.lon, lat=body.lat, acc=body.accuracy, tag=tag))
+        sync_breach(conn, c.id, sid, day, at, tag)  # C5: open or close the geofence_exit alert
     return reply | dict(stored=True, reason=None)
 
 
 LIVE_SQL = """
     select m.id salesman_id, m.name, m.phone, k.name market, (a.salesman_id is not null) assigned,
            (t.salesman_id is not null) checked_in, p.ts last_ping_at, st_x(p.point) lon, st_y(p.point) lat,
-           p.accuracy_m accuracy, p.source_tag
+           p.accuracy_m accuracy, p.source_tag,
+           exists (select 1 from alerts g where g.company_id = m.company_id and g.salesman_id = m.id and g.day = :day
+                   and g.kind = 'geofence_exit' and g.detail->>'returned_at' is null) outside_fence
     from salesmen m
     left join sr_assignments a on a.salesman_id = m.id and a.day = :day
     left join markets k on k.id = a.market_id and k.company_id = m.company_id
