@@ -7,7 +7,9 @@ import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { colourFor } from "@/lib/palette";
 import { bdt, num, pct } from "@/lib/format";
-import { Legend, MapView, setLayer } from "@/components/MapView";
+import { MapLegend } from "@/components/kit/map-legend";
+import { StatusPill } from "@/components/kit/status-pill";
+import { MapView, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Bar, Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
 
@@ -117,21 +119,27 @@ export default function TargetsPage() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Territories" aside="Tap the map anywhere to place a new shop">
-          <MapView onReady={onReady} className="h-[440px]" />
-          <Legend items={data.territories.map((t) => ({ color: colours[t.territory_id], label: t.territory_id })).concat([{ color: "#94a3b8", label: "Tier C (wholesaler)" }])} />
+          <MapView onReady={onReady} className="h-[440px]" label="Map of shops by salesman territory" />
+          <MapLegend title="Map key: colour is the salesman territory" items={[...data.territories.map((t) => ({ color: colours[t.territory_id], label: `Territory ${t.territory_id}` })), { color: "#94a3b8", label: "Tier C shop, served through a wholesaler" }, { color: "#111827", label: "Salesman base", shape: "ring" as const }]} />
           <p className="mt-1 text-xs text-slate-500">Travel times: {s.travel_times}. Big dots = salesman bases.</p>
         </Card>
         <Card title="Workload per salesman" aside="% of a 26-day month (visits + travel)">
           <ul className="space-y-3" data-testid="workload">
             {data.territories.map((t) => (
               <li key={t.territory_id} className="text-xs">
-                <div className="flex justify-between"><span className="font-medium" style={{ color: colours[t.territory_id] }}>{t.territory_id}</span><Num tag={tag} source={src}>{pct(t.workload_pct_of_month, 0)}</Num></div>
-                <div className="truncate text-slate-500" title={t.name}>{t.name}</div>
-                <Bar value={t.workload_pct_of_month} max={130} mark={[0, 100]} color={t.workload_pct_of_month > 100 ? "bg-rose-500" : "bg-teal-600"} />
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-medium" style={{ color: colours[t.territory_id] }}>{t.territory_id}</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    {t.workload_pct_of_month > 100 && <StatusPill status="problem" label="Over 100%" />}
+                    <Num tag={tag} source={src}>{pct(t.workload_pct_of_month, 0)}</Num>
+                  </span>
+                </div>
+                <div className="truncate text-slate-600" title={t.name}>{t.name}</div>
+                <Bar value={t.workload_pct_of_month} max={130} mark={[0, 100]} color={t.workload_pct_of_month > 100 ? "bg-problem-600" : "bg-teal-600"} label={`${t.territory_id}: ${pct(t.workload_pct_of_month, 0)} of a 26-day month`} />
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-slate-500">Over 100% means the headcount formula, which ignores travel, under-counts here.</p>
+          <p className="mt-3 text-xs text-slate-600">Over 100% means the headcount formula, which ignores travel, under-counts here.</p>
         </Card>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -207,7 +215,7 @@ export default function TargetsPage() {
         title={`Shop targets${prodName ? ` for ${prodName}` : ""} (${num(shops.length)} shops)`}
         aside={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <select aria-label="Territory" className="w-full min-w-0 max-w-full rounded border border-slate-300 px-2 py-1 text-xs sm:max-w-xs" value={terr} onChange={(e) => { setTerr(e.target.value); setPage(1); }}>
+            <select aria-label="Territory" className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 sm:min-h-10 sm:max-w-xs sm:text-sm" value={terr} onChange={(e) => { setTerr(e.target.value); setPage(1); }}>
               <option value="all">All territories</option>
               {data.territories.map((t) => <option key={t.territory_id} value={t.territory_id}>{t.territory_id} · {t.name}</option>)}
             </select>
@@ -221,7 +229,7 @@ export default function TargetsPage() {
           rows={rows.map((r) => [
             r.shop_id,
             <span key="t" title={tierOf[r.tier]?.rule} className={`whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${TIER_STYLE[r.tier] ?? ""}`}>{r.tier} · {tierOf[r.tier]?.name ?? ""}</span>,
-            r.territory_id ? <span key="r" title={terrName[r.territory_id]} className="whitespace-nowrap"><b>{r.territory_id}</b><span className="block text-[11px] text-slate-500">Zone {r.territory_id.split("-")[0]} · salesman {Number(r.territory_id.split("-")[1])}</span></span> : <span key="r" className="text-slate-500">Wholesaler (no visit)</span>,
+            r.territory_id ? <span key="r" title={terrName[r.territory_id]} className="whitespace-nowrap"><b>{r.territory_id}</b><span className="block text-xs text-slate-600">Zone {r.territory_id.split("-")[0]} · salesman {Number(r.territory_id.split("-")[1])}</span></span> : <span key="r" className="text-slate-500">Wholesaler (no visit)</span>,
             r.visits_per_month ? `${r.visits_per_month} (${r.visits_per_month >= 4 ? "weekly" : "every 2 weeks"})` : "0",
             <Num key="u" tag={tag} source={src}>{num(r.target_units)}</Num>,
             <Num key="v" tag={tag} source={src}>{bdt(r.target_value)}</Num>,

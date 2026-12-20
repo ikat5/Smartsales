@@ -5,7 +5,8 @@ import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { bdt, longDate, minutesToClock, num } from "@/lib/format";
 import Link from "next/link";
-import { Legend, MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { MapLegend } from "@/components/kit/map-legend";
+import { MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num } from "@/components/Tag";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table, Toggle } from "@/components/ui";
 
@@ -70,7 +71,7 @@ export default function RoutesPage() {
        nameLayer("stops-t"),
        { id: "stops-n", type: "symbol", layout: { "text-field": ["to-string", ["get", "seq"]], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-padding": 0, "symbol-sort-key": ["get", "seq"] }, paint: { "text-color": ["match", ["get", "c"], "#0f766e", "#ffffff", "#111827"] } }]);
     setLayer(map, "dropped", fc(d.dropped.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.lon, x.lat] }, properties: { shop: x.shop_name, area: x.area, name: `${x.shop_name}\n${x.area}`, tier: x.tier, v: Math.round(x.value_week) } }))),
-      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#e11d48", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
+      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#dc2626", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
     setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
       [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": "#111827", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
     fitTo(map, [...after.flat(), ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
@@ -118,18 +119,18 @@ export default function RoutesPage() {
           <Select label="Week" value={w} onChange={setWeek} options={weeks.map((x) => ({ value: x, label: hist?.next_week ? `Week of ${longDate(addDays(hist.next_week, 7 * (x - 1)))}` : `Week ${x}` }))} />
           <Select label="Day" value={day} onChange={setDay} options={DAYS.map((x, i) => ({ value: i + 1, label: x }))} testId="day" />
           <ProductPicker />
-          <div><div className="mb-1 text-sm font-medium text-slate-700">Season</div><Toggle value={net} onChange={setNet} options={[{ value: "normal", label: "Normal roads" }, { value: "monsoon", label: "Monsoon" }]} testId="network" /></div>
+          <div><div className="mb-1 text-sm font-medium text-slate-700">Season</div><Toggle label="Season" value={net} onChange={setNet} options={[{ value: "normal", label: "Normal roads" }, { value: "monsoon", label: "Monsoon" }]} testId="network" /></div>
         </div>
       </Card>
       {weekRows.length > 0 && (
         <Card title={`${t}${tName ? ` · ${tName}` : ""}: plan for the ${weekStart ? `week of ${longDate(weekStart)}` : `week ${w}`}`} aside={<Link href="/company/weekly" className="text-teal-800 underline">Next update: add this week&apos;s sales</Link>}>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="week-plan">
-              <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500"><th className="px-2 py-2">Day</th><th className="px-2 py-2">Areas visited (union / ward, in visit order)</th><th className="px-2 py-2">Upazila</th><th className="px-2 py-2 text-right">Shops</th><th className="px-2 py-2 text-right">Km</th><th className="px-2 py-2 text-right">Hours</th><th className="px-2 py-2 text-right">Cost</th></tr></thead>
+            <table className="w-full text-sm tabular-nums" data-testid="week-plan">
+              <thead><tr className="border-b border-slate-200 text-left text-[13px] text-slate-600"><th className="px-2 py-2 font-medium">Day</th><th className="px-2 py-2 font-medium">Areas visited (union / ward, in visit order)</th><th className="px-2 py-2 font-medium">Upazila</th><th className="px-2 py-2 text-right font-medium">Shops</th><th className="px-2 py-2 text-right font-medium">Km</th><th className="px-2 py-2 text-right font-medium">Hours</th><th className="px-2 py-2 text-right font-medium">Cost</th></tr></thead>
               <tbody>
                 {weekRows.map((x) => (
                   <tr key={x.day} onClick={() => setDay(x.day)} className={`cursor-pointer border-b border-slate-100 align-top hover:bg-teal-50 ${x.day === day ? "bg-teal-50 font-medium" : ""}`} data-testid={`plan-day-${x.day}`}>
-                    <td className="whitespace-nowrap px-2 py-2">Day {x.day}</td>
+                    <td className="whitespace-nowrap px-2 py-2"><button type="button" aria-pressed={x.day === day} onClick={(e) => { e.stopPropagation(); setDay(x.day); }} className="font-medium text-brand-700 hover:underline">Day {x.day}</button></td>
                     <td className="px-2 py-2">{(x.areas ?? []).join(" → ") || <span className="text-slate-400">no visits</span>}</td>
                     <td className="px-2 py-2 text-slate-600">{(x.upazilas ?? []).join(", ")}</td>
                     <td className="px-2 py-2 text-right">{x.visited}{x.planned > x.visited ? ` of ${x.planned}` : ""}</td>
@@ -160,8 +161,8 @@ export default function RoutesPage() {
         </Notice>
       )}
       <Card title="Before and after" aside={one.data?.baseline}>
-        <MapView onReady={onReady} className="h-[460px]" />
-        <Legend items={[{ color: "#0f766e", label: "After: optimised order" }, { color: "#64748b", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#e11d48", label: "Visit dropped today" }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base (start and end)" }]} />
+        <MapView onReady={onReady} className="h-[460px]" label="Map of the salesman's route, before and after" />
+        <MapLegend title="Map key" items={[{ color: "#0f766e", label: "After: optimised order", shape: "line" }, { color: "#64748b", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#dc2626", label: "Visit dropped today", problem: true }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base, where the day starts and ends", shape: "ring" as const }]} />
         <p className="mt-1 text-xs text-slate-500">{d && !d.after.length ? "No visits fit on this day, so the salesman does not travel." : d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
         {!!d?.after.length && (
           <div className="mt-4">

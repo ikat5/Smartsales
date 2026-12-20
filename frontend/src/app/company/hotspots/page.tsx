@@ -7,7 +7,9 @@ import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits } from "@/lib/geo";
 import { bdt, num } from "@/lib/format";
-import { Legend, MapView, RAMP, nameLayer, ramp100, setLayer, fitTo } from "@/components/MapView";
+import { MapLegend } from "@/components/kit/map-legend";
+import { Term } from "@/components/kit/term";
+import { MapView, RAMP, nameLayer, ramp100, setLayer, fitTo } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Table, Toggle } from "@/components/ui";
 
@@ -41,9 +43,9 @@ function fill(mode: Mode, layer: Layer): unknown {
 }
 
 function legend(mode: Mode) {
-  if (mode === "gi") return [{ color: "#dc2626", label: "Hot spot (significant cluster of high values)" }, { color: "#2563eb", label: "Cold spot" }];
-  if (mode === "opportunity") return [{ color: "#f97316", label: "High potential, low or no sales" }];
-  return [{ color: RAMP[1], label: "0–40" }, { color: RAMP[2], label: "40–60" }, { color: RAMP[3], label: "60–80" }, { color: RAMP[4], label: "80–100 (top)" }];
+  if (mode === "gi") return [{ color: "#dc2626", label: "Hot spot (significant cluster of high values)", shape: "area" as const }, { color: "#2563eb", label: "Cold spot", shape: "area" as const }];
+  if (mode === "opportunity") return [{ color: "#f97316", label: "High potential, low or no sales", shape: "area" as const }];
+  return [{ color: RAMP[1], label: "Low, 0 to 40" }, { color: RAMP[2], label: "Medium, 40 to 60" }, { color: RAMP[3], label: "High, 60 to 80" }, { color: RAMP[4], label: "Top, 80 to 100" }].map((i) => ({ ...i, shape: "area" as const }));
 }
 
 export default function HotspotsPage() {
@@ -166,7 +168,7 @@ export default function HotspotsPage() {
       title="Hotspots"
       back={DASH}
       icon="fire"
-      intro="Where each product should sell best. Potential comes from population, age, income, students and weather; it is then checked against your sales. Darker green on the map means more potential."
+      intro={<>Where each product should sell best. <Term word="Hotspot">Hotspot</Term> potential comes from population, age, income, students and weather; it is then checked against your sales. Darker green on the map means more potential.</>}
       ready={(!!data && !!geo) || notFound}
       summary={data && data.hotspots[0] && (
         <>
@@ -180,8 +182,8 @@ export default function HotspotsPage() {
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-64"><ProductPicker allowAll={false} /></div>
-          <div><div className="mb-1 text-sm font-medium text-slate-700">View by</div><Toggle value={layer} onChange={setLayerKind} options={[{ value: "cell", label: "Small hexagons" }, { value: "union_or_ward", label: "Union / ward" }, { value: "upazila", label: "Upazila" }]} testId="layer" /></div>
-          <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle value={mode} onChange={setMode} options={modes} testId="mode" /></div>
+          <div><div className="mb-1 text-sm font-medium text-slate-700">View by</div><Toggle label="View by" value={layer} onChange={setLayerKind} options={[{ value: "cell", label: "Small hexagons" }, { value: "union_or_ward", label: "Union / ward" }, { value: "upazila", label: "Upazila" }]} testId="layer" /></div>
+          <div><div className="mb-1 text-sm font-medium text-slate-700">Colour by</div><Toggle label="Colour by" value={mode} onChange={setMode} options={modes} testId="mode" /></div>
         </div>
       </Card>
       {error && <ErrorBox error={error} />}
@@ -189,8 +191,8 @@ export default function HotspotsPage() {
       {!data && !error && !notFound && <Loading what="Loading hotspots" />}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title={preview ? "Preview: potential with your weights" : "Map"} aside={<>Potential <TagBadge tag={tp} source="Public area data + weights" date={data?.finished_at} /> · Sales <TagBadge tag={ts} source={data?.sales_basis} /></>}>
-          <MapView onReady={onReady} className="h-[460px]" />
-          <Legend items={[...legend(showMode), { color: "#be123c", label: "Top hotspot" }, { color: "#ea580c", label: starter ? "Possible shop location" : "Top opportunity" }, ...(starter ? [] : [{ color: "#7c3aed", label: "Shop cluster" }])]} />
+          <MapView onReady={onReady} className="h-[460px]" label="Map of hotspots. The top places are listed in the tables below" />
+          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: "#be123c", label: "Top hotspot, one of the best places to sell" }, { color: "#ea580c", label: starter ? "Possible shop location" : "Top opportunity" }, ...(starter ? [] : [{ color: "#7c3aed", label: "Shop cluster" }])]} />
           <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. Tap a cell, dot or circle for details. Sales basis: {data?.sales_basis}.</p>
         </Card>
         {data && weights && (
@@ -263,7 +265,7 @@ export default function HotspotsPage() {
             <Table head={["Cluster", "Shops", "Sales", "Near"]} rows={[...data.clusters].sort((a, b) => b.sales_value - a.sales_value).slice(0, 10).map((c) => [c.cluster + 1, c.shops, <Num key="v" tag={ts} source={data.sales_basis}>{bdt(c.sales_value)}</Num>, c.label])} />
             {data.clusters.length > 10 && <p className="mt-1 text-xs text-slate-500">Top 10 by sales shown; all clusters are on the map.</p>}
           </Card>}
-          <p className="text-xs text-slate-500">Area features come from BBS Census 2022, Meta population maps, Flowminder income estimates, OpenStreetMap and NASA POWER weather. See About the data.</p>
+          <p className="text-xs text-slate-600">Area features come from BBS Census 2022, Meta population maps, Flowminder income estimates, OpenStreetMap and NASA POWER weather. See About the data.</p>
         </>
       )}
     </Page>
