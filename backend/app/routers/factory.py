@@ -14,11 +14,13 @@ from app.factory import excel_import
 from app.factory.sr_targets import parse_month, respond_achievement
 from app.report_frame import ReportQuery, report_query
 from app.factory.production_router import production_router
+from app.factory.stock_router import router as stock_router
 from app.routers.uploads import store_checked_upload
 from app.security import CompanyCtx, company, writable_company
 
 router = APIRouter(prefix="/factory", tags=["factory"])
 router.include_router(production_router)
+router.include_router(stock_router)
 
 
 def _mgmt(c: CompanyCtx = Depends(company)) -> CompanyCtx:

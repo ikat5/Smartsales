@@ -49,7 +49,7 @@ def seed_production(conn, company_id, *, today: date | None = None, days: int = 
         ).scalars()
     )
     products = conn.execute(
-        text("select id, case_size, weight_g from products where company_id = :cid order by id limit 12"),
+        text("select id, case_size, weight_g from products where company_id = :cid and sku <> 'SIM-SOAP-75' order by id limit 12"),
         {"cid": company_id},
     ).mappings().all()
 
@@ -72,7 +72,8 @@ def seed_production(conn, company_id, *, today: date | None = None, days: int = 
         ).scalar()
 
         # Advance RNG deterministically whether inserted or skipped, then skip child writes if day already exists.
-        chosen_prods = rng.sample(products, k=min(len(products), rng.randint(2, min(4, len(products)))))
+        k_prods = rng.randint(min(2, len(products)), min(4, len(products)))
+        chosen_prods = rng.sample(products, k=k_prods)
         out_rows: list[dict] = []
         total_out_kg = 0.0
         for pr in chosen_prods:
@@ -86,7 +87,8 @@ def seed_production(conn, company_id, *, today: date | None = None, days: int = 
         # Wastage ratio 7%..22% so downstream wastage reports and high-wastage alerts have realistic variation.
         wastage_ratio = rng.uniform(0.07, 0.22)
         target_in_kg = round(total_out_kg / (1.0 - wastage_ratio), 3)
-        chosen_rms = rng.sample(rm_ids, k=min(len(rm_ids), rng.randint(3, min(5, len(rm_ids)))))
+        k_rms = rng.randint(min(3, len(rm_ids)), min(5, len(rm_ids)))
+        chosen_rms = rng.sample(rm_ids, k=k_rms)
         weights = [rng.uniform(0.5, 2.5) for _ in chosen_rms]
         w_sum = sum(weights)
         in_rows: list[dict] = []

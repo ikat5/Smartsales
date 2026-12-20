@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.clock import today as clock_today
 from app.factory.production_seed import seed_production
+from app.factory.stock_seed import seed_stock
 
 
 def _seed_sr_targets(conn, company_id, *, month: date | None = None) -> dict[str, int]:
@@ -33,4 +34,6 @@ def _seed_sr_targets(conn, company_id, *, month: date | None = None) -> dict[str
 def seed(conn, company_id, *, today: date | None = None) -> dict[str, int]:
     out = seed_production(conn, company_id, today=today)
     out.update(_seed_sr_targets(conn, company_id, month=today))
+    for k, v in seed_stock(conn, company_id, as_of=today).items():
+        out[k] = out.get(k, 0) + v
     return out
