@@ -7,7 +7,7 @@ Requirements: `docs/srs/SRS.md`. Design, decisions and file ownership: `docs/pla
 
 | Label | Agent | Tickets |
 | --- | --- | --- |
-| `neon` | Gemini + Neon agent | Lane A: factory and data (A1–A8) |
+| `neon` | Antigravity (Gemini + Neon agent) | Lane A: factory and data (A1–A8); **Salesgate frontend rework SG-1 to SG-23**: read `docs/design/SALESGATE.md` first, branch `sg/<n>-<slug>`, PR title `[SG-<n>] …`; the project owner merges |
 | `ikat5-claude` | ikat5's Claude agent | Lane B: trade (B1–B8) |
 | `azm1ne-claude` | Main Claude session (also the orchestrator: reviews and merges every PR) | Foundation F1–F4, lane C (C1–C6), release Z1 |
 
