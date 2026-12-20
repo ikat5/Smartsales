@@ -1,34 +1,52 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: var(--font-inter), var(--font-bengali), "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Brand palette: royal blue to deep navy. The app's `teal-*` classes are the brand colour, so they draw in these. */
-  --color-teal-50: #eef3ff;
-  --color-teal-100: #dce6fe;
-  --color-teal-200: #b9cdfd;
-  --color-teal-300: #8eaefa;
-  --color-teal-400: #5f8af2;
-  --color-teal-500: #3c6ee9;
-  --color-teal-600: #2f5fdc;
-  --color-teal-700: #1d4ed8;
-  --color-teal-800: #0b2a9c;
-  --color-teal-900: #061a78;
-  --color-teal-950: #020a3f;
+  --font-display: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: var(--font-instrument), Georgia, serif;
 
-  /* Design tokens (docs/design/DESIGN.md section 2). brand-* carries the same values as the teal-* remap above. */
-  --color-brand-50: #eef3ff;
-  --color-brand-100: #dce6fe;
-  --color-brand-200: #b9cdfd;
-  --color-brand-300: #8eaefa;
-  --color-brand-400: #5f8af2;
-  --color-brand-500: #3c6ee9;
-  --color-brand-600: #2f5fdc;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #0b2a9c;
-  --color-brand-900: #061a78;
-  --color-brand-950: #020a3f;
+  /* Salesgate light palette (docs/design/SALESGATE.md 5.2): tab tone navy + cool greys. */
+  --color-white: #FFFFFF;
+  --color-slate-50: #F6F8FB;
+  --color-slate-100: #EEF0F5;
+  --color-slate-200: #E3E6EE;
+  --color-slate-300: #C9CDD9;
+  --color-slate-400: #9A9FB2;
+  --color-slate-500: #666B7E;
+  --color-slate-600: #4B5270;
+  --color-slate-700: #363D5A;
+  --color-slate-800: #1F2747;
+  --color-slate-900: #0C193B;
+  --color-slate-950: #070F26;
+
+  /* Legacy `teal-*` classes map to the same values as `brand-*`. */
+  --color-teal-50: #EEF1F8;
+  --color-teal-100: #DDE3F1;
+  --color-teal-200: #BCC6E2;
+  --color-teal-300: #8F9CC6;
+  --color-teal-400: #6574A8;
+  --color-teal-500: #45558C;
+  --color-teal-600: #2E3D74;
+  --color-teal-700: #1F2D5E;
+  --color-teal-800: #15214A;
+  --color-teal-900: #0C193B;
+  --color-teal-950: #070F26;
+
+  --color-brand-50: #EEF1F8;
+  --color-brand-100: #DDE3F1;
+  --color-brand-200: #BCC6E2;
+  --color-brand-300: #8F9CC6;
+  --color-brand-400: #6574A8;
+  --color-brand-500: #45558C;
+  --color-brand-600: #2E3D74;
+  --color-brand-700: #1F2D5E;
+  --color-brand-800: #15214A;
+  --color-brand-900: #0C193B;
+  --color-brand-950: #070F26;
   --color-marigold-300: #fde047;
   --color-marigold-400: #facc15;
   --color-good-50: #ecfdf5;
@@ -38,26 +56,39 @@
   --color-problem-50: #fef2f2;
   --color-problem-600: #dc2626;
   --color-problem-700: #b91c1c;
-  --color-info-50: #f0f9ff;
-  --color-info-700: #0369a1;
-  --color-page: #f4f6fb;
-  --color-line: #e2e8f0;
+  --color-info-50: #EEF1F8;
+  --color-info-700: #2E3D74;
+  --color-page: #F6F8FB;
+  --color-line: #E3E6EE;
 
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 2px 8px rgb(15 23 42 / 0.04);
-  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.08), 0 8px 24px rgb(15 23 42 / 0.08);
-  --shadow-overlay: 0 12px 40px rgb(2 10 63 / 0.18);
+  --shadow-card: 0 1px 2px rgb(12 25 59 / 0.04), 0 8px 24px -12px rgb(12 25 59 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(12 25 59 / 0.06), 0 12px 32px -12px rgb(12 25 59 / 0.18);
+  --shadow-overlay: 0 24px 64px -16px rgb(12 25 59 / 0.28);
 
   --radius-card: 1rem;
-  --radius-control: 0.5rem;
+  --radius-control: 0.625rem;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* The names shadcn components use, pointed at our tokens. No radius or font overrides: Tailwind's defaults stay. */
+/* The names shadcn components and semantic utilities use, pointed at our theme tokens. */
 @theme inline {
   --font-heading: var(--font-sans);
+  --color-canvas: var(--sg-canvas);
+  --color-surface: var(--sg-surface);
+  --color-raised: var(--sg-raised);
+  --color-subtle: var(--sg-subtle);
+  --color-grid: var(--sg-grid);
+  --color-hairline: var(--sg-hairline);
+  --color-hairline-strong: var(--sg-hairline-strong);
+  --color-ink: var(--sg-ink);
+  --color-ink-2: var(--sg-ink-2);
+  --color-ink-3: var(--sg-ink-3);
+  --color-action: var(--sg-action);
+  --color-action-hover: var(--sg-action-hover);
+  --color-on-action: var(--sg-on-action);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -79,25 +110,142 @@
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #1d4ed8;
-  --primary-foreground: #ffffff;
-  --secondary: #eef3ff;
-  --secondary-foreground: #0b2a9c;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
-  --destructive: #b91c1c;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #2f5fdc;
+  --sg-canvas: #F6F8FB;
+  --sg-surface: #FFFFFF;
+  --sg-raised: #FFFFFF;
+  --sg-subtle: #EEF0F5;
+  --sg-grid: rgb(12 25 59 / 0.07);
+  --sg-hairline: #E3E6EE;
+  --sg-hairline-strong: #C9CDD9;
+  --sg-ink: #0C193B;
+  --sg-ink-2: #4B5270;
+  --sg-ink-3: #666B7E;
+  --sg-action: #D81B60;
+  --sg-action-hover: #C2185B;
+  --sg-on-action: #FFFFFF;
+  --sg-ring: #2E3D74;
+}
+
+:root {
+  --background: var(--sg-surface);
+  --foreground: var(--sg-ink);
+  --card: var(--sg-surface);
+  --card-foreground: var(--sg-ink);
+  --popover: var(--sg-raised);
+  --popover-foreground: var(--sg-ink);
+  --primary: var(--sg-action);
+  --primary-foreground: var(--sg-on-action);
+  --secondary: var(--sg-subtle);
+  --secondary-foreground: var(--sg-ink);
+  --muted: var(--sg-subtle);
+  --muted-foreground: var(--sg-ink-2);
+  --accent: var(--sg-subtle);
+  --accent-foreground: var(--sg-ink);
+  --destructive: var(--color-problem-700);
+  --border: var(--sg-hairline);
+  --input: var(--sg-hairline-strong);
+  --ring: var(--sg-ring);
   --radius: 0.5rem;
+}
+
+/* Unlayered so it overrides Tailwind v4's @layer theme custom properties in dark mode. */
+.dark {
+  color-scheme: dark;
+  --sg-canvas: #0C193B;
+  --sg-surface: #111E40;
+  --sg-raised: #1A274D;
+  --sg-subtle: #16254A;
+  --sg-grid: rgb(255 255 255 / 0.06);
+  --sg-hairline: #253458;
+  --sg-hairline-strong: #34436B;
+  --sg-ink: #F6F8FB;
+  --sg-ink-2: #B5B6C1;
+  --sg-ink-3: #9CA1B5;
+  --sg-action: #FF3C88;
+  --sg-action-hover: #FF5C9C;
+  --sg-on-action: #0C193B;
+  --sg-ring: #95A4D2;
+
+  --color-white: #111E40;
+  --color-page: #0C193B;
+  --color-line: #253458;
+  --color-slate-50: #16254A;
+  --color-slate-100: #1A274D;
+  --color-slate-200: #253458;
+  --color-slate-300: #34436B;
+  --color-slate-400: #6C7697;
+  --color-slate-500: #9CA1B5;
+  --color-slate-600: #B5B6C1;
+  --color-slate-700: #CDD0DA;
+  --color-slate-800: #E2E4EB;
+  --color-slate-900: #F6F8FB;
+  --color-slate-950: #FFFFFF;
+
+  --color-brand-50: #1A274D;
+  --color-brand-100: #223260;
+  --color-brand-200: #31437A;
+  --color-brand-300: #4A5D98;
+  --color-brand-400: #7385BC;
+  --color-brand-500: #95A4D2;
+  --color-brand-600: #B3BFE3;
+  --color-brand-700: #C9D2EE;
+  --color-brand-800: #DCE2F5;
+  --color-brand-900: #EEF1FA;
+  --color-brand-950: #F6F8FB;
+
+  --color-teal-50: #1A274D;
+  --color-teal-100: #223260;
+  --color-teal-200: #31437A;
+  --color-teal-300: #4A5D98;
+  --color-teal-400: #7385BC;
+  --color-teal-500: #95A4D2;
+  --color-teal-600: #B3BFE3;
+  --color-teal-700: #C9D2EE;
+  --color-teal-800: #DCE2F5;
+  --color-teal-900: #EEF1FA;
+  --color-teal-950: #F6F8FB;
+
+  --color-good-50: #0F2E31;
+  --color-good-700: #34D399;
+  --color-watch-50: #2E2614;
+  --color-watch-700: #FBBF24;
+  --color-problem-50: #36182A;
+  --color-problem-600: #F87171;
+  --color-problem-700: #FF8A8A;
+  --color-info-50: #1A274D;
+  --color-info-700: #B3BFE3;
+
+  --color-emerald-50: #0F2E31;
+  --color-emerald-100: #12403A;
+  --color-emerald-200: #1A5A4C;
+  --color-emerald-300: #237A66;
+  --color-emerald-700: #34D399;
+  --color-emerald-800: #6EE7B7;
+  --color-emerald-900: #A7F3D0;
+  --color-emerald-950: #D1FAE5;
+
+  --color-amber-50: #2E2614;
+  --color-amber-300: #5C4614;
+  --color-amber-700: #FBBF24;
+  --color-amber-800: #FCD34D;
+  --color-amber-950: #FEF3C7;
+
+  --color-rose-50: #36182A;
+  --color-rose-700: #FF8AA8;
+
+  --color-sky-50: #17284F;
+  --color-sky-100: #1D3260;
+  --color-sky-200: #2A4678;
+  --color-sky-800: #9CC8F5;
+  --color-sky-900: #C3DEF9;
+  --color-sky-950: #E3EFFC;
+
+  --color-red-200: #5A2436;
+  --color-red-950: #FFE4E4;
+
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 16px 40px -12px rgb(0 0 0 / 0.5);
+  --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 24px 64px -16px rgb(0 0 0 / 0.6);
 }
 
 html {
@@ -133,6 +281,8 @@ html {
 
 body {
   font-family: var(--font-sans);
+  background: var(--sg-canvas);
+  color: var(--sg-ink);
 }
 
 /* Navy hero: deep navy into royal blue, a soft glow from below and a thin light arc. */
