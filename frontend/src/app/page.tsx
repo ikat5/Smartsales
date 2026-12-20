@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { session } from "@/lib/api";
 import { homeFor } from "@/lib/nav";
-import { Icon } from "@/components/Icon";
+import { GateMark, Wordmark } from "@/components/kit/gate-mark";
 import { IsoScene, type SceneName } from "@/components/Iso";
 
 // The journey: what happens to a company's data, left to right. `lift` is the scene's height in the arc, in px at full size.
@@ -70,9 +70,9 @@ export default function Home() {
     <div className="bg-white text-slate-800">
       <header className="sticky top-0 z-40 border-b border-line bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-700 text-white"><Icon name="chart" /></span>
-            <span className="leading-tight"><span className="block whitespace-nowrap text-lg font-bold tracking-tight text-brand-800">Sylhet SmartSales</span><span className="hidden text-xs text-slate-600 lg:block">sales planning for Sylhet Division</span></span>
+          <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 text-brand-900">
+            <GateMark className="h-7 w-7 shrink-0" />
+            <span className="leading-tight"><Wordmark className="block whitespace-nowrap" /><span className="hidden text-[13px] text-ink-3 lg:block">sales planning for Sylhet Division</span></span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Home">
             {[["#journey", "How it works"], ["#features", "What it does"], ["#trust", "Why trust it"]].map(([h, l]) => (
@@ -199,7 +199,7 @@ export default function Home() {
       <footer className="bg-brand-950 px-4 pb-10 text-sm text-brand-100 sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 border-t border-white/15 pt-8 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-white"><span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15"><Icon name="chart" className="h-4 w-4" /></span><b>Sylhet SmartSales</b></div>
+            <div className="flex items-center gap-2 text-white"><GateMark className="h-6 w-6 shrink-0" /><Wordmark /></div>
             <p className="mt-3 max-w-sm">Sales planning for Sylhet Division. Maps © OpenStreetMap contributors.</p>
           </div>
           <div className="flex gap-10">
