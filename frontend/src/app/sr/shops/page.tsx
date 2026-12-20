@@ -1,13 +1,15 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { StatusPill } from "@/components/kit/status-pill";
 import { Button, Card, Empty, ErrorBox, Loading, Page } from "@/components/ui";
 import { api } from "@/lib/api";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
-import { shopStatusKey, type Plan } from "@/lib/order";
+import { digits, shopStatusKey, type Plan } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
+import { LoadFailed } from "../LoadFailed";
 
 export default function ShopsPage() {
   const { t, lang } = useLang();
@@ -29,7 +31,7 @@ export default function ShopsPage() {
     }
   }
 
-  if (plan.error) return <ErrorBox error={`${t("shopsError")} ${plan.error}`} />;
+  if (plan.error) return <LoadFailed error={`${t("shopsError")} ${plan.error}`} onRetry={plan.reload} />;
   if (!plan.data) return <Loading what={t("shops")} />;
   if (!plan.data.market) return <Page title={t("shops")} icon="route"><Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty></Page>;
   return (
@@ -41,14 +43,16 @@ export default function ShopsPage() {
             {r.shops.map((s) => {
               const key = shopStatusKey(s.status);
               return (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5" data-testid="shop-row">
-                  <div className="min-w-0">
-                    <div className="truncate text-base font-medium text-slate-900">{s.seq}. {s.name ?? s.owner_name}</div>
-                    {key && <div className="text-xs text-slate-600">{t(key)}</div>}
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3" data-testid="shop-row">
+                  <div className="max-w-full flex-1 space-y-1">
+                    <div className="break-words font-medium text-slate-900">{digits(String(s.seq), lang)}. {s.name ?? s.owner_name}</div>
+                    {key && <StatusPill status={s.status === "ordered" ? "good" : "watch"} label={t(key)} />}
                   </div>
-                  <Button kind={s.status === "open" ? "primary" : "secondary"} disabled={busy !== null} testId="open-shop" onClick={() => start(s.id, s.status === "open" ? s.visit_id : null)}>
-                    {busy === s.id ? t("startingVisit") : s.status === "open" ? t("continueVisit") : s.status ? t("visitAgain") : t("startVisit")}
-                  </Button>
+                  <div className="shrink-0 whitespace-nowrap">
+                    <Button size="lg" kind={s.status === "open" ? "primary" : "secondary"} disabled={busy !== null} testId="open-shop" onClick={() => start(s.id, s.status === "open" ? s.visit_id : null)}>
+                      {busy === s.id ? t("startingVisit") : s.status === "open" ? t("continueVisit") : s.status ? t("visitAgain") : t("startVisit")}
+                    </Button>
+                  </div>
                 </li>
               );
             })}

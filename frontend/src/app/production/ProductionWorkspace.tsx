@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { longDate, num, pct } from "@/lib/format";
 import {
   computeWastage,
+  draftFromDay,
   filterProducts,
   filterRawMaterials,
   formatProductLabel,
@@ -13,9 +15,15 @@ import {
   type OutputDraft,
   type ProductOption,
   type ProductionDayResponse,
+  type ProductionDaySummary,
   type RawMaterial,
 } from "@/lib/production";
+import { wastageVerdict } from "@/lib/wastage";
 import { useApi } from "@/lib/useApi";
+import { Skeleton } from "@/components/kit/skeleton";
+import { StatusPill } from "@/components/kit/status-pill";
+import { UnitInput } from "./UnitInput";
+import { WastageGauge } from "./WastageGauge";
 import { TagBadge } from "@/components/Tag";
 import {
   Button,
@@ -25,7 +33,6 @@ import {
   ErrorBox,
   Field,
   LinkButton,
-  Loading,
   Notice,
   Page,
   Stat,
@@ -97,6 +104,7 @@ function SearchableSelect<T extends { id: number }>({
         className={inputCls}
         value={selectedId === "" ? "" : String(selectedId)}
         onChange={(e) => onSelect(e.target.value ? Number(e.target.value) : "")}
+        aria-label={emptyOption}
         data-testid={selectTestId}
       >
         <option value="">{emptyOption}</option>
@@ -107,11 +115,21 @@ function SearchableSelect<T extends { id: number }>({
         ))}
       </select>
       {matched.length > MAX_PICKER_OPTIONS && (
-        <div className="text-[11px] text-slate-500">
-          Showing {MAX_PICKER_OPTIONS} of {matched.length} matches — type to narrow.
+        <div className="text-xs text-slate-600">
+          Showing {MAX_PICKER_OPTIONS} of {matched.length} matches. Type to narrow.
         </div>
       )}
     </div>
+  );
+}
+
+function WastageCell({ r, thresholdPct }: { r: ProductionDaySummary; thresholdPct?: number }) {
+  const v = wastageVerdict(r.input_kg, r.output_kg, thresholdPct);
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
+      {r.wastage_kg == null || v.pct == null ? "–" : `${num(r.wastage_kg, 2)} kg (${pct(v.pct, 1)})`}
+      {v.status && v.word && <StatusPill status={v.status} label={v.word} />}
+    </span>
   );
 }
 
@@ -127,7 +145,7 @@ export function ProductionWorkspace({
 
   // Options (products + raw materials) and selected day data
   const optionsRes = useApi<OptionsPayload>("/factory/production/options");
-  const dayRes = useApi<ProductionDayResponse>(`/factory/production?day=${encodeURIComponent(day)}`);
+  const dayRes = useApi<ProductionDayResponse>(day ? `/factory/production?day=${encodeURIComponent(day)}` : null);
 
   const products = useMemo<ProductOption[]>(
     () => (Array.isArray(optionsRes.data?.products) ? optionsRes.data.products : []),
@@ -151,28 +169,21 @@ export function ProductionWorkspace({
   const [saveErr, setSaveErr] = useState<string | null>(null);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
 
+  const applyDraft = useCallback((d: ProductionDayResponse | null) => {
+    const draft = draftFromDay(d);
+    setManpower(draft.manpower);
+    setNote(draft.note);
+    setInputs(draft.inputs);
+    setOutputs(draft.outputs);
+    setSaveErr(null);
+  }, []);
   // Hydrate daily form whenever loaded day changes
   useEffect(() => {
-    if (!dayData) return;
-    setManpower(dayData.manpower != null ? String(dayData.manpower) : "");
-    setNote(dayData.note ?? "");
-    setInputs(
-      dayData.inputs?.length
-        ? dayData.inputs.map((x) => ({ rawMaterialId: x.raw_material_id, kg: String(x.kg) }))
-        : [{ rawMaterialId: "", kg: "" }],
-    );
-    setOutputs(
-      dayData.outputs?.length
-        ? dayData.outputs.map((x) => ({
-            productId: x.product_id,
-            cartons: String(x.cartons),
-            kg: x.kg != null ? String(x.kg) : "",
-          }))
-        : [{ productId: "", cartons: "", kg: "" }],
-    );
-    setSaveErr(null);
-  }, [dayData]);
+    applyDraft(dayData ?? null); // blank while a day loads or fails, so one day's lines never sit under another date
+  }, [dayData, applyDraft]);
+  const unsaved = !dayRes.loading && JSON.stringify({ manpower, note, inputs, outputs }) !== JSON.stringify(draftFromDay(dayData));
 
   // Raw materials manager state
   const [rmSearch, setRmSearch] = useState("");
@@ -199,7 +210,11 @@ export function ProductionWorkspace({
   }, [inputs, outputs]);
 
   const activeTag = dayData?.source_tag ?? "real";
-  const initialLoading = (optionsRes.loading && !optionsRes.data) || (dayRes.loading && !dayRes.data);
+  const [dayLoadedOnce, setDayLoadedOnce] = useState(false);
+  useEffect(() => {
+    if (dayRes.data) setDayLoadedOnce(true);
+  }, [dayRes.data]);
+  const initialLoading = (optionsRes.loading && !optionsRes.data) || (dayRes.loading && !dayRes.data && !dayLoadedOnce);
   const loadError = optionsRes.error || dayRes.error;
 
   function updateOutputRow(idx: number, next: Partial<OutputDraft>, recomputeKg = false) {
@@ -220,11 +235,17 @@ export function ProductionWorkspace({
 
   async function handleSaveDay(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return; // a second tap or Enter while the first save runs
     setSaveErr(null);
     setSaveMsg(null);
+    if (!day) {
+      setSaveErr("Not saved. Choose a production date.");
+      return;
+    }
+    if (!dayData) return; // a day that did not load
     const problem = validateProductionForm(manpower, inputs, outputs);
     if (problem) {
-      setSaveErr(problem);
+      setSaveErr(`Not saved. ${problem}`);
       return;
     }
     const payload = {
@@ -247,12 +268,13 @@ export function ProductionWorkspace({
         method: "PUT",
         json: payload,
       });
-      setSaveMsg(
-        `Saved ${saved.day}: ${num(saved.input_kg, 2)} kg in, ${num(saved.output_kg, 2)} kg out, ${num(saved.wastage_kg, 2)} kg wastage.`,
-      );
+      const done = `Saved ${saved.day}: ${num(saved.input_kg, 2)} kg in, ${num(saved.output_kg, 2)} kg out, ${num(saved.wastage_kg, 2)} kg wastage.`;
+      setSaveMsg(done);
+      toast.success(`Saved ${longDate(saved.day)}`, { description: done });
       dayRes.reload();
     } catch (err) {
-      setSaveErr((err as Error).message);
+      // the typed values stay in the form: nothing here resets them
+      setSaveErr(`Not saved. ${(err as Error).message} Your entries are still here: fix the line above and save again.`);
     } finally {
       setSaving(false);
     }
@@ -272,10 +294,14 @@ export function ProductionWorkspace({
       const body = { name: cleanName, code: rmCode.trim() || null, unit: rmUnit.trim() || "kg" };
       if (rmEditId !== null) {
         await api<RawMaterial>(`/factory/raw-materials/${rmEditId}`, { method: "PUT", json: body });
-        setRmMsg(`Updated "${cleanName}".`);
+        const msg = `Updated "${cleanName}".`;
+        setRmMsg(msg);
+        toast.success(msg);
       } else {
         await api<RawMaterial>("/factory/raw-materials", { method: "POST", json: body });
-        setRmMsg(`Added "${cleanName}".`);
+        const msg = `Added "${cleanName}".`;
+        setRmMsg(msg);
+        toast.success(msg);
       }
       setRmEditId(null);
       setRmName("");
@@ -294,7 +320,7 @@ export function ProductionWorkspace({
       title="Production"
       icon="building"
       back={role === "company_user" ? DASH : undefined}
-      intro="Record each day's raw materials used, manpower head count and finished goods produced, and keep the raw materials catalogue up to date."
+      intro="Enter the kilograms for one day. Wastage shows as you type."
       ready={!initialLoading}
     >
       {topSlot}
@@ -316,8 +342,23 @@ export function ProductionWorkspace({
         )}
       </div>
 
-      {loadError && <ErrorBox error={loadError} />}
-      {initialLoading && <Loading what="Loading production data" />}
+      {loadError && (
+        <ErrorBox
+          error={loadError}
+          onRetry={() => {
+            if (optionsRes.error) optionsRes.reload();
+            if (dayRes.error) dayRes.reload();
+          }}
+        />
+      )}
+      {initialLoading && (
+        <div role="status" aria-label="Loading production data" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Skeleton className="h-20" />
+          <Skeleton className="h-20" />
+          <Skeleton className="col-span-2 h-32 rounded-2xl" />
+          <Skeleton className="col-span-2 h-64 rounded-2xl sm:col-span-4" />
+        </div>
+      )}
 
       {!initialLoading && tab === "daily" && (
         <div className="space-y-5">
@@ -338,31 +379,23 @@ export function ProductionWorkspace({
                 </span>
               }
             />
-            <Stat
-              label="Wastage"
-              value={
-                <span data-testid="wastage-kg" className={liveWastage.wastageKg > 0 ? "text-amber-700" : ""}>
-                  {num(liveWastage.wastageKg, 2)} kg <TagBadge tag={activeTag} />
-                </span>
-              }
-            />
-            <Stat
-              label="Wastage %"
-              value={
-                <span data-testid="wastage-pct">
-                  {pct(liveWastage.wastagePct, 1)} <TagBadge tag={activeTag} />
-                </span>
-              }
+            <WastageGauge
+              inputKg={liveWastage.inputKg}
+              outputKg={liveWastage.outputKg}
+              thresholdPct={dayData?.threshold_pct}
+              thresholdTag={dayData?.threshold_tag}
+              tag={activeTag}
             />
           </div>
 
+          <div ref={formRef}>
           <Card
             title="Daily production log"
-            aside={dayData?.exists ? "Editing saved day (replaces existing lines)" : "New entry for this date"}
+            aside={dayData?.exists ? "Editing a saved day. Saving replaces its lines." : "New entry for this date"}
           >
-            <form onSubmit={handleSaveDay} className="space-y-5">
+            <form onSubmit={handleSaveDay} noValidate className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Production date">
+                <Field label="Production date" hint={longDate(day)}>
                   <input
                     type="date"
                     className={inputCls}
@@ -375,15 +408,14 @@ export function ProductionWorkspace({
                     required
                   />
                 </Field>
-                <Field label="Manpower (head count)">
-                  <input
-                    type="number"
-                    min={0}
+                <Field label="Manpower">
+                  <UnitInput
+                    unit="people"
+                    inputMode="numeric"
                     step={1}
-                    className={inputCls}
                     value={manpower}
                     onChange={(e) => setManpower(e.target.value)}
-                    placeholder="e.g. 18"
+                    placeholder="18"
                     data-testid="manpower-input"
                   />
                 </Field>
@@ -401,7 +433,7 @@ export function ProductionWorkspace({
 
               <div className="space-y-3 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">Raw materials used (kg)</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">Raw materials used</h3>
                   <Button
                     kind="secondary"
                     testId="add-input-line"
@@ -419,7 +451,7 @@ export function ProductionWorkspace({
                   {inputs.map((row, idx) => (
                     <div
                       key={idx}
-                      className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[minmax(0,1fr)_140px_auto] sm:items-end"
+                      className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end"
                       data-testid={`input-row-${idx}`}
                     >
                       <Field label="Raw material">
@@ -437,12 +469,9 @@ export function ProductionWorkspace({
                           selectTestId={`input-rm-select-${idx}`}
                         />
                       </Field>
-                      <Field label="Used (kg)">
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          className={inputCls}
+                      <Field label="Used">
+                        <UnitInput
+                          unit="kg"
                           value={row.kg}
                           onChange={(e) =>
                             setInputs((prev) => prev.map((r, i) => (i === idx ? { ...r, kg: e.target.value } : r)))
@@ -459,7 +488,7 @@ export function ProductionWorkspace({
                           )
                         }
                       >
-                        Remove
+                        Remove<span className="sr-only"> raw material line {idx + 1}</span>
                       </Button>
                     </div>
                   ))}
@@ -487,63 +516,60 @@ export function ProductionWorkspace({
                     const kgHint = prod
                       ? isGram
                         ? `Auto: cartons × ${prod.case_size} × ${prod.weight_g} g / 1000`
-                        : "Weight is in ml / unknown — enter kg manually"
+                        : "Weight is in ml or unknown: enter kg manually"
                       : undefined;
                     return (
                       <div
                         key={idx}
-                        className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[minmax(0,1fr)_120px_140px_auto] sm:items-end"
+                        className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
                         data-testid={`output-row-${idx}`}
                       >
-                        <Field label="Product">
-                          <SearchableSelect
-                            items={products}
-                            selectedId={row.productId}
-                            onSelect={(id) => updateOutputRow(idx, { productId: id }, true)}
-                            filterFn={filterProducts}
-                            labelFn={formatProductLabel}
-                            searchPlaceholder="Search product by name or SKU…"
-                            emptyOption="Select product…"
-                            searchTestId={`output-prod-search-${idx}`}
-                            selectTestId={`output-prod-select-${idx}`}
-                          />
-                        </Field>
-                        <Field label="Cartons">
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            className={inputCls}
-                            value={row.cartons}
-                            onChange={(e) => updateOutputRow(idx, { cartons: e.target.value }, true)}
-                            placeholder="0"
-                            data-testid={`output-cartons-${idx}`}
-                          />
-                        </Field>
-                        <Field label="Weight (kg)" hint={kgHint}>
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            className={inputCls}
-                            value={row.kg}
-                            onChange={(e) => updateOutputRow(idx, { kg: e.target.value }, false)}
-                            placeholder={isGram ? "Auto" : "Manual kg"}
-                            data-testid={`output-kg-${idx}`}
-                          />
-                        </Field>
-                        <Button
-                          kind="secondary"
-                          onClick={() =>
-                            setOutputs((prev) =>
-                              prev.length > 1
-                                ? prev.filter((_, i) => i !== idx)
-                                : [{ productId: "", cartons: "", kg: "" }],
-                            )
-                          }
-                        >
-                          Remove
-                        </Button>
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px_170px_auto] sm:items-end">
+                          <Field label="Product">
+                            <SearchableSelect
+                              items={products}
+                              selectedId={row.productId}
+                              onSelect={(id) => updateOutputRow(idx, { productId: id }, true)}
+                              filterFn={filterProducts}
+                              labelFn={formatProductLabel}
+                              searchPlaceholder="Search product by name or SKU…"
+                              emptyOption="Select product…"
+                              searchTestId={`output-prod-search-${idx}`}
+                              selectTestId={`output-prod-select-${idx}`}
+                            />
+                          </Field>
+                          <Field label="Made">
+                            <UnitInput
+                              unit="cartons"
+                              value={row.cartons}
+                              onChange={(e) => updateOutputRow(idx, { cartons: e.target.value }, true)}
+                              placeholder="0"
+                              data-testid={`output-cartons-${idx}`}
+                            />
+                          </Field>
+                          <Field label="Weight">
+                            <UnitInput
+                              unit="kg"
+                              value={row.kg}
+                              onChange={(e) => updateOutputRow(idx, { kg: e.target.value }, false)}
+                              placeholder={isGram ? "Auto" : "Manual kg"}
+                              data-testid={`output-kg-${idx}`}
+                            />
+                          </Field>
+                          <Button
+                            kind="secondary"
+                            onClick={() =>
+                              setOutputs((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((_, i) => i !== idx)
+                                  : [{ productId: "", cartons: "", kg: "" }],
+                              )
+                            }
+                          >
+                            Remove<span className="sr-only"> finished goods line {idx + 1}</span>
+                          </Button>
+                        </div>
+                        {kgHint && <p className="text-xs text-slate-600">{kgHint}</p>}
                       </div>
                     );
                   })}
@@ -552,24 +578,25 @@ export function ProductionWorkspace({
 
               {saveErr && <ErrorBox error={saveErr} />}
               {saveMsg && (
-                <div
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
-                  data-testid="save-success"
-                >
-                  {saveMsg}
+                <div data-testid="save-success" role="status">
+                  <Notice kind="success">{saveMsg}</Notice>
                 </div>
               )}
 
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={saving} testId="save-production">
+                <Button type="submit" size="lg" loading={saving} disabled={!dayData} testId="save-production">
                   {saving ? "Saving…" : "Save production day"}
                 </Button>
-                <span className="text-xs text-slate-500">
-                  One record per date. Saving again replaces that day&apos;s raw material and finished goods lines.
+                <Button kind="secondary" size="lg" disabled={!unsaved || saving} onClick={() => applyDraft(dayData)}>
+                  Reset to saved
+                </Button>
+                <span className="text-sm text-slate-700" role="status">
+                  {unsaved ? "Unsaved changes." : "One record per date. Saving again replaces that day's lines."}
                 </span>
               </div>
             </form>
           </Card>
+          </div>
 
           <Card title="Recent production days" aside={`${recentDays.length} recorded`}>
             {recentDays.length === 0 ? (
@@ -580,6 +607,7 @@ export function ProductionWorkspace({
               <Table
                 testId="recent-days-table"
                 head={["Date", "Manpower", "Input (kg)", "Output (kg)", "Wastage", "Source", ""]}
+                align={["left", "right", "right", "right", "left", "left", "right"]}
                 rows={recentDays.map((r) => [
                   <span key="d" className="whitespace-nowrap font-medium text-slate-900">
                     {longDate(r.day)}
@@ -587,17 +615,17 @@ export function ProductionWorkspace({
                   num(r.manpower),
                   num(r.input_kg, 2),
                   num(r.output_kg, 2),
-                  <span key="w" className="whitespace-nowrap">
-                    {num(r.wastage_kg, 2)} kg ({pct(r.wastage_pct, 1)})
-                  </span>,
+                  <WastageCell key="w" r={r} thresholdPct={dayData?.threshold_pct} />,
                   <TagBadge key="t" tag={r.source_tag} />,
                   <button
                     key="o"
                     type="button"
-                    className="text-xs font-medium text-teal-800 underline"
+                    className="-my-2 inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand-700 underline"
+                    aria-label={`Edit ${longDate(r.day)}`}
                     onClick={() => {
                       setDay(r.day);
                       setSaveMsg(null);
+                      formRef.current?.scrollIntoView();
                     }}
                   >
                     Edit
@@ -677,9 +705,9 @@ export function ProductionWorkspace({
               </div>
             )}
             {rmMsg && (
-              <p className="mt-3 text-sm text-emerald-700" data-testid="rm-success">
-                {rmMsg}
-              </p>
+              <div className="mt-3" data-testid="rm-success" role="status">
+                <Notice kind="success">{rmMsg}</Notice>
+              </div>
             )}
           </Card>
 
@@ -725,7 +753,8 @@ export function ProductionWorkspace({
                     <button
                       key="e"
                       type="button"
-                      className="text-xs font-medium text-teal-800 underline"
+                      className="-my-2 inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand-700 underline"
+                      aria-label={`Edit ${m.name}`}
                       data-testid={`rm-edit-${m.id}`}
                       onClick={() => {
                         setRmEditId(m.id);

@@ -18,7 +18,7 @@ const STYLE = {
   layers: [{ id: "osm", type: "raster" as const, source: "osm", paint: { "raster-saturation": -0.6, "raster-opacity": 0.85 } }],
 };
 
-export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.75], zoom = 7.6 }: { onReady: (m: MLMap) => void; className?: string; center?: [number, number]; zoom?: number }) {
+export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.75], zoom = 7.6, label = "Map" }: { onReady: (m: MLMap) => void; className?: string; center?: [number, number]; zoom?: number; label?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   ready.current = onReady;
@@ -42,7 +42,7 @@ export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <div ref={el} className={`w-full overflow-hidden rounded-lg border border-slate-200 ${className}`} data-testid="map" />;
+  return <div ref={el} className={`w-full overflow-hidden rounded-lg border border-slate-200 ${className}`} role="region" aria-label={label} data-testid="map" />;
 }
 
 type GJ = GeoJSON.FeatureCollection;
@@ -78,18 +78,8 @@ export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
   map.fitBounds([[x0, y0], [x1, y1]], { padding: pad, maxZoom: 13, duration: 0 });
 }
 
-export function Legend({ items }: { items: { color: string; label: string; dashed?: boolean }[] }) {
-  return (
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-      {items.map((i) => (
-        <span key={i.label} className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: i.dashed ? `repeating-linear-gradient(90deg, ${i.color} 0 4px, transparent 4px 7px)` : i.color }} />
-          {i.label}
-        </span>
-      ))}
-    </div>
-  );
-}
+/** The old name, kept for pages that import it: the key is the always-visible kit MapLegend. */
+export { MapLegend as Legend } from "./kit/map-legend";
 
 export const RAMP = ["#f7fcf5", "#c7e9c0", "#74c476", "#31a354", "#006d2c"];
 /** Step colour expression for a 0-100 value. */

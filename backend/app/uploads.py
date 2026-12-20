@@ -225,7 +225,7 @@ def _check_products(df, rep, conn, company_id):
     for c, most in PRODUCT_LIMITS.items():
         rep.add("too_long", "error", f"`{c}` is longer than {most} characters.", df[c].str.len() > most)
     for c in ("mrp", "ptr", "cogs"):
-        rep.add("price", "error", f"`{c}` is too large to be a price.", df[c] >= MAX_PRICE)
+        rep.add("price_size", "error", f"`{c}` is too large to be a price.", df[c] >= MAX_PRICE)
     rep.add("case_size", "error", "`case_size` must be a whole number.", df.case_size.notna() & ((df.case_size % 1 != 0) | (df.case_size > 1e6)))
     rep.add("price", "warning", "`ptr` is above `mrp`.", df.ptr > df.mrp)
     rep.add("no_price", "warning", "No price in this row; a price stored earlier stays as it is.", ~(df.ptr > 0) & ~(df.mrp > 0))

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   computeWastage,
+  draftFromDay,
   filterProducts,
   filterRawMaterials,
   formatProductLabel,
   prefillOutputKg,
   validateProductionForm,
+  type ProductionDayResponse,
   type ProductOption,
   type RawMaterial,
 } from "./production";
@@ -125,5 +127,45 @@ describe("validateProductionForm", () => {
         [{ productId: 1, cartons: "2", kg: "10" }, { productId: 1, cartons: "3", kg: "15" }],
       ),
     ).toMatch(/duplicate product/i);
+  });
+});
+
+describe("validateProductionForm: typed values without a choice", () => {
+  it("asks for a raw material or product instead of dropping the typed kilograms", () => {
+    expect(validateProductionForm("", [{ rawMaterialId: "", kg: "40" }], [])).toMatch(/choose a raw material/i);
+    expect(validateProductionForm("", [], [{ productId: "", cartons: "3", kg: "" }])).toMatch(/choose a product/i);
+    expect(validateProductionForm("", [], [{ productId: "", cartons: "", kg: "12" }])).toMatch(/choose a product/i);
+  });
+
+  it("still ignores a line that is completely blank", () => {
+    expect(validateProductionForm("", [{ rawMaterialId: "", kg: "" }], [{ productId: "", cartons: "", kg: "" }])).toBeNull();
+  });
+});
+
+describe("draftFromDay", () => {
+  const empty = { manpower: "", note: "", inputs: [{ rawMaterialId: "", kg: "" }], outputs: [{ productId: "", cartons: "", kg: "" }] };
+
+  it("gives one blank line each for a day nobody saved yet", () => {
+    expect(draftFromDay(null)).toEqual(empty);
+    expect(draftFromDay({ manpower: null, note: null, inputs: [], outputs: [] } as unknown as ProductionDayResponse)).toEqual(empty);
+  });
+
+  it("turns a saved day back into the strings the form edits", () => {
+    const day = {
+      manpower: 18,
+      note: "Early shift",
+      inputs: [{ raw_material_id: 5, kg: 100 }],
+      outputs: [{ product_id: 2, cartons: 10, kg: 50 }, { product_id: 3, cartons: 8, kg: null }],
+    } as unknown as ProductionDayResponse;
+    expect(draftFromDay(day)).toEqual({
+      manpower: "18",
+      note: "Early shift",
+      inputs: [{ rawMaterialId: 5, kg: "100" }],
+      outputs: [{ productId: 2, cartons: "10", kg: "50" }, { productId: 3, cartons: "8", kg: "" }],
+    });
+  });
+
+  it("keeps a manpower of zero", () => {
+    expect(draftFromDay({ manpower: 0, note: null, inputs: [], outputs: [] } as unknown as ProductionDayResponse).manpower).toBe("0");
   });
 });

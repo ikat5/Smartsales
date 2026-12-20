@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { session, type Me } from "@/lib/api";
-import { setLang, useLang, type Lang } from "@/lib/i18n";
-import { NAV, activeItem, homeFor, visible, type NavItem } from "@/lib/nav";
+import { setLang, useLang } from "@/lib/i18n";
+import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem } from "@/lib/nav";
 import { clearCache, useApi } from "@/lib/useApi";
 import { AlertBell } from "./AlertBell";
-import { Icon } from "./Icon";
-import { Toggle } from "./ui";
+import { Icon, type IconName } from "./Icon";
+import { LangSwitch, TabBar } from "./kit/bottom-bar";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
+import { JumpTo } from "./kit/jump-to";
 
 type Company = { id: string; slug: string; name: string; source_tag: string; has_sales: boolean; profile: Record<string, unknown> };
 type Ctx = { me: Me; company?: Company; readOnly: boolean; reloadCompany: () => void };
@@ -73,40 +75,126 @@ function NavRow({ items, active, label, className = "" }: { items: NavItem[]; ac
   );
 }
 
+const MenuIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+);
+
+function CompanyBrand({ sub, compact = false }: { sub: string; compact?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-700 text-white"><Icon name="chart" /></span>
+      <span className={`min-w-0 leading-tight ${compact ? "max-sm:sr-only" : ""}`}>
+        <span className="block font-bold tracking-tight text-brand-900">Sylhet SmartSales</span>
+        <span className="block truncate text-xs text-slate-600">{sub}</span>
+      </span>
+    </span>
+  );
+}
+
+/** The management menu in groups: Plan, Operate, Data. Used by the sidebar and by the phone drawer. */
+function SideNav({ nav, active, onGo }: { nav: NavItem[]; active?: NavItem; onGo?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-4">
+      {groupNav(nav).map((g) => (
+        <div key={g.title ?? "top"} role="group" aria-label={g.title ?? "Overview"} className="flex flex-col gap-0.5">
+          {g.title && <div className="px-3 pb-1 text-[13px] font-medium text-slate-600">{g.title}</div>}
+          {g.items.map((n) => (
+            <Link key={n.href} href={n.href} onClick={onGo} aria-current={n === active ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150 ${n === active ? "bg-brand-50 font-medium text-brand-800" : "text-slate-700 hover:bg-slate-50"}`}>
+              {n.icon && <Icon name={n.icon} className="h-5 w-5 shrink-0" />}
+              {n.label}
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+const DATA_UPDATE = "min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-marigold-400 px-4 text-sm font-semibold text-slate-900 transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-marigold-300 active:scale-[0.97]";
+
+/** The tabs of a section. They scroll on a phone, never wrap, and keep the current one in view. */
+function SectionTabs({ pages, path, label }: { pages: NavItem[]; path: string; label: string }) {
+  const row = useRef<HTMLElement>(null);
+  const current = activeItem(pages, path);
+  useEffect(() => { row.current?.querySelector("[aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" }); }, [path]);
+  return (
+    <nav ref={row} aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line bg-white px-3 sm:px-5">
+      {pages.map((n) => (
+        <Link key={n.href} href={n.href} aria-current={n === current ? "page" : undefined} className={`inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-[15px] ${n === current ? "border-brand-700 font-medium text-brand-800" : "border-transparent text-slate-700 hover:text-brand-700"}`}>{n.label}</Link>
+      ))}
+    </nav>
+  );
+}
+
 export function CompanyShell({ children }: { children: React.ReactNode }) {
   const me = useGuard("company_user");
   const path = usePathname();
+  const [menu, setMenu] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
   const { data: company, reload } = useApi<Company>(me ? "/company" : null);
   const noSales = company?.has_sales === false; // a new company: only the pages that work without sales
   useEffect(() => { if (noSales) reload(); }, [path, noSales, reload]); // sales may have been loaded since
+  useEffect(() => setMenu(false), [path]);
+  const nav = useMemo(() => visible(NAV.company_user, !noSales), [noSales]);
+  const targets = useMemo(() => jumpTargets(nav), [nav]);
   if (!me) return null;
-  const nav = visible(NAV.company_user, !noSales);
   const active = activeItem(nav, path);
+  const sub = company?.name ?? "Your company";
   return (
     <C.Provider value={{ me, company, readOnly: false, reloadCompany: reload }}>
       <div className="min-h-screen">
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <Link href="/company"><Brand sub={company?.name ?? "Your company"} /></Link>
-            <div className="flex items-center gap-2">
-              <Link href="/company/weekly" className="hidden items-center gap-1.5 rounded-md bg-yellow-400 px-3.5 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300 md:inline-flex"><Icon name="plus" className="h-4 w-4" /> Data update</Link>
-              <AlertBell />
-              <UserBox me={me} />
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col gap-5 overflow-y-auto border-r border-line bg-white p-3 lg:flex print:hidden">
+          <Link href="/company" className="px-1 pt-1"><CompanyBrand sub={sub} /></Link>
+          <SideNav nav={nav} active={active} />
+        </aside>
+        <div className="lg:pl-60 print:pl-0">
+          <header className="sticky top-0 z-40 border-b border-line bg-white">
+            <div className="flex items-center justify-between gap-2 px-4 py-2 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2 lg:hidden">
+                <button ref={menuBtn} type="button" onClick={() => setMenu(true)} aria-label="Menu" aria-expanded={menu} data-testid="menu" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-700 ring-1 ring-line transition-colors duration-150 hover:bg-slate-50"><MenuIcon /></button>
+                <Link href="/company" aria-label="Dashboard"><CompanyBrand sub={sub} compact /></Link>
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <JumpTo targets={targets} />
+                <Link href="/company/weekly" className={`${DATA_UPDATE} hidden md:inline-flex`}><Icon name="plus" className="h-4 w-4" /> Data update</Link>
+                <AlertBell />
+                <UserBox me={me} />
+              </div>
             </div>
-          </div>
-          <NavRow items={nav} active={active} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />
-          {active?.pages && <NavRow items={active.pages} active={activeItem(active.pages, path)} label={active.label} className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
-        </header>
-        <main>{children}</main>
-        <footer className="mx-auto max-w-7xl px-4 pb-8 pt-4 text-xs text-slate-500 sm:px-6">
-          Every number has a source badge: hover or tap it to see where it comes from. See <Link className="underline" href="/company/about">About the data</Link>.
-        </footer>
+            {active && (
+              <nav aria-label="You are here" className="flex items-center gap-1.5 border-t border-line px-4 py-2 text-sm text-slate-600 lg:hidden">
+                {active.group && <><span>{active.group}</span><span aria-hidden>/</span></>}
+                <Link href={active.href} aria-current="page" className="font-medium text-slate-900">{active.label}</Link>
+              </nav>
+            )}
+          </header>
+          {active?.pages && <SectionTabs pages={active.pages} path={path} label={active.label} />}
+          <main>{children}</main>
+          <footer className="px-4 pb-8 pt-4 text-xs text-slate-600 sm:px-6">
+            Every number has a source badge: hover or tap it to see where it comes from. See <Link className="underline" href="/company/about">About the data</Link>.
+          </footer>
+        </div>
+        <Drawer open={menu} onOpenChange={setMenu} swipeDirection="left">
+          <DrawerContent finalFocus={menuBtn}>
+            <div className="flex items-center justify-between gap-2 border-b border-line p-3">
+              <DrawerTitle className="sr-only">Menu</DrawerTitle>
+              <CompanyBrand sub={sub} />
+              <DrawerClose aria-label="Close menu" className="grid h-11 w-11 place-items-center rounded-lg text-slate-700 ring-1 ring-line transition-colors duration-150 hover:bg-slate-50"><Icon name="close" className="h-5 w-5" /></DrawerClose>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3"><SideNav nav={nav} active={active} onGo={() => setMenu(false)} /></div>
+            <div className="border-t border-line p-3 md:hidden">
+              <Link href="/company/weekly" onClick={() => setMenu(false)} className={`inline-flex w-full ${DATA_UPDATE}`}><Icon name="plus" className="h-4 w-4" /> Data update</Link>
+            </div>
+          </DrawerContent>
+        </Drawer>
       </div>
     </C.Provider>
   );
 }
 
-/** Frame for production staff, dealers and SRs: a brand bar and the few pages of that role. */
+const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route" };
+
+/** Frame for production staff, dealers and SRs. Dealers and SRs (Bangla, phone first) get a bottom tab bar and 48 px controls. */
 export function RoleShell({ role, children }: { role: "production" | "dealer" | "sr"; children: React.ReactNode }) {
   const me = useGuard(role);
   const path = usePathname();
@@ -114,20 +202,36 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
   if (!me) return null;
   const translated = role !== "production"; // production works in English, like management
   const nav = NAV[role].map((n) => (n.tr ? { ...n, label: t(n.tr) } : n));
+  const active = activeItem(nav, path);
   return (
     <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
       <div className="min-h-screen" lang={translated ? lang : undefined}>
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-            <Link href={nav[0].href}><Brand sub={translated ? t(role === "sr" ? "roleSr" : "roleDealer") : ROLE_LABEL[role]} /></Link>
-            <div className="flex items-center gap-2">
-              {translated && <Toggle<Lang> value={lang} onChange={setLang} options={[{ value: "bn", label: "বাং" }, { value: "en", label: "EN" }]} label={t("language")} testId="language" />}
-              <UserBox me={me} signOutLabel={translated ? t("signOut") : undefined} />
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
+          {translated ? (
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+              <Link href={nav[0].href} aria-label="Sylhet SmartSales" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-700 text-white"><Icon name="chart" /></span>
+                <span className="hidden leading-tight sm:block"><span className="block font-bold text-teal-800">Sylhet SmartSales</span><span className="block text-base text-slate-600">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
+              </Link>
+              <div className="flex items-center gap-2">
+                <LangSwitch value={lang} onChange={setLang} label={t("language")} />
+                <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-lg text-slate-700 ring-1 ring-slate-200 active:bg-slate-100" data-testid="sign-out">
+                  <Icon name="logout" />
+                </button>
+              </div>
             </div>
-          </div>
-          {nav.length > 1 && <NavRow items={nav} active={activeItem(nav, path)} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
+          ) : (
+            <>
+              <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <Link href={nav[0].href}><Brand sub={ROLE_LABEL[role]} /></Link>
+                <UserBox me={me} />
+              </div>
+              {nav.length > 1 && <NavRow items={nav} active={active} label="Main" className="mx-auto max-w-7xl border-t border-slate-100 sm:px-5" />}
+            </>
+          )}
         </header>
-        <main>{children}</main>
+        <main className={translated ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))]" : undefined}>{children}</main>
+        {translated && <TabBar label={t("tabs")} tabs={nav.map((n) => ({ href: n.href, label: n.label, icon: TAB_ICON[n.href] }))} active={active?.href} />}
       </div>
     </C.Provider>
   );

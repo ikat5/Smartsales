@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import { toast } from "sonner";
 import { DealerInbox } from "@/components/DealerInbox";
 import { useSession } from "@/components/Shell";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
-import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Toggle, inputCls } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Toggle, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { areaOf, type Dealer } from "@/lib/dealers";
 import {
@@ -23,14 +25,13 @@ import {
 } from "@/lib/delivery";
 import { bdt, shortDate, stamp } from "@/lib/format";
 import { translate, useLang, type Lang } from "@/lib/i18n";
+import { dhakaToday, readableDay } from "@/lib/inbox";
+import type { Status } from "@/lib/status";
 import { useApi } from "@/lib/useApi";
+import { BottomBar } from "./BottomBar";
 
-const STATUS_BADGE: Record<OrderStatus, string> = {
-  placed: "bg-sky-50 text-sky-800 ring-sky-600/30",
-  delivered: "bg-emerald-50 text-emerald-800 ring-emerald-600/30",
-  part_delivered: "bg-amber-50 text-amber-800 ring-amber-600/30",
-  cancelled: "bg-slate-100 text-slate-600 ring-slate-400/30",
-};
+// Awaiting delivery needs the dealer, so it is "watch"; a cancelled order is a problem. The word always shows.
+const STATUS_OF: Record<OrderStatus, Status> = { placed: "watch", delivered: "good", part_delivered: "watch", cancelled: "problem" };
 
 function formatIssue(issue: DeliveryIssue, lang: Lang): string {
   switch (issue.kind) {
@@ -112,15 +113,15 @@ function DeliveryForm({
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-medium text-slate-900">{line.product_name}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-base tabular-nums text-slate-600">
                     {line.sku} · {t("perPiece", { price: bdt(line.unit_price) })} · {t("orderedQty")}: {line.qty}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700">
+                  <label className="flex items-center gap-1.5 text-base text-slate-700">
                     <span>{t("deliveredQty")}</span>
                     <input
-                      className={`${inputCls} !w-20 text-center`}
+                      className={`${inputCls} !w-24 !min-h-12 !text-base text-center tabular-nums`}
                       type="number"
                       inputMode="numeric"
                       min={0}
@@ -131,10 +132,10 @@ function DeliveryForm({
                       onChange={(e) => updateLine(line.product_id, { delivered_qty: parseNonNegInt(e.target.value) })}
                     />
                   </label>
-                  <label className="flex items-center gap-1.5 text-xs text-slate-700">
+                  <label className="flex items-center gap-1.5 text-base text-slate-700">
                     <span>{t("returnedQty")}</span>
                     <input
-                      className={`${inputCls} !w-20 text-center`}
+                      className={`${inputCls} !w-24 !min-h-12 !text-base text-center tabular-nums`}
                       type="number"
                       inputMode="numeric"
                       min={0}
@@ -151,7 +152,7 @@ function DeliveryForm({
                 <div className="grid gap-2 rounded-lg bg-amber-50/70 p-2.5 sm:grid-cols-2">
                   <Field label={t("returnReason")}>
                     <select
-                      className={inputCls}
+                      className={`${inputCls} !min-h-12 !text-base`}
                       value={entry.return_reason}
                       data-testid={`return-reason-${line.product_id}`}
                       onChange={(e) => updateLine(line.product_id, { return_reason: e.target.value })}
@@ -169,7 +170,7 @@ function DeliveryForm({
                   </Field>
                   <Field label={t("returnNote")}>
                     <input
-                      className={inputCls}
+                      className={`${inputCls} !min-h-12 !text-base`}
                       value={entry.return_note}
                       maxLength={500}
                       data-testid={`return-note-${line.product_id}`}
@@ -186,7 +187,7 @@ function DeliveryForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("collectedAmount")}>
           <input
-            className={inputCls}
+            className={`${inputCls} !min-h-12 !text-base tabular-nums`}
             type="number"
             inputMode="decimal"
             min={0}
@@ -197,7 +198,7 @@ function DeliveryForm({
             onChange={(e) => setDraft((prev) => ({ ...prev, collected_amount: e.target.value }))}
           />
         </Field>
-        <div className="flex flex-col justify-end rounded-lg bg-slate-50 p-2.5 text-xs text-slate-700">
+        <div className="flex flex-col justify-end rounded-lg bg-slate-50 p-2.5 text-base tabular-nums text-slate-700">
           <div className="font-medium text-slate-900">
             {t("deliverySummary", { delivered: summary.deliveredQty, value: bdt(summary.deliveredValue) })}
           </div>
@@ -208,10 +209,10 @@ function DeliveryForm({
       {problem && <ErrorBox error={problem} />}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={submit} disabled={busy} testId={`submit-delivery-${order.id}`}>
+        <Button size="lg" onClick={submit} loading={busy} testId={`submit-delivery-${order.id}`}>
           {busy ? t("savingDelivery") : t("recordDelivery")}
         </Button>
-        <Button kind="secondary" onClick={onCancel} disabled={busy}>
+        <Button size="lg" kind="secondary" onClick={onCancel} disabled={busy}>
           {t("cancelForm")}
         </Button>
       </div>
@@ -222,49 +223,51 @@ function DeliveryForm({
 type StatusFilter = "all" | "placed" | "delivered" | "part_delivered";
 
 export default function DealerPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { me } = useSession();
   const profile = useApi<Dealer>(me.dealer_id ? `/trade/dealers/${me.dealer_id}` : null);
   const ordersReq = useApi<DealerOrdersResponse>(me.dealer_id ? "/trade/dealer/orders" : null);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [activeOrderId, setActiveOrderId] = useState<number | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const allOrders = ordersReq.data?.orders ?? [];
   const returnReasons = ordersReq.data?.return_reasons ?? [];
   const visibleOrders = filter === "all" ? allOrders : allOrders.filter((o) => o.status === filter);
+  const today = dhakaToday();
 
   return (
     <Page title={t("orders")} icon="box">
       {!me.dealer_id ? (
         <ErrorBox error={t("dealerNotLinked")} />
       ) : profile.error ? (
-        <ErrorBox error={profile.error} />
+        <ErrorBox error={profile.error} onRetry={profile.reload} />
       ) : !profile.data ? (
         <Loading what={t("loading")} />
       ) : (
         <Card title={profile.data.name} aside={profile.data.code} className="print:hidden">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="dealer-profile">
-            <dt className="text-slate-500">{t("area")}</dt>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base" data-testid="dealer-profile">
+            <dt className="text-slate-600">{t("area")}</dt>
             <dd>{areaOf(profile.data)}</dd>
-            <dt className="text-slate-500">{t("phone")}</dt>
+            <dt className="text-slate-600">{t("phone")}</dt>
             <dd>{profile.data.phone ?? "–"}</dd>
-            <dt className="text-slate-500">{t("address")}</dt>
+            <dt className="text-slate-600">{t("address")}</dt>
             <dd>{profile.data.address ?? "–"}</dd>
           </dl>
         </Card>
       )}
 
-      {me.dealer_id && <DealerInbox />}
-
-      {notice && <div className="print:hidden"><Notice>{notice}</Notice></div>}
-
       {me.dealer_id && (
+        <DealerInbox dealerName={profile.data?.name}>
+          {({ ids, count, total, print }) => (
+            <>
+      {(
         ordersReq.error ? (
-          <div className="print:hidden"><ErrorBox error={`${t("ordersLoadError")} ${ordersReq.error}`} /></div>
+          <div className="print:hidden"><ErrorBox error={`${t("ordersLoadError")} ${ordersReq.error}`} onRetry={ordersReq.reload} /></div>
         ) : !ordersReq.data ? (
           <div className="print:hidden"><Loading what={t("orders")} /></div>
-        ) : !allOrders.length ? null : (
+        ) : !allOrders.length ? (
+          <Empty title={t("ordersEmpty")}>{t("ordersEmptyText")}</Empty>
+        ) : (
           <div className="space-y-4 print:hidden">
             <Toggle<StatusFilter>
               value={filter}
@@ -282,26 +285,24 @@ export default function DealerPage() {
             ) : (
               visibleOrders.map((order) => {
                 const isOpen = activeOrderId === order.id;
-                const badgeCls = STATUS_BADGE[order.status];
+                const deliveryLabel = readableDay(order.delivery_day, today, lang) || shortDate(order.delivery_day);
                 return (
+                  <div key={order.id} data-testid="order">
                   <Card
-                    key={order.id}
                     title={
                       <span className="flex flex-wrap items-center gap-2">
                         <span>{order.shop_name ?? order.shop_owner ?? `#${order.shop_id}`}</span>
-                        <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${badgeCls}`} data-testid={`order-status-${order.id}`}>
-                          {t(orderStatusKey(order.status))}
-                        </span>
+                        <StatusPill status={STATUS_OF[order.status]} label={t(orderStatusKey(order.status))} testId={`order-status-${order.id}`} />
                         <TagBadge tag={order.delivery?.source_tag ?? order.source_tag} date={order.delivery?.delivered_at ?? order.delivery_day} />
                       </span>
                     }
-                    aside={<span>#{order.order_no} · {t("deliveryDateLabel", { day: shortDate(order.delivery_day) })}</span>}
+                    aside={<span className="tabular-nums">#{order.order_no} · {t("deliveryDateLabel", { day: deliveryLabel })}</span>}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-base text-slate-600">
                       <div>
                         {[order.market_name, order.route_name, order.shop_phone].filter(Boolean).join(" · ") || "–"}
                       </div>
-                      <div className="font-medium text-slate-900">
+                      <div className="font-medium tabular-nums text-slate-900">
                         {order.status === "placed" || order.status === "cancelled"
                           ? t("orderTotal", { total: bdt(order.ordered_total_value) })
                           : t("deliverySummary", { delivered: order.delivered_qty, value: bdt(order.delivered_total_value) })}
@@ -309,11 +310,11 @@ export default function DealerPage() {
                     </div>
 
                     {!isOpen && (
-                      <ul className="mt-2 divide-y divide-slate-100 text-sm">
+                      <ul className="mt-2 divide-y divide-slate-100 text-base">
                         {order.lines.map((l) => (
                           <li key={l.product_id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                             <span className="text-slate-800">{l.product_name}</span>
-                            <span className="text-xs text-slate-600">
+                            <span className="text-base tabular-nums text-slate-600">
                               {t("orderedQty")}: {l.qty}
                               {l.delivered_qty != null ? ` · ${t("deliveredQty")}: ${l.delivered_qty}` : ""}
                             </span>
@@ -323,7 +324,7 @@ export default function DealerPage() {
                     )}
 
                     {order.delivery && (
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base tabular-nums text-slate-600">
                         <span>{t("deliveredAtLabel")}: {stamp(order.delivery.delivered_at)}</span>
                         {order.collected_amount != null && (
                           <span>{t("collectedAmount")}: {bdt(order.collected_amount)}</span>
@@ -332,15 +333,15 @@ export default function DealerPage() {
                     )}
 
                     {order.returns.length > 0 && (
-                      <div className="mt-2 rounded-lg bg-amber-50/70 p-2.5 text-xs text-amber-950">
+                      <div className="mt-2 rounded-lg bg-amber-50/70 p-2.5 text-base text-amber-950">
                         <div className="font-semibold">{t("recordedReturns")}</div>
-                        <ul className="mt-1 space-y-0.5">
+                        <ul className="mt-1 space-y-0.5 tabular-nums">
                           {order.returns.map((rt) => {
                             const rk = reasonLabelKey(rt.reason);
                             return (
                               <li key={rt.id}>
                                 {rt.product_name}: {rt.qty} · {rk ? t(rk) : rt.reason}
-                                {rt.note ? ` — ${rt.note}` : ""}
+                                {rt.note ? ` · ${rt.note}` : ""}
                               </li>
                             );
                           })}
@@ -348,11 +349,16 @@ export default function DealerPage() {
                       </div>
                     )}
 
-                    {order.status === "placed" && !isOpen && (
-                      <div className="mt-3">
-                        <Button onClick={() => setActiveOrderId(order.id)} testId={`open-delivery-${order.id}`}>
-                          {t("recordDelivery")}
-                        </Button>
+                    {!isOpen && (order.status === "placed" || ids.has(order.id)) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {order.status === "placed" && (
+                          <Button size="lg" onClick={() => setActiveOrderId(order.id)} testId={`open-delivery-${order.id}`}>
+                            {t("recordDelivery")}
+                          </Button>
+                        )}
+                        {ids.has(order.id) && (
+                          <Button size="lg" kind="secondary" onClick={() => print(order.id)} testId="print-one">{t("printOrder")}</Button>
+                        )}
                       </div>
                     )}
 
@@ -363,17 +369,28 @@ export default function DealerPage() {
                         onCancel={() => setActiveOrderId(null)}
                         onSaved={(updated) => {
                           setActiveOrderId(null);
-                          setNotice(t("deliverySaved", { no: updated.order_no }));
+                          toast.success(t("deliverySaved", { no: updated.order_no }));
                           ordersReq.reload();
                         }}
                       />
                     )}
                   </Card>
+                  </div>
                 );
               })
             )}
           </div>
         )
+      )}
+              {count > 0 && (
+                <BottomBar>
+                  <span className="min-w-0 truncate text-base font-semibold tabular-nums text-slate-900">{bdt(total)}</span>
+                  <Button size="lg" onClick={() => print(null)} testId="print-all">{t("printDayOrders", { count })}</Button>
+                </BottomBar>
+              )}
+            </>
+          )}
+        </DealerInbox>
       )}
     </Page>
   );

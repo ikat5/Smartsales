@@ -70,7 +70,7 @@ test("admin lands on /admin and creates a company", async ({ page }) => {
   await expect(page.getByTestId("credentials")).toBeVisible();
   coPassword = (await page.getByTestId("cred-password").textContent())!.trim();
   expect(coPassword.length).toBeGreaterThanOrEqual(10);
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   const row = page.getByTestId("companies").getByRole("link", { name: CO.name });
   await expect(row).toBeVisible();
   coId = (await row.getAttribute("href"))!.split("/").pop()!;
@@ -264,7 +264,7 @@ test("admin sees the company analysed, manages users, then deletes it", async ({
   await add.getByRole("button", { name: "Add user" }).click();
   await expect(page.getByTestId("credentials")).toBeVisible();
   const pw2 = (await page.getByTestId("cred-password").textContent())!.trim();
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByTestId("users")).toContainText(`second-${TAG}@e2e.local`);
   // the new user can sign in and sees only this company
   const p2 = await page.context().browser()!.newPage();
@@ -274,16 +274,20 @@ test("admin sees the company analysed, manages users, then deletes it", async ({
   await p2.close();
   const second = page.getByTestId("users").locator("li", { hasText: `second-${TAG}@e2e.local` });
   await second.getByRole("button", { name: "Reset password" }).click();
+  await page.getByTestId("confirm-action").click();               // the AlertDialog asks first
   await expect(page.getByTestId("credentials")).toBeVisible();
   const pw3 = (await page.getByTestId("cred-password").textContent())!.trim();
   expect(pw3).not.toBe(pw2);
-  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await second.getByRole("button", { name: "Remove" }).click();
+  await page.getByTestId("confirm-action").click();
   await expect(page.getByTestId("users")).not.toContainText(`second-${TAG}@e2e.local`);
   const gone = await page.request.post("/api/auth/login", { data: { email: `second-${TAG}@e2e.local`, password: pw3 } });
   expect(gone.status()).toBe(401);
-  await page.getByLabel("Type the short id to confirm").fill(CO.slug);
   await page.getByTestId("delete-company").click();
+  await expect(page.getByTestId("confirm-action")).toBeDisabled();  // locked until the exact name is typed
+  await page.getByLabel(`Type ${CO.name} to confirm`).fill(CO.name);
+  await page.getByTestId("confirm-action").click();
   await page.waitForURL(/\/admin$/);
   await ready(page);
   await expect(page.getByText(CO.name)).toHaveCount(0);

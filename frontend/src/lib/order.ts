@@ -18,8 +18,22 @@ export type OrderReply = {
 
 const MAX_QTY = 100_000; // same limit as the API
 
-/** Whole pieces only; anything else (empty, a minus, a decimal point, letters) is 0 so a typo never becomes a big order. */
-export const parseQty = (text: string): number => (/^\s*\d+\s*$/.test(text) ? Math.min(Number(text), MAX_QTY) : 0);
+const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+const toLatin = (text: string) => text.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+
+/** Digits as the language prints them: Bengali digits in Bangla, as they are in English. Static text only (DESIGN.md 3.1). */
+export const digits = (text: string, lang: Lang): string => (lang === "bn" ? text.replace(/\d/g, (d) => BN_DIGITS[Number(d)]) : text);
+
+const taka = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }); // lakh grouping; 10.5 stays 10.5
+
+/** `৳` and lakh grouping, in the digits of `lang`. */
+export const money = (v: number, lang: Lang): string => digits("৳" + taka.format(v), lang);
+
+/** Whole pieces only; Bengali digits count; anything else (empty, a minus, a decimal point, letters) is 0 so a typo never becomes a big order. */
+export const parseQty = (text: string): number => (/^\s*\d+\s*$/.test(toLatin(text)) ? Math.min(Number(toLatin(text)), MAX_QTY) : 0);
+
+/** The + and − buttons: one piece up or down, kept between 0 and the API limit. */
+export const stepQty = (qty: number, delta: 1 | -1): number => Math.max(0, Math.min(MAX_QTY, qty + delta));
 
 export function setQty(cart: Cart, id: number, qty: number): Cart {
   const { [id]: old, ...rest } = cart;
@@ -32,6 +46,14 @@ export const toggleRefused = (cart: Cart, id: number): Cart => (cart[id] ? { ...
 export function cartTotal(cart: Cart, products: Product[]): number {
   const price = new Map(products.map((p) => [p.id, p.price]));
   return Object.entries(cart).reduce((sum, [id, l]) => sum + (l.refused ? 0 : l.qty * (price.get(Number(id)) ?? 0)), 0);
+}
+
+/** The lines the SR reads before sending: pieces, list price and amount (0 when the shop refused the line). */
+export function reviewLines(cart: Cart, products: Product[]) {
+  return products.filter((p) => cart[p.id]).map((p) => {
+    const { qty, refused } = cart[p.id];
+    return { id: p.id, name: p.name, qty, price: p.price, amount: refused ? 0 : qty * p.price, refused };
+  });
 }
 
 export function cartCounts(cart: Cart) {
@@ -70,7 +92,7 @@ export const shopStatusKey = (s: ShopStatus): Key | null => (s === "open" ? "sta
 /** What the SR reads after the visit ends: the order (or why there is none), the visit time and the failed-push count. */
 export function orderMessage(r: OrderReply, lang: Lang): string {
   const o = r.order;
-  const total = "৳" + Math.round(o?.total ?? 0);
+  const total = money(o?.total ?? 0, lang);
   const main = !o
     ? translate(lang, "noOrderDone")
     : translate(lang, o.status === "placed" ? "orderPlaced" : "orderCancelled", { no: o.order_no, day: o.delivery_day, total });

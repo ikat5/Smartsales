@@ -1,10 +1,14 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { bdt, num, pct, shortDate, wapePct } from "@/lib/format";
+import { PALETTE } from "@/lib/palette";
+import { axisMin, forecastSentence } from "@/lib/sentences";
+import { AXIS, ChartFrame, GRID, endLabel } from "@/components/kit/chart-frame";
+import { Term } from "@/components/kit/term";
 import { Num, TagBadge } from "@/components/Tag";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
 
@@ -24,6 +28,8 @@ type Forecast = {
 };
 type Metrics = { metrics: { series_dense_lightgbm: Acc; series_sparse: Acc | null; dense_series: number; sparse_series: number; by_horizon_series: number[]; first_week: string; last_week: string; history_weeks?: number } };
 
+const FORECAST = PALETTE[0]; // history is a neutral grey so the one coloured line is the story
+const ACTUAL = "#64748b";
 const LEVELS: { value: Level; label: string }[] = [
   { value: "division", label: "Whole division" },
   { value: "zone", label: "Logistics zone" },
@@ -62,6 +68,7 @@ export default function ForecastPage() {
       actual: r.kind === "actual" ? r.p50 : undefined,
       p50: r.kind === "forecast" ? r.p50 : undefined,
       band: r.kind === "forecast" ? [r.p10 ?? r.p50, r.p90 ?? r.p50] : undefined,
+      value: r.kind === "forecast" && r.value_p50 > 0 ? r.value_p50 : undefined,
     }));
   }, [data]);
   const fc = data?.rows.filter((r) => r.kind === "forecast") ?? [];
@@ -73,6 +80,10 @@ export default function ForecastPage() {
   const src = "Forecast engine (LightGBM + ADIDA), backtested on the last 8 weeks";
   const starter = data?.basis === "starter"; // no sales yet: an index (100 = average week of the year), not units
   const starterSrc = "Normal weather, festivals and flood access with planning assumptions; not learned from sales";
+  const lastActual = chart.reduce((m, r, i) => (r.actual !== undefined ? i : m), -1);
+  const yMin = axisMin(chart.flatMap((r) => [r.actual, r.p50, r.band?.[0]].filter((v): v is number => v !== undefined)));
+  const first = fc[0];
+  const answer = first ? forecastSentence({ mid: first.p50, low: first.p10, high: first.p90, period: `in the week of ${shortDate(first.week_start)}` }) : null;
   const level100 = fc.length ? sum("p50") / fc.length - 100 : 0;
   const peak = fc.reduce<Row | null>((m, r) => (!m || r.p50 > m.p50 ? r : m), null);
   const vsAverage = (v: number) => (Math.abs(v) < 0.5 ? "the same as" : v > 0 ? `${pct(v)} above` : `${pct(-v)} below`);
@@ -112,25 +123,33 @@ export default function ForecastPage() {
       {data && starter && (
         <>
           <Notice>Estimate without sales data. It shows the pattern of demand, not units: 100 is an average week of the year. It uses planning assumptions about how weather and festivals move each product group, so its accuracy cannot be measured until you upload sales.</Notice>
-          <Card title="Weekly demand index, next 8 weeks" aside={<>100 = average week of the year <TagBadge tag={tag} source={starterSrc} /></>}>
-            <div className="h-72 w-full" data-testid="forecast-chart">
-              <ResponsiveContainer>
-                <ComposedChart data={chart} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="week" tickFormatter={shortDate} fontSize={11} minTickGap={24} />
-                  <YAxis fontSize={11} width={55} domain={[0, "auto"]} tickFormatter={(v) => num(v)} />
-                  <Tooltip labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => num(v as number)} />
-                  <ReferenceLine y={100} stroke="#64748b" strokeDasharray="4 4" />
-                  <Line dataKey="p50" name="Demand index" stroke="#0f766e" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
+          <ChartFrame
+            title="Weekly demand index, next 8 weeks"
+            tag={tag}
+            source={starterSrc}
+            answer={peak ? `Demand peaks in the week of ${shortDate(peak.week_start)}, ${vsAverage(peak.p50 - 100)} an average week.` : undefined}
+            alt={`Line chart of the weekly demand index for the next 8 weeks, where 100 is an average week. ${peak ? `The peak is the week of ${shortDate(peak.week_start)} at ${num(peak.p50)}.` : ""}`}
+            legend={[{ color: FORECAST, label: "Demand index" }, { color: ACTUAL, label: "Average week of the year (100)", kind: "dashed" }]}
+            empty={chart.length ? undefined : "No weeks to draw for this selection."}
+            table={{ head: ["Week of", "Demand index"], align: ["left", "right"], rows: fc.map((r) => [shortDate(r.week_start), num(r.p50)]) }}
+            testId="forecast-chart"
+          >
+            <ResponsiveContainer>
+              <ComposedChart data={chart} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
+                <CartesianGrid {...GRID} />
+                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...AXIS} />
+                <YAxis width={44} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...AXIS} axisLine={false} />
+                <Tooltip labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => num(v as number)} isAnimationActive={false} />
+                <ReferenceLine y={100} stroke={ACTUAL} strokeDasharray="4 4" />
+                <Line dataKey="p50" name="Demand index" stroke={FORECAST} strokeWidth={2} dot={{ r: 3 }} label={endLabel(chart.length - 1, "Demand index")} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </ChartFrame>
           <Card title="Why: the main drivers" aside={data.drivers_level.level === "division" ? "Whole division" : `Drivers shown for the ${data.drivers_level.level}`}>
             <ul className="space-y-2" data-testid="drivers">
               {data.drivers.map((d) => (
-                <li key={d.rank} className="flex items-center gap-2 text-sm">
-                  <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${d.effect_pct >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
+                <li key={d.rank} className="flex items-start gap-2 text-[15px]">
+                  <span className={`shrink-0 rounded px-1.5 text-[13px] font-medium ${d.effect_pct >= 0 ? "bg-good-50 text-good-700" : "bg-problem-50 text-problem-700"}`}>{d.effect_pct >= 0 ? "Raises" : "Lowers"}</span>
                   <span className="min-w-0">{d.text}<TagBadge tag={tag} source={starterSrc} /></span>
                 </li>
               ))}
@@ -146,30 +165,46 @@ export default function ForecastPage() {
             <Stat label="Expected value, next 8 weeks" value={<Num tag={tag} source="P50 units × price to retailer">{bdt(sum("value_p50"))}</Num>} sub="At price to retailer" />
             <Stat label="Forecast period" value={`${shortDate(data.weeks[0])} – ${shortDate(data.weeks[data.weeks.length - 1])}`} sub="Weekly, starting Mondays" />
           </div>
-          <Card title="Weekly units: last 26 weeks and the next 8" aside={<>Band = P10–P90 range <TagBadge tag={tag} source={src} /></>}>
-            <div className="h-72 w-full" data-testid="forecast-chart">
-              <ResponsiveContainer>
-                <ComposedChart data={chart} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="week" tickFormatter={shortDate} fontSize={11} minTickGap={24} />
-                  <YAxis fontSize={11} width={55} tickFormatter={(v) => num(v)} />
-                  <Tooltip labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => (Array.isArray(v) ? `${num(v[0])} – ${num(v[1])}` : num(v as number))} />
-                  <Legend />
-                  <Area dataKey="band" name="Likely range (P10–P90)" fill="#99f6e4" stroke="none" isAnimationActive={false} />
-                  <Line dataKey="actual" name="Actual sales" stroke="#475569" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line dataKey="p50" name="Forecast (P50)" stroke="#0f766e" strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">Intervals: {data.notes.intervals}. Future promotions: {data.notes.future_promotions}.</p>
-          </Card>
+          <ChartFrame
+            title="Weekly units: last 26 weeks and the next 8"
+            tag={tag}
+            source={src}
+            date={data.weeks[0]}
+            answer={answer ?? undefined}
+            alt={`Line chart of actual weekly units and the forecast with its likely range. ${answer ?? ""}`}
+            legend={[{ color: ACTUAL, label: "Actual sales" }, { color: FORECAST, label: "Forecast" }, { color: FORECAST, label: "Likely range", kind: "band" }]}
+            note={<>The <Term word="Likely range">likely range</Term> is where the middle 8 of 10 possible outcomes fall. Intervals: {data.notes.intervals}. Future promotions: {data.notes.future_promotions}.</>}
+            table={{ head: ["Week of", "Actual", "Forecast", "Likely range"], align: ["left", "right", "right", "right"], rows: data.rows.map((r) => [shortDate(r.week_start), r.kind === "actual" ? num(r.p50) : "–", r.kind === "forecast" ? num(r.p50) : "–", r.kind === "forecast" && r.p10 != null && r.p90 != null ? `${num(r.p10)} to ${num(r.p90)}` : "–"]) }}
+            empty={chart.length ? undefined : "No weeks to draw for this selection."}
+            testId="forecast-chart"
+          >
+            <ResponsiveContainer>
+              <ComposedChart data={chart} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
+                <CartesianGrid {...GRID} />
+                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...AXIS} />
+                <YAxis width={52} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...AXIS} axisLine={false} />
+                <Tooltip
+                  labelFormatter={(l) => `Week of ${shortDate(String(l))}`}
+                  formatter={(v: unknown, name, item) => {
+                    if (Array.isArray(v)) return `${num(v[0])} to ${num(v[1])} units`;
+                    const val = (item?.payload as { value?: number } | undefined)?.value;
+                    return name === "Forecast" && val ? `${num(v as number)} units (${bdt(val)})` : `${num(v as number)} units`;
+                  }}
+                  isAnimationActive={false}
+                />
+                <Area dataKey="band" name="Likely range" fill={FORECAST} fillOpacity={0.18} stroke="none" isAnimationActive={false} />
+                <Line dataKey="actual" name="Actual sales" stroke={ACTUAL} dot={false} strokeWidth={2} label={endLabel(lastActual, "Actual sales")} isAnimationActive={false} />
+                <Line dataKey="p50" name="Forecast" stroke={FORECAST} strokeWidth={2} dot={{ r: 2 }} label={endLabel(chart.length - 1, "Forecast")} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </ChartFrame>
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Why: the main drivers" aside={data.drivers_level.level === "division" ? "Whole division" : `Drivers shown for the ${data.drivers_level.level}`}>
               {data.drivers.length ? (
                 <ul className="space-y-2" data-testid="drivers">
                   {data.drivers.map((d) => (
-                    <li key={d.rank} className="flex items-center gap-2 text-sm">
-                      <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${d.effect_pct >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} />
+                    <li key={d.rank} className="flex items-start gap-2 text-[15px]">
+                      <span className={`shrink-0 rounded px-1.5 text-[13px] font-medium ${d.effect_pct >= 0 ? "bg-good-50 text-good-700" : "bg-problem-50 text-problem-700"}`}>{d.effect_pct >= 0 ? "Raises" : "Lowers"}</span>
                       <span className="min-w-0">{d.text}<TagBadge tag={tag} source="How much each factor moves the forecast model" /></span>
                     </li>
                   ))}
@@ -186,6 +221,7 @@ export default function ForecastPage() {
               <Table
                 testId="accuracy"
                 head={["Level", "Our model", "Same week last year", "8-week average"]}
+                align={["left", "right", "right", "right"]}
                 rows={[
                   ["Division × product × week", data.accuracy.division_product_week],
                   ["Upazila × product × week", data.accuracy.upazila_product_week],

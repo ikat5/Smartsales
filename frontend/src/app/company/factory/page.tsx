@@ -14,6 +14,8 @@ import {
   YAxis,
 } from "recharts";
 import { ProductionWorkspace } from "@/app/production/ProductionWorkspace";
+import { Sheet } from "@/components/kit/sheet";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import {
   Button,
@@ -33,6 +35,8 @@ import {
 } from "@/components/ui";
 import { download } from "@/lib/api";
 import { longDate, num, pct, shortDate } from "@/lib/format";
+import { filterSummary } from "@/lib/report";
+import { statusFor } from "@/lib/status";
 import { useApi } from "@/lib/useApi";
 import {
   buildConsumptionChartData,
@@ -58,12 +62,16 @@ function WastageDot(props: {
   return <circle cx={cx} cy={cy} r={payload.high_wastage ? 5 : 3.5} fill={fill} stroke="#ffffff" strokeWidth={1.5} />;
 }
 
+// A day is a problem, a data error is something to check (watch); both always carry their word.
+const PILL = { ok: "good", high_wastage: "problem", data_error: "watch" } as const;
+
 export default function CompanyFactoryPage() {
   const [view, setView] = useState<ViewMode>("reports");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
+  const [sheet, setSheet] = useState(false);
   const [downloadErr, setDownloadErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -128,6 +136,48 @@ export default function CompanyFactoryPage() {
   const loading = (consRes.loading && !consumption) || (wastRes.loading && !wastage);
   const error = downloadErr || consRes.error || wastRes.error;
   const trendInfo = wastage ? trendMeta(wastage.trend) : null;
+  const from = dateFrom || wastage?.date_from || consumption?.date_from;
+  const to = dateTo || wastage?.date_to || consumption?.date_to;
+  const summary = filterSummary(
+    { q, group: "overall" },
+    from,
+    to,
+    "Overall",
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }),
+  );
+  const filterFields = (
+    <>
+      <Field label="From" hint={from ? longDate(from) : undefined}>
+        <input
+          type="date"
+          className={inputCls}
+          value={from ?? ""}
+          onChange={(e) => setDateFrom(e.target.value)}
+          data-testid="filter-from"
+        />
+      </Field>
+      <Field label="To" hint={to ? longDate(to) : undefined}>
+        <input
+          type="date"
+          className={inputCls}
+          value={to ?? ""}
+          onChange={(e) => setDateTo(e.target.value)}
+          data-testid="filter-to"
+        />
+      </Field>
+      <Field label="Search">
+        <input
+          type="search"
+          maxLength={100}
+          className={inputCls}
+          placeholder="Material name, code, note or status…"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          data-testid="filter-search"
+        />
+      </Field>
+    </>
+  );
 
   async function exportCsv(kind: "consumption" | "wastage") {
     try {
@@ -178,39 +228,13 @@ export default function CompanyFactoryPage() {
       {modeBar}
 
       <Card>
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
-          <Field label="From">
-            <input
-              type="date"
-              className={inputCls}
-              value={dateFrom || wastage?.date_from || ""}
-              onChange={(e) => setDateFrom(e.target.value)}
-              data-testid="filter-from"
-            />
-          </Field>
-          <Field label="To">
-            <input
-              type="date"
-              className={inputCls}
-              value={dateTo || wastage?.date_to || ""}
-              onChange={(e) => setDateTo(e.target.value)}
-              data-testid="filter-to"
-            />
-          </Field>
-          <div className="col-span-2 sm:col-span-1">
-            <Field label="Search">
-              <input
-                type="search"
-                maxLength={100}
-                className={inputCls}
-                placeholder="Material name, code, note or status…"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                data-testid="filter-search"
-              />
-            </Field>
+        <div className="flex flex-wrap items-center gap-3 md:grid md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:items-start" data-testid="filters">
+          <p className="w-full text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
+          <div className="md:hidden">
+            <Button kind="secondary" onClick={() => setSheet(true)} testId="open-filters">Filters</Button>
           </div>
-          <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1">
+          {!sheet && <div className="hidden md:contents">{filterFields}</div>}
+          <div className="md:mt-6">
             <Button
               kind="secondary"
               disabled={!dateFrom && !dateTo && !typed}
@@ -227,8 +251,23 @@ export default function CompanyFactoryPage() {
           </div>
         </div>
       </Card>
+      <Sheet open={sheet} onOpenChange={setSheet} title="Filters" description={summary} testId="filters-sheet">
+        <div className="space-y-4">
+          {filterFields}
+          <Button onClick={() => setSheet(false)}>Show results</Button>
+        </div>
+      </Sheet>
 
-      {error && <ErrorBox error={error} />}
+      {error && (
+        <ErrorBox
+          error={error}
+          onRetry={() => {
+            setDownloadErr(null);
+            consRes.reload();
+            wastRes.reload();
+          }}
+        />
+      )}
       {loading && <Loading what="Loading consumption and wastage reports" />}
 
       {!loading && wastage && consumption && (
@@ -245,6 +284,7 @@ export default function CompanyFactoryPage() {
             />
             <Stat
               label="Average wastage"
+              status={statusFor(wastage.avg_wastage_pct, { problem: wastage.threshold_pct }, "lower")}
               value={
                 <span data-testid="kpi-avg-wastage">
                   {pct(wastage.avg_wastage_pct, 1)} <TagBadge tag={wastage.source_tag} source="Production days" />
@@ -269,6 +309,7 @@ export default function CompanyFactoryPage() {
             />
             <Stat
               label="High-wastage days"
+              status={statusFor(wastage.high_wastage_days, { problem: 0 }, "lower")}
               value={
                 <span
                   data-testid="kpi-high-wastage-days"
@@ -318,8 +359,8 @@ export default function CompanyFactoryPage() {
               <div className="mb-3">
                 <Notice kind="warn">
                   {wastage.data_error_days} day{wastage.data_error_days === 1 ? " has" : "s have"} finished goods kg
-                  higher than raw material kg. These are flagged as <b>Data error</b> rather than negative wastage —
-                  review the daily entry.
+                  higher than raw material kg. These are flagged as <b>Data error</b> rather than negative wastage.
+                  Review the daily entry.
                 </Notice>
               </div>
             )}
@@ -339,8 +380,8 @@ export default function CompanyFactoryPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={wastChart} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                       <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={11} minTickGap={20} />
-                      <YAxis fontSize={11} width={45} unit="%" domain={[0, "auto"]} />
+                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={12} minTickGap={20} />
+                      <YAxis fontSize={12} width={45} unit="%" domain={[0, "auto"]} />
                       <Tooltip
                         labelFormatter={(l) => longDate(String(l))}
                         formatter={(v: unknown) => (v == null ? "Data error / N/A" : pct(Number(v), 1))}
@@ -349,7 +390,7 @@ export default function CompanyFactoryPage() {
                         y={wastage.threshold_pct}
                         stroke="#dc2626"
                         strokeDasharray="4 4"
-                        label={{ value: `${wastage.threshold_pct}% threshold`, fill: "#dc2626", fontSize: 11, position: "insideTopRight" }}
+                        label={{ value: `${wastage.threshold_pct}% threshold`, fill: "#dc2626", fontSize: 12, position: "insideTopRight" }}
                       />
                       <Line
                         type="monotone"
@@ -365,22 +406,23 @@ export default function CompanyFactoryPage() {
                   </ResponsiveContainer>
                 </div>
 
-                <div className="overflow-x-auto" data-testid="wastage-table">
-                  <table className="min-w-full text-sm">
+                <div className="max-h-[75vh] overflow-auto" data-testid="wastage-table">
+                  <table className="min-w-full text-sm tabular-nums">
                     <thead>
-                      <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Date</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Input (kg)</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Output (kg)</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Wastage (kg)</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Wastage %</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Status</th>
-                        <th className="whitespace-nowrap px-2 py-2 font-medium">Source</th>
+                      <tr className="text-[13px] text-slate-600">
+                        <th scope="col" className="sticky top-0 left-0 z-[3] whitespace-nowrap bg-white px-2 py-2 text-left font-medium shadow-[inset_0_-1px_0_var(--color-line)] sm:left-auto sm:z-[2]">Date</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Input (kg)</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Output (kg)</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Wastage (kg)</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-right font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Wastage %</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-left font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Status</th>
+                        <th scope="col" className="sticky top-0 z-[2] whitespace-nowrap bg-white px-2 py-2 text-left font-medium shadow-[inset_0_-1px_0_var(--color-line)]">Source</th>
                       </tr>
                     </thead>
                     <tbody>
                       {wastage.rows.map((r) => {
                         const st = wastageStatus(r);
+                        const pinBg = r.data_error ? "bg-amber-50" : r.high_wastage ? "bg-rose-50" : "bg-white";
                         return (
                           <tr
                             key={r.day}
@@ -388,28 +430,23 @@ export default function CompanyFactoryPage() {
                             data-status={st.kind}
                             className={`border-b border-slate-100 align-top last:border-0 ${st.rowClass}`}
                           >
-                            <td className="whitespace-nowrap px-2 py-2 font-medium text-slate-900">
+                            <td className={`sticky left-0 z-[1] whitespace-nowrap px-2 py-2 font-medium text-slate-900 sm:static ${pinBg}`}>
                               {longDate(r.day)}
                             </td>
-                            <td className="whitespace-nowrap px-2 py-2 tabular-nums">{num(r.input_kg, 2)}</td>
-                            <td className="whitespace-nowrap px-2 py-2 tabular-nums">{num(r.output_kg, 2)}</td>
-                            <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{num(r.input_kg, 2)}</td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{num(r.output_kg, 2)}</td>
+                            <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
                               {r.data_error || r.wastage_kg == null ? "–" : `${num(r.wastage_kg, 2)} kg`}
                             </td>
                             <td
-                              className={`whitespace-nowrap px-2 py-2 tabular-nums ${
+                              className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
                                 r.high_wastage ? "font-semibold text-rose-700" : ""
                               }`}
                             >
                               {r.data_error ? "–" : pct(r.wastage_pct, 1)}
                             </td>
                             <td className="whitespace-nowrap px-2 py-2">
-                              <span
-                                data-testid={`status-${st.kind}`}
-                                className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${st.badgeClass}`}
-                              >
-                                {st.label}
-                              </span>
+                              <StatusPill status={PILL[st.kind]} label={st.label} testId={`status-${st.kind}`} />
                             </td>
                             <td className="whitespace-nowrap px-2 py-2">
                               <TagBadge tag={r.source_tag} source="Daily production log" date={r.day} />
@@ -418,6 +455,19 @@ export default function CompanyFactoryPage() {
                         );
                       })}
                     </tbody>
+                    <tfoot>
+                      <tr className="font-semibold text-slate-900">
+                        <td className="sticky bottom-0 left-0 z-[3] whitespace-nowrap bg-slate-50 px-2 py-2 shadow-[inset_0_1px_0_var(--color-line)] sm:left-auto sm:z-[2]">Total</td>
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 text-right tabular-nums shadow-[inset_0_1px_0_var(--color-line)]">{num(wastage.total_input_kg, 2)}</td>
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 text-right tabular-nums shadow-[inset_0_1px_0_var(--color-line)]">{num(wastage.total_output_kg, 2)}</td>
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 text-right tabular-nums shadow-[inset_0_1px_0_var(--color-line)]">{num(wastage.total_wastage_kg, 2)} kg</td>
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 text-right tabular-nums shadow-[inset_0_1px_0_var(--color-line)]">{pct(wastage.avg_wastage_pct, 1)}</td>
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 shadow-[inset_0_1px_0_var(--color-line)]" />
+                        <td className="sticky bottom-0 z-[2] whitespace-nowrap bg-slate-50 px-2 py-2 shadow-[inset_0_1px_0_var(--color-line)]">
+                          <TagBadge tag={wastage.source_tag} source="Production days" />
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
@@ -459,8 +509,8 @@ export default function CompanyFactoryPage() {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={consChart.data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
                       <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={11} minTickGap={20} />
-                      <YAxis fontSize={11} width={52} tickFormatter={(v) => num(Number(v))} />
+                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={12} minTickGap={20} />
+                      <YAxis fontSize={12} width={52} tickFormatter={(v) => num(Number(v))} />
                       <Tooltip
                         labelFormatter={(l) => longDate(String(l))}
                         formatter={(v: unknown) => `${num(Number(v), 2)} kg`}
@@ -494,7 +544,7 @@ export default function CompanyFactoryPage() {
                           {num(m.total_kg, 2)} {m.unit}
                           <TagBadge tag={m.source_tag} source="Production inputs" />
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-600">
                           {m.code ? `${m.code} · ` : ""}{m.days} day{m.days === 1 ? "" : "s"}
                         </div>
                       </div>
@@ -505,6 +555,14 @@ export default function CompanyFactoryPage() {
                 <Table
                   testId="consumption-table"
                   head={["Date", "Code", "Raw material", "Consumed", "Source"]}
+                  align={["left", "left", "left", "right", "left"]}
+                  foot={[
+                    "Total",
+                    "",
+                    `${consumption.materials_count} material${consumption.materials_count === 1 ? "" : "s"}`,
+                    `${num(consumption.total_kg, 2)} kg`,
+                    <TagBadge key="t" tag={consumption.source_tag} source="Production inputs" />,
+                  ]}
                   rows={consumption.rows.map((r) => [
                     <span key="d" className="whitespace-nowrap font-medium text-slate-900">
                       {longDate(r.day)}

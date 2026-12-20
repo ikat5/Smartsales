@@ -1,13 +1,17 @@
 "use client";
 import { useState } from "react";
+import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
+import { StatusPill } from "@/components/kit/status-pill";
 import { PingStatus } from "@/components/PingStatus";
 import { Button, Card, Empty, ErrorBox, LinkButton, Loading, Notice, Page } from "@/components/ui";
 import { api } from "@/lib/api";
 import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
+import { digits } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
+import { LoadFailed } from "./LoadFailed";
 
 type Today = {
   name: string | null;
@@ -37,28 +41,39 @@ export default function SrPage() {
     }
   }
 
-  if (today.error) return <ErrorBox error={`${t("loadError")} ${today.error}`} />;
+  if (today.error) return <LoadFailed error={`${t("loadError")} ${today.error}`} onRetry={today.reload} />;
   if (!today.data) return <Loading what={t("today")} />;
   const d = today.data;
-  const done = d.attendance != null;
-  // opened again after checking in: say so in the same words as the check-in reply
-  const shown = reply ?? (d.attendance && d.market ? { result: "already" as const, market: d.market, radius_m: 0, work_start: "", ...d.attendance } : null);
+  const at = d.attendance;
+  // Bangladesh time, whatever the phone's zone; Bengali digits are static text (DESIGN.md 3.1)
+  const time = at ? digits(new Date(at.checked_in_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }), lang) : "";
   return (
     <Page title={d.name ? `${t("today")}: ${d.name}` : t("today")} icon="route">
       {!d.market ? (
         <Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty>
       ) : (
-        <Card title={t("todayMarket", { market: d.market })}>
-          {shown && <Notice kind={shown.result === "too_far" || shown.status === "late" ? "warn" : "info"}>{checkInMessage(shown, lang)}</Notice>}
+        <>
+          <Card title={t("todayMarket", { market: d.market })}>
+            <StatusPill
+              status={at && at.status === "on_time" ? "good" : "watch"}
+              label={at ? t(at.status === "late" ? "checkedInLate" : "checkedInOnTime", { time }) : t("notCheckedIn")}
+              testId="check-in-state"
+            />
+            <p className="mt-3">{at ? t("nextShops") : t("nextCheckIn", { market: d.market })}</p>
+          </Card>
+          {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
-          {done && <PingStatus />}
-          <div className="mt-3"><LinkButton href="/sr/shops">{t("shops")}</LinkButton></div>
-          {!done && (
-            <div className="mt-3">
-              <Button onClick={checkIn} disabled={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Button>
-            </div>
-          )}
-        </Card>
+          {at && <PingStatus />}
+          <BottomBar>
+            <BarAction>
+              {at ? (
+                <LinkButton href="/sr/shops" size="lg">{t("goShops")}</LinkButton>
+              ) : (
+                <Button size="lg" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Button>
+              )}
+            </BarAction>
+          </BottomBar>
+        </>
       )}
     </Page>
   );

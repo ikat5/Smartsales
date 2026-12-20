@@ -5,6 +5,7 @@ import { useSession } from "@/components/Shell";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Select, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
+import { longDate } from "@/lib/format";
 import { searchSalesmen } from "@/lib/search";
 import { useApi } from "@/lib/useApi";
 
@@ -40,7 +41,7 @@ function Assignments({ men, readOnly }: { men: Salesman[]; readOnly: boolean }) 
   return (
     <Card title="Who works where on a day" aside="One market per SR per day. For many days at once, upload sr_assignments on the Data page.">
       <div className="grid gap-3 sm:grid-cols-4">
-        <Field label="Day"><input className={inputCls} type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} data-testid="assign-day" /></Field>
+        <Field label="Day" hint={day ? longDate(day) : undefined}><input className={inputCls} type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} data-testid="assign-day" /></Field>
         <Select label="Salesman" value={srId ?? 0} onChange={setSr} options={men.map((m) => ({ value: m.id, label: m.name ?? m.ext_id }))} disabled={readOnly || !men.length} />
         <Select label="Market" value={mkId ?? 0} onChange={setMk} options={(markets.data ?? []).map((m) => ({ value: m.id, label: m.name }))} disabled={readOnly || !markets.data?.length} />
         <div className="flex items-end">

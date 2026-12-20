@@ -103,13 +103,18 @@ for (const width of [1280, 360]) {
     });
     await expect(page.getByTestId("report-table")).toContainText("Late arrival");
     await expect(page.getByLabel("From")).toHaveValue("2026-12-14"); // the server's default dates
-    await page.getByTestId("group").selectOption("person");
+    const filters = async (go: () => Promise<unknown>) => { // below 768 px the filters live in a bottom sheet
+      if (width < 768) await page.getByTestId("open-filters").click();
+      await go();
+      if (width < 768) await page.getByRole("button", { name: "Show results" }).click();
+    };
+    await filters(() => page.getByTestId("group").selectOption("person"));
     await expect(page.getByTestId("report-table")).toContainText("Hasan");
     const file = page.waitForEvent("download");
     await page.getByTestId("export-csv").click();
     expect((await file).suggestedFilename()).toBe("alerts_person_2026-12-14_2026-12-20.csv");
     expect(asked.at(-1)).toBe("?group=person&format=csv");
-    await page.getByLabel("Search").fill("nobody");
+    await filters(() => page.getByLabel("Search").fill("nobody"));
     await expect(page.getByTestId("empty")).toContainText("Nothing to show");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });

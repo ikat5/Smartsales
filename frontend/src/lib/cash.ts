@@ -1,3 +1,5 @@
+import { translate, type Lang } from "./i18n";
+
 export type CashEntry = {
   id: number; day: string; dealer_id: number; dealer_code: string; dealer: string;
   cash_in: number; cash_out: number; note: string | null; source_tag: string;
@@ -19,4 +21,14 @@ export function cashPayload(dealerId: string, day: string, cashIn: string, cashO
   }
   if (i <= 0 && o <= 0) return { error: "Enter cash in or cash out." };
   return { json: { dealer_id: Number(dealerId), day, cash_in: i, cash_out: o, ...(note.trim() ? { note: note.trim() } : {}) } };
+}
+
+export type CashLeg = { kind: "in" | "out"; sign: "+" | "−"; word: string; amount: number; status: "good" | "problem" };
+
+/** What to show for a cash entry (or the book's totals): one leg per amount above zero. In is `+` and good, out is `−` and a problem; zero and missing amounts show nothing. */
+export function cashLegs(e: { cash_in?: number | null; cash_out?: number | null }, lang: Lang): CashLeg[] {
+  const legs: CashLeg[] = [];
+  if ((e.cash_in ?? 0) > 0) legs.push({ kind: "in", sign: "+", word: translate(lang, "cashWordIn"), amount: e.cash_in!, status: "good" });
+  if ((e.cash_out ?? 0) > 0) legs.push({ kind: "out", sign: "−", word: translate(lang, "cashWordOut"), amount: e.cash_out!, status: "problem" });
+  return legs;
 }
