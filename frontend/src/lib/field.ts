@@ -21,6 +21,13 @@ export function marketBody(f: MarketForm): Checked<MarketBody> {
   return { ok: true, body: { name, lat, lon, start_radius_m: f.radius.trim() === "" ? null : r, work_start: f.start || null, work_end: f.end || null } };
 }
 
+/** The start point in the form, as map data; empty while the form has no valid point. */
+export function startPoint(f: Pick<MarketForm, "lat" | "lon">): GeoJSON.FeatureCollection {
+  const lat = num(f.lat), lon = num(f.lon);
+  const ok = Math.abs(lat) <= 90 && Math.abs(lon) <= 180; // false for NaN too
+  return { type: "FeatureCollection", features: ok ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [lon, lat] } }] : [] };
+}
+
 export type RouteShop = { seq: number; shop_id: number; ext_id: string; name: string | null; owner_name: string | null; phone: string | null; lon: number; lat: number };
 export type MarketDetail = {
   id: number; name: string; lat: number; lon: number; start_radius_m: number; fence_source: "auto" | "upload" | null;

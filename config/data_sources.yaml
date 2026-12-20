@@ -48,6 +48,12 @@ sources:
     url: https://download.geofabrik.de/asia/bangladesh.html
     licence: ODbL 1.0
     use: "POIs, localities, ghats, roads (OSRM), SCC 2021 extent"
+  photon:
+    title: "Photon address search (OpenStreetMap data)"
+    publisher: "komoot; OpenStreetMap contributors"
+    url: https://photon.komoot.io/
+    licence: ODbL 1.0
+    use: "Address search on the Add a market form; the typed text is sent to photon.komoot.io"
   mendeley_retail:
     title: "Comprehensive Retail Network Dataset for Bangladesh"
     publisher: "Mendeley Data, DOI 10.17632/mgzvngzng2.1"

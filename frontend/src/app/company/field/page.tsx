@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
-import { MapView } from "@/components/MapView";
+import { MapView, setLayer } from "@/components/MapView";
+import { PlaceSearch } from "@/components/PlaceSearch";
 import { useSession } from "@/components/Shell";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
-import { EMPTY_MARKET, hhmm, marketBody, type MarketForm } from "@/lib/field";
+import { EMPTY_MARKET, hhmm, marketBody, startPoint, type MarketForm } from "@/lib/field";
+import type { Place } from "@/lib/places";
 import { useApi } from "@/lib/useApi";
 
 type Market = { id: number; name: string; lat: number; lon: number; start_radius_m: number; work_start: string | null; work_end: string | null; fence_source: string | null; source_tag: string; routes: number; shops: number };
@@ -17,8 +19,21 @@ function NewMarket({ onDone }: { onDone: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof MarketForm) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const onMap = (m: MLMap) =>
+  const [map, setMap] = useState<MLMap | null>(null);
+  const [suggested, setSuggested] = useState(""); // the name the search filled in; a name the user typed is never replaced
+  useEffect(() => { // the red dot follows the search, a map click and typed numbers alike
+    if (map) setLayer(map, "start", startPoint(f), [{ id: "start-dot", type: "circle", paint: { "circle-radius": 8, "circle-color": "#dc2626", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } }]);
+  }, [map, f]);
+  const [added, setAdded] = useState(0); // a new number empties the search box after a save
+  const onPick = (p: Place) => {
+    setF((x) => ({ ...x, name: !x.name.trim() || x.name === suggested ? p.name : x.name, lat: String(p.lat), lon: String(p.lon) }));
+    setSuggested(p.name);
+    map?.jumpTo({ center: [p.lon, p.lat], zoom: 16 });
+  };
+  const onMap = (m: MLMap) => {
+    setMap(m);
     m.on("click", (e: MapMouseEvent) => setF((p) => ({ ...p, lat: e.lngLat.lat.toFixed(6), lon: e.lngLat.lng.toFixed(6) })));
+  };
   return (
     <Card title="Add a market" aside="The starting point is where SRs check in each morning">
       <form
@@ -31,6 +46,7 @@ function NewMarket({ onDone }: { onDone: () => void }) {
           try {
             await api("/field/markets", { method: "POST", json: r.body });
             setF(EMPTY_MARKET);
+            setAdded((n) => n + 1);
             setMsg(null);
             onDone();
           } catch (err) {
@@ -40,8 +56,9 @@ function NewMarket({ onDone }: { onDone: () => void }) {
           }
         }}
       >
+        <div className="sm:col-span-2 lg:col-span-3"><PlaceSearch key={added} onPick={onPick} /></div>
         <Field label="Market name"><input className={inputCls} value={f.name} onChange={set("name")} data-testid="market-name" /></Field>
-        <Field label="Latitude" hint="Or click the map"><input className={inputCls} inputMode="decimal" value={f.lat} onChange={set("lat")} data-testid="market-lat" /></Field>
+        <Field label="Latitude" hint="Filled by the search or a click on the map"><input className={inputCls} inputMode="decimal" value={f.lat} onChange={set("lat")} data-testid="market-lat" /></Field>
         <Field label="Longitude"><input className={inputCls} inputMode="decimal" value={f.lon} onChange={set("lon")} data-testid="market-lon" /></Field>
         <Field label="Start radius (m)" hint="Empty = company default"><input className={inputCls} inputMode="numeric" value={f.radius} onChange={set("radius")} /></Field>
         <Field label="Work starts"><input className={inputCls} type="time" value={f.start} onChange={set("start")} /></Field>
