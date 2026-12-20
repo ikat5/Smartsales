@@ -33,6 +33,7 @@ def f(world, eng):
     """Company A: dealer, market (assigned to Hasan and Rafi) with route R1 of shops s1..s3 in this order, another market
     with one shop, products. Company B: its own SR, market, shop and product. Plus a production and a dealer login."""
     pw, tag, out = world["pw"], secrets.token_hex(3), {"n": 0}
+    out["dealer_phone"] = "017" + str(secrets.randbelow(10**8)).zfill(8)
     with eng.begin() as c:
         unit = c.execute(text("select id from admin_units order by id limit 1")).scalar()
         if unit is None:  # an empty reference table (no ETL data): add one unit; a loaded database is never touched
@@ -92,9 +93,9 @@ def f(world, eng):
         out["rafi"], out["rafi_email"] = sr(a, "Rafi", 2)
         out["bela"], out["bela_email"] = sr(b, "Bela", 3)
         create_user(c, f"prod-{tag}@test.local", pw, "production", a)
-        create_user(c, f"dealer-{tag}@test.local", pw, "dealer", a, phone="01722222222", dealer_id=out["dealer"])
+        create_user(c, f"dealer-{tag}@test.local", pw, "dealer", a, phone=out["dealer_phone"], dealer_id=out["dealer"])
     for k, who in (("hasan", out["hasan_email"]), ("rafi", out["rafi_email"]), ("bela", out["bela_email"]),
-                   ("production", f"prod-{tag}@test.local"), ("dealer", "01722222222")):
+                   ("production", f"prod-{tag}@test.local"), ("dealer", out["dealer_phone"])):
         r = world["client"].post("/auth/login", json={"identifier": who, "password": pw})
         assert r.status_code == 200, r.text
         out[f"h_{k}"] = {"Authorization": f"Bearer {r.json()['access_token']}"}
