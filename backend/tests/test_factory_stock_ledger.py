@@ -318,6 +318,7 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
 
     # Create a production user in company A
     prod_email = f"prod-{tag}@test.local"
+    created_unit = None
     with eng.begin() as c:
         create_user(c, prod_email, world["pw"], "production", world["a"])
         p1 = c.execute(
@@ -340,8 +341,18 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
         ).first()
         if unit_row is None:
             unit_row = c.execute(text("select id, coalesce(upazila_id, id) from admin_units limit 1")).first()
-        assert unit_row is not None
-        unit_id, upazila_id = unit_row
+        if unit_row is None:
+            created_unit = f"u-a3-{tag}"
+            c.execute(
+                text("""insert into admin_units (id, level, name, upazila_id, is_base_unit, stats, geom_tag, geom, centroid)
+                        values (:id, 'union', 'Test Union', :id, true, '{}', 'simulated',
+                                st_geomfromtext('MULTIPOLYGON(((91.8 24.8,91.9 24.8,91.9 24.9,91.8 24.9,91.8 24.8)))', 4326),
+                                st_geomfromtext('POINT(91.87 24.9)', 4326))"""),
+                {"id": created_unit},
+            )
+            unit_id, upazila_id = created_unit, created_unit
+        else:
+            unit_id, upazila_id = unit_row
         shop_a = c.execute(
             text("""insert into shops (company_id, source, ext_id, name, union_or_ward_id, upazila_id, h3,
                                        gps_imputed, attrs, source_tag, geom)
@@ -378,73 +389,80 @@ def test_stock_ledger_end_to_end_tenancy_and_roles(world, eng):
             {"cid": world["a"], "sid": shop_a, "p1": p1, "p2": p_nocase},
         )
 
-    login_p = cl.post("/auth/login", json={"email": prod_email, "password": world["pw"]})
-    assert login_p.status_code == 200, login_p.text
-    hp = {"Authorization": f"Bearer {login_p.json()['access_token']}"}
+    try:
+        login_p = cl.post("/auth/login", json={"email": prod_email, "password": world["pw"]})
+        assert login_p.status_code == 200, login_p.text
+        hp = {"Authorization": f"Bearer {login_p.json()['access_token']}"}
 
-    # Management adds opening stock (20 ctn); production user adds damaged stock (5 ctn)
-    r_open = cl.post(
-        "/factory/stock/adjustments",
-        headers=ha,
-        json={"day": "2026-12-18", "product_id": p1, "kind": "opening", "cartons": 20, "note": "Opening"},
-    )
-    assert r_open.status_code == 201, r_open.text
-    adj_open_id = r_open.json()["id"]
+        # Management adds opening stock (20 ctn); production user adds damaged stock (5 ctn)
+        r_open = cl.post(
+            "/factory/stock/adjustments",
+            headers=ha,
+            json={"day": "2026-12-18", "product_id": p1, "kind": "opening", "cartons": 20, "note": "Opening"},
+        )
+        assert r_open.status_code == 201, r_open.text
+        adj_open_id = r_open.json()["id"]
 
-    r_dmg = cl.post(
-        "/factory/stock/adjustments",
-        headers=hp,
-        json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 5, "note": "Torn box"},
-    )
-    assert r_dmg.status_code == 201, r_dmg.text
-    adj_dmg_id = r_dmg.json()["id"]
+        r_dmg = cl.post(
+            "/factory/stock/adjustments",
+            headers=hp,
+            json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 5, "note": "Torn box"},
+        )
+        assert r_dmg.status_code == 201, r_dmg.text
+        adj_dmg_id = r_dmg.json()["id"]
 
-    # Production user can list adjustments but cannot open ledger or delete
-    assert cl.get("/factory/stock/adjustments", headers=hp).status_code == 200
-    assert cl.get("/factory/stock/ledger", headers=hp).status_code == 403
-    assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=hp).status_code == 403
+        # Production user can list adjustments but cannot open ledger or delete
+        assert cl.get("/factory/stock/adjustments", headers=hp).status_code == 200
+        assert cl.get("/factory/stock/ledger", headers=hp).status_code == 403
+        assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=hp).status_code == 403
 
-    # Ledger arithmetic check: opening 20 + produced 100 + returned 0.5 - delivered 50 - damaged 5 = 65.5; rate 50%
-    led = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}",
-        headers=ha,
-    )
-    assert led.status_code == 200, led.text
-    data = led.json()
-    by_id = {row["product_id"]: row for row in data["summary"]}
-    assert by_id[p1]["opening"] == 20.0
-    assert by_id[p1]["produced"] == 100.0
-    assert by_id[p1]["delivered"] == 50.0
-    assert by_id[p1]["damaged"] == 5.0
-    assert by_id[p1]["returned"] == 0.5
-    assert by_id[p1]["closing"] == 65.5
-    assert by_id[p1]["delivery_rate_pct"] == 50.0
-    assert by_id[p_nocase]["returned"] is None
-    assert any(w["product_id"] == p_nocase for w in data["warnings"])
+        # Ledger arithmetic check: opening 20 + produced 100 + returned 0.5 - delivered 50 - damaged 5 = 65.5; rate 50%
+        led = cl.get(
+            f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}",
+            headers=ha,
+        )
+        assert led.status_code == 200, led.text
+        data = led.json()
+        by_id = {row["product_id"]: row for row in data["summary"]}
+        assert by_id[p1]["opening"] == 20.0
+        assert by_id[p1]["produced"] == 100.0
+        assert by_id[p1]["delivered"] == 50.0
+        assert by_id[p1]["damaged"] == 5.0
+        assert by_id[p1]["returned"] == 0.5
+        assert by_id[p1]["closing"] == 65.5
+        assert by_id[p1]["delivery_rate_pct"] == 50.0
+        assert by_id[p_nocase]["returned"] is None
+        assert any(w["product_id"] == p_nocase for w in data["warnings"])
 
-    # CSV export works
-    csv_resp = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}&format=csv",
-        headers=ha,
-    )
-    assert csv_resp.status_code == 200
-    assert "text/csv" in csv_resp.headers["content-type"]
-    assert f"A3-S1-{tag}" in csv_resp.text
+        # CSV export works
+        csv_resp = cl.get(
+            f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}&format=csv",
+            headers=ha,
+        )
+        assert csv_resp.status_code == 200
+        assert "text/csv" in csv_resp.headers["content-type"]
+        assert f"A3-S1-{tag}" in csv_resp.text
 
-    # Tenancy: Company B cannot see Company A's rows, cannot post adjustment for Company A's product, cannot delete
-    led_b = cl.get(f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}", headers=hb)
-    assert led_b.status_code == 200
-    assert [r["product_id"] for r in led_b.json()["summary"]] == [p_b]
-    assert cl.post(
-        "/factory/stock/adjustments",
-        headers=hb,
-        json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 1},
-    ).status_code == 404
-    assert cl.delete(f"/factory/stock/adjustments/{adj_open_id}", headers=hb).status_code == 404
+        # Tenancy: Company B cannot see Company A's rows, cannot post adjustment for Company A's product, cannot delete
+        led_b = cl.get(f"/factory/stock/ledger?date_from=2026-12-18&date_to=2026-12-19&q={tag}", headers=hb)
+        assert led_b.status_code == 200
+        assert [r["product_id"] for r in led_b.json()["summary"]] == [p_b]
+        assert cl.post(
+            "/factory/stock/adjustments",
+            headers=hb,
+            json={"day": "2026-12-19", "product_id": p1, "kind": "damaged", "cartons": 1},
+        ).status_code == 404
+        assert cl.delete(f"/factory/stock/adjustments/{adj_open_id}", headers=hb).status_code == 404
 
-    # Management deletes adjustment cleanly
-    assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=ha).status_code == 200
-    assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=ha).status_code == 404
+        # Management deletes adjustment cleanly
+        assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=ha).status_code == 200
+        assert cl.delete(f"/factory/stock/adjustments/{adj_dmg_id}", headers=ha).status_code == 404
+    finally:
+        if created_unit is not None:
+            with eng.begin() as c:
+                c.execute(text("delete from returns where shop_id = :sid"), {"sid": shop_a})
+                c.execute(text("delete from shops where id = :sid"), {"sid": shop_a})
+                c.execute(text("delete from admin_units where id = :uid"), {"uid": created_unit})
 
 
 def test_factory_seeder_reproduces_srs_6_3_and_is_idempotent(world, eng):
@@ -452,12 +470,12 @@ def test_factory_seeder_reproduces_srs_6_3_and_is_idempotent(world, eng):
 
     as_of = date(2026, 12, 20)
     with eng.begin() as c:
-        first = factory_seeder.seed(c, world["b"], as_of=as_of)
+        first = factory_seeder.seed(c, world["b"], today=as_of)
         assert first.get("production_outputs", 0) >= 1
         assert first.get("liftings", 0) >= 1
         # Second run is completely idempotent (inserts nothing)
-        second = factory_seeder.seed(c, world["b"], as_of=as_of)
-        assert second == {}
+        second = factory_seeder.seed(c, world["b"], today=as_of)
+        assert all(v == 0 for v in second.values())
 
     led = world["client"].get(
         "/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20",
@@ -465,7 +483,9 @@ def test_factory_seeder_reproduces_srs_6_3_and_is_idempotent(world, eng):
     )
     assert led.status_code == 200, led.text
     rows = led.json()["summary"]
-    srs_row = next((r for r in rows if r["produced"] == 100.0 and r["delivered"] == 50.0), None)
+    srs_row = next((r for r in rows if r["sku"] == "SIM-SOAP-75"), None)
     assert srs_row is not None
+    assert srs_row["produced"] == 100.0
+    assert srs_row["delivered"] == 50.0
     assert srs_row["delivery_rate_pct"] == 50.0
     assert srs_row["source_tag"] == "simulated"

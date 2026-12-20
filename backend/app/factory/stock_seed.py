@@ -20,7 +20,8 @@ def seed_stock(conn, company_id, *, as_of: date | None = None) -> dict[str, int]
     counts: dict[str, int] = {}
 
     prods = conn.execute(
-        text("select id, case_size, ptr, weight_g from products where company_id = :cid order by sku, id limit 1"),
+        text("""select id, case_size, ptr, weight_g from products
+                where company_id = :cid and sku = 'SIM-SOAP-75' limit 1"""),
         {"cid": company_id},
     ).mappings().all()
     prod = prods[0] if prods else None
@@ -37,7 +38,8 @@ def seed_stock(conn, company_id, *, as_of: date | None = None) -> dict[str, int]
         if pid is not None:
             counts["products"] = 1
         prods = conn.execute(
-            text("select id, case_size, ptr, weight_g from products where company_id = :cid order by sku, id limit 1"),
+            text("""select id, case_size, ptr, weight_g from products
+                    where company_id = :cid and sku = 'SIM-SOAP-75' limit 1"""),
             {"cid": company_id},
         ).mappings().all()
         prod = prods[0] if prods else None
