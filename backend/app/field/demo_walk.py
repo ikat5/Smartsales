@@ -14,7 +14,9 @@ from app.db import get_engine
 from app.field import orders
 from app.field.attendance import check_in_sr, today_market
 from app.field.breach_api import sync_breach
+from app.field.day_route import road_line
 from app.security import CompanyCtx, company_for, writable_company
+from app.trade.supply import stored_chain
 
 router = APIRouter(tags=["field"])  # included by routers/field.py, which adds the /field prefix
 SR = Depends(company_for("sr"))
@@ -70,14 +72,21 @@ def route_map(c: CompanyCtx = SR, at: datetime = Depends(now)):
         if m is None:
             return out
         fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m and company_id = :c"), p | dict(m=m["id"])).scalar()
-        shops = conn.execute(text("""select s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
+        shops = conn.execute(text("""select r.id route_id, s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
                 (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at
             from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
             left join admin_units u on u.id = s.union_or_ward_id
             where r.company_id = :c and r.market_id = :m and s.geom is not null order by r.id, rs.seq"""), p | dict(m=m["id"])).mappings().all()
         path = conn.execute(text("""select ts, st_x(point) lon, st_y(point) lat from location_pings where company_id = :c and salesman_id = :s
             and ts between :lo and :hi order by ts, id"""), p).mappings().all()
-    return out | dict(market=dict(name=m["name"], fence=fence and json.loads(fence)), shops=[dict(x) | dict(visited=x["visited_at"] is not None) for x in shops], path=[dict(x) for x in path])
+    stored, routes = stored_chain(c.id)[0], {}
+    for s in shops:
+        routes.setdefault(s["route_id"], []).append((s["id"], s["lon"], s["lat"]))
+    done = sorted((s for s in shops if s["visited_at"]), key=lambda s: s["visited_at"])
+    return out | dict(market=dict(name=m["name"], fence=fence and json.loads(fence)), path=[dict(x) for x in path],
+                      shops=[{k: v for k, v in x.items() if k != "route_id"} | dict(visited=x["visited_at"] is not None) for x in shops],
+                      plan_paths=[road_line(r, stored) for r in routes.values()],  # the roads between the shops, in route order
+                      visit_path=road_line([(s["id"], s["lon"], s["lat"]) for s in done], stored))
 
 
 @router.post("/sr/demo/step")

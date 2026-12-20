@@ -45,8 +45,8 @@ export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => 
   useEffect(() => {
     if (!map) return;
     setLayer(map, "sr-fence", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "sr-fence-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "sr-plan", routeLine(d.shops), [{ id: "sr-plan-l", type: "line", paint: { "line-color": MARK.chain, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
-    setLayer(map, "sr-path", visitedLine(d.shops), [{ id: "sr-path-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": DONE, "line-width": 4 } }, arrowLayer("sr-path-a", DONE)]);
+    setLayer(map, "sr-plan", routeLine(d), [{ id: "sr-plan-l", type: "line", paint: { "line-color": MARK.chain, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
+    setLayer(map, "sr-path", visitedLine(d), [{ id: "sr-path-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": DONE, "line-width": 4 } }, arrowLayer("sr-path-a", DONE)]);
     setLayer(map, "sr-here", herePoint(d.path), [{ id: "sr-here-c", type: "circle", paint: { "circle-radius": 17, "circle-color": WALKED, "circle-opacity": 0.35, "circle-stroke-color": WALKED, "circle-stroke-width": 2 } }]);
     setLayer(map, "sr-shops", routeShops(d.shops), [
       { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["case", ["==", ["get", "v"], 1], MARK.visited, MARK.pending], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },

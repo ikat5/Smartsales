@@ -34,6 +34,21 @@ def shop_status(visit: dict | None, entered: bool, on_plan: bool, later_visited:
     return "skipped" if later_visited else "missed" if past else "pending"
 
 
+def road_line(stops: list[tuple[int, float, float]], stored: dict) -> list[list[float]]:
+    """One line through (shop id, lon, lat) in this order: each leg follows its stored road line, in either direction,
+    else it is straight. A repeated shop adds nothing; fewer than two places give no line."""
+    out: list[list[float]] = []
+    for (a, xa, ya), (b, xb, yb) in zip(stops, stops[1:]):
+        if a == b:
+            continue
+        path = leg(f"s{a}", f"s{b}", (xa, ya), (xb, yb), stored)["path"]
+        if path is None:
+            back = leg(f"s{b}", f"s{a}", (xb, yb), (xa, ya), stored)["path"]
+            path = back[::-1] if back else [[xa, ya], [xb, yb]]
+        out += [list(p) for p in (path[1:] if out else path)]
+    return out
+
+
 def _km(lon, lat, p) -> float | None:
     return None if p is None else round(float(haversine_km(lon, lat, p[0], p[1])), 1)
 
