@@ -20,6 +20,7 @@ Kind = Literal[tuple(uploads.TEMPLATES)]
 def templates():
     return {"required_files": uploads.REQUIRED_FILES, "templates": uploads.TEMPLATES,
             "rules": {"encoding": "UTF-8", "dates": "YYYY-MM-DD (visit_ts: YYYY-MM-DD HH:MM, Bangladesh time)",
+                      "daily sales": "name the first column `date` in place of `week_start`; the days are added up per week",
                       "order": "shops and products before sales and stock; salesmen before visits"}}
 
 

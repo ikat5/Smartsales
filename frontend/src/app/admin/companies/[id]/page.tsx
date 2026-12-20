@@ -199,14 +199,14 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
       <Card title="Data update window" aside="How often this company may send new data">
         <p className="text-[15px] text-slate-800" data-testid="window">
           <b>{windowSentence(data.window, new Date())}</b>{" "}
-          One update every {plural(data.window.interval_days, "day", "days")}. {data.window.last_update_at ? `Last update ${stamp(data.window.last_update_at)}.` : "No update sent yet."}
+          {data.window.interval_days ? `One update every ${plural(data.window.interval_days, "day", "days")}.` : "No limit on updates."} {data.window.last_update_at ? `Last update ${stamp(data.window.last_update_at)}.` : "No update sent yet."}
           {!data.window.open && data.window.next_update_at ? ` Opens ${stamp(data.window.next_update_at)}.` : ""}
         </p>
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
           onSubmit={(e) => { e.preventDefault(); act(async () => { await api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: days ?? data.window.interval_days } }); toast.success("Update interval saved."); }); }}
         >
-          <Field label="Days between updates"><input className={`${inputCls} w-32`} type="number" min={1} max={90} value={days ?? data.window.interval_days} onChange={(e) => setDays(Number(e.target.value))} required /></Field>
+          <Field label="Days between updates (0 = no limit)"><input className={`${inputCls} w-32`} type="number" min={0} max={90} value={days ?? data.window.interval_days} onChange={(e) => setDays(Number(e.target.value))} required /></Field>
           <Button type="submit" testId="save-window">Save interval</Button>
           {!data.window.open && <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/companies/${id}/update-window`, { method: "PUT", json: { interval_days: data.window.interval_days, reopen: true } }); toast.success("Update window opened."); })}>Allow an update now</Button>}
         </form>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api, download, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
-import { longDate, num, stamp, timeLeft } from "@/lib/format";
+import { howOften, longDate, num, stamp, timeLeft } from "@/lib/format";
 import { explainError, hasProblems, uploadSteps, type Report as FileReport } from "@/lib/upload";
 import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Empty, LinkButton, inputCls } from "@/components/ui";
 import { DropZone } from "@/components/kit/drop-zone";
@@ -13,13 +13,13 @@ import { QualityReport } from "@/components/kit/quality-report";
 import { Stepper } from "@/components/kit/stepper";
 
 type Window = { interval_days: number; last_update_at: string | null; next_update_at: string | null; open: boolean; seconds_left: number };
-type History = { first_week: string | null; last_week: string | null; weeks: number; rows: number; next_week: string | null; ready_from: string | null; window: Window };
+type History = { first_week: string | null; last_week: string | null; weeks: number; rows: number; next_week: string | null; ready_from: string | null; open_week_last_day?: string | null; window: Window };
 type Stats = { first_week?: string; last_week?: string; new_weeks?: number; updated_weeks?: number; history_weeks?: number };
 type UploadOut = { upload_id: string; report: FileReport & { stats: Stats }; filename: string };
 
 // Every kind of data a company can send in an update. The server loads them master data first.
 const KINDS: { kind: string; label: string; what: string }[] = [
-  { kind: "sales", label: "Sales", what: "week_start (or date), shop_id, sku, qty, value" },
+  { kind: "sales", label: "Sales", what: "date (daily sales) or week_start (weekly totals), shop_id, sku, qty, value" },
   { kind: "stock", label: "Shop stock", what: "week_start, shop_id, sku, qty_on_hand, qty_on_order" },
   { kind: "shops", label: "New or changed shops", what: "shop_id, name, lat, lon, shop_type, tier, upazila" },
   { kind: "products", label: "New or changed products", what: "sku, name and the product columns" },
@@ -43,7 +43,7 @@ export default function Weekly() {
   const [leaveOut, setLeaveOut] = useState(false); // add the good rows and leave the rows with errors out
   const [, setJob] = useState<Job | null>(null);
   const h = hist.data;
-  if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, send an update here every {h.window.interval_days} days.</Empty>;
+  if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, send an update here {howOften(h.window.interval_days)}.</Empty>;
   const w = h?.window;
   const locked = !!w && !w.open; // unknown while loading: neither open nor locked
   const busy = step === "check" || step === "load" || step === "run";
@@ -52,7 +52,7 @@ export default function Weekly() {
   const canAdd = !!w?.open && list.length > 0 && list.every((r) => r.report.can_load) && (!problems || leaveOut);
   const rep = shown ? ready[shown] : null;
   const st = rep?.report.stats;
-  const lockMsg = w && <>Your last upload was on <b>{stamp(w.last_update_at)}</b>. You can upload new data once every {w.interval_days} days, so <b>{timeLeft(w.seconds_left)} left</b>: the next upload opens on <b>{stamp(w.next_update_at)}</b>.</>;
+  const lockMsg = w && <>Your last upload was on <b>{stamp(w.last_update_at)}</b>. You can upload new data {howOften(w.interval_days)}, so <b>{timeLeft(w.seconds_left)} left</b>: the next upload opens on <b>{stamp(w.next_update_at)}</b>.</>;
 
   async function check() {
     if (!file) return;
@@ -94,19 +94,21 @@ export default function Weekly() {
       back={DASH}
       icon="upload"
       ready={!!h}
-      intro={`Once every ${w?.interval_days ?? 7} days, upload what changed: usually the sales of the last week, and if you have them, shop stock, new shops or products, salesmen and visits. All results are then updated automatically.`}
+      intro={`You can update ${howOften(w?.interval_days ?? 0)}. Upload what changed: the sales of the day or of the week, and if you have them, shop stock, new shops or products, salesmen and visits. All results are then updated automatically.`}
       summary={h && w && (
         <>
           {locked
             ? <p data-testid="window-closed">{lockMsg}</p>
-            : <p data-testid="window-open"><b>You can upload new data now.</b> After you upload, the next upload opens {w.interval_days} days later.</p>}
-          <p>Your sales history runs from <b>{longDate(h.first_week)}</b> to the week of <b>{longDate(h.last_week)}</b> ({num(h.weeks)} weeks). The next sales week to add starts on <b>{longDate(h.next_week)}</b>.</p>
+            : <p data-testid="window-open"><b>You can upload new data now.</b>{w.interval_days > 0 && <> After you upload, the next upload opens {w.interval_days === 1 ? "tomorrow" : `${w.interval_days} days later`}.</>}</p>}
+          <p>Your sales history runs from <b>{longDate(h.first_week)}</b> to the week of <b>{longDate(h.last_week)}</b> ({num(h.weeks)} weeks). {h.open_week_last_day
+            ? <>The newest week has daily sales up to <b>{longDate(h.open_week_last_day)}</b>. The forecast counts that week when its Sunday is in.</>
+            : <>The next sales week to add starts on <b>{longDate(h.next_week)}</b>.</>}</p>
         </>
       )}
     >
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat label="Weeks of sales stored" value={num(h?.weeks)} sub={`${num(h?.rows)} rows`} />
-        <Stat label="Last upload" value={!w ? "–" : w.last_update_at ? stamp(w.last_update_at) : "Not yet"} sub={`One upload every ${w?.interval_days ?? 7} days`} />
+        <Stat label="Last upload" value={!w ? "–" : w.last_update_at ? stamp(w.last_update_at) : "Not yet"} sub={`You can upload ${howOften(w?.interval_days ?? 0)}`} />
         <Stat label="Next upload" value={!w ? "–" : locked ? `${timeLeft(w.seconds_left)} left` : "Open now"} sub={!w ? "" : locked ? `Opens ${stamp(w.next_update_at)}` : "You can upload now"} />
       </div>
       <Card title="Upload a file" aside="Choose what the file holds, then check it">

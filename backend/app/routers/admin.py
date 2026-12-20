@@ -78,7 +78,7 @@ def company_detail(cid: UUID, _: Principal = Depends(require_admin)):
 
 
 class WindowIn(BaseModel):
-    interval_days: int = Field(ge=1, le=90, description="days between two data updates of this company")
+    interval_days: int = Field(ge=0, le=90, description="days between two data updates of this company; 0 = no limit")
     reopen: bool = Field(False, description="allow the next update now, whatever the last update time")
 
 

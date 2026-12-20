@@ -246,6 +246,8 @@ def _check_weekly(df, rep, conn, company_id):
     shops = _known(conn, "select ext_id from shops where company_id = :cid", company_id)
     rep.add("unknown_product", "error", "Unknown `sku`: upload products.csv first.", ~df.sku.isin(skus))
     rep.add("unknown_shop", "error", "Unknown `shop_id`: upload shops.csv first.", ~df.shop_id.isin(shops))
+    if rep.stats.get("daily_rows_aggregated"):
+        df["day"] = df.week_start  # the loader keeps each day
     ws = df.week_start.dt.normalize() - pd.to_timedelta(df.week_start.dt.day_of_week, unit="D")
     moved = df.week_start.notna() & (ws != df.week_start) & (not rep.stats.get("daily_rows_aggregated"))
     rep.add("week_start", "warning", "Not a Monday: moved to the Monday that starts its week.", moved)
@@ -260,6 +262,17 @@ def _check_weekly(df, rep, conn, company_id):
 def _check_sales(df, rep, conn, company_id):
     df, weeks = _check_weekly(df, rep, conn, company_id)
     rep.add("returns", "warning", "Negative `qty`: kept and treated as returns.", df.qty < 0)
+    if "day" in df.columns:  # one day must not replace the total of a whole week
+        totals = set(map(tuple, conn.execute(text("""select w.week_start, s.ext_id, p.sku from sales_weekly w
+            join shops s on s.id = w.shop_id join products p on p.id = w.product_id
+            where w.company_id = :cid and w.week_start = any(:weeks) and not exists (select 1 from sales_daily d
+                where d.company_id = w.company_id and d.shop_id = w.shop_id and d.product_id = w.product_id
+                and d.day between w.week_start and w.week_start + 6)"""),
+            {"cid": company_id, "weeks": [d.date() for d in df.week_start.dropna().unique()]})))
+        rep.add("weekly_total", "error", "A total for this whole week is already stored for this shop and product. "
+                "To change it, upload the week again with `week_start` in place of `date`.",
+                pd.Series([(w.date(), s, k) in totals if pd.notna(w) else False
+                           for w, s, k in zip(df.week_start, df.shop_id, df.sku)], index=df.index, dtype=bool))
     # a weekly top-up is added to the stored history: count the weeks of both together
     have = {d.isoformat() for d in conn.execute(text("select distinct week_start from sales_weekly where company_id = :cid"),
                                                 {"cid": company_id}).scalars()}
@@ -347,11 +360,39 @@ def _load_shops(df: pd.DataFrame, conn, p: dict) -> int:
     return len(rows)
 
 
+def _load_sales_daily(df: pd.DataFrame, conn, p: dict) -> int:
+    """Store each day, then set the weeks it touches to the sum of their stored days."""
+    rows = _rows(df, p)
+    conn.execute(text(f"""insert into sales_daily (company_id, day, shop_id, product_id, qty, value,
+        stockout_flag, promo_flag, source_tag) select :cid, :day, s.id, pr.id, :qty,
+        coalesce(:value, :qty * pr.ptr), :stockout_flag, :promo_flag, :tag {_BY_KEYS}
+        on conflict (company_id, day, shop_id, product_id) do update set qty=excluded.qty, value=excluded.value,
+        stockout_flag=excluded.stockout_flag, promo_flag=excluded.promo_flag, source_tag=excluded.source_tag"""), rows)
+    conn.execute(text("""insert into sales_weekly (company_id, shop_id, product_id, week_start, qty, value,
+        stockout_flag, promo_flag, source_tag) select company_id, shop_id, product_id,
+        cast(date_trunc('week', day) as date), sum(qty), sum(value), bool_or(stockout_flag), bool_or(promo_flag), :tag
+        from sales_daily where company_id = :cid and cast(date_trunc('week', day) as date) = any(:weeks)
+        group by 1, 2, 3, 4
+        on conflict (company_id, shop_id, product_id, week_start) do update set qty=excluded.qty,
+        value=excluded.value, stockout_flag=excluded.stockout_flag, promo_flag=excluded.promo_flag,
+        source_tag=excluded.source_tag"""), {**p, "weeks": [d.date() for d in df.week_start.unique()]})
+    return len(rows)
+
+
 def _load_sales(df: pd.DataFrame, conn, p: dict) -> int:
+    if "day" in df.columns:
+        return _load_sales_daily(df, conn, p)
     g = df.groupby(["week_start", "shop_id", "sku"], as_index=False).agg(
         qty=("qty", "sum"), value=("value", lambda v: v.sum(min_count=1)),
         stockout_flag=("stockout_flag", "any"), promo_flag=("promo_flag", "any"))
     rows = _rows(g, p)
+    # a weekly total replaces the days of that week
+    conn.execute(text("""delete from sales_daily d using shops s, products pr,
+        unnest(cast(:weeks as date[]), cast(:shops as text[]), cast(:skus as text[])) x(week, shop, sku)
+        where d.company_id = :cid and s.id = d.shop_id and pr.id = d.product_id and s.ext_id = x.shop
+        and pr.sku = x.sku and d.day between x.week and x.week + 6"""),
+                 {"cid": p["cid"], "weeks": [d.date() for d in g.week_start], "shops": g.shop_id.tolist(),
+                  "skus": g.sku.tolist()})
     conn.execute(text(f"""insert into sales_weekly (company_id, shop_id, product_id, week_start, qty, value,
         stockout_flag, promo_flag, source_tag) select :cid, s.id, pr.id, :week_start, :qty,
         coalesce(:value, :qty * pr.ptr), :stockout_flag, :promo_flag, :tag {_BY_KEYS}

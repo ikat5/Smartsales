@@ -237,6 +237,20 @@ class SalesWeekly(Base):
     source_tag: Mapped[str] = _tag()
 
 
+class SalesDaily(Base):
+    """Daily sales as uploaded. Their sum per Monday week is the `sales_weekly` row that the engines read."""
+    __tablename__ = "sales_daily"
+    company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    qty: Mapped[float] = mapped_column(Float)
+    value: Mapped[float | None] = mapped_column(Numeric(14, 2))
+    stockout_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    promo_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    source_tag: Mapped[str] = _tag()
+
+
 class StockWeekly(Base):
     __tablename__ = "stock_weekly"
     company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True)

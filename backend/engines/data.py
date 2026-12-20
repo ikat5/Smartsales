@@ -107,6 +107,16 @@ class Snapshot:
         return derived_tag([self.sales_tag])
 
 
+def drop_unfinished_week(sales: pd.DataFrame, last_day) -> pd.DataFrame:
+    """Leave out the newest week while its daily sales have not reached Sunday: a part of a week would look like a
+    fall in demand. `last_day` is the newest day of daily sales (None if the company sends weeks)."""
+    if last_day is None or sales.empty:
+        return sales
+    newest = sales.week_start.max()
+    done = sales[sales.week_start < newest]
+    return done if 0 <= (pd.Timestamp(last_day) - newest).days < 6 and len(done) else sales
+
+
 def load(company_id) -> Snapshot:
     cid = str(company_id)
     eng = get_engine()
@@ -117,6 +127,7 @@ def load(company_id) -> Snapshot:
         sfp = tuple(c.execute(text("""select count(*), sum(qty), sum(value), max(week_start), sum(stockout_flag::int),
                                       sum(promo_flag::int), string_agg(distinct source_tag, ',')
                                       from sales_weekly where company_id = :cid"""), {"cid": cid}).first())
+        last_day = c.execute(text("select max(day) from sales_daily where company_id = :cid"), {"cid": cid}).scalar()
         shfp = tuple(c.execute(text("select count(*), max(id), sum(id) from shops where company_id = :cid"),
                                {"cid": cid}).first())
         products = pd.read_sql(text("""select id product_id, sku, name, category, pack_type, mrp::float mrp,
@@ -130,6 +141,7 @@ def load(company_id) -> Snapshot:
     sales["week_start"] = pd.to_datetime(sales.week_start)
     if sales.empty:   # SQL gives an empty result no number types
         sales = sales.astype({"qty": float, "value": float})
+    sales = drop_unfinished_week(sales, last_day).reset_index(drop=True)
     company_shops = _cached(cid, "shops", shfp + sfp[:1], """select id shop_id, shop_type, tier, union_or_ward_id,
         upazila_id, h3, attrs->>'shop_style' shop_style, st_x(geom) lon, st_y(geom) lat, source_tag
         from shops where company_id = :cid order by id""", {"cid": cid})
@@ -138,7 +150,7 @@ def load(company_id) -> Snapshot:
     shops = pd.concat([company_shops, pub[pub.shop_id.isin(sales.shop_id.unique())]], ignore_index=True)
     shops = shops.drop_duplicates("shop_id").set_index("shop_id", drop=False)
     sales_tag = (sfp[6] or "estimated").split(",")
-    fp = hashlib.sha256(json.dumps([sfp, shfp, products.to_json()], default=str).encode()).hexdigest()[:16]
+    fp = hashlib.sha256(json.dumps([sfp, last_day, shfp, products.to_json()], default=str).encode()).hexdigest()[:16]
     return Snapshot(company_id=UUID(cid), slug=co.slug, profile=co.profile or {}, products=products, shops=shops,
                     sales=sales, sales_tag=derived_tag(sales_tag) if len(sales_tag) > 1 else sales_tag[0],
                     costs=costs, ref=ref, fingerprint=fp)
