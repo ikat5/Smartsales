@@ -5,6 +5,8 @@ import { clearCache, useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { bdt, longDate, num } from "@/lib/format";
 import { Num } from "@/components/Tag";
+import { StatusPill } from "@/components/kit/status-pill";
+import type { Status } from "@/lib/status";
 import { Button, Card, DASH, ErrorBox, LinkButton, Loading, NeedsAnalysis, Notice, Page, Stat, Toggle, inputCls } from "@/components/ui";
 
 type Item = {
@@ -34,24 +36,17 @@ type Summary = {
 type ListOut = Paged<Item | Assort> & { transfers?: Transfer[]; shops?: Paged<ShopRow> };
 type Tab = "risk" | "over" | "range" | "shops" | "all";
 
-const STATUS: Record<string, [string, string]> = {
-  out_of_stock: ["Out of stock", "bg-rose-100 text-rose-800"],
-  at_risk: ["At risk", "bg-amber-100 text-amber-800"],
-  reorder: ["Reorder", "bg-yellow-100 text-yellow-800"],
-  ok: ["OK", "bg-emerald-50 text-emerald-700"],
-  overstock: ["Too much", "bg-violet-100 text-violet-800"],
-  slow: ["Stopped selling", "bg-slate-200 text-slate-700"],
-  no_stock_count: ["No count", "bg-slate-100 text-slate-600"],
-  not_needed: ["Not needed", "bg-slate-100 text-slate-500"],
+// A stock status is colour, icon and word through StatusPill; lines with no status (advice, no count) are a plain grey word.
+const STATUS: Record<string, [string, Status | null]> = {
+  out_of_stock: ["Out of stock", "problem"], at_risk: ["At risk", "watch"], reorder: ["Reorder", "watch"], ok: ["OK", "good"],
+  overstock: ["Too much", "watch"], slow: ["Stopped selling", "watch"], no_stock_count: ["No count", null], not_needed: ["Not needed", null],
 };
-const RANGE: Record<string, [string, string]> = {
-  expand: ["Expand", "bg-emerald-100 text-emerald-800"], reduce: ["Reduce", "bg-rose-100 text-rose-800"],
-  swap: ["Swap", "bg-amber-100 text-amber-800"], keep: ["Keep", "bg-slate-100 text-slate-600"],
+const RANGE: Record<string, [string, Status | null]> = { expand: ["Expand", null], reduce: ["Reduce", null], swap: ["Swap", null], keep: ["Keep", null] };
+const CHANGE: Record<string, [string, Status | null]> = { add: ["Add", null], remove: ["Drop", null] };
+const Pill = ({ m, k }: { m: Record<string, [string, Status | null]>; k: string }) => {
+  const [word, status] = m[k] ?? [k, null];
+  return status ? <StatusPill status={status} label={word} /> : <span className="inline-block whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[13px] font-medium text-slate-700">{word}</span>;
 };
-const CHANGE: Record<string, [string, string]> = { add: ["Add", "bg-emerald-100 text-emerald-800"], remove: ["Drop", "bg-rose-100 text-rose-800"] };
-const Pill = ({ m, k }: { m: Record<string, [string, string]>; k: string }) => (
-  <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${(m[k] ?? [k, "bg-slate-100"])[1]}`}>{(m[k] ?? [k])[0]}</span>
-);
 const PAGE = 25;
 const shopLabel = (name: string | null, id: number) => name || `Shop ${id}`;
 
@@ -60,9 +55,9 @@ function WhyTable<T>({ head, rows, cells, why, testId }: { head: string[]; rows:
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="overflow-x-auto" data-testid={testId}>
-      <table className="min-w-full text-sm">
+      <table className="min-w-full text-sm tabular-nums">
         <thead>
-          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-slate-200 text-left text-[13px] text-slate-600">
             {head.map((h) => <th key={h} className="whitespace-nowrap px-2 py-2 font-medium">{h}</th>)}
             <th className="px-2 py-2" />
           </tr>
@@ -72,7 +67,7 @@ function WhyTable<T>({ head, rows, cells, why, testId }: { head: string[]; rows:
             <Fragment key={i}>
               <tr className="cursor-pointer border-b border-slate-100 align-top hover:bg-slate-50" onClick={() => setOpen(open === i ? null : i)} data-testid="why-row">
                 {cells(r).map((c, j) => <td key={j} className="px-2 py-2">{c}</td>)}
-                <td className="whitespace-nowrap px-2 py-2 text-xs font-medium text-teal-700">{open === i ? "Hide" : "Why?"}</td>
+                <td className="whitespace-nowrap px-2 py-2"><button type="button" aria-expanded={open === i} className="min-h-11 px-1 text-sm font-medium text-brand-700 underline-offset-2 hover:underline">{open === i ? "Hide" : "Why?"}</button></td>
               </tr>
               {open === i && (
                 <tr className="border-b border-slate-100 bg-teal-50/50">
@@ -146,7 +141,7 @@ export default function InventoryPage() {
   };
   const items = (list.data?.items ?? []) as Item[];
   const shopBtn = (id: number, name: string | null) => (
-    <button className="text-left font-medium text-teal-800 hover:underline" onClick={(e) => { e.stopPropagation(); setShop(id); }}>{shopLabel(name, id)}</button>
+    <button type="button" className="text-left font-medium text-teal-800 hover:underline" onClick={(e) => { e.stopPropagation(); setShop(id); }}>{shopLabel(name, id)}</button>
   );
   const stockCell = (r: Item) => (r.has_stock
     ? <span>{num(r.on_hand)}{r.on_order ? <span className="text-slate-500"> +{num(r.on_order)}</span> : null}</span>
@@ -186,7 +181,7 @@ export default function InventoryPage() {
         aside={<span>Stock counted {s.stock_count_week ? `in the week of ${longDate(s.stock_count_week)}` : "– none yet"} · {num(s.shops_with_stock)} of {num(s.shops)} shops · lead times from {s.lead_times}</span>}
       >
         <div className="mb-3 flex flex-wrap items-end gap-3">
-          <Toggle value={tab} onChange={go} testId="inv-tabs" options={[
+          <Toggle label="Stock view" value={tab} onChange={go} testId="inv-tabs" options={[
             { value: "risk", label: "Will run out" }, { value: "over", label: "Too much" }, { value: "range", label: "Add / drop products" },
             { value: "shops", label: "By shop" }, { value: "all", label: "All lines" }]} />
           <div className="w-full sm:w-56"><input className={inputCls} placeholder="Search shop or product" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search shop or product" /></div>
@@ -248,7 +243,7 @@ export default function InventoryPage() {
       </Card>
 
       {shop && (
-        <Card title={<>Shop: {shopLabel(detail.data?.shop.name ?? null, shop)}</>} aside={<button className="text-teal-700 hover:underline" onClick={() => setShop(null)}>Close</button>}>
+        <Card title={<>Shop: {shopLabel(detail.data?.shop.name ?? null, shop)}</>} aside={<button type="button" className="min-h-11 px-2 text-sm font-medium text-teal-700 hover:underline" onClick={() => setShop(null)}>Close</button>}>
           {!detail.data ? <Loading /> : (
             <div className="space-y-3" data-testid="inv-shop">
               <p className="text-sm text-slate-700">{detail.data.shop.upazila ?? ""} · tier {detail.data.shop.tier} · <Pill m={RANGE} k={detail.data.shop.assortment} /> {detail.data.shop.assortment_why}</p>

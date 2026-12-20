@@ -2,11 +2,15 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { PALETTE } from "@/lib/palette";
+import { axisMin, costTrendSentence } from "@/lib/sentences";
+import { AXIS, ChartFrame, GRID, endLabel } from "@/components/kit/chart-frame";
+import { MapLegend } from "@/components/kit/map-legend";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
-import { OPTION_LABEL, bdt, num, pct } from "@/lib/format";
-import { Legend, MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { OPTION_LABEL, bdt, num, pct, plural } from "@/lib/format";
+import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
@@ -27,7 +31,7 @@ type WhatIf = { plan: Plan; totals: Totals; places: PlaceRow[]; sites: Site[] };
 type Cost = { key: string; value: number | null; value_min: number | null; value_max: number | null; unit: string; source: string; as_of: string; tag: string };
 type Vendors = { vendors: { name: string; kind: string | string[]; quote_status: string; last_quote: unknown }[] };
 
-const MODE_COLOR: Record<string, string> = { direct: "#64748b", local_distributor: "#b45309", rented_warehouse: "#0f766e", own_warehouse: "#7c3aed", shared_warehouse: "#0284c7", full_3pl: "#db2777" };
+const MODE_COLOR: Record<string, string> = Object.fromEntries(["direct", "local_distributor", "rented_warehouse", "own_warehouse", "shared_warehouse", "full_3pl"].map((m, i) => [m, PALETTE[i]]));
 const label = (m: string) => OPTION_LABEL[m] ?? m;
 const src = "Distribution engine (HiGHS MILP) with costs from the cost table";
 
@@ -163,8 +167,8 @@ export default function DistributionPage() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="The network" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
-          <MapView onReady={onReady} className="h-[460px]" />
-          <Legend items={[{ color: "#111827", label: "Warehouse (ring = kind)" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place, no sales yet" }]} />
+          <MapView onReady={onReady} className="h-[460px]" label="Map of warehouses and the places they serve" />
+          <MapLegend title="Map key: colour is how a place is served" items={[{ color: "#111827", label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place with no sales yet", shape: "ring" }]} />
           <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines show the road from the warehouse to each place it serves." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Tap a dot for its cost.</p>
         </Card>
         <Card title="What if?" aside="Recalculated now, not saved">
@@ -207,13 +211,13 @@ export default function DistributionPage() {
       </Card>
       <Card title="Every place: route from the factory and its monthly cost" aside="Tap a row to see its cost lines">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="places">
-            <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500"><th className="px-2 py-2">Place</th><th className="px-2 py-2">Best way</th><th className="px-2 py-2">Route</th><th className="px-2 py-2 text-right">Units/day</th><th className="px-2 py-2 text-right">Per month</th><th className="px-2 py-2 text-right">Per unit</th><th className="px-2 py-2 text-right">Courier would cost</th><th className="px-2 py-2 text-right">Distributor would cost</th><th className="px-2 py-2 text-right">Hotspot potential</th></tr></thead>
+          <table className="w-full text-sm tabular-nums" data-testid="places">
+            <thead><tr className="border-b border-slate-200 text-left text-[13px] text-slate-600"><th className="px-2 py-2 font-medium">Place</th><th className="px-2 py-2 font-medium">Best way</th><th className="px-2 py-2 font-medium">Route</th><th className="px-2 py-2 text-right font-medium">Units/day</th><th className="px-2 py-2 text-right font-medium">Per month</th><th className="px-2 py-2 text-right font-medium">Per unit</th><th className="px-2 py-2 text-right font-medium">Courier would cost</th><th className="px-2 py-2 text-right font-medium">Distributor would cost</th><th className="px-2 py-2 text-right font-medium">Hotspot potential</th></tr></thead>
             <tbody>
               {[...(places ?? [])].sort((a, b) => b.units_day - a.units_day).map((p) => (
                 <Fragment key={p.place_id}>
                   <tr className={`cursor-pointer border-b border-slate-100 align-top hover:bg-teal-50 ${open === p.place_id ? "bg-teal-50" : ""}`} onClick={() => setOpen(open === p.place_id ? null : p.place_id)}>
-                    <td className="px-2 py-2"><b>{p.name}</b><div className="text-xs text-slate-500">{p.district} · {p.shops} shops{p.haor_share > 0 ? ` · ${pct(p.haor_share * 100, 0)} haor` : ""}</div></td>
+                    <td className="px-2 py-2"><button type="button" aria-expanded={open === p.place_id} onClick={(e) => { e.stopPropagation(); setOpen(open === p.place_id ? null : p.place_id); }} className="text-left font-semibold text-slate-900 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{p.district} · {p.shops} shops{p.haor_share > 0 ? ` · ${pct(p.haor_share * 100, 0)} haor` : ""}</div></td>
                     <td className="px-2 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: MODE_COLOR[p.mode] }} />{label(p.mode)}</span></td>
                     <td className="px-2 py-2 text-xs"><Route p={p} factory={f} siteKm={sites?.find((s) => s.site_id === p.site_id)?.factory_km} /></td>
                     <td className="px-2 py-2 text-right">{num(p.units_day, 1)}</td>
@@ -226,7 +230,7 @@ export default function DistributionPage() {
                   {open === p.place_id && !whatIf && (
                     <tr><td colSpan={9} className="bg-slate-50 px-3 py-2">
                       {p.hotspot && <p className="mb-2 text-xs text-slate-600">Best hotspot here: {p.hotspot}</p>}
-                      <Table head={["Cost line", "Per month", "Cost items"]} rows={data.lines.filter((l) => l.place_id === p.place_id).map((l) => [l.component, <Num key="v" tag={l.tag} source={l.keys.join(", ")}>{bdt(l.monthly_bdt)}</Num>, <span key="k" className="font-mono text-[11px] text-slate-500">{l.keys.join(", ")}</span>])} />
+                      <Table head={["Cost line", "Per month", "Cost items"]} rows={data.lines.filter((l) => l.place_id === p.place_id).map((l) => [l.component, <Num key="v" tag={l.tag} source={l.keys.join(", ")}>{bdt(l.monthly_bdt)}</Num>, <span key="k" className="font-mono text-xs text-slate-600">{l.keys.join(", ")}</span>])} />
                     </td></tr>
                   )}
                 </Fragment>
@@ -244,21 +248,32 @@ export default function DistributionPage() {
           />
         </Card>
       )}
-      <Card title="Cost per unit as volume grows" aside={<TagBadge tag={data.tag} source={src} />}>
-        <div className="h-56">
-          <ResponsiveContainer>
-            <LineChart data={data.sensitivity}>
-              <CartesianGrid stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="units_day" fontSize={10} tickFormatter={(v) => num(v)} />
-              <YAxis fontSize={10} width={40} />
-              <Tooltip formatter={(v: unknown, n) => (n === "Warehouses" ? num(v as number) : `৳${num(v as number, 2)} per unit`)} labelFormatter={(l) => `${num(Number(l))} units/day`} />
-              <Line dataKey="bdt_per_unit" name="BDT per unit" stroke="#0f766e" dot={false} isAnimationActive={false} />
-              <Line dataKey="sites" name="Warehouses" stroke="#db2777" dot strokeDasharray="4 3" isAnimationActive={false} yAxisId={0} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <p className="text-xs text-slate-500">The plan is re-solved at each volume from 300 to 35,000 units/day. The pink line is how many warehouses it opens.</p>
-      </Card>
+      <ChartFrame
+        title="Cost per unit as volume grows"
+        tag={data.tag}
+        source={src}
+        answer={costTrendSentence(data.sensitivity)}
+        alt={`Line chart of the cost per unit against units a day. ${costTrendSentence(data.sensitivity) ?? ""}`}
+        legend={[{ color: PALETTE[0], label: "Cost per unit (৳)" }]}
+        empty={data.sensitivity.length ? undefined : "No volumes were tested. Run the analysis again."}
+        note="The plan is re-solved at each volume from 300 to 35,000 units a day. Hover or tap a point to see how many warehouses it opens."
+        table={{ head: ["Units a day", "Cost per unit", "Warehouses"], align: ["right", "right", "right"], rows: data.sensitivity.map((r) => [num(r.units_day), `৳${num(r.bdt_per_unit, 2)}`, num(r.sites)]) }}
+        height="h-56"
+      >
+        <ResponsiveContainer>
+          <LineChart data={data.sensitivity} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
+            <CartesianGrid {...GRID} />
+            <XAxis dataKey="units_day" tickFormatter={(v) => num(v)} {...AXIS} />
+            <YAxis width={48} domain={[axisMin(data.sensitivity.map((r) => r.bdt_per_unit)), "auto"]} tickFormatter={(v) => `৳${num(v)}`} {...AXIS} axisLine={false} />
+            <Tooltip
+              formatter={(v: unknown, _n, item) => [`৳${num(v as number, 2)} per unit, ${plural((item.payload as { sites: number }).sites, "warehouse", "warehouses")}`, "Cost"]}
+              labelFormatter={(l) => `${num(Number(l))} units a day`}
+              isAnimationActive={false}
+            />
+            <Line dataKey="bdt_per_unit" name="Cost per unit" stroke={PALETTE[0]} strokeWidth={2} dot={false} label={endLabel(data.sensitivity.length - 1, "Cost per unit")} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </ChartFrame>
       <Card title="Vendor quote status" aside="Prices marked quote needed are ranges or unknown until a vendor quotes">
         <div className="grid gap-4 2xl:grid-cols-2">
           <Table
@@ -273,7 +288,7 @@ export default function DistributionPage() {
           <Table head={["Vendor", "Kind", "Status"]} rows={(vendors?.vendors ?? []).map((v) => [v.name, Array.isArray(v.kind) ? v.kind.join(", ") : v.kind, v.last_quote ? "quoted" : v.quote_status.replaceAll("_", " ")])} />
         </div>
       </Card>
-      <p className="whitespace-pre-line text-xs text-slate-500">Simplifications: {data.simplifications}{"\n"}Distances between places: {data.distance_source}. Solver: {data.plan.method}, {data.plan.status}{data.plan.gap ? `, gap ${pct(data.plan.gap * 100, 2)}` : ""}.</p>
+      <p className="whitespace-pre-line text-xs text-slate-600">Simplifications: {data.simplifications}{"\n"}Distances between places: {data.distance_source}. Solver: {data.plan.method}, {data.plan.status}{data.plan.gap ? `, gap ${pct(data.plan.gap * 100, 2)}` : ""}.</p>
     </Page>
   );
 }
