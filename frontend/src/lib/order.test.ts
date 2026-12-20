@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bn, en } from "./i18n";
-import { RETURN_REASONS, cartCounts, cartTotal, filterProducts, orderMessage, parseQty, returnProblem, setQty, shopStatusKey, toPayload, toggleRefused, type OrderReply, type Product } from "./order";
+import { RETURN_REASONS, cartCounts, cartTotal, digits, filterProducts, money, orderMessage, parseQty, returnProblem, reviewLines, setQty, shopStatusKey, stepQty, toPayload, toggleRefused, type OrderReply, type Product } from "./order";
 
 const P: Product[] = [
   { id: 1, name: "Biscuit", price: 10.5, case_size: 12 },
@@ -9,7 +9,7 @@ const P: Product[] = [
 ];
 
 describe("parseQty", () => {
-  it.each([["12", 12], ["", 0], ["abc", 0], ["-3", 0], ["2.7", 0], ["০৫", 0], [" 7 ", 7], ["99999999", 100000]])("reads %j as %i", (text, n) => {
+  it.each([["12", 12], ["", 0], ["abc", 0], ["-3", 0], ["2.7", 0], ["০৫", 5], ["১২", 12], ["১২a", 0], [" 7 ", 7], ["99999999", 100000]])("reads %j as %i", (text, n) => {
     expect(parseQty(text)).toBe(n);
   });
 });
@@ -80,7 +80,44 @@ describe("texts", () => {
   });
   it("has messages for a cancelled order and for no order, in Bangla too", () => {
     expect(orderMessage({ ...placed, order: { ...placed.order!, status: "cancelled" } }, "en")).toContain("cancelled");
-    expect(orderMessage({ ...placed, order: null, failed: 0 }, "en")).toContain("without an order");
+    expect(orderMessage({ ...placed, order: null, minutes: null, failed: 0 }, "en")).toContain("without an order");
+    expect(orderMessage({ ...placed, order: null, minutes: null, failed: 0 }, "en")).not.toContain("Visit time");
     expect(orderMessage(placed, "bn")).toMatch(/[\u0980-\u09ff]/);
+  });
+});
+
+describe("stepQty", () => {
+  it("adds or removes one piece, never goes below 0 or above the API limit", () => {
+    expect(stepQty(0, 1)).toBe(1);
+    expect(stepQty(5, -1)).toBe(4);
+    expect(stepQty(0, -1)).toBe(0);
+    expect(stepQty(100000, 1)).toBe(100000);
+  });
+});
+
+describe("money and digits", () => {
+  it("prints Bengali digits with lakh grouping and the taka sign in Bangla", () => {
+    expect(money(1234567, "bn")).toBe("৳১২,৩৪,৫৬৭");
+    expect(money(31.5, "bn")).toBe("৳৩১.৫");
+    expect(money(0, "bn")).toBe("৳০");
+  });
+  it("prints Latin digits in English", () => {
+    expect(money(1234567, "en")).toBe("৳12,34,567");
+    expect(money(10.5, "en")).toBe("৳10.5");
+  });
+  it("converts digits only in Bangla", () => {
+    expect(digits("09:05", "bn")).toBe("০৯:০৫");
+    expect(digits("09:05", "en")).toBe("09:05");
+  });
+});
+
+describe("reviewLines", () => {
+  it("lists every line with its amount, refused lines carry no amount", () => {
+    const c = toggleRefused(setQty(setQty({}, 1, 10), 2, 4), 2);
+    expect(reviewLines(c, P)).toEqual([
+      { id: 1, name: "Biscuit", qty: 10, price: 10.5, amount: 105, refused: false },
+      { id: 2, name: "Chips", qty: 4, price: 25, amount: 0, refused: true },
+    ]);
+    expect(reviewLines({}, P)).toEqual([]);
   });
 });

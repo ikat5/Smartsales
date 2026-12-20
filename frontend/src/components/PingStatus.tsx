@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { digits } from "@/lib/order";
 import { DEFAULT_INTERVAL_S, intervalFrom, msUntilNextPing, pingNote, type PingReply, type PingState } from "@/lib/tracking";
 import { getPosition } from "@/lib/useLocation";
 
 /** Sends the phone's location every interval while this page is open and in front (the location gate guards the page). */
 export function PingStatus() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [s, setS] = useState<PingState & { time: string }>({ sentAt: null, stored: false, failed: false, time: "" });
 
   useEffect(() => {
@@ -45,5 +46,5 @@ export function PingStatus() {
   }, []);
 
   const note = pingNote(s);
-  return <Notice kind={note === "trackFail" ? "warn" : "info"}>{t(note, { time: s.time })}</Notice>;
+  return <Notice kind={note === "trackFail" ? "warn" : "info"}>{t(note, { time: digits(s.time, lang) })}</Notice>;
 }
