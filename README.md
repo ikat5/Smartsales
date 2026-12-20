@@ -165,6 +165,25 @@ Two web services from this repo, in the region nearest the database, and the Neo
 - **Check the deployed site:** `E2E_BASE_URL=<website URL> E2E_EMAIL=... E2E_PASSWORD=... npx playwright test live`
   (see [Tests](#tests)).
 
+## Demo company (Kohinoor)
+
+One command makes the company `kohinoor` with 1 management, 1 production, 2 dealer and 3 SR logins (dealers and SRs
+sign in by phone), imports the client's price list through the A5 path and fills every lane with demo flows tagged
+`simulated`. Opening stock stays `simulated` until the client's stock sheet arrives. A second run changes nothing.
+Run these in order, from `backend/`, with `DATABASE_URL` and `JWT_SECRET` set:
+
+```bash
+.venv/bin/alembic upgrade head
+SMARTSALES_PASSWORD='choose-a-strong-one' .venv/bin/python -m app.manage create-user you@example.com --role admin
+.venv/bin/python -m simulator.erp.kohinoor --price-list "/path/to/12. Effective Ex.Fac.Price ( December - 2026 ).xls"
+cd ../frontend && E2E_BASE_URL=https://smartsales-web.onrender.com E2E_EMAIL=management@kohinoor.demo E2E_PASSWORD=... npx playwright test live-erp
+```
+
+`live-erp` checks one flow per lane and the badges of the demo company; `live` (no suffix) is the older check of an analysed company and does not fit Kohinoor.
+The bootstrap prints each new user's random password once, at the end (or set `SMARTSALES_DEMO_PASSWORD` to give
+them all the same one). The price list is client data: pass its path, never commit or copy it into the repo. Without
+`--price-list` the company gets only simulated products. The demo shops are copies of the public ones.
+
 ## Known limits
 
 - The demo company's sales are **simulated** (see [`SIMULATOR_ASSUMPTIONS.md`](SIMULATOR_ASSUMPTIONS.md)).
