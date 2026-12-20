@@ -7,6 +7,7 @@ import { classifyLogin, EMPTY_PASSWORD, HINT, loginError, type LoginField } from
 import Link from "next/link";
 import { instrument } from "@/app/fonts";
 import { Icon } from "@/components/Icon";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { DotGrid } from "@/components/fx/dot-grid";
 import { Ruler } from "@/components/fx/ruler";
 import { GateMark, Wordmark } from "@/components/kit/gate-mark";
@@ -80,6 +81,7 @@ export default function SignInPage() {
           <GateMark className="h-7 w-7 shrink-0" />
           <Wordmark />
         </Link>
+        <ThemeToggle size="lg" />
       </header>
       <section className="mx-auto max-w-[440px] px-4 pb-16 pt-16 text-center sm:pt-24">
         <h1 className="font-display text-[38px] leading-[42px] font-extrabold tracking-[-0.03em] text-ink sm:text-[60px] sm:leading-[64px]">
