@@ -63,23 +63,20 @@ const SCENES: Record<string, BoxP[]> = {
 };
 export type SceneName = keyof typeof SCENES;
 
-/** One stage of the journey: a glossy slab with its scene on top. `hot` gives it the blue glowing edge. */
+/** One stage of the journey: a slab with its scene on top. `hot` gives it a blue edge. */
 export function IsoScene({ scene, hot = false, className = "" }: { scene: SceneName; hot?: boolean; className?: string }) {
   const slab: BoxP = { x: 0, y: 0, w: 100, d: 100, h: 14, c: hot ? "#eef2ff" : "#f8fafc" };
   return (
     <svg viewBox="-95 -20 190 145" className={className} aria-hidden>
-      <defs>
-        <radialGradient id={`sh-${scene}`}><stop offset="0" stopColor="#6366f1" stopOpacity="0.28" /><stop offset="1" stopColor="#6366f1" stopOpacity="0" /></radialGradient>
-      </defs>
-      <ellipse cx="0" cy="112" rx="92" ry="20" fill={`url(#sh-${scene})`} />
-      {hot && <polygon className="glow-ring" points={`${P(-3, -3, 0)} ${P(103, -3, 0)} ${P(103, 103, 0)} ${P(-3, 103, 0)}`} fill="none" stroke="#3b82f6" strokeWidth="3" />}
+      <ellipse cx="0" cy="112" rx="92" ry="20" fill="#1d4ed8" fillOpacity="0.1" />
+      {hot && <polygon points={`${P(-3, -3, 0)} ${P(103, -3, 0)} ${P(103, 103, 0)} ${P(-3, 103, 0)}`} fill="none" stroke="#3b82f6" strokeWidth="3" />}
       <Box {...slab} />
       {sorted(SCENES[scene]).map((b, i) => <Box key={i} {...b} />)}
     </svg>
   );
 }
 
-/** A single floating cube for backgrounds. */
+/** A single cube. */
 export function IsoCube({ c = "#6366f1", className = "" }: { c?: string; className?: string }) {
   return (
     <svg viewBox="-30 -30 60 60" className={className} aria-hidden>
