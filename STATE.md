@@ -5,18 +5,19 @@ History lives in `PROGRESS_LOG.md` (append-only; this project's lab notebook). P
 
 ## Phase (2026-12-20)
 
-- Foundation F1-F4 merged. Lane A: A5 merged; A7 PR #39 waits on a test fix. Lane C: C2 merged; C1, C3, C4 being built by subagents (worktrees `../smartsales-c1`, `-c3`, `-c4`, each with its own local database `ss_c1`, `ss_c3`, `ss_c4`).
-- Local review database: `docker` container `ss-pg` (Postgres 17 + PostGIS + H3, port 55432, user postgres / password dev, scratch only). Baseline of failing tests with no ETL data: 30.
+- Foundation F1-F4 and lane C (C1-C6) merged. Lane A: A1, A2, A5, A7 merged; A3 PR #43 waits on a seeder test fix; A4, A6, A8 and A3 remain. Lane B: B1, B8 merged; B2-B7 open.
+- Local review database: docker container `ss-pg` (Postgres 17 + PostGIS + H3, port 55432, user postgres / password dev, scratch only). Baseline of failing tests with no ETL data: 30 (28 failed + 1 error + 1 more on older runs).
+- Review script (scratchpad, not in repo): merge the PR into `main` locally, build a fresh database from the migrations, run the suite and diff failures against the baseline, then ruff, ESLint, tsc and Vitest.
 
 ## Running
 
-Subagents for C1, C3, C4 (background). Nothing else.
+Nothing from this session. Other agents work lane A and lane B.
 
 ## Next
 
-1. Review and merge each lane C PR in dependency order (C1, C3, C4), then launch C5 (#28, pure rules on branch `lane-c/C5-breach-rules`) and C6 (#29, branch `lane-c/C6-visit-time-rules`); cherry-pick only their own commit.
-2. Merge other agents' PRs after checking them merged onto `main` (see PROGRESS_LOG method).
-3. Z1 (#31) release: live migration, Kohinoor demo company, live check.
+1. Review and merge each new PR from other agents with the same method; send back any new failure with the exact trace.
+2. Z1 (#31) release once the lane A and B tickets are closed: migrate the live Neon branch to the head, load the Kohinoor demo company, live check. Needs the live database access and the owner's CI secrets.
+3. Fix `e2e/shell.spec.ts` for the SR location gate (grant geolocation in the test context).
 
 ## Open (gates progress)
 
