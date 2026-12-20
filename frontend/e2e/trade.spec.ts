@@ -98,3 +98,34 @@ test("a dealer sees their own profile in Bangla", async ({ page }) => {
   await expect(page.getByTestId("dealer-profile")).toContainText("Amberkhana");
   await expect(page.getByTestId("dealer-profile")).toContainText("এলাকা");
 });
+
+// B2: lifting entry. The amount follows the cartons and an edited amount is sent as typed.
+for (const width of [1280, 360]) {
+  test(`lifting form prices cartons and saves the lines at ${width} px`, async ({ page }) => {
+    const form = {
+      dealer: { id: 7, code: "D1", name: "Rahim" }, day: "2026-12-20", total: 0,
+      lines: [
+        { product_id: 1, sku: "P1", name: "Soap", case_size: 24, ptr: 10.5, cartons: null, amount: null },
+        { product_id: 2, sku: "NP", name: "Gift", case_size: null, ptr: null, cartons: null, amount: null },
+      ],
+    };
+    let saved: unknown = null;
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "/company/trade/lifting", (url, r) => {
+      if (r.request().method() === "PUT") { saved = r.request().postDataJSON(); return { json: form }; }
+      return { json: url.pathname.endsWith("/dealers") ? [{ id: 7, code: "D1", name: "Rahim", area: null, phone: null, address: null, markets: [], logins: [] }] : form };
+    });
+    await page.getByTestId("lifting-dealer").selectOption("7");
+    await page.getByLabel("Cartons of Soap").fill("3");
+    await expect(page.getByLabel("Amount of Soap")).toHaveValue("756");
+    await page.getByLabel("Cartons of Gift").fill("1");
+    await page.getByTestId("save-lifting").click();
+    await expect(page.getByRole("alert").filter({ hasText: "Gift: has no price" })).toBeVisible();
+    await page.getByLabel("Amount of Gift").fill("50");
+    await expect(page.getByTestId("lifting-total")).toContainText("806.00");
+    await page.getByTestId("save-lifting").click();
+    await expect(page.getByText("Saved.")).toBeVisible();
+    expect(saved).toMatchObject({ dealer_id: 7, lines: [{ product_id: 1, cartons: 3 }, { product_id: 2, cartons: 1, amount: 50 }] });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
