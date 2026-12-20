@@ -182,6 +182,13 @@ export const en = {
   locIphone2: "Tap Privacy & Security, then Location Services",
   locIphone3: "Tap your browser",
   locIphone4: "Choose While Using the App, then come back",
+  // UI-7 dealer portal
+  cashWordIn: "In",
+  cashWordOut: "Out",
+  dayToday: "Today",
+  dayTomorrow: "Tomorrow",
+  dayYesterday: "Yesterday",
+  printDayOrders: "Print {count} orders",
 };
 export type Key = keyof typeof en;
 
@@ -364,6 +371,13 @@ export const bn: Record<Key, string> = {
   locIphone2: "“প্রাইভেসি ও সিকিউরিটি”, তারপর “লোকেশন সার্ভিসেস” চাপুন",
   locIphone3: "আপনার ব্রাউজারে চাপুন",
   locIphone4: "“অ্যাপ ব্যবহারের সময়” বেছে নিয়ে ফিরে আসুন",
+  // UI-7 dealer portal
+  cashWordIn: "জমা",
+  cashWordOut: "ফেরত",
+  dayToday: "আজ",
+  dayTomorrow: "আগামীকাল",
+  dayYesterday: "গতকাল",
+  printDayOrders: "{count}টি অর্ডার প্রিন্ট করুন",
 };
 
 export type Lang = "bn" | "en";
