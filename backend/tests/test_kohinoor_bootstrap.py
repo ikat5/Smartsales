@@ -96,7 +96,7 @@ def test_bootstrap_creates_the_seven_users_with_links_and_a_second_run_changes_n
         first = kohinoor.bootstrap(c, PRICES, SHARED)
     assert first["company_created"] and [pw for _, _, pw in first["logins"]] == [SHARED] * 7
     snap = _counts(eng)
-    assert snap["users"] == 7 and snap["products"] == 6  # the 5 priced ones + lane A's simulated stock product
+    assert snap["users"] == 7 and snap["products"] == 5  # 4 priced ones (the sample lists one product twice) + lane A's simulated stock product
     with eng.connect() as c:
         rows = c.execute(text("""select u.role, u.dealer_id is not null d, u.salesman_id is not null s, d.source_tag dt, s.phone sp
                                  from users u left join dealers d on d.id = u.dealer_id left join salesmen s on s.id = u.salesman_id
@@ -122,7 +122,7 @@ def test_every_user_can_sign_in_by_email_or_phone(eng, clean_company):
 def test_price_list_goes_through_the_a5_path_and_lands_real_with_prices(eng, clean_company):
     with eng.begin() as c:
         done = kohinoor.bootstrap(c, PRICES, SHARED)
-    assert done["price_list"] == {"rows_in": 5, "rows_valid": 5, "rows_written": 5}
+    assert done["price_list"] == {"rows_in": 5, "rows_valid": 4, "rows_written": 4}  # line 5 repeats line 1
     with eng.connect() as c:
         tags = c.execute(text("""select distinct source_tag from products where company_id = :c and ptr > 0 and mrp > 0"""),
                          {"c": done["company_id"]}).scalars().all()

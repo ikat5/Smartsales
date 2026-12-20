@@ -121,7 +121,13 @@ def net(world, eng):
             values (:c, 'upload', :e, :e, :u, :u, 'h', false, '{}', 'simulated', st_setsrid(st_point(91.9, 24.9), 4326)) returning id"""),
                            dict(c=cid, e=f"map-{tag}-{i}", u=unit.id)).scalar() for i, cid in enumerate([world["a"], world["a"], world["b"]])]
         c.execute(text("insert into route_shops (company_id, route_id, shop_id, seq, source_tag) values (:c, :r, :s, 1, 'simulated')"), dict(c=world["a"], r=rid, s=shops[0]))
-    return dict(dealer=did, shops=shops)
+    yield dict(dealer=did, shops=shops)
+    with eng.begin() as c:  # the test companies are shared with other files
+        c.execute(text("delete from route_shops where route_id = :r"), {"r": rid})
+        c.execute(text("delete from routes where id = :r"), {"r": rid})
+        c.execute(text("delete from markets where id = :m"), {"m": mid})
+        c.execute(text("delete from dealers where id = :d"), {"d": did})
+        c.execute(text("delete from shops where id = any(:s)"), {"s": shops})
 
 
 def test_supply_map_endpoint_links_tenancy_and_roles(world, net):
