@@ -5,7 +5,7 @@ History lives in `PROGRESS_LOG.md` (append-only; this project's lab notebook). P
 
 ## Phase (2026-12-20)
 
-- Foundation F1-F4 and lane C (C1-C6) merged. Lane A: A1, A2, A5, A7 merged; A3 PR #43 waits on a seeder test fix; A4, A6, A8 and A3 remain. Lane B: B1, B8 merged; B2-B7 open.
+- Foundation F1-F4 and lane C (C1-C6) merged. Lane A: A1, A2, A5, A7 merged; A3, A4, A6 merged; A8 remains. Lane B: B1, B8 merged; B2-B7 unclaimed, no open PR.
 - Local review database: docker container `ss-pg` (Postgres 17 + PostGIS + H3, port 55432, user postgres / password dev, scratch only). Baseline of failing tests with no ETL data: 30 (28 failed + 1 error + 1 more on older runs).
 - Review script (scratchpad, not in repo): merge the PR into `main` locally, build a fresh database from the migrations, run the suite and diff failures against the baseline, then ruff, ESLint, tsc and Vitest.
 
