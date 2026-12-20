@@ -309,6 +309,56 @@ def test_stock_adjustment_validation_422(payload):
         main_app.dependency_overrides.clear()
 
 
+def test_seed_production_handles_single_product_company_idempotently():
+    from app.factory.production_seed import seed_production
+
+    class _Res:
+        def __init__(self, scalar_val=None, scalars_val=None, mappings_val=None):
+            self._s, self._ss, self._m = scalar_val, scalars_val or [], mappings_val or []
+
+        def scalar(self):
+            return self._s
+
+        def scalars(self):
+            return self._ss
+
+        def mappings(self):
+            rows = self._m
+            return type("_M", (), {"all": lambda _self: rows})()
+
+    class _OneProdConn:
+        def __init__(self):
+            self.rms: dict[str, int] = {}
+            self.days: set[date] = set()
+            self.n = 1
+
+        def execute(self, sql, params=None):
+            s = str(sql).lower()
+            if "insert into raw_materials" in s:
+                if params["name"] in self.rms:
+                    return _Res(None)
+                self.rms[params["name"]] = self.n
+                self.n += 1
+                return _Res(self.rms[params["name"]])
+            if "select id from raw_materials" in s:
+                return _Res(scalars_val=[1])
+            if "select id, case_size, weight_g from products" in s:
+                return _Res(mappings_val=[{"id": 1, "case_size": 60, "weight_g": 75.0}])
+            if "insert into production_days" in s:
+                if params["day"] in self.days:
+                    return _Res(None)
+                self.days.add(params["day"])
+                self.n += 1
+                return _Res(self.n)
+            return _Res()
+
+    conn = _OneProdConn()
+    first = seed_production(conn, uuid4(), today=date(2027, 6, 20))
+    second = seed_production(conn, uuid4(), today=date(2027, 6, 20))
+    assert first["production_days"] == 14 and first["production_outputs"] == 14
+    assert all(v == 0 for v in second.values())
+
+
 # ---------- DB Integration tests (require DATABASE_URL) ----------
 
 
