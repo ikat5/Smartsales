@@ -333,28 +333,29 @@ def test_stock_ledger_risk_and_holding_cost_db_integration(world, eng):
             {"cid": world["b"], "sku": f"A4-B-{tag}", "name": f"A4 B Soap {tag}"},
         ).scalar()
 
-        # Company A: opening 300 on Dec 1 + lifting 280 on Dec 10 => closing 20, avg 10/d => 2.0d (<4d at_risk)
+        # Dedicated date window (2027-09-01..20) far from A1 (2026-12), A3 (2027-06), A2 (2027-08), Lane C (2028-05)
+        # Company A: opening 300 on Sep 1 + lifting 280 on Sep 10 => closing 20, avg 10/d => 2.0d (<4d at_risk)
         c.execute(
             text("""insert into stock_adjustments (company_id, day, product_id, kind, cartons, note, source_tag)
-                    values (:cid, '2026-12-01', :p1, 'opening', 300, 'Open', 'real'),
-                           (:cid, '2026-12-01', :p2, 'opening', 10, 'Open', 'real'),
-                           (:cid, '2026-12-01', :p3, 'opening', 5, 'Open', 'real')"""),
+                    values (:cid, '2027-09-01', :p1, 'opening', 300, 'Open', 'real'),
+                           (:cid, '2027-09-01', :p2, 'opening', 10, 'Open', 'real'),
+                           (:cid, '2027-09-01', :p3, 'opening', 5, 'Open', 'real')"""),
             {"cid": world["a"], "p1": p_risk, "p2": p_nolift, "p3": p_nocost},
         )
         c.execute(
             text("""insert into liftings (company_id, day, product_id, cartons, amount, source_tag)
-                    values (:cid, '2026-12-10', :p1, 280, 140000, 'real')"""),
+                    values (:cid, '2027-09-10', :p1, 280, 140000, 'real')"""),
             {"cid": world["a"], "p1": p_risk},
         )
-        # Company B: opening 100 on Dec 1, no liftings
+        # Company B: opening 100 on Sep 1, no liftings
         c.execute(
             text("""insert into stock_adjustments (company_id, day, product_id, kind, cartons, note, source_tag)
-                    values (:cid, '2026-12-01', :pb, 'opening', 100, 'Open B', 'real')"""),
+                    values (:cid, '2027-09-01', :pb, 'opening', 100, 'Open B', 'real')"""),
             {"cid": world["b"], "pb": p_b},
         )
 
     resp_a = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20&q={tag}",
+        f"/factory/stock/ledger?date_from=2027-09-14&date_to=2027-09-20&q={tag}",
         headers=ha,
     )
     assert resp_a.status_code == 200, resp_a.text
@@ -382,7 +383,7 @@ def test_stock_ledger_risk_and_holding_cost_db_integration(world, eng):
 
     # CSV export contains new columns
     csv_resp = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20&q={tag}&format=csv",
+        f"/factory/stock/ledger?date_from=2027-09-14&date_to=2027-09-20&q={tag}&format=csv",
         headers=ha,
     )
     assert csv_resp.status_code == 200
@@ -391,34 +392,41 @@ def test_stock_ledger_risk_and_holding_cost_db_integration(world, eng):
     assert "Holding cost / mo (BDT)" in csv_resp.text
     assert "No recent lifting" in csv_resp.text
 
-    # Company-specific cost override affects only Company A, not Company B
-    with eng.begin() as c:
-        c.execute(
-            text("""insert into cost_items (company_id, key, value, unit, source, as_of, tag)
-                    values (:cid, 'inventory.storage_pct_year', 10.5, 'pct/year', 'Test override', '2026-12-20', 'real')
-                    on conflict (company_id, key) do update set value = excluded.value"""),
-            {"cid": world["a"]},
+    # Company-specific cost override affects only Company A, not Company B (cleaned up in finally)
+    try:
+        with eng.begin() as c:
+            c.execute(
+                text("""insert into cost_items (company_id, key, value, unit, source, as_of, tag)
+                        values (:cid, 'inventory.storage_pct_year', 10.5, 'pct/year', 'Test override', '2027-09-20', 'real')
+                        on conflict (company_id, key) do update set value = excluded.value"""),
+                {"cid": world["a"]},
+            )
+
+        resp_a2 = cl.get(
+            f"/factory/stock/ledger?date_from=2027-09-14&date_to=2027-09-20&q={tag}",
+            headers=ha,
         )
+        assert resp_a2.status_code == 200
+        # 13.5 + 10.5 + 4.0 = 28.0%
+        assert resp_a2.json()["totals"]["holding_pct_year"] == 28.0
+        by_id2 = {r["product_id"]: r for r in resp_a2.json()["summary"]}
+        # 20 * 2400 * 0.28 / 12 = 1120.0
+        assert by_id2[p_risk]["monthly_holding_cost"] == 1120.0
 
-    resp_a2 = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20&q={tag}",
-        headers=ha,
-    )
-    assert resp_a2.status_code == 200
-    # 13.5 + 10.5 + 4.0 = 28.0%
-    assert resp_a2.json()["totals"]["holding_pct_year"] == 28.0
-    by_id2 = {r["product_id"]: r for r in resp_a2.json()["summary"]}
-    # 20 * 2400 * 0.28 / 12 = 1120.0
-    assert by_id2[p_risk]["monthly_holding_cost"] == 1120.0
-
-    # Tenancy: Company B sees only its own product and still gets 23.5% holding rate
-    resp_b = cl.get(
-        f"/factory/stock/ledger?date_from=2026-12-14&date_to=2026-12-20&q={tag}",
-        headers=hb,
-    )
-    assert resp_b.status_code == 200
-    data_b = resp_b.json()
-    assert [r["product_id"] for r in data_b["summary"]] == [p_b]
-    assert data_b["totals"]["holding_pct_year"] == 23.5
-    assert data_b["totals"]["at_risk_count"] == 0
-    assert data_b["summary"][0]["monthly_holding_cost"] == 4700.0
+        # Tenancy: Company B sees only its own product and still gets 23.5% holding rate
+        resp_b = cl.get(
+            f"/factory/stock/ledger?date_from=2027-09-14&date_to=2027-09-20&q={tag}",
+            headers=hb,
+        )
+        assert resp_b.status_code == 200
+        data_b = resp_b.json()
+        assert [r["product_id"] for r in data_b["summary"]] == [p_b]
+        assert data_b["totals"]["holding_pct_year"] == 23.5
+        assert data_b["totals"]["at_risk_count"] == 0
+        assert data_b["summary"][0]["monthly_holding_cost"] == 4700.0
+    finally:
+        with eng.begin() as c:
+            c.execute(
+                text("delete from cost_items where company_id = :cid and key = 'inventory.storage_pct_year'"),
+                {"cid": world["a"]},
+            )
