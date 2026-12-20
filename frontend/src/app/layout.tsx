@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter, Noto_Sans_Bengali, Plus_Jakarta_Sans } from "next/font/google";
-import { Toaster } from "sonner";
+import { ThemeRoot } from "@/components/ThemeRoot";
+import { BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -26,10 +27,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${bengali.variable} ${jakarta.variable} ${mono.variable}`}>
+    <html lang="en" className={`${inter.variable} ${bengali.variable} ${jakarta.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+      </head>
       <body className="antialiased">
-        {children}
-        <Toaster position="top-center" closeButton />
+        <ThemeRoot>{children}</ThemeRoot>
       </body>
     </html>
   );

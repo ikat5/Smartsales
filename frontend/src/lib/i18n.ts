@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 export const en = {
   signOut: "Sign out",
   language: "Language",
+  themeToLight: "Switch to light theme",
+  themeToDark: "Switch to dark theme",
   roleDealer: "Dealer",
   roleSr: "Sales representative",
   orders: "Orders",
@@ -206,6 +208,8 @@ export type Key = keyof typeof en;
 export const bn: Record<Key, string> = {
   signOut: "সাইন আউট",
   language: "ভাষা",
+  themeToLight: "লাইট থিমে যান",
+  themeToDark: "ডার্ক থিমে যান",
   roleDealer: "ডিলার",
   roleSr: "বিক্রয় প্রতিনিধি",
   orders: "অর্ডার",

@@ -376,3 +376,5 @@ body {
 .map-box .maplibregl-popup {
   z-index: 5;
 }
+
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
