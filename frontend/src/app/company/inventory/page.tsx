@@ -6,6 +6,7 @@ import { useProduct } from "@/lib/product";
 import { bdt, longDate, num } from "@/lib/format";
 import { Num } from "@/components/Tag";
 import { StatusPill } from "@/components/kit/status-pill";
+import { Figure } from "@/components/kit/figure";
 import type { Status } from "@/lib/status";
 import { Button, Card, DASH, ErrorBox, LinkButton, Loading, NeedsAnalysis, Notice, Page, Stat, Toggle, inputCls } from "@/components/ui";
 
@@ -119,7 +120,7 @@ export default function InventoryPage() {
 
   const head = { title: "Shop stock & range", back: DASH, icon: "box" as const };
   if (sum.notFound) return <Page {...head}><NeedsAnalysis what="stock results" /></Page>;
-  if (sum.error) return <Page {...head}><ErrorBox error={sum.error} /></Page>;
+  if (sum.error) return <Page {...head}><ErrorBox error={sum.error} onRetry={sum.reload} /></Page>;
   if (!sum.data) return <Page {...head} ready={false}><Loading what="Loading stock results" /></Page>;
   const s = sum.data.summary, t = s.totals, tag = sum.data.tag;
   const src = "Inventory engine: demand forecast + delivery plan + shop stock counts";
@@ -170,10 +171,10 @@ export default function InventoryPage() {
         </Notice>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="inv-stats">
-        <Stat label="Out of stock" value={<Num tag={tag} source={src}>{num(t.out_of_stock)}</Num>} sub="product lines" />
-        <Stat label="Likely to run out" value={<Num tag={tag} source={src}>{num(t.at_risk)}</Num>} sub={`+ ${num(t.reorder)} at the reorder point`} />
-        <Stat label="Too much stock" value={<Num tag={tag} source={src}>{bdt(t.excess_value)}</Num>} sub={`${num(t.overstock + t.slow)} lines`} />
-        <Stat label="Holding cost" value={<Num tag="estimated" source="Excess stock value × holding % a year / 12">{bdt(t.holding_cost_month)}</Num>} sub="per month" />
+        <Stat label="Out of stock" value={<Num tag={tag} source={src}><Figure value={t.out_of_stock} unit="count" /></Num>} sub="product lines" />
+        <Stat label="Likely to run out" value={<Num tag={tag} source={src}><Figure value={t.at_risk} unit="count" /></Num>} sub={`+ ${num(t.reorder)} at the reorder point`} />
+        <Stat label="Too much stock" value={<Num tag={tag} source={src}><Figure value={t.excess_value} unit="bdt" /></Num>} sub={`${num(t.overstock + t.slow)} lines`} />
+        <Stat label="Holding cost" value={<Num tag="estimated" source="Excess stock value × holding % a year / 12"><Figure value={t.holding_cost_month} unit="bdt" /></Num>} sub="per month" />
       </div>
 
       <Card
@@ -195,7 +196,7 @@ export default function InventoryPage() {
           {run && <span className="self-center text-sm text-slate-600" data-testid="inv-recalc-status">{run}</span>}
           <Button kind="secondary" testId="inv-export" onClick={() => download("/engines/inventory/export.csv", "shop_stock_plan.csv")}>Download order list (CSV)</Button>
         </div>
-        {list.error && <ErrorBox error={list.error} />}
+        {list.error && <ErrorBox error={list.error} onRetry={list.reload} />}
         {!list.data && !list.error && <Loading />}
         {list.data && tab === "risk" && (
           <WhyTable testId="inv-risk" rows={items} why={(r) => r.why}

@@ -7,6 +7,7 @@ import { useChartTheme } from "@/lib/chartTheme";
 import { axisMin, costTrendSentence } from "@/lib/sentences";
 import { ChartFrame, axis, endLabel, grid, tooltip } from "@/components/kit/chart-frame";
 import { MapLegend } from "@/components/kit/map-legend";
+import { Figure } from "@/components/kit/figure";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
@@ -53,7 +54,7 @@ export default function DistributionPage() {
   const ct = useChartTheme();
   const [pid] = useProduct();
   const pname = useApi<{ id: number; name: string }[]>("/products").data?.find((p) => p.id === pid)?.name;
-  const { data, error, notFound } = useApi<Dist>(`/engines/distribution${pid ? `?product_id=${pid}` : ""}`);
+  const { data, error, notFound, reload } = useApi<Dist>(`/engines/distribution${pid ? `?product_id=${pid}` : ""}`);
   const costs = useApi<{ items: Cost[] }>("/costs").data;
   const vendors = useApi<Vendors>("/vendors").data;
   const [open, setOpen] = useState<string | null>(null);
@@ -89,12 +90,12 @@ export default function DistributionPage() {
       [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": MARK.chain, "line-width": 2.5 } }, arrowLayer("links-a", MARK.chain)]);
     setFactories(map, "plan-factory", fc([pt(data.factory.lon, data.factory.lat, { kind: "factory", name: `Factory, ${data.factory.city}` })]));
     setLayer(map, "unserved", fc(data.unserved.map((u) => pt(u.lon, u.lat, { name: u.name, pot: u.potential, near: u.nearest_site ?? "", km: u.nearest_site_km ?? "" }))),
-      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#94a3b8", "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
-    setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? "#334155", r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
+      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": MARK.other, "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
+    setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? MARK.other, r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
       [{ id: "places-c", type: "circle", paint: { "circle-radius": ["min", 14, ["get", "r"]], "circle-color": ["get", "c"], "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
        { ...nameLayer("places-t", ["/", ["+", 4, ["min", 14, ["get", "r"]]], 11]), filter: ["!", ["in", ["get", "id"], ["literal", sites.map((s) => s.site_id)]]] }]); // a warehouse writes its own name
     setLayer(map, "sites", fc(sites.map((s) => pt(s.lon, s.lat, { name: s.name, kind: label(s.kind), c: MODE_COLOR[s.kind], n: s.places }))),
-      [{ id: "sites-c", type: "circle", paint: { "circle-radius": 11, "circle-color": "#111827", "circle-stroke-color": ["get", "c"], "circle-stroke-width": 4 } },
+      [{ id: "sites-c", type: "circle", paint: { "circle-radius": 11, "circle-color": MARK.factory, "circle-stroke-color": ["get", "c"], "circle-stroke-width": 4 } },
        { id: "sites-t", type: "symbol", layout: { "text-field": ["get", "name"], "text-offset": [0, 1.6], "text-size": 12, "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 } }]);
     fitTo(map, [...places.map((p) => [p.lon, p.lat]), ...data.unserved.map((u) => [u.lon, u.lat])] as [number, number][]);
   }, [map, places, sites, data]);
@@ -102,9 +103,9 @@ export default function DistributionPage() {
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
     popupCards(m, () => ({
-      "sites-c": (p) => card({ title: String(p.name), kind: `Planned warehouse, ${String(p.kind).toLowerCase()}`, color: "#111827", rows: [["Serves", `${p.n} places`]], note: "Suggested by this analysis. It does not exist yet." }),
+      "sites-c": (p) => card({ title: String(p.name), kind: `Planned warehouse, ${String(p.kind).toLowerCase()}`, color: MARK.factory, rows: [["Serves", `${p.n} places`]], note: "Suggested by this analysis. It does not exist yet." }),
       "places-c": (p) => card({ title: String(p.name), kind: "Place you sell to", color: String(p.c), rows: [["Best way", String(p.mode)], ["From", String(p.via)], ["Cost a month", bdt(Number(p.cost))], ["Cost per unit", `৳${num(Number(p.unit), 2)}`]] }),
-      "unserved-c": (p) => card({ title: String(p.name), kind: "Hotspot place, no sales yet", color: "#64748b", rows: [["Potential", `${p.pot} of 100`], ["Nearest warehouse", p.near ? `${p.near}, about ${p.km} km by road (estimate)` : null]] }),
+      "unserved-c": (p) => card({ title: String(p.name), kind: "Hotspot place, no sales yet", color: MARK.depot, rows: [["Potential", `${p.pot} of 100`], ["Nearest warehouse", p.near ? `${p.near}, about ${p.km} km by road (estimate)` : null]] }),
       "plan-factory-c": (p) => card({ title: String(p.name), kind: "Factory", color: MARK.factory, rows: [], note: "Centre of the city: the exact address is not stored." }),
     }));
   }, []);
@@ -117,7 +118,7 @@ export default function DistributionPage() {
 
   const head = { title: "Distribution", back: DASH, icon: "truck" as const };
   if (notFound) return <Page {...head}><NeedsAnalysis what="distribution results" /></Page>;
-  if (error) return <Page {...head}><ErrorBox error={error} /></Page>;
+  if (error) return <Page {...head}><ErrorBox error={error} onRetry={reload} /></Page>;
   if (!data || !view) return <Page {...head} ready={false}><Loading what="Loading distribution" /></Page>;
 
   const tot = view.totals;
@@ -147,7 +148,7 @@ export default function DistributionPage() {
           <Card title={`${pname} in this network`} aside={<TagBadge tag={data.tag} source={pp.method} />}>
             <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="product-part">
               <Stat label="Units a day" value={num(pp.units_day, 1)} sub={`${pct(pp.share_of_units * 100)} of all units`} />
-              <Stat label="Its part of the monthly cost" value={bdt(pp.monthly_bdt)} sub={`of ${bdt(data.totals.monthly_bdt)} for all products`} />
+              <Stat label="Its part of the monthly cost" value={<Figure value={pp.monthly_bdt} unit="bdt" />} sub={`of ${bdt(data.totals.monthly_bdt)} for all products`} />
               <Stat label="Cost per unit" value={pp.bdt_per_unit == null ? "–" : `৳${num(pp.bdt_per_unit, 2)}`} sub="to get one unit to the shop" />
               <Stat label="Places selling it" value={`${pp.places_selling} of ${data.places.length}`} />
             </div>
@@ -163,16 +164,16 @@ export default function DistributionPage() {
       })()}
       {data.banner && <Notice kind="warn"><b>Confirm with real quotes.</b> {data.banner.replace(/^Confirm with real quotes:\s*/, "")}</Notice>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={whatIf ? "What-if monthly cost" : "Cheapest plan, per month"} value={<Num tag={data.tag} source={src}>{bdt(tot.monthly_bdt)}</Num>} sub={`${view.plan.status === "optimal" ? "Best possible plan found" : view.plan.status}`} />
-        <Stat label={`Saving vs ${sv.compared_with_is_current ? "your current way" : "courier for all"}`} value={<Num tag={data.tag} source={src}>{bdt(sv.monthly_saving_bdt)}</Num>} sub={`${pct(sv.saving_pct)} less than ${bdt(sv.baseline_monthly_bdt)}`} />
-        <Stat label="Warehouses to open" value={<Num tag={data.tag} source={src}>{num(tot.sites)}</Num>} sub={(sites ?? []).map((s) => s.name).join(", ") || "none"} />
-        <Stat label="Capex needed" value={<Num tag={data.tag} source={src}>{bdt(tot.capex_bdt)}</Num>} sub={`${num(vol ?? baseVolume)} units/day (forecast P50)`} />
+        <Stat label={whatIf ? "What-if monthly cost" : "Cheapest plan, per month"} value={<Num tag={data.tag} source={src}><Figure value={tot.monthly_bdt} unit="bdt" /></Num>} sub={`${view.plan.status === "optimal" ? "Best possible plan found" : view.plan.status}`} />
+        <Stat label={`Saving vs ${sv.compared_with_is_current ? "your current way" : "courier for all"}`} value={<Num tag={data.tag} source={src}><Figure value={sv.monthly_saving_bdt} unit="bdt" /></Num>} sub={`${pct(sv.saving_pct)} less than ${bdt(sv.baseline_monthly_bdt)}`} />
+        <Stat label="Warehouses to open" value={<Num tag={data.tag} source={src}><Figure value={tot.sites} unit="count" /></Num>} sub={(sites ?? []).map((s) => s.name).join(", ") || "none"} />
+        <Stat label="Capex needed" value={<Num tag={data.tag} source={src}><Figure value={tot.capex_bdt} unit="bdt" /></Num>} sub={`${num(vol ?? baseVolume)} units/day (forecast P50)`} />
       </div>
       <SupplyChainMap />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="The suggested warehouse plan" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
           <MapView onReady={onReady} className="h-[460px]" label="Map of warehouses and the places they serve" />
-          <MapLegend title="Map key: colour is how a place is served" items={[{ color: "#111827", label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: "#94a3b8", label: "Hotspot place with no sales yet", shape: "ring" }, { color: MARK.chain, label: "Way of the goods: factory, warehouse, place", shape: "line" }, { color: MARK.factory, label: "Factory", shape: "factory" }]} />
+          <MapLegend title="Map key: colour is how a place is served" items={[{ color: MARK.factory, label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: MARK.other, label: "Hotspot place with no sales yet", shape: "ring" }, { color: MARK.chain, label: "Way of the goods: factory, warehouse, place", shape: "line" }, { color: MARK.factory, label: "Factory", shape: "factory" }]} />
           <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines follow the road from the warehouse to each place it serves; the line from the factory to a warehouse is straight." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Point at or tap a dot for its cost.</p>
         </Card>
         <Card title="What if?" aside="Recalculated now, not saved">

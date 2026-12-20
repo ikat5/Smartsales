@@ -9,6 +9,7 @@ import { useChartTheme } from "@/lib/chartTheme";
 import { axisMin, forecastSentence } from "@/lib/sentences";
 import { ChartFrame, axis, endLabel, grid, tooltip } from "@/components/kit/chart-frame";
 import { Term } from "@/components/kit/term";
+import { Figure } from "@/components/kit/figure";
 import { Num, TagBadge } from "@/components/Tag";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
 
@@ -57,7 +58,7 @@ export default function ForecastPage() {
   const chosen = level === "division" ? "" : unit && unitOptions.some((o) => o.value === unit) ? unit : (unitOptions[0]?.value ?? "");
   const ready = level === "division" || !!chosen;
   const q = ready ? `/engines/forecast?level=${level}&product_id=${product}${chosen ? `&unit_id=${encodeURIComponent(chosen)}` : ""}` : null;
-  const { data, error, notFound } = useApi<Forecast>(q);
+  const { data, error, notFound, reload } = useApi<Forecast>(q);
   const metrics = useApi<Metrics>("/engines/forecast/metrics").data;
 
   const chart = useMemo(() => {
@@ -117,7 +118,7 @@ export default function ForecastPage() {
           <ProductPicker />
         </div>
       </Card>
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && !error && !notFound && <Loading what="Loading forecast" />}
       {data && starter && (
         <>
@@ -160,8 +161,8 @@ export default function ForecastPage() {
       {data && !starter && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Expected units, next 8 weeks" value={<Num tag={tag} source={src} date={data.weeks[0]}>{num(sum("p50"))}</Num>} sub={<>Likely between {num(sum("p10"))} and {num(sum("p90"))}</>} />
-            <Stat label="Expected value, next 8 weeks" value={<Num tag={tag} source="P50 units × price to retailer">{bdt(sum("value_p50"))}</Num>} sub="At price to retailer" />
+            <Stat label="Expected units, next 8 weeks" value={<Num tag={tag} source={src} date={data.weeks[0]}><Figure value={sum("p50")} unit="count" /></Num>} sub={<>Likely between {num(sum("p10"))} and {num(sum("p90"))}</>} />
+            <Stat label="Expected value, next 8 weeks" value={<Num tag={tag} source="P50 units × price to retailer"><Figure value={sum("value_p50")} unit="bdt" /></Num>} sub="At price to retailer" />
             <Stat label="Forecast period" value={`${shortDate(data.weeks[0])} – ${shortDate(data.weeks[data.weeks.length - 1])}`} sub="Weekly, starting Mondays" />
           </div>
           <ChartFrame

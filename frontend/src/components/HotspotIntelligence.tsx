@@ -1,5 +1,5 @@
 import { TagBadge } from "@/components/Tag";
-import { Card } from "@/components/ui";
+import { Bar, Card } from "@/components/ui";
 import { num } from "@/lib/format";
 
 export type Feature = { key: string; label: string; weight: number; share_pct: number; direction: "more" | "less"; in_top_places: number | null; why: string | null; source: string | null; tag: string };
@@ -8,21 +8,19 @@ const human = (s: string) => s.replace(/_/g, " ");
 
 /** Which facts make the hotspot score of this product, why each counts and what it adds in the top places. All values are the engine's own. */
 export function HotspotIntelligence({ info, category, product, salesTag, salesBasis, children }: { info: Intelligence; category: string; product: string; salesTag?: string; salesBasis?: string; children?: React.ReactNode }) {
-  const max = Math.max(...info.features.map((f) => Math.abs(f.in_top_places ?? 0)), 0.01);
+  const max = Math.max(...info.features.map((f) => f.share_pct), 0.01);
   return (
     <Card title="Hotspot intelligence" aside={`${product}, category: ${human(category)}`}>
-      <p className="mb-3 text-[13px] text-slate-600">What makes an area score high for this product.</p>
+      <p className="mb-3 text-[13px] text-ink-2">What makes an area score high for this product.</p>
       <ul className="max-h-[520px] space-y-3 overflow-y-auto pr-1" data-testid="intelligence">
         {info.features.map((f) => (
-          <li key={f.key} className="border-b border-slate-100 pb-3 text-[13px] last:border-0">
-            <div className="flex items-baseline justify-between gap-2"><b className="text-slate-900">{f.label}</b><span className="shrink-0 tabular-nums text-slate-700">{num(f.share_pct)}% of the score</span></div>
+          <li key={f.key} className="border-b border-hairline pb-3 text-[13px] last:border-0">
+            <div className="flex items-baseline justify-between gap-2"><b className="text-ink">{f.label}</b><span className="shrink-0 font-mono tabular-nums text-ink-2">{num(f.share_pct)}%</span></div>
+            <div className="mt-1"><Bar value={f.share_pct} max={max} color="bg-ink" label={`${f.label}: ${num(f.share_pct)}% of the score`} /></div>
             <p className={`mt-0.5 font-medium ${f.direction === "more" ? "text-good-700" : "text-problem-700"}`}>{f.direction === "more" ? "↑ More of it raises the potential" : "↓ More of it lowers the potential"}</p>
-            {f.why && <p className="mt-0.5 text-slate-700">{f.why}</p>}
+            {f.why && <p className="mt-0.5 text-ink-2">{f.why}</p>}
             {f.in_top_places != null && (
-              <div className="mt-1 flex items-center gap-2 text-slate-600">
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden><span className={`block h-full rounded-full ${f.in_top_places >= 0 ? "bg-emerald-600" : "bg-red-600"}`} style={{ width: `${(Math.abs(f.in_top_places) / max) * 100}%` }} /></span>
-                <span className="tabular-nums">{f.in_top_places >= 0 ? "+" : "−"}{num(Math.abs(f.in_top_places), 2)} in the top places</span>
-              </div>
+              <p className="mt-0.5 font-mono tabular-nums text-ink-2">{f.in_top_places >= 0 ? "+" : "−"}{num(Math.abs(f.in_top_places), 2)} in the top places</p>
             )}
             <p className="mt-0.5 text-slate-500">{f.source}<TagBadge tag={f.tag} source={f.source ?? undefined} /></p>
           </li>

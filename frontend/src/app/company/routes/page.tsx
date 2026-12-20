@@ -9,8 +9,10 @@ import { MapLegend } from "@/components/kit/map-legend";
 import { CoverageMap } from "@/components/CoverageMap";
 import { SalesmanDay } from "@/components/SalesmanDay";
 import type { DayList } from "@/lib/dayRoute";
+import { MARK } from "@/lib/supply";
 import { MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num } from "@/components/Tag";
+import { Figure } from "@/components/kit/figure";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table, Toggle } from "@/components/ui";
 
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }; // UTC both ways: no time-zone shift
@@ -69,11 +71,11 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     const road = (legs: Leg[]) => fc(legs.length ? [{ type: "Feature", geometry: { type: "LineString", coordinates: roads(legs).flat() }, properties: {} }] : []); // a day without visits has no line
     setLayer(map, "before", road(d.before),
-      [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": "#64748b", "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
+      [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.depot, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
     setLayer(map, "after", road(d.after),
-      [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0f766e", "line-width": 4 } }]);
+      [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": MARK.chain, "line-width": 4 } }]);
     setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
-      [{ id: "boats-l", type: "line", paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1] } }]);
+      [{ id: "boats-l", type: "line", paint: { "line-color": MARK.shop, "line-width": 4, "line-dasharray": [1, 1] } }]);
     // arrows show the direction of travel; a label halfway shows the distance from stop to stop
     setLayer(map, "legs", fc(after.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))), [
       { id: "legs-a", type: "symbol", layout: { "symbol-placement": "line", "symbol-spacing": 70, "text-field": "▶", "text-size": 13, "text-font": ["Noto Sans Regular"], "text-keep-upright": false, "text-max-angle": 180, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#0f766e", "text-halo-color": "#fff", "text-halo-width": 2 } },
@@ -81,14 +83,14 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
     const mid = (c: number[][]) => { const k = (c.length - 1) / 2, [a, b] = [c[Math.floor(k)], c[Math.ceil(k)]]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
     setLayer(map, "km", fc(after.flatMap((c, i) => d.after[i].leg_km == null ? [] : [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: mid(c) }, properties: { km: `${num(d.after[i].leg_km, 1)} km` } }])),
       [{ id: "km-t", type: "symbol", layout: { "text-field": ["get", "km"], "text-size": 12, "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 3 } }]);
-    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_name, area: l.area, name: `${l.shop_name}\n${l.area}`, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? "#0f766e" : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
+    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_name, area: l.area, name: `${l.shop_name}\n${l.area}`, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? MARK.chain : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
       [{ id: "stops-c", type: "circle", paint: { "circle-radius": 9, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
        nameLayer("stops-t"),
-       { id: "stops-n", type: "symbol", layout: { "text-field": ["to-string", ["get", "seq"]], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-padding": 0, "symbol-sort-key": ["get", "seq"] }, paint: { "text-color": ["match", ["get", "c"], "#0f766e", "#ffffff", "#111827"] } }]);
+       { id: "stops-n", type: "symbol", layout: { "text-field": ["to-string", ["get", "seq"]], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-padding": 0, "symbol-sort-key": ["get", "seq"] }, paint: { "text-color": ["match", ["get", "c"], MARK.chain, "#ffffff", "#111827"] } }]);
     setLayer(map, "dropped", fc(d.dropped.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.lon, x.lat] }, properties: { shop: x.shop_name, area: x.area, name: `${x.shop_name}\n${x.area}`, tier: x.tier, v: Math.round(x.value_week) } }))),
-      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#dc2626", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
+      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": MARK.missed, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
     setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
-      [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": "#111827", "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
+      [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
     fitTo(map, [...after.flat(), ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
   }, [map, d]);
 
@@ -161,13 +163,13 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
           <p className="mt-2 text-xs text-slate-500">Click a day to see its route on the map below. Shops visited every week (tier A) appear in both weeks; tier B shops every second week.</p>
         </Card>
       )}
-      {(all.error || one.error) && <ErrorBox error={(all.error || one.error)!} />}
+      {(all.error || one.error) && <ErrorBox error={(all.error || one.error)!} onRetry={() => { all.reload(); one.reload(); }} />}
       {!one.data && !one.error && <Loading what="Loading route" />}
       {r && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="route-cards">
           <Stat label="Kilometres" value={<Num tag={tags?.motorbike} source={src}>{num(r.km, 1)} km</Num>} sub={<>before {num(r.baseline_km, 1)} km · saved <b>{num(r.km_saved, 1)} km</b></>} />
           <Stat label="Working time" value={<Num tag="estimated" source={`Travel times from ${roadSrc}, plus 12 min per visit. Speeds are estimates, not measured in Sylhet`}>{num(r.day_min / 60, 1)} h</Num>} sub={`before ${num(r.baseline_day_min / 60, 1)} h of an 8-hour shift`} />
-          <Stat label="Cost of the day" value={<Num tag={tags?.salesman} source={src}>{bdt(r.bdt)}</Num>} sub={<>before {bdt(r.baseline_bdt)} · saved <b>{bdt(r.bdt_saved)}</b></>} />
+          <Stat label="Cost of the day" value={<Num tag={tags?.salesman} source={src}><Figure value={r.bdt} unit="bdt" /></Num>} sub={<>before {bdt(r.baseline_bdt)} · saved <b>{bdt(r.bdt_saved)}</b></>} />
           <Stat label="Visits" value={`${r.visited} of ${r.planned}`} sub={`${r.dropped.length} dropped (lowest value first)${r.boat_legs ? ` · ${r.boat_legs} boat legs` : ""}`} />
         </div>
       )}
@@ -178,7 +180,7 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
       )}
       <Card title="Before and after" aside={one.data?.baseline}>
         <MapView onReady={onReady} className="h-[460px]" label="Map of the salesman's route, before and after" />
-        <MapLegend title="Map key" items={[{ color: "#0f766e", label: "After: optimised order", shape: "line" }, { color: "#64748b", label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: "#2563eb", label: "Boat leg", dashed: true }, { color: "#dc2626", label: "Visit dropped today", problem: true }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: "#111827", label: "Base, where the day starts and ends", shape: "ring" as const }]} />
+        <MapLegend title="Map key" items={[{ color: MARK.chain, label: "After: optimised order", shape: "line" }, { color: MARK.depot, label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: MARK.shop, label: "Boat leg", dashed: true }, { color: MARK.missed, label: "Visit dropped today", problem: true }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: MARK.factory, label: "Base, where the day starts and ends", shape: "ring" as const }]} />
         <p className="mt-1 text-xs text-slate-500">{d && !d.after.length ? "No visits fit on this day, so the salesman does not travel." : d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
         {!!d?.after.length && (
           <div className="mt-4">
