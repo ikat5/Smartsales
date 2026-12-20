@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { num, stamp } from "@/lib/format";
 import { newPassword } from "@/lib/password";
-import { statusOf, type CompanyRow } from "@/lib/admin";
+import { companyStatus, type CompanyRow } from "@/lib/admin";
 import { Credentials } from "@/components/Credentials";
 import { Icon } from "@/components/Icon";
-import { Button, Card, ErrorBox, Field, Loading, Page, Stat, inputCls } from "@/components/ui";
+import { StatusPill } from "@/components/kit/status-pill";
+import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Stat, Table, inputCls } from "@/components/ui";
 
 type Overview = { companies: CompanyRow[]; totals: { companies: number; users: number; admins: number; with_data: number; analysed: number } };
 
@@ -33,6 +35,7 @@ function CreateCompany({ onDone }: { onDone: () => void }) {
         setBusy(true);
         try {
           await api("/admin/companies", { method: "POST", json: { name: name.trim(), slug: slug || slugify(name), user_email: email.trim(), user_password: password } });
+          toast.success(`${name.trim()} created. Copy its first sign-in below.`); // never the password
           setMade({ email: email.trim().toLowerCase(), password });
           setName(""); setSlug(""); setEmail(""); setPassword(newPassword());
         } catch (x) {
@@ -59,7 +62,7 @@ export default function AdminHome() {
   const [open, setOpen] = useState(false);
   return (
     <Page title="Companies" intro="Create company accounts, give people access, and see whose data is in and analysed. Admins do not see a company's analysis pages; each company sees only its own." ready={!!data}>
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Companies" value={num(data.totals.companies)} />
@@ -71,30 +74,26 @@ export default function AdminHome() {
       <Card title="New company" aside={!open && <Button testId="open-create" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Create company</Button>}>
         {open ? <CreateCompany onDone={() => { setOpen(false); reload(); }} /> : <p className="text-sm text-slate-600">Each company gets its own private workspace and a first user who can upload data and run the analysis.</p>}
       </Card>
-      <Card title="All companies">
-        {!data ? <Loading /> : !data.companies.length ? <p className="text-sm text-slate-500">No companies yet. Create the first one above.</p> : (
-          <div className="overflow-x-auto" data-testid="companies">
-            <table className="min-w-full text-sm">
-              <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">{["Company", "Users", "Shops", "Products", "Sales history", "Last upload", "Status", ""].map((h) => <th key={h} className="whitespace-nowrap px-2 py-2 font-medium">{h}</th>)}</tr></thead>
-              <tbody>
-                {data.companies.map((c) => {
-                  const [label, cls] = statusOf(c);
-                  return (
-                    <tr key={c.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
-                      <td className="px-2 py-2.5"><Link href={`/admin/companies/${c.id}`} className="font-medium text-teal-800 hover:underline">{c.name}</Link><div className="text-xs text-slate-500">{c.slug}</div></td>
-                      <td className="px-2 py-2.5">{c.users}</td>
-                      <td className="px-2 py-2.5">{num(c.shops)}</td>
-                      <td className="px-2 py-2.5">{num(c.products)}</td>
-                      <td className="px-2 py-2.5">{c.sales_weeks ? `${c.sales_weeks} weeks` : "–"}</td>
-                      <td className="whitespace-nowrap px-2 py-2.5">{stamp(c.last_upload) || "–"}</td>
-                      <td className="px-2 py-2.5"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>{label}</span></td>
-                      <td className="px-2 py-2.5 text-right"><Link href={`/admin/companies/${c.id}`} className="inline-flex items-center text-teal-800 hover:underline">Manage <Icon name="arrow" className="h-4 w-4" /></Link></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+      <Card title="All companies" aside="Shows who has sent data and run the analysis, never the business figures">
+        {!data ? <Loading what="Loading companies" /> : !data.companies.length ? (
+          <Empty title="No companies yet" action={!open && <Button onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Create the first company</Button>}>Each company gets its own private workspace and a first user.</Empty>
+        ) : (
+          <Table
+            testId="companies"
+            caption="Companies"
+            align={["left", "right", "left", "left", "right"]}
+            head={["Company", "Users", "Last upload", "Status", ""]}
+            rows={data.companies.map((c) => {
+              const s = companyStatus(c);
+              return [
+                <div key="n"><Link href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline sm:min-h-0">{c.name}</Link><div className="text-xs text-slate-600">{c.slug}</div></div>,
+                num(c.users),
+                stamp(c.last_upload) || "–",
+                <StatusPill key="s" status={s.status} label={s.label} />,
+                <Link key="m" href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center text-brand-700 hover:underline sm:min-h-0">Manage <Icon name="arrow" className="h-4 w-4" /></Link>,
+              ];
+            })}
+          />
         )}
       </Card>
     </Page>

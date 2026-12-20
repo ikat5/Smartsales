@@ -1,14 +1,17 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { Role } from "@/lib/nav";
 import { useApi } from "@/lib/useApi";
-import { num, stamp } from "@/lib/format";
+import { plural, stamp } from "@/lib/format";
 import { newPassword } from "@/lib/password";
-import { statusOf, type CompanyRow } from "@/lib/admin";
+import { companyStatus, windowSentence, type CompanyRow } from "@/lib/admin";
 import { Credentials } from "@/components/Credentials";
 import { Icon } from "@/components/Icon";
+import { StatusPill } from "@/components/kit/status-pill";
+import { ConfirmDialog } from "@/components/kit/alert-dialog";
 import { Button, Card, ErrorBox, Field, Loading, Page, Stat, Table, inputCls } from "@/components/ui";
 
 type CompanyRole = Exclude<Role, "admin">;
@@ -42,15 +45,15 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   const [password, setPassword] = useState(newPassword());
   const [cred, setCred] = useState<{ email?: string | null; phone?: string | null; password: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ kind: "reset" | "remove"; user: Detail["users"][number] } | { kind: "data" | "company" }>({ kind: "data" });
+  const [asking, setAsking] = useState(false); // kept apart from `ask` so the dialog text stays put while it fades out
   const [gone, setGone] = useState<Set<string>>(new Set()); // removed users disappear at once, before the refresh returns
   const [days, setDays] = useState<number | null>(null);
 
   if (error) return <Page title="Company" back={{ href: "/admin", label: "All companies" }}><ErrorBox error={error} /></Page>;
   if (!data) return <Page title="Company" ready={false} back={{ href: "/admin", label: "All companies" }}><Loading /></Page>;
   const c = data.company;
-  const [label, cls] = statusOf(c);
+  const status = companyStatus(c);
   const salesmenById = new Map(data.salesmen.map((s) => [s.id, s]));
   const dealersById = new Map(data.dealers.map((d) => [d.id, d]));
   const act = async (f: () => Promise<unknown>) => {
@@ -58,15 +61,54 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
     try { await f(); reload(); } catch (x) { setErr((x as Error).message); }
   };
 
+  const who = (u: Detail["users"][number]) => u.email ?? u.phone ?? "this user";
+  const dialogFor = (a: typeof ask) => {
+    if (a.kind === "reset") {
+      const u = a.user;
+      return {
+        title: `Reset the password for ${who(u)}?`,
+        description: "A new random password is made and the old one stops working at once. You will see the new one once, to pass on.",
+        confirmLabel: "Reset password",
+        danger: false,
+        onConfirm: () => act(async () => { const p = newPassword(); await api(`/admin/users/${u.id}/password`, { method: "POST", json: { password: p } }); setCred({ email: u.email, phone: u.phone, password: p }); toast.success(`Password reset for ${who(u)}. Copy the new one below.`); }),
+      };
+    }
+    if (a.kind === "remove") {
+      const u = a.user;
+      return {
+        title: `Remove ${who(u)}?`,
+        consequences: ["This person can no longer sign in.", `${c.name}'s data is not touched.`],
+        confirmLabel: "Remove user",
+        onConfirm: () => act(async () => { await api(`/admin/users/${u.id}`, { method: "DELETE" }); setGone((g) => new Set(g).add(u.id)); toast.success(`${who(u)} removed`); }),
+      };
+    }
+    const all = a.kind === "company";
+    return {
+      title: all ? `Delete ${c.name} and its users?` : `Delete all data of ${c.name}?`,
+      description: "This cannot be undone.",
+      consequences: [
+        "All shops, products and sales history",
+        "All uploaded files and their checks",
+        "All analysis results: forecast, hotspots, distribution, targets, routes",
+        ...(all ? [`All ${plural(data.users.length, "user", "users")} and the company itself`] : ["Kept: the company and its users"]),
+      ],
+      typed: { expected: c.name, label: `Type ${c.name} to confirm` },
+      confirmLabel: all ? "Delete company and users" : "Delete all data",
+      onConfirm: () => act(async () => {
+        if (all) { await api(`/admin/companies/${id}`, { method: "DELETE" }); toast.success(`${c.name} deleted`); router.replace("/admin"); }
+        else { await api(`/admin/companies/${id}/data`, { method: "DELETE" }); toast.success("All data deleted. The company and its users are kept."); }
+      }),
+    };
+  };
+
   return (
-    <Page title={c.name} intro={<>Short id <span className="font-mono">{c.slug}</span> · created {stamp(c.created_at)} · <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>{label}</span></>} back={{ href: "/admin", label: "All companies" }} icon="building" ready>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Shops" value={num(c.shops)} />
-        <Stat label="Products" value={num(c.products)} />
-        <Stat label="Sales history" value={c.sales_weeks ? `${c.sales_weeks} weeks` : "none"} sub={c.sales_rows ? `${num(c.sales_rows)} rows` : "Waiting for the company to upload"} />
+    <Page title={c.name} intro={<>Short id <span className="font-mono">{c.slug}</span> · created {stamp(c.created_at)} · <StatusPill status={status.status} label={status.label} /></>} back={{ href: "/admin", label: "All companies" }} icon="building" ready>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Users" value={String(data.users.length)} sub="Each can sign in to this company only" />
+        <Stat label="Last upload" value={c.last_upload ? stamp(c.last_upload) : "none"} sub={c.last_upload ? undefined : "Waiting for the company to upload"} />
         <Stat label="Last analysis" value={c.last_run ? stamp(c.last_run) : "never"} sub={`${c.engines_done} of 5 analyses done`} />
       </div>
-      {err && <ErrorBox error={err} />}
+      {err && <ErrorBox error={err} onRetry={reload} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Users" aside="Each role sees only its own part of this company">
           {cred && <div className="mb-3"><Credentials email={cred.email} phone={cred.phone} password={cred.password} onClose={() => setCred(null)} /></div>}
@@ -77,11 +119,11 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
                 <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <div>
                     <div className="font-medium">{u.email ?? u.phone}{u.email && u.phone ? <span className="ml-2 font-mono text-xs text-slate-500">{u.phone}</span> : null}</div>
-                    <div className="text-xs text-slate-500">{ROLE_LABELS[u.role] ?? u.role}{linked ? ` · ${linked}` : ""} · added {stamp(u.created_at)}</div>
+                    <div className="text-xs text-slate-600">{ROLE_LABELS[u.role] ?? u.role}{linked ? ` · ${linked}` : ""} · added {stamp(u.created_at)}</div>
                   </div>
                   <div className="flex gap-2">
-                    <Button kind="secondary" onClick={() => act(async () => { const p = newPassword(); await api(`/admin/users/${u.id}/password`, { method: "POST", json: { password: p } }); setCred({ email: u.email, phone: u.phone, password: p }); })}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
-                    <Button kind="secondary" onClick={() => act(async () => { await api(`/admin/users/${u.id}`, { method: "DELETE" }); setGone((g) => new Set(g).add(u.id)); })}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
+                    <Button kind="secondary" onClick={() => { setAsk({ kind: "reset", user: u }); setAsking(true); }}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
+                    <Button kind="secondary" onClick={() => { setAsk({ kind: "remove", user: u }); setAsking(true); }}><Icon name="trash" className="h-4 w-4" /> Remove</Button>
                   </div>
                 </li>
               );
@@ -154,9 +196,10 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
         </Card>
       </div>
       <Card title="Data update window" aside="How often this company may send new data">
-        <p className="text-sm text-slate-700" data-testid="window">
-          One update every <b>{data.window.interval_days} days</b>. {data.window.last_update_at ? <>Last update {stamp(data.window.last_update_at)}; </> : <>No update sent yet; </>}
-          {data.window.open ? <b className="text-emerald-700">the company can update now.</b> : <>next update allowed after <b>{stamp(data.window.next_update_at)}</b>.</>}
+        <p className="text-[15px] text-slate-800" data-testid="window">
+          <b>{windowSentence(data.window, new Date())}</b>{" "}
+          One update every {plural(data.window.interval_days, "day", "days")}. {data.window.last_update_at ? `Last update ${stamp(data.window.last_update_at)}.` : "No update sent yet."}
+          {!data.window.open && data.window.next_update_at ? ` Opens ${stamp(data.window.next_update_at)}.` : ""}
         </p>
         <form
           className="mt-3 flex flex-wrap items-end gap-2"
@@ -168,17 +211,16 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
         </form>
       </Card>
       <Card title="Uploads">
-        {data.uploads.length ? <Table head={["When", "File", "Type", "Rows", "Status"]} rows={data.uploads.map((u) => [stamp(u.created_at), u.filename, u.kind, num(u.rows), u.status])} /> : <p className="text-sm text-slate-500">Nothing uploaded yet.</p>}
+        {data.uploads.length ? <Table head={["When", "File", "Type", "Status"]} rows={data.uploads.map((u) => [stamp(u.created_at), u.filename, u.kind, u.status])} /> : <p className="text-sm text-slate-500">Nothing uploaded yet.</p>}
       </Card>
       <Card title="Danger zone">
-        <p className="text-sm text-slate-700"><b>Delete all data</b> removes shops, products, sales, uploads and results, and keeps the company and its users. <b>Delete company</b> also removes its users and the company itself. Neither can be undone. Type the short id to unlock them.</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className={`${inputCls} w-56`} placeholder={`Type ${c.slug}`} value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-label="Type the short id to confirm" />
-          <Button kind="danger" disabled={confirm !== c.slug} onClick={() => act(async () => { await api(`/admin/companies/${id}/data`, { method: "DELETE" }); setConfirm(""); setMsg("All data deleted."); })}><Icon name="trash" className="h-4 w-4" /> Delete all data</Button>
-          <Button kind="danger" testId="delete-company" disabled={confirm !== c.slug} onClick={() => act(async () => { await api(`/admin/companies/${id}`, { method: "DELETE" }); router.replace("/admin"); })}><Icon name="trash" className="h-4 w-4" /> Delete company and users</Button>
-          {msg && <span className="text-sm text-slate-700">{msg}</span>}
+        <p className="max-w-[65ch] text-[15px] text-slate-800">Neither action can be undone. You will see exactly what is deleted and type the company name before anything happens.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button kind="danger" testId="delete-data" onClick={() => { setAsk({ kind: "data" }); setAsking(true); }}><Icon name="trash" className="h-4 w-4" /> Delete all data</Button>
+          <Button kind="danger" testId="delete-company" onClick={() => { setAsk({ kind: "company" }); setAsking(true); }}><Icon name="trash" className="h-4 w-4" /> Delete company and users</Button>
         </div>
       </Card>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} {...dialogFor(ask)} />
     </Page>
   );
 }
