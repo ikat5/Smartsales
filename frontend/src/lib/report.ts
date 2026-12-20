@@ -1,4 +1,6 @@
-import { bdt, longDate, num, pct } from "./format";
+import { bdt, longDate, num, pct, shortDate } from "./format";
+import { statusFor, type Status } from "./status";
+import { alertLimits, type VisitTimeSettings } from "./visitTime";
 
 export type Group = "person" | "area" | "region" | "overall";
 export type GroupOption = { value: string; label: string };
@@ -33,3 +35,29 @@ export function cellText(kind: ReportColumn["kind"], v: unknown): string {
 }
 
 export const isNumeric = (c: ReportColumn) => ["number", "money", "pct"].includes(c.kind);
+
+/** One line for the collapsed filter bar on phones: "Today, all rows", "14 Dec to 20 Dec, matching “Hasan”, by Person (SR)". */
+export function filterSummary(f: Filters, from: string | undefined, to: string | undefined, groupLabel: string, today: string): string {
+  const period = !from || !to ? "Default dates" : from === to ? (from === today ? "Today" : shortDate(from)) : `${shortDate(from)} to ${shortDate(to)}`;
+  const q = f.q.trim();
+  return [period, q ? `matching “${q}”` : "all rows", ...(f.group === "overall" ? [] : [`by ${groupLabel}`])].join(", ");
+}
+
+/** A word and a status for one report row, shown through StatusPill; null when the row has no value to rate. */
+export type RowStatus = { status: Status; label: string };
+export type StatusRule = (row: ReportRow) => RowStatus | null;
+
+/** A count above zero is a problem (late arrivals, breaches). The server already decided what counts. */
+export const countRule = (key: string, bad: string, ok: string): StatusRule => (row) => {
+  const s = statusFor(row[key] == null || row[key] === "" ? null : Number(row[key]), { problem: 0 }, "lower");
+  return s && { status: s, label: s === "good" ? ok : bad };
+};
+
+/** Average visit minutes against the company's configured limits (alertLimits); the limits themselves are fine. */
+export const visitRule = (settings: VisitTimeSettings | undefined): StatusRule => (row) => {
+  if (!settings || row.minutes == null) return null;
+  const { shortBelow, longAbove } = alertLimits(settings), m = Number(row.minutes);
+  if (statusFor(m, { problem: shortBelow }, "higher") === "problem") return { status: "problem", label: "Short visit" };
+  if (statusFor(m, { problem: longAbove }, "lower") === "problem") return { status: "problem", label: "Long visit" };
+  return { status: "good", label: "Normal length" };
+};
