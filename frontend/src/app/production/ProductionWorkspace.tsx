@@ -115,7 +115,13 @@ function SearchableSelect<T extends { id: number }>({
   );
 }
 
-export function ProductionWorkspace({ role }: { role: "production" | "company_user" }) {
+export function ProductionWorkspace({
+  role,
+  topSlot,
+}: {
+  role: "production" | "company_user";
+  topSlot?: React.ReactNode;
+}) {
   const [tab, setTab] = useState<"daily" | "materials">("daily");
   const [day, setDay] = useState<string>(todayIso);
 
@@ -291,6 +297,7 @@ export function ProductionWorkspace({ role }: { role: "production" | "company_us
       intro="Record each day's raw materials used, manpower head count and finished goods produced, and keep the raw materials catalogue up to date."
       ready={!initialLoading}
     >
+      {topSlot}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Toggle<"daily" | "materials">
           value={tab}

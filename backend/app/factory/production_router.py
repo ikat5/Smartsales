@@ -1,33 +1,74 @@
-"""Raw materials and daily production entry endpoints (A1)."""
+"""Raw materials, daily production entry, consumption/wastage reports, and high-wastage alerts (A1, A2)."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app import clock
+from app.alerts import write_alert
 from app.db import get_engine
+from app.erp_config import get_erp_config
 from app.factory.production import (
-    compute_wastage,
     resolve_output_lines,
     validate_input_ids,
     validate_production_day,
     validate_raw_material,
 )
+from app.factory.wastage import (
+    build_consumption_report,
+    build_wastage_report,
+    consumption_to_csv,
+    day_wastage,
+    resolve_wastage_threshold,
+    wastage_to_csv,
+)
+from app.report_frame import weakest_tag
 from app.security import CompanyCtx, company_for
 
 production_router = APIRouter()
 
+DEFAULT_REPORT_DAYS = 14
+
 _factory_read = company_for("company_user", "production")
+_factory_mgmt = company_for("company_user")
 
 
 def _factory_write(c: CompanyCtx = Depends(_factory_read)) -> CompanyCtx:
     if c.is_demo:
         raise HTTPException(403, "The demo company is read-only. Ask an admin for your own company to add data.")
     return c
+
+
+def _load_wastage_threshold(conn, cid) -> tuple[float, str]:
+    cfg = get_erp_config()["wastage_threshold_pct"]
+    prof = conn.execute(text("select profile from companies where id = :cid"), {"cid": cid}).scalar()
+    return resolve_wastage_threshold(prof if isinstance(prof, dict) else None, float(cfg.value), cfg.tag)
+
+
+def _alert_ts_for_day(target_day: date, now_ts: datetime) -> datetime:
+    dhaka_now = now_ts.astimezone(clock.DHAKA)
+    if dhaka_now.date() == target_day:
+        return now_ts
+    return datetime(
+        target_day.year,
+        target_day.month,
+        target_day.day,
+        dhaka_now.hour,
+        dhaka_now.minute,
+        dhaka_now.second,
+        tzinfo=clock.DHAKA,
+    ).astimezone(timezone.utc)
+
+
+def _report_range(date_from: date | None, date_to: date | None, today_date: date) -> tuple[date, date]:
+    end = date_to or (max(today_date, date_from) if date_from else today_date)
+    start = date_from or end - timedelta(days=DEFAULT_REPORT_DAYS - 1)
+    return start, end
 
 
 class RawMaterialIn(BaseModel):
@@ -105,7 +146,10 @@ def _load_day_payload(conn, cid, target_day: date, recent_limit: int = 30) -> di
             for r in out_rows
         ]
 
-    wastage = compute_wastage([r["kg"] for r in inputs], [r["kg"] for r in outputs])
+    threshold_pct, threshold_tag = _load_wastage_threshold(conn, cid)
+    in_total = sum(r["kg"] for r in inputs)
+    out_total = sum(r["kg"] for r in outputs if r["kg"] is not None)
+    wastage = day_wastage(in_total, out_total, threshold_pct)
 
     recent_rows = conn.execute(
         text("""select d.day, d.manpower, d.note, d.source_tag,
@@ -121,7 +165,7 @@ def _load_day_payload(conn, cid, target_day: date, recent_limit: int = 30) -> di
     ).mappings().all()
     recent_days = []
     for r in recent_rows:
-        w = compute_wastage([float(r["input_kg"])], [float(r["output_kg"])])
+        w = day_wastage(float(r["input_kg"]), float(r["output_kg"]), threshold_pct)
         recent_days.append({
             "day": r["day"].isoformat(),
             "manpower": r["manpower"],
@@ -139,6 +183,8 @@ def _load_day_payload(conn, cid, target_day: date, recent_limit: int = 30) -> di
         "inputs": inputs,
         "outputs": outputs,
         **wastage,
+        "threshold_pct": threshold_pct,
+        "threshold_tag": threshold_tag,
         "recent_days": recent_days,
     }
 
@@ -237,6 +283,114 @@ def production_options(
     return {"products": products, "raw_materials": raw_materials}
 
 
+@production_router.get("/production/consumption")
+def get_consumption_report(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    q: str = Query("", max_length=100),
+    format: Literal["json", "csv"] = "json",
+    today_date: date = Depends(clock.today),
+    c: CompanyCtx = Depends(_factory_mgmt),
+):
+    start, end = _report_range(date_from, date_to, today_date)
+    with get_engine().connect() as conn:
+        raw_rows = conn.execute(
+            text("""select d.day,
+                           pi.raw_material_id,
+                           rm.code,
+                           rm.name,
+                           rm.unit,
+                           sum(pi.kg) as kg,
+                           array_agg(distinct pi.source_tag) as tags
+                    from production_days d
+                    join production_inputs pi
+                      on pi.production_day_id = d.id and pi.company_id = :cid
+                    join raw_materials rm
+                      on rm.id = pi.raw_material_id and rm.company_id = :cid
+                    where d.company_id = :cid
+                      and d.day between :date_from and :date_to
+                    group by d.day, pi.raw_material_id, rm.code, rm.name, rm.unit
+                    order by d.day asc, lower(rm.name), pi.raw_material_id"""),
+            {"cid": c.id, "date_from": start, "date_to": end},
+        ).mappings().all()
+
+    normalized = [
+        {
+            "day": r["day"],
+            "raw_material_id": r["raw_material_id"],
+            "code": r["code"],
+            "name": r["name"],
+            "unit": r["unit"],
+            "kg": float(r["kg"]),
+            "source_tag": weakest_tag(r["tags"] or ["real"]),
+        }
+        for r in raw_rows
+    ]
+    report = build_consumption_report(normalized, q=q)
+    if format == "csv":
+        filename = f"raw-material-consumption_{start}_{end}.csv"
+        return Response(
+            consumption_to_csv(report),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return {
+        "date_from": start.isoformat(),
+        "date_to": end.isoformat(),
+        "q": q.strip(),
+        **report,
+    }
+
+
+@production_router.get("/production/wastage")
+def get_wastage_report(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    q: str = Query("", max_length=100),
+    format: Literal["json", "csv"] = "json",
+    today_date: date = Depends(clock.today),
+    c: CompanyCtx = Depends(_factory_mgmt),
+):
+    start, end = _report_range(date_from, date_to, today_date)
+    with get_engine().connect() as conn:
+        threshold_pct, threshold_tag = _load_wastage_threshold(conn, c.id)
+        raw_rows = conn.execute(
+            text("""select d.day,
+                           d.manpower,
+                           d.note,
+                           d.source_tag,
+                           coalesce((select sum(i.kg) from production_inputs i
+                                     where i.company_id = :cid and i.production_day_id = d.id), 0) as input_kg,
+                           coalesce((select sum(o.kg) from production_outputs o
+                                     where o.company_id = :cid and o.production_day_id = d.id), 0) as output_kg
+                    from production_days d
+                    where d.company_id = :cid
+                      and d.day between :date_from and :date_to
+                    order by d.day asc"""),
+            {"cid": c.id, "date_from": start, "date_to": end},
+        ).mappings().all()
+
+    report = build_wastage_report(
+        [dict(r) for r in raw_rows],
+        threshold_pct=threshold_pct,
+        q=q,
+        threshold_tag=threshold_tag,
+    )
+    if format == "csv":
+        filename = f"production-wastage_{start}_{end}.csv"
+        return Response(
+            wastage_to_csv(report),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return {
+        "date_from": start.isoformat(),
+        "date_to": end.isoformat(),
+        "q": q.strip(),
+        **report,
+    }
+
+
 @production_router.get("/production")
 def get_production_day(
     day: date | None = None,
@@ -253,6 +407,7 @@ def get_production_day(
 def save_production_day(
     day: date,
     body: ProductionDayIn,
+    now_ts: datetime = Depends(clock.now),
     c: CompanyCtx = Depends(_factory_write),
 ):
     in_dicts = [x.model_dump() for x in body.inputs]
@@ -324,6 +479,34 @@ def save_production_day(
                 text("""insert into production_outputs (production_day_id, product_id, company_id, cartons, kg, source_tag)
                         values (:pdid, :product_id, :cid, :cartons, :kg, 'real')"""),
                 [{"pdid": pd_id, "cid": c.id, **r} for r in clean_outputs],
+            )
+
+        threshold_pct, _ = _load_wastage_threshold(conn, c.id)
+        in_total = sum(r["kg"] for r in clean_inputs)
+        out_total = sum(r["kg"] for r in clean_outputs if r["kg"] is not None)
+        w = day_wastage(in_total, out_total, threshold_pct)
+
+        conn.execute(
+            text("""delete from alerts
+                    where company_id = :cid and kind = 'high_wastage'
+                      and (detail->>'day' = :day_str or (detail->>'day' is null and day = :day))"""),
+            {"cid": c.id, "day_str": day.isoformat(), "day": day},
+        )
+        if w["high_wastage"]:
+            write_alert(
+                conn,
+                c.id,
+                "high_wastage",
+                ts=_alert_ts_for_day(day, now_ts),
+                source_tag="real",
+                detail={
+                    "day": day.isoformat(),
+                    "input_kg": w["input_kg"],
+                    "output_kg": w["output_kg"],
+                    "wastage_kg": w["wastage_kg"],
+                    "pct": w["wastage_pct"],
+                    "threshold_pct": threshold_pct,
+                },
             )
 
         return _load_day_payload(conn, c.id, day)
