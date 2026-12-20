@@ -543,3 +543,10 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Cause:** markets could only be typed one by one, so the `route_shops` and `sr_assignments` files of a new company were refused and no day had a market.
 - **Done:** new upload kind `markets` (position, dealer code, radius, hours; same limits as the form; updates by name, empty cells keep what is stored). A day with visits but no plan and no GPS now joins the shops in visit order and says that this is not the real path.
 - **Checks:** unit and API tests, Vitest, Playwright. No migration.
+
+## 2026-12-21 · Salesman's route map and demo mode (ikat5 session)
+- **Request:** the salesman sees today's route with shop names; for a presentation, a click on a shop must move the salesman on the company's live map and show the area covered.
+- **Done:** the SR's Today page has a route map (shops in order, areas, planned line, way walked). Management can turn on demo mode on Field > Live map: then a click on a shop, or on any place on the map, stores a position, and a visit for a shop; the first click checks in. A click outside the market raises the normal alert. "Start the day again" removes only that salesman's simulated rows of today. The live map shows the market border and the area covered, opens the day when a number finds one salesman, and refreshes every 4 seconds in demo mode.
+- **Rules:** demo mode is off by default. Every row a click writes is tagged `simulated` and shown with that badge. Demo mode ignores the working hours and sends no GPS position.
+- **API:** new `GET /field/sr/route-map`, `POST /field/sr/demo/step`, `POST /field/sr/demo/reset`, `PUT /field/settings/demo-mode`. No migration.
+- **Checks:** 43 API tests, Vitest, Playwright, and two browser windows against a throwaway company (a click reached the manager's page in 9 to 12 seconds from the laptop).

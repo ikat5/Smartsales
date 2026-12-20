@@ -34,6 +34,16 @@ def route_adherence(routes: list[list[int]], visited: list[int]) -> dict:
                 share=len(got) / len(planned) if planned else None)
 
 
+def area_cover(plan: list[tuple[int, str | None]], visited: set[int]) -> list[dict]:
+    """Areas of the planned shops in route order, each with its shops planned and visited. `plan`: (shop id, area name)."""
+    out: dict[str, dict] = {}
+    for shop, area in dict(plan).items():
+        a = out.setdefault(area or "Unknown area", dict(name=area or "Unknown area", planned=0, visited=0))
+        a["planned"] += 1
+        a["visited"] += shop in visited
+    return list(out.values())
+
+
 def phone_matches(stored: str | None, query: str) -> bool:
     """True when the stored phone is the searched number, however either was written. A bad query raises ValueError."""
     want = normalize_phone(query)

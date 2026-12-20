@@ -18,12 +18,16 @@ const PLAN = {
 
 const TODAY = { value: { name: null as string | null, market: "Colony Bazar", attendance: null as unknown } };
 
+const shop = (id: number, name: string, lon: number) => ({ id, name, lon, lat: 24.9, area: "Ward 1", visited: false });
+const ROUTE = { demo: false, market: { name: "Colony Bazar", fence: null }, shops: [shop(7, "Rahim Store", 91.87), shop(8, "Karim Store", 91.88)], path: [] };
+
 async function openAs(page: Page, path: string, ended: unknown[] = [], permission = "granted") {
   TODAY.value = { name: null, market: "Colony Bazar", attendance: null };
   await page.route("**/api/**", async (r) => {
     const p = new URL(r.request().url()).pathname.replace("/api", "");
     if (p === "/field/sr/routes") return r.fulfill({ json: PLAN });
     if (p === "/field/sr/products") return r.fulfill({ json: PRODUCTS });
+    if (p === "/field/sr/route-map") return r.fulfill({ json: ROUTE });
     if (p === "/field/sr/today") return r.fulfill({ json: TODAY.value });
     if (p === "/field/sr/check-in") {
       TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 20 } };
@@ -152,4 +156,34 @@ test("location denied: the gate shows the steps for Android and iPhone and block
   await expect(page.getByTestId("location-gate")).toContainText(bn.locIphone1);
   await expect(page.getByTestId("check-in")).toHaveCount(0);
   await expect(page.getByTestId("location-allow")).toBeVisible();
+});
+
+test("demo mode: a click on a shop sends it to the server, and the route shows it as visited", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const d = { ...structuredClone(ROUTE), demo: true, path: [] as object[] };
+  const sent: unknown[] = [];
+  let gps = 0;
+  await openAs(page, "/signin");
+  await page.route("**/api/field/sr/route-map", (r) => r.fulfill({ json: d }));
+  await page.route("**/api/field/sr/ping", (r) => { gps++; return r.fulfill({ json: {} }); });
+  await page.route("**/api/field/sr/demo/step", (r) => {
+    const body = r.request().postDataJSON();
+    sent.push(body);
+    const s = d.shops.find((x) => x.id === body.shop_id)!;
+    s.visited = true;
+    d.path.push({ ts: new Date().toISOString(), lon: s.lon, lat: s.lat });
+    TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 0 } };
+    return r.fulfill({ json: { lon: s.lon, lat: s.lat } });
+  });
+  await page.goto("/sr");
+  await expect(page.getByText(bn.demoMode)).toBeVisible();
+  await expect(page.getByTestId("check-in")).toHaveCount(0); // the first click checks in
+  await page.getByRole("button", { name: /Karim Store.*Ward 1/ }).click();
+  await expect(page.getByTestId("route-shops").getByText(bn.keyVisited)).toHaveCount(1);
+  await page.getByTestId("demo-next").click(); // the first shop without a visit
+  await expect(page.getByTestId("route-shops").getByText(bn.keyVisited)).toHaveCount(2);
+  expect(sent).toEqual([{ shop_id: 8 }, { shop_id: 7 }]);
+  expect(gps).toBe(0); // the real position must not mix with the clicks
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
 });

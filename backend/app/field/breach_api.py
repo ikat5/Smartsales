@@ -34,9 +34,9 @@ ROUTE_SQL = """select rs.route_id from visits v join route_shops rs on rs.shop_i
                order by v.visit_ts desc, rs.route_id limit 1"""
 
 
-def sync_breach(conn, company_id, salesman_id: int, day: date, at: datetime, tag: str) -> None:
+def sync_breach(conn, company_id, salesman_id: int, day: date, at: datetime, tag: str, all_day: bool = False) -> None:
     """Call once after an in-hours ping is stored, in the same transaction. A market without a fence does nothing here;
-    the breach report says so."""
+    the breach report says so. `all_day` ignores the working hours (demo mode)."""
     conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"breach:{company_id}:{salesman_id}"})
     p = dict(cid=company_id, sid=salesman_id, day=day, lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
     m = conn.execute(text(MARKET_SQL), p).mappings().first()
@@ -44,7 +44,7 @@ def sync_breach(conn, company_id, salesman_id: int, day: date, at: datetime, tag
         return
     pings = [(r["ts"], bool(r["inside"])) for r in conn.execute(text(PINGS_SQL), p | dict(mid=m["id"])).mappings()]
     start = m["work_start"] or time.fromisoformat(get_erp_config()["work_start"].value)
-    found, _ = find_breaches(pings, start, m["work_end"] or time.max)
+    found, _ = find_breaches(pings, time.min, time.max) if all_day else find_breaches(pings, start, m["work_end"] or time.max)
     out = bool(found) and found[-1].open_at_close
     open_id = conn.execute(text(OPEN_SQL), p).scalar()
     if out and open_id is None:
