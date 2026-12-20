@@ -183,4 +183,15 @@ describe("wastageVerdict", () => {
   it("treats all output as 100% wastage of nothing made", () => {
     expect(wastageVerdict(100, 0, 15)).toMatchObject({ status: "problem", pct: 100 });
   });
+
+  it("flags negative input or output as an entry check instead of a bogus percentage", () => {
+    expect(dayWastage(-5, -10, 15)).toMatchObject({ dataError: true, wastagePct: null, highWastage: false });
+    expect(dayWastage(100, -10, 15)).toMatchObject({ dataError: true, wastagePct: null, highWastage: false });
+    expect(wastageVerdict(-5, -10, 15)).toMatchObject({
+      status: "watch",
+      word: "Check entries",
+      pct: null,
+      sentence: "Kilograms cannot be negative. Check the entries.",
+    });
+  });
 });

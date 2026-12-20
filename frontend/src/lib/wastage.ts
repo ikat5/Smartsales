@@ -96,7 +96,7 @@ function roundTo(v: number, decimals: number): number {
 export function dayWastage(inputKg: number, outputKg: number, thresholdPct = 15): DayWastageResult {
   const inVal = roundTo(inputKg, 3);
   const outVal = roundTo(outputKg, 3);
-  if (outVal > inVal) {
+  if (inVal < 0 || outVal < 0 || outVal > inVal) {
     return {
       inputKg: inVal,
       outputKg: outVal,
@@ -288,7 +288,11 @@ export type WastageVerdict = { status: Status | null; word: string | null; sente
 export function wastageVerdict(inputKg: number, outputKg: number, thresholdPct: number | null | undefined): WastageVerdict {
   const d = dayWastage(inputKg, outputKg, thresholdPct ?? 15);
   if (d.dataError) {
-    return { status: "watch", word: "Check entries", pct: null, sentence: "Finished goods weigh more than the raw materials. Check the kilograms." };
+    const sentence =
+      d.inputKg < 0 || d.outputKg < 0
+        ? "Kilograms cannot be negative. Check the entries."
+        : "Finished goods weigh more than the raw materials. Check the kilograms.";
+    return { status: "watch", word: "Check entries", pct: null, sentence };
   }
   if (d.wastagePct == null) {
     return { status: null, word: null, pct: null, sentence: "Enter the raw materials used to see the wastage." };

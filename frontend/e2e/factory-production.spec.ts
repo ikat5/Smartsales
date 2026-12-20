@@ -221,11 +221,16 @@ test("production entry: a failed save keeps every typed value and says what to f
   await page.getByTestId("output-cartons-0").fill("10");
   await page.getByTestId("output-kg-0").fill("70");
 
-  // odd figures: output above input asks for a check, zero input shows no status, a negative is flagged
+  // odd figures: output above input asks for a check, zero input shows no status, a negative is flagged and blocks save without clearing values
+  await expect(page.locator('input[type="range"]')).toHaveCount(0);
   await page.getByTestId("output-kg-0").fill("120");
   await expect(page.getByTestId("wastage-status")).toHaveText("Check entries");
   await page.getByTestId("input-kg-0").fill("-5");
   await expect(page.getByTestId("input-kg-0")).toHaveAttribute("aria-invalid", "true");
+  await page.getByTestId("save-production").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not saved" })).toContainText("non-negative kg");
+  await expect(page.getByTestId("input-kg-0")).toHaveValue("-5");
+  expect(puts.length).toBe(0);
   await page.getByTestId("input-kg-0").fill("0");
   await page.getByTestId("output-kg-0").fill("0");
   await expect(page.getByTestId("wastage-status")).toHaveCount(0);

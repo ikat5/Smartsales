@@ -145,7 +145,7 @@ export function ProductionWorkspace({
 
   // Options (products + raw materials) and selected day data
   const optionsRes = useApi<OptionsPayload>("/factory/production/options");
-  const dayRes = useApi<ProductionDayResponse>(`/factory/production?day=${encodeURIComponent(day)}`);
+  const dayRes = useApi<ProductionDayResponse>(day ? `/factory/production?day=${encodeURIComponent(day)}` : null);
 
   const products = useMemo<ProductOption[]>(
     () => (Array.isArray(optionsRes.data?.products) ? optionsRes.data.products : []),
@@ -235,9 +235,14 @@ export function ProductionWorkspace({
 
   async function handleSaveDay(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || !dayData) return; // a second tap or Enter while the first save runs, or a day that did not load
+    if (saving) return; // a second tap or Enter while the first save runs
     setSaveErr(null);
     setSaveMsg(null);
+    if (!day) {
+      setSaveErr("Not saved. Choose a production date.");
+      return;
+    }
+    if (!dayData) return; // a day that did not load
     const problem = validateProductionForm(manpower, inputs, outputs);
     if (problem) {
       setSaveErr(`Not saved. ${problem}`);
@@ -289,10 +294,14 @@ export function ProductionWorkspace({
       const body = { name: cleanName, code: rmCode.trim() || null, unit: rmUnit.trim() || "kg" };
       if (rmEditId !== null) {
         await api<RawMaterial>(`/factory/raw-materials/${rmEditId}`, { method: "PUT", json: body });
-        setRmMsg(`Updated "${cleanName}".`);
+        const msg = `Updated "${cleanName}".`;
+        setRmMsg(msg);
+        toast.success(msg);
       } else {
         await api<RawMaterial>("/factory/raw-materials", { method: "POST", json: body });
-        setRmMsg(`Added "${cleanName}".`);
+        const msg = `Added "${cleanName}".`;
+        setRmMsg(msg);
+        toast.success(msg);
       }
       setRmEditId(null);
       setRmName("");
@@ -333,7 +342,15 @@ export function ProductionWorkspace({
         )}
       </div>
 
-      {loadError && <ErrorBox error={loadError} />}
+      {loadError && (
+        <ErrorBox
+          error={loadError}
+          onRetry={() => {
+            if (optionsRes.error) optionsRes.reload();
+            if (dayRes.error) dayRes.reload();
+          }}
+        />
+      )}
       {initialLoading && (
         <div role="status" aria-label="Loading production data" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Skeleton className="h-20" />
@@ -376,7 +393,7 @@ export function ProductionWorkspace({
             title="Daily production log"
             aside={dayData?.exists ? "Editing a saved day. Saving replaces its lines." : "New entry for this date"}
           >
-            <form onSubmit={handleSaveDay} className="space-y-5">
+            <form onSubmit={handleSaveDay} noValidate className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Production date" hint={longDate(day)}>
                   <input
@@ -394,6 +411,7 @@ export function ProductionWorkspace({
                 <Field label="Manpower">
                   <UnitInput
                     unit="people"
+                    inputMode="numeric"
                     step={1}
                     value={manpower}
                     onChange={(e) => setManpower(e.target.value)}
@@ -470,7 +488,7 @@ export function ProductionWorkspace({
                           )
                         }
                       >
-                        Remove
+                        Remove<span className="sr-only"> raw material line {idx + 1}</span>
                       </Button>
                     </div>
                   ))}
@@ -503,52 +521,55 @@ export function ProductionWorkspace({
                     return (
                       <div
                         key={idx}
-                        className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[minmax(0,1fr)_170px_170px_auto] sm:items-end"
+                        className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
                         data-testid={`output-row-${idx}`}
                       >
-                        <Field label="Product">
-                          <SearchableSelect
-                            items={products}
-                            selectedId={row.productId}
-                            onSelect={(id) => updateOutputRow(idx, { productId: id }, true)}
-                            filterFn={filterProducts}
-                            labelFn={formatProductLabel}
-                            searchPlaceholder="Search product by name or SKU…"
-                            emptyOption="Select product…"
-                            searchTestId={`output-prod-search-${idx}`}
-                            selectTestId={`output-prod-select-${idx}`}
-                          />
-                        </Field>
-                        <Field label="Made">
-                          <UnitInput
-                            unit="cartons"
-                            value={row.cartons}
-                            onChange={(e) => updateOutputRow(idx, { cartons: e.target.value }, true)}
-                            placeholder="0"
-                            data-testid={`output-cartons-${idx}`}
-                          />
-                        </Field>
-                        <Field label="Weight" hint={kgHint}>
-                          <UnitInput
-                            unit="kg"
-                            value={row.kg}
-                            onChange={(e) => updateOutputRow(idx, { kg: e.target.value }, false)}
-                            placeholder={isGram ? "Auto" : "Manual kg"}
-                            data-testid={`output-kg-${idx}`}
-                          />
-                        </Field>
-                        <Button
-                          kind="secondary"
-                          onClick={() =>
-                            setOutputs((prev) =>
-                              prev.length > 1
-                                ? prev.filter((_, i) => i !== idx)
-                                : [{ productId: "", cartons: "", kg: "" }],
-                            )
-                          }
-                        >
-                          Remove
-                        </Button>
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px_170px_auto] sm:items-end">
+                          <Field label="Product">
+                            <SearchableSelect
+                              items={products}
+                              selectedId={row.productId}
+                              onSelect={(id) => updateOutputRow(idx, { productId: id }, true)}
+                              filterFn={filterProducts}
+                              labelFn={formatProductLabel}
+                              searchPlaceholder="Search product by name or SKU…"
+                              emptyOption="Select product…"
+                              searchTestId={`output-prod-search-${idx}`}
+                              selectTestId={`output-prod-select-${idx}`}
+                            />
+                          </Field>
+                          <Field label="Made">
+                            <UnitInput
+                              unit="cartons"
+                              value={row.cartons}
+                              onChange={(e) => updateOutputRow(idx, { cartons: e.target.value }, true)}
+                              placeholder="0"
+                              data-testid={`output-cartons-${idx}`}
+                            />
+                          </Field>
+                          <Field label="Weight">
+                            <UnitInput
+                              unit="kg"
+                              value={row.kg}
+                              onChange={(e) => updateOutputRow(idx, { kg: e.target.value }, false)}
+                              placeholder={isGram ? "Auto" : "Manual kg"}
+                              data-testid={`output-kg-${idx}`}
+                            />
+                          </Field>
+                          <Button
+                            kind="secondary"
+                            onClick={() =>
+                              setOutputs((prev) =>
+                                prev.length > 1
+                                  ? prev.filter((_, i) => i !== idx)
+                                  : [{ productId: "", cartons: "", kg: "" }],
+                              )
+                            }
+                          >
+                            Remove<span className="sr-only"> finished goods line {idx + 1}</span>
+                          </Button>
+                        </div>
+                        {kgHint && <p className="text-xs text-slate-600">{kgHint}</p>}
                       </div>
                     );
                   })}
@@ -586,6 +607,7 @@ export function ProductionWorkspace({
               <Table
                 testId="recent-days-table"
                 head={["Date", "Manpower", "Input (kg)", "Output (kg)", "Wastage", "Source", ""]}
+                align={["left", "right", "right", "right", "left", "left", "right"]}
                 rows={recentDays.map((r) => [
                   <span key="d" className="whitespace-nowrap font-medium text-slate-900">
                     {longDate(r.day)}
@@ -598,7 +620,7 @@ export function ProductionWorkspace({
                   <button
                     key="o"
                     type="button"
-                    className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand-700 underline"
+                    className="-my-2 inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand-700 underline"
                     aria-label={`Edit ${longDate(r.day)}`}
                     onClick={() => {
                       setDay(r.day);
@@ -683,9 +705,9 @@ export function ProductionWorkspace({
               </div>
             )}
             {rmMsg && (
-              <p className="mt-3 text-sm text-emerald-700" data-testid="rm-success">
-                {rmMsg}
-              </p>
+              <div className="mt-3" data-testid="rm-success" role="status">
+                <Notice kind="success">{rmMsg}</Notice>
+              </div>
             )}
           </Card>
 
@@ -731,7 +753,8 @@ export function ProductionWorkspace({
                     <button
                       key="e"
                       type="button"
-                      className="text-xs font-medium text-teal-800 underline"
+                      className="-my-2 inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand-700 underline"
+                      aria-label={`Edit ${m.name}`}
                       data-testid={`rm-edit-${m.id}`}
                       onClick={() => {
                         setRmEditId(m.id);

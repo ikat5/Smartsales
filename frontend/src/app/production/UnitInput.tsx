@@ -17,11 +17,11 @@ export function UnitInput({ unit, className = "", ...props }: { unit: string } &
           aria-describedby={negative ? note : undefined}
           onWheel={(e) => e.currentTarget.blur()} // a scroll over a focused number field must not change it
           {...props}
-          className={`${inputCls.replace("sm:text-sm", "")} pr-16 text-lg font-medium tabular-nums ${negative ? "border-problem-600" : ""} ${className}`}
+          className={`${inputCls.replace("sm:text-sm", "")} pr-20 text-lg font-medium tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${negative ? "border-problem-600" : ""} ${className}`}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-600">{unit}</span>
       </span>
-      {negative && <span id={note} className="mt-1 block text-xs text-problem-700">Cannot be negative.</span>}
+      {negative && <span id={note} role="alert" className="mt-1 block text-xs text-problem-700">Cannot be negative.</span>}
     </span>
   );
 }
