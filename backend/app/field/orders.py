@@ -10,6 +10,7 @@ from app.alerts import write_alert
 from app.erp_config import get_erp_config
 from app.field.attendance import today_market
 from app.field.checkin import BD, distance_m
+from app.field.visit_alerts import alert_on_end
 
 
 class Line(NamedTuple):
@@ -192,6 +193,7 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
                  "total": order_total([(x.qty, prices[x.product_id]) for x in kept]), "lines": len(kept)}
     conn.execute(text("update visits set order_id = :o, productive = :p, lines = :n where id = :v"),
                  dict(o=order and order["id"], p=bool(kept), n=len(kept), v=visit_id))
+    alert_on_end(conn, cid, sid, visit_id, market["id"], tag)
     failed_today = _bump_failed_push_alert(conn, cid, sid, market["id"], at, day, tag) if refused else 0
     return {"visit_id": visit_id, "minutes": visit_minutes(v["visit_ts"], at), "order": order, "failed": len(refused),
             "failed_today": failed_today}
