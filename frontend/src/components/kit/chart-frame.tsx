@@ -32,13 +32,13 @@ export function ChartFrame({ title, answer, tag, source, date, legend, alt, empt
 }) {
   return (
     <Card title={title} aside={<TagBadge tag={tag} source={source} date={date} />}>
-      {answer && <p className="mb-3 max-w-[70ch] text-pretty text-[15px] font-medium text-slate-900" data-testid="chart-answer">{answer}</p>}
-      {!empty && !!legend?.length && <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-700" aria-label="Chart key">{legend.map((k) => <Key key={k.label} k={k} />)}</ul>}
+      {answer && <p className="mb-3 max-w-[70ch] text-pretty text-[15px] font-medium text-ink" data-testid="chart-answer">{answer}</p>}
+      {!empty && !!legend?.length && <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-2" aria-label="Chart key">{legend.map((k) => <Key key={k.label} k={k} />)}</ul>}
       {empty
-        ? <div className="grid h-40 place-items-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-[15px] text-slate-600" data-testid="chart-empty">{empty}</div>
+        ? <div className="grid h-40 place-items-center rounded-xl border border-dashed border-hairline-strong px-4 text-center text-[15px] text-ink-2" data-testid="chart-empty">{empty}</div>
         : <div role="img" aria-label={alt} className={`${height} w-full`} data-testid={testId}>{children}</div>}
       {table && !empty && <div className="mt-3"><Details summary="See these numbers in a table"><Table {...table} /></Details></div>}
-      {note && <p className="mt-2 text-[13px] text-slate-600">{note}</p>}
+      {note && <p className="mt-2 text-[13px] text-ink-3">{note}</p>}
     </Card>
   );
 }

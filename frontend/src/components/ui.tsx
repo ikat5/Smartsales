@@ -2,37 +2,36 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Icon, type IconName } from "./Icon";
-import { IsoCube } from "./Iso";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import type { Status } from "@/lib/status";
 import { KpiTile, type Delta } from "./kit/kpi-tile";
+import { SegmentedControl } from "./kit/segmented";
 import { Skeleton } from "./kit/skeleton";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./kit/collapsible";
 
 /**
  * Page frame. `back` adds a link to the dashboard; `summary` is the plain-language answer shown first ("In short").
  */
-export function Page({ title, intro, children, ready = true, back, summary, icon, action }: { title: string; intro?: React.ReactNode; children: React.ReactNode; ready?: boolean; back?: { href: string; label: string }; summary?: React.ReactNode; icon?: IconName; action?: React.ReactNode }) {
+export function Page({ title, intro, children, ready = true, back, summary, action }: { title: string; intro?: React.ReactNode; children: React.ReactNode; ready?: boolean; back?: { href: string; label: string }; summary?: React.ReactNode; icon?: IconName; action?: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6" data-ready={ready ? "1" : undefined}>
       {back && (
-        <Link href={back.href} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-700 hover:underline" data-testid="back">
+        <Link href={back.href} className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink hover:underline" data-testid="back">
           <Icon name="back" className="h-4 w-4" /> {back.label}
         </Link>
       )}
       <header className="flex flex-wrap items-start gap-3">
-        {icon && <span className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Icon name={icon} className="h-6 w-6" /></span>}
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-900 sm:text-[28px] sm:leading-9">{title}</h1>
-          {intro && <p className="mt-1 max-w-[65ch] text-[15px] text-slate-600">{intro}</p>}
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-ink sm:text-[28px] sm:leading-[34px]">{title}</h1>
+          {intro && <p className="mt-1 max-w-[65ch] text-[15px] text-ink-2">{intro}</p>}
         </div>
         {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
       </header>
       {summary && (
-        <section className="rounded-2xl border border-brand-100 bg-brand-50 p-4 sm:p-5" data-testid="summary">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-brand-800"><Icon name="info" className="h-4 w-4" /> In short</h2>
-          <div className="mt-1.5 max-w-[75ch] space-y-1.5 text-[15px] leading-relaxed text-slate-800">{summary}</div>
+        <section className="rounded-2xl border border-hairline bg-surface p-4 sm:p-5" data-testid="summary">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink-2"><Icon name="info" className="h-4 w-4" /> In short</h2>
+          <div className="mt-1.5 max-w-[75ch] space-y-1.5 text-[15px] leading-relaxed text-ink">{summary}</div>
         </section>
       )}
       {children}
@@ -43,21 +42,20 @@ export function Page({ title, intro, children, ready = true, back, summary, icon
 /** Shown when there are no results yet (the API answered 404), with the next step to take. */
 export function Empty({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center" data-testid="empty">
-      <IsoCube c="#3c6ee9" className="mx-auto h-14 w-14" />
-      <h2 className="mt-3 text-lg font-semibold text-slate-900">{title}</h2>
-      {children && <div className="mx-auto mt-1 max-w-lg text-[15px] text-slate-600">{children}</div>}
+    <div className="rounded-2xl border border-dashed border-hairline-strong bg-surface p-8 text-center" data-testid="empty">
+      <h2 className="text-lg font-semibold text-ink">{title}</h2>
+      {children && <div className="mx-auto mt-1 max-w-lg text-[15px] text-ink-2">{children}</div>}
       {action && <div className="mt-4 flex justify-center gap-2">{action}</div>}
     </div>
   );
 }
 
 // Buttons and link buttons share one look: press feedback at 0.97 in 120 ms; hover colour only on pointer devices (Tailwind's hover).
-const BTN = "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium shadow-xs transition-[transform,background-color] duration-[120ms] ease-(--ease-out) active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+const BTN = "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-[transform,background-color,box-shadow] duration-[120ms] ease-(--ease-out) active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
 const KIND = {
-  primary: "bg-brand-700 text-white hover:bg-brand-800",
-  secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
-  danger: "bg-problem-700 text-white hover:bg-red-800",
+  primary: "bg-action text-on-action hover:bg-action-hover",
+  secondary: "bg-surface text-ink ring-1 ring-inset ring-hairline-strong hover:bg-subtle",
+  danger: "bg-problem-700 text-white hover:bg-problem-600",
 };
 const SIZE = { md: "min-h-11 px-4 py-2 text-sm sm:min-h-10", lg: "min-h-12 px-5 py-2.5 text-base" };
 
@@ -67,11 +65,11 @@ export function LinkButton({ href, children, kind = "primary", size = "md" }: { 
 
 export function Card({ title, aside, children, className = "" }: { title?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5 ${className}`}>
+    <section className={`min-w-0 rounded-2xl border border-hairline bg-surface p-4 shadow-card sm:p-5 ${className}`}>
       {(title || aside) && (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          {title && <h2 className="text-lg font-semibold text-slate-900">{title}</h2>}
-          {aside && <div className="min-w-0 max-w-full text-[13px] text-slate-600">{aside}</div>}
+          {title && <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{title}</h2>}
+          {aside && <div className="min-w-0 max-w-full text-[13px] text-ink-3">{aside}</div>}
         </div>
       )}
       {children}
@@ -87,15 +85,15 @@ export function Stat({ label, value, sub, delta, status }: { label: string; valu
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <label className="block min-w-0 text-sm">
-      <span className="mb-1 block font-medium text-slate-700">{label}</span>
+      <span className="mb-1 block font-medium text-ink-2">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-600">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-ink-3">{hint}</span>}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full max-w-full min-w-0 min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 shadow-xs sm:min-h-10 sm:text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/25 disabled:bg-slate-100 disabled:text-slate-500";
+  "w-full max-w-full min-w-0 min-h-11 rounded-[10px] border border-hairline-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3 sm:min-h-10 sm:text-sm focus:border-ring focus:outline-none focus:ring-2 focus:ring-[color:var(--sg-ring)]/25 disabled:bg-subtle disabled:text-ink-3";
 
 export function Select<T extends string | number>({ value, onChange, options, label, disabled, testId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string; disabled?: boolean; testId?: string }) {
   return (
@@ -129,28 +127,14 @@ export function Button({ children, onClick, kind = "primary", disabled, type = "
   );
 }
 
-export function Toggle<T extends string>({ value, onChange, options, testId, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string; label?: string }) {
-  return (
-    <div className="inline-flex flex-wrap gap-0.5 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label={label} data-testid={testId}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          role="radio"
-          aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-9 rounded-md px-3 py-1 text-sm transition-colors duration-150 ${value === o.value ? "bg-white font-medium text-slate-900 shadow-card" : "text-slate-600 hover:text-slate-900"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+export function Toggle<T extends string>(props: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string; label?: string }) {
+  return <SegmentedControl {...props} />;
 }
 
 /** Grey lines where content will be; screen readers hear `what`. */
 export function Loading({ what = "Loading" }: { what?: string }) {
   return (
-    <div role="status" aria-busy="true" className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card">
+    <div role="status" aria-busy="true" className="space-y-3 rounded-2xl border border-hairline bg-surface p-5 shadow-card">
       <span className="sr-only">{what}…</span>
       <Skeleton className="h-4 w-2/5" />
       <Skeleton className="h-3 w-full" />
@@ -190,31 +174,32 @@ export function Notice({ children, kind = "info" }: { children: React.ReactNode;
 
 export function Details({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
-    <Collapsible className="rounded-xl border border-line bg-white">
-      <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
+    <Collapsible className="rounded-xl border border-hairline bg-surface">
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-subtle">
         {summary}
-        <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150 ease-(--ease-out) group-data-[panel-open]:rotate-180" />
+        <Icon name="chevron" className="h-4 w-4 shrink-0 text-ink-3 transition-transform duration-150 ease-(--ease-out) group-data-[panel-open]:rotate-180" />
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-line p-3">{children}</CollapsibleContent>
+      <CollapsibleContent className="border-t border-hairline p-3">{children}</CollapsibleContent>
     </Collapsible>
   );
 }
 
 // Sticky header on scroll; on phones the first column stays pinned while the rest scrolls sideways.
-const PIN_HEAD = "sticky top-0 z-[2] bg-white shadow-[inset_0_-1px_0_var(--color-line)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
-const PIN_CELL = "first:sticky first:left-0 first:z-[1] first:bg-white sm:first:static sm:first:bg-transparent";
-const PIN_FOOT = "sticky bottom-0 z-[2] bg-slate-50 shadow-[inset_0_1px_0_var(--color-line)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
+const PIN_HEAD = "sticky top-0 z-[2] bg-subtle shadow-[inset_0_-1px_0_var(--sg-hairline)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
+const PIN_CELL = "first:sticky first:left-0 first:z-[1] first:bg-surface sm:first:static sm:first:bg-transparent";
+const PIN_FOOT = "sticky bottom-0 z-[2] bg-subtle shadow-[inset_0_1px_0_var(--sg-hairline)] first:left-0 first:z-[3] sm:first:left-auto sm:first:z-[2]";
 const ALIGN = { left: "text-left", right: "text-right", center: "text-center" };
 
 /** `align` per column (numbers "right"); `caption` names the table for screen readers; `foot` keeps a totals row visible. */
 export function Table({ head, rows, foot, testId, align, caption }: { head: React.ReactNode[]; rows: React.ReactNode[][]; foot?: React.ReactNode[]; testId?: string; align?: ("left" | "right" | "center")[]; caption?: React.ReactNode }) {
   const al = (j: number) => ALIGN[align?.[j] ?? "left"];
+  const cellAl = (j: number) => (align?.[j] === "right" ? "text-right font-mono" : al(j));
   return (
     <div className="max-h-[75vh] overflow-auto" data-testid={testId}>
       <table className="min-w-full text-sm tabular-nums">
-        {caption && <caption className="pb-2 text-left text-sm text-slate-600">{caption}</caption>}
+        {caption && <caption className="pb-2 text-left text-sm text-ink-2">{caption}</caption>}
         <thead>
-          <tr className="text-[13px] text-slate-600">
+          <tr className="text-[13px] text-ink-3">
             {head.map((h, i) => (
               <th key={i} scope="col" className={`whitespace-nowrap px-2 py-2 font-medium ${PIN_HEAD} ${al(i)}`}>{h}</th>
             ))}
@@ -222,18 +207,18 @@ export function Table({ head, rows, foot, testId, align, caption }: { head: Reac
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-slate-100 align-top last:border-0 hover:bg-slate-50">
+            <tr key={i} className="border-b border-hairline align-top last:border-0 hover:bg-subtle">
               {r.map((c, j) => (
-                <td key={j} className={`px-2 py-2 ${PIN_CELL} ${al(j)}`}>{c}</td>
+                <td key={j} className={`px-2 py-2 ${PIN_CELL} ${cellAl(j)}`}>{c}</td>
               ))}
             </tr>
           ))}
         </tbody>
         {foot && (
           <tfoot>
-            <tr className="font-semibold text-slate-900">
+            <tr className="font-semibold text-ink">
               {foot.map((c, j) => (
-                <td key={j} className={`whitespace-nowrap px-2 py-2 ${PIN_FOOT} ${al(j)}`}>{c}</td>
+                <td key={j} className={`whitespace-nowrap px-2 py-2 ${PIN_FOOT} ${cellAl(j)}`}>{c}</td>
               ))}
             </tr>
           </tfoot>
@@ -247,7 +232,7 @@ export function Table({ head, rows, foot, testId, align, caption }: { head: Reac
 export function Bar({ value, max = 100, mark, color = "bg-teal-600", label }: { value: number; max?: number; mark?: [number, number]; color?: string; label?: string }) {
   const w = Math.max(0, Math.min(100, (value / max) * 100));
   return (
-    <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100" role={label ? "img" : undefined} aria-label={label}>
+    <div className="relative h-3 w-full overflow-hidden rounded-full bg-subtle" role={label ? "img" : undefined} aria-label={label}>
       {mark && <div className="absolute inset-y-0 bg-emerald-100" style={{ left: `${(mark[0] / max) * 100}%`, width: `${((mark[1] - mark[0]) / max) * 100}%` }} />}
       <div className={`absolute inset-y-0 left-0 rounded-full ${color}`} style={{ width: `${w}%` }} />
     </div>

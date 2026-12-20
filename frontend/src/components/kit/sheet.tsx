@@ -6,13 +6,13 @@ import { Icon } from "@/components/Icon";
 export function Sheet({ open, onOpenChange, title, description, children, testId }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; children: React.ReactNode; testId?: string }) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
-      <DrawerContent data-testid={testId} className="pb-[env(safe-area-inset-bottom)] shadow-overlay">
+      <DrawerContent data-testid={testId} className="pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-overlay)]">
         <DrawerHeader className="flex-row items-start justify-between gap-3 text-left">
           <div>
-            <DrawerTitle className="text-lg font-semibold">{title}</DrawerTitle>
+            <DrawerTitle className="text-lg font-bold">{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </div>
-          <DrawerClose aria-label="Close" className="-mr-2 -mt-1 grid h-11 w-11 place-items-center rounded-full text-slate-600 hover:bg-slate-100">
+          <DrawerClose aria-label="Close" className="-mr-2 -mt-1 grid h-11 w-11 place-items-center rounded-full text-ink-2 hover:bg-subtle hover:text-ink">
             <Icon name="close" className="h-5 w-5" />
           </DrawerClose>
         </DrawerHeader>

@@ -41,23 +41,23 @@ export function JumpTo({ targets }: { targets: JumpTarget[] }) {
 
   return (
     <>
-      <button ref={button} type="button" onClick={() => change(true)} aria-haspopup="dialog" aria-expanded={open} aria-keyshortcuts="Control+K Meta+K" data-testid="jump-to" className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-slate-700 ring-1 ring-line transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-slate-50 active:scale-[0.97]">
+      <button ref={button} type="button" onClick={() => change(true)} aria-haspopup="dialog" aria-expanded={open} aria-keyshortcuts="Control+K Meta+K" data-testid="jump-to" className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-ink-2 ring-1 ring-hairline transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-subtle hover:text-ink active:scale-[0.97]">
         <SearchIcon /><span className="max-sm:sr-only">Jump to</span>
-        <kbd className="hidden rounded border border-line px-1.5 text-xs text-slate-600 lg:inline" aria-hidden>{hint}</kbd>
+        <kbd className="hidden rounded border border-hairline px-1.5 text-xs text-ink-3 lg:inline" aria-hidden>{hint}</kbd>
       </button>
       <Dialog.Root open={open} onOpenChange={change}>
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-slate-950/30 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-          <Dialog.Popup finalFocus={button} className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-2xl bg-white shadow-overlay ring-1 ring-line outline-hidden transition-[transform,opacity] duration-200 ease-(--ease-out) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <Dialog.Backdrop className="fixed inset-0 z-50 bg-[color:var(--sg-canvas)]/60 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:bg-[color:var(--sg-canvas)]/70" />
+          <Dialog.Popup finalFocus={button} className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-2xl border border-hairline bg-raised text-ink shadow-[var(--shadow-overlay)] outline-hidden transition-[transform,opacity] duration-200 ease-(--ease-out) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <Dialog.Title className="sr-only">Jump to a page</Dialog.Title>
             <Command label="Jump to a page" shouldFilter={false} loop>
-              <Command.Input aria-label="Jump to a page" value={query} onValueChange={setQuery} placeholder="Type a page, like cash or forecast" className="h-14 w-full border-b border-line bg-transparent px-4 text-base text-slate-900 outline-none placeholder:text-slate-500" />
+              <Command.Input aria-label="Jump to a page" value={query} onValueChange={setQuery} placeholder="Type a page, like cash or forecast" className="h-14 w-full border-b border-hairline bg-transparent px-4 text-base text-ink outline-none placeholder:text-ink-3" />
               <Command.List className="max-h-[min(60vh,22rem)] overflow-y-auto p-2">
-                <Command.Empty className="px-4 py-6 text-center text-[15px] text-slate-600">Nothing matches “{query.trim()}”. Try a page name, like cash, forecast or field.</Command.Empty>
+                <Command.Empty className="px-4 py-6 text-center text-[15px] text-ink-2">Nothing matches “{query.trim()}”. Try a page name, like cash, forecast or field.</Command.Empty>
                 {groups.map((g) => (
-                  <Command.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-600">
+                  <Command.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-3">
                     {found.filter((t) => t.group === g).map((t) => (
-                      <Command.Item key={t.href} value={t.href} onSelect={() => go(t.href)} className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-[15px] text-slate-800 data-[selected=true]:bg-brand-50 data-[selected=true]:text-brand-800">{t.label}</Command.Item>
+                      <Command.Item key={t.href} value={t.href} onSelect={() => go(t.href)} className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-[15px] text-ink data-[selected=true]:bg-subtle data-[selected=true]:text-ink">{t.label}</Command.Item>
                     ))}
                   </Command.Group>
                 ))}

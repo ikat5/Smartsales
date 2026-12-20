@@ -378,3 +378,9 @@ body {
 }
 
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+.sg-indent { transform-origin: 50% 0; transition: transform 350ms var(--ease-drawer), border-radius 350ms var(--ease-drawer); }
+.sg-indent[data-active] { transform: scale(0.97) translateY(8px); border-radius: 16px; overflow: hidden; }
+.sg-indent-bg { position: fixed; inset: 0; z-index: -1; background: var(--sg-canvas); }
+.sg-indent-bg[data-active] { background: #000; } /* slop-ok: the dark gap behind a receding page */
+@media (prefers-reduced-motion: reduce) { .sg-indent[data-active] { transform: none; } }
