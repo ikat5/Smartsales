@@ -5,6 +5,8 @@ import { api, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
 import { longDate, stamp, timeLeft } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
+import { AttentionToday } from "@/components/AttentionToday";
+import { Skeleton } from "@/components/kit/skeleton";
 import { useSession } from "@/components/Shell";
 import { Button, Page } from "@/components/ui";
 
@@ -30,7 +32,7 @@ const PILL: Record<State, [string, string]> = {
   ready: ["Results ready", "bg-emerald-50 text-emerald-800 ring-emerald-600/20"],
   outdated: ["Out of date: run analysis", "bg-amber-50 text-amber-800 ring-amber-600/30"],
   notrun: ["Not analysed yet", "bg-slate-100 text-slate-700 ring-slate-400/30"],
-  locked: ["Needs your data", "bg-slate-100 text-slate-500 ring-slate-400/30"],
+  locked: ["Needs your data", "bg-slate-100 text-slate-600 ring-slate-400/30"],
   info: ["", ""],
 };
 
@@ -74,13 +76,15 @@ export default function Dashboard() {
   }
 
   return (
-    <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Pick a box to open it. Results come from your own uploaded data." ready={ready}>
+    <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Today at a glance: what needs attention first, then your figures and analyses." ready={ready}>
+      <AttentionToday />
+      {!ready && <Skeleton className="min-h-28 rounded-2xl" />}
       {ready && (
         <section className="flex flex-col gap-3 hero-navy rounded-2xl p-6 text-white shadow-lg shadow-blue-900/20 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
           {!hasData ? (
             <>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 1 of 2</div>
+                <div className="text-sm font-medium text-blue-200">Step 1 of 2</div>
                 <div className="mt-1 text-lg font-medium">{estimated ? "Your estimate is ready. Upload your sales for results of your own." : "Upload your products, shops and sales to get started."}</div>
                 <div className="text-sm text-slate-300" data-testid="job-status">
                   {job ? jobText(job) : estimated ? "It uses weather, festivals, census and existing shops. Distribution, targets, stock and routes appear once your sales are uploaded." : "No sales data yet? Run the analysis anyway: you get a demand forecast, hotspots and possible shop locations from weather, festivals, census and existing shops."}
@@ -88,13 +92,13 @@ export default function Dashboard() {
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Button testId="run-all" kind="secondary" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
-                <Link href="/company/upload" className="inline-flex items-center gap-1.5 rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-yellow-300"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
+                <Link href="/company/upload" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-marigold-400 px-4 py-2 text-sm font-semibold text-slate-900 transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-marigold-300 active:scale-[0.97]"><Icon name="upload" className="h-4 w-4" /> Upload data</Link>
               </div>
             </>
           ) : missing || outdated || running ? (
             <>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-blue-200">Step 2 of 2</div>
+                <div className="text-sm font-medium text-blue-200">Step 2 of 2</div>
                 <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
                 <div className="text-sm text-slate-300" data-testid="job-status">
                   {job ? jobText(job) : "It runs all six analyses at once, usually in 1–4 minutes."}
@@ -105,20 +109,21 @@ export default function Dashboard() {
           ) : (
             <>
               <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {locked ? <>Next data upload in <b className="text-white">{timeLeft(hist!.window.seconds_left)}</b> (opens {stamp(hist!.window.next_update_at)}).</> : due && hist?.next_week ? <>You can upload new data now, starting with the sales of the week of {longDate(hist.next_week)}.</> : null}</div></div></div>
-              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold ${due ? "bg-yellow-400 text-slate-900 hover:bg-yellow-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> {locked ? "See when" : "Upload new data"}</Link>
+              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition-[transform,background-color] duration-[120ms] ease-(--ease-out) active:scale-[0.97] ${due ? "bg-marigold-400 text-slate-900 hover:bg-marigold-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> {locked ? "See when" : "Upload new data"}</Link>
             </>
           )}
         </section>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="boxes">
-        {BOXES.filter((b) => company?.has_sales !== false || !b.engine || NO_SALES.includes(b.engine)).map((b) => {
+        {!(ready && company) && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="min-h-44 rounded-2xl" />)}
+        {ready && company && BOXES.filter((b) => company?.has_sales !== false || !b.engine || NO_SALES.includes(b.engine)).map((b) => {
           const st = state(b);
           const r = b.engine ? eng.data?.[b.engine] : null;
           return (
-            <Link key={b.href} href={`/company/${b.href}`} data-testid={`box-${b.href}`} className="group flex min-h-44 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+            <Link key={b.href} href={`/company/${b.href}`} data-testid={`box-${b.href}`} className="group flex min-h-44 flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition-[transform,box-shadow,border-color] duration-150 ease-(--ease-out) hover:border-brand-300 hover:shadow-raised active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
               <div className="flex items-start justify-between">
-                <span className={`grid h-11 w-11 place-items-center rounded-xl ${st === "locked" ? "bg-slate-100 text-slate-400" : "bg-teal-50 text-teal-700"}`}><Icon name={b.icon} className="h-6 w-6" /></span>
-                <Icon name="arrow" className="h-5 w-5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-600" />
+                <span className={`grid h-11 w-11 place-items-center rounded-xl ${st === "locked" ? "bg-slate-100 text-slate-500" : "bg-brand-50 text-brand-700"}`}><Icon name={b.icon} className="h-6 w-6" /></span>
+                <Icon name="arrow" className="h-5 w-5 text-slate-300 transition-colors duration-150 group-hover:text-brand-600" />
               </div>
               <h2 className="mt-3 font-semibold text-slate-900">{b.title}</h2>
               <p className="mt-1 flex-1 text-sm text-slate-600">{b.question}</p>
@@ -131,7 +136,7 @@ export default function Dashboard() {
               {b.href === "upload" && ups.data && (
                 <div className="mt-3 flex gap-1.5 text-xs">
                   {["products", "shops", "sales"].map((k) => (
-                    <span key={k} className={`rounded-full px-2 py-0.5 ring-1 ring-inset ${loaded.has(k) ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20" : "bg-slate-50 text-slate-500 ring-slate-300"}`}>{loaded.has(k) ? "✓ " : ""}{k}</span>
+                    <span key={k} className={`rounded-full px-2 py-0.5 ring-1 ring-inset ${loaded.has(k) ? "bg-emerald-50 text-emerald-800 ring-emerald-600/20" : "bg-slate-50 text-slate-600 ring-slate-300"}`}>{loaded.has(k) && <Icon name="check" className="mr-0.5 inline h-3 w-3" />}{k}</span>
                   ))}
                 </div>
               )}
