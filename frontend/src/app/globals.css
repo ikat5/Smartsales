@@ -156,3 +156,8 @@ body {
   .float, .marquee, .glow-ring { animation: none; }
   .tilt, .screen-3d { transition: none; }
 }
+
+/* Printing (dealer order sheets): the menu bar and page header stay off the paper. */
+@media print {
+  header, nav { display: none !important; }
+}
