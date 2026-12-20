@@ -227,3 +227,13 @@ def test_pings_arriving_together_open_only_one_alert(world, eng, track, day):
         codes = list(pool.map(lambda _: ping(world, track["h_hasan"], lon=OUT, lat=START[1]).status_code, range(6)))
     assert codes == [200] * 6
     assert len(rows(eng, ALERTS, c=world["a"], s=track["hasan"], d=day)) == 1
+
+
+def test_a_failing_breach_check_still_keeps_the_ping(world, eng, track, day, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("alerting bug")
+    monkeypatch.setattr("app.field.tracking_api.sync_breach", boom)
+    assert go(world, track, day, 10, 0, OUT)["stored"] is True
+    assert len(rows(eng, "select id from location_pings where company_id = :c and salesman_id = :s and ts = :t",
+                    c=world["a"], s=track["hasan"], t=bd(day, 10))) == 1
+    assert rows(eng, ALERTS, c=world["a"], s=track["hasan"], d=day) == []

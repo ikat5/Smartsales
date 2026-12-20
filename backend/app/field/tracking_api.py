@@ -1,5 +1,6 @@
 """GPS tracking endpoints (lane C, ticket C4): the SR's ping, and management's live list and one SR's day.
 NFR-04: only salesmen are tracked; a shop's phone is a contact and never read here."""
+import logging
 from datetime import date, datetime, time
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +15,7 @@ from app.field.breach_api import sync_breach
 from app.field.tracking import drop_reason, phone_matches, route_adherence
 from app.security import CompanyCtx, company_for
 
+log = logging.getLogger(__name__)
 router = APIRouter(tags=["field"])  # included by routers/field.py, which adds the /field prefix
 
 
@@ -47,7 +49,11 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
         conn.execute(text("""insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, source_tag)
                              values (:c, :s, :ts, st_setsrid(st_makepoint(:lon, :lat), 4326), :acc, :tag)"""),
                      dict(c=c.id, s=sid, ts=at, lon=body.lon, lat=body.lat, acc=body.accuracy, tag=tag))
-        sync_breach(conn, c.id, sid, day, at, tag)  # C5: open or close the geofence_exit alert
+        try:  # C5: an alerting bug must never lose the location point, so it runs in a savepoint
+            with conn.begin_nested():
+                sync_breach(conn, c.id, sid, day, at, tag)
+        except Exception:
+            log.exception("geofence breach detection failed for salesman %s; the ping is kept", sid)
     return reply | dict(stored=True, reason=None)
 
 
