@@ -34,9 +34,11 @@ def f(world, eng):
     with one shop, products. Company B: its own SR, market, shop and product. Plus a production and a dealer login."""
     pw, tag, out = world["pw"], secrets.token_hex(3), {"n": 0}
     with eng.begin() as c:
-        c.execute(text("""insert into admin_units (id, level, name, district_id, is_base_unit, stats, geom_tag)
-                          values ('test-c3-unit', 'ward', 'test c3', null, false, '{}', 'simulated') on conflict do nothing"""))
         unit = c.execute(text("select id from admin_units order by id limit 1")).scalar()
+        if unit is None:  # an empty reference table (no ETL data): add one unit; a loaded database is never touched
+            unit = "test-c3-unit"
+            c.execute(text("""insert into admin_units (id, level, name, district_id, is_base_unit, stats, geom_tag)
+                              values (:u, 'ward', 'test c3', null, false, '{}', 'simulated') on conflict do nothing"""), {"u": unit})
 
         def one(sql, **p):
             return c.execute(text(sql), p).scalar()
@@ -69,8 +71,8 @@ def f(world, eng):
             return sid, f"{name.lower()}-{tag}@test.local"
 
         a, b = world["a"], world["b"]
-        out["dealer"] = one("insert into dealers (company_id, code, name, source_tag) values (:c, 'D1', 'Dealer', 'simulated') "
-                            "returning id", c=a)
+        out["dealer"] = one("insert into dealers (company_id, code, name, source_tag) values (:c, :k, 'Dealer', 'simulated') "
+                            "returning id", c=a, k=f"C3-{tag}")
         out["market"], out["market2"], out["market_b"] = market(a, "Colony Bazar", out["dealer"]), market(a, "Other"), market(b, "Zindabazar")
         out["no_dealer_market"] = market(a, "Orphan")
         out["route"], out["route2"], out["route_b"] = route(a, out["market"]), route(a, out["market2"]), route(b, out["market_b"])
