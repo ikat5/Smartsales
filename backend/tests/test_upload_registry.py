@@ -36,7 +36,7 @@ def registry(monkeypatch):
         monkeypatch.setattr(uploads, name, getattr(uploads, name).copy())
 
 
-def _register(kind="dealers", **kw):
+def _register(kind="probe", **kw):
     args = dict(required=["code", "cartons"], optional=["area"], key=["code"], numeric=("cartons",),
                 check=lambda df, rep, conn, cid: df, loader=lambda df, conn, p: len(df))
     uploads.register(kind, **{**args, **kw})
@@ -87,17 +87,17 @@ def test_registered_kind_is_checked_and_loaded(registry):
         return len(df)
 
     _register(check=check, loader=loader)
-    assert uploads.template_csv("dealers") == "code,cartons,area\n"
-    df, rep = uploads.read_csv(b"code,cartons,area\n0227,2.5,\nD2,1,nowhere\nD3,-1,\nD4,x,\n", "dealers")
-    rows = uploads.validate("dealers", df, rep, None, CID)
+    assert uploads.template_csv("probe") == "code,cartons,area\n"
+    df, rep = uploads.read_csv(b"code,cartons,area\n0227,2.5,\nD2,1,nowhere\nD3,-1,\nD4,x,\n", "probe")
+    rows = uploads.validate("probe", df, rep, None, CID)
     assert {i["check"] for i in rep.issues} == {"area", "negative", "number"}
-    assert uploads.load("dealers", rows, None, CID) == {"rows_written": 1}
+    assert uploads.load("probe", rows, None, CID) == {"rows_written": 1}
     assert seen == {"cid": CID, "tag": "real", "codes": ["0227"], "cartons": [2.5]}  # the leading zero is kept
 
 
 def test_a_kind_can_be_registered_only_once(registry):
     _register()
-    with pytest.raises(ValueError, match="'dealers' is already registered"):
+    with pytest.raises(ValueError, match="'probe' is already registered"):
         _register()
 
 

@@ -44,6 +44,11 @@ export const en = {
   geoTimeout: "Finding your location took too long. Try again.",
   loadError: "Could not load today's plan.",
   retry: "Try again",
+  loading: "Loading",
+  area: "Area",
+  phone: "Phone",
+  address: "Address",
+  dealerNotLinked: "Your login is not linked to a dealer. Ask your company to fix it.",
 };
 export type Key = keyof typeof en;
 
@@ -88,6 +93,11 @@ export const bn: Record<Key, string> = {
   geoTimeout: "লোকেশন পেতে অনেক সময় লাগছে। আবার চেষ্টা করুন।",
   loadError: "আজকের পরিকল্পনা আনা যায়নি।",
   retry: "আবার চেষ্টা করুন",
+  loading: "লোড হচ্ছে",
+  area: "এলাকা",
+  phone: "ফোন",
+  address: "ঠিকানা",
+  dealerNotLinked: "আপনার লগইন কোনো ডিলারের সাথে যুক্ত নয়। কোম্পানিকে জানান।",
 };
 
 export type Lang = "bn" | "en";
