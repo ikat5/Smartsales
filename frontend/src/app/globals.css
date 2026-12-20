@@ -169,103 +169,30 @@ body {
   pointer-events: none;
 }
 
-/* Headline words in a blue-to-violet gradient. */
-.text-gradient {
-  background: linear-gradient(90deg, #93b4ff 0%, #a78bfa 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .maplibregl-popup-content {
   font-size: 12px;
   padding: 8px 10px;
   max-width: 260px;
 }
 
-/* ---------- Homepage motion (3D reveal, float, tilt, marquee). All off with reduced motion. ---------- */
-.home-hero {
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 100%, rgba(129, 140, 248, 0.22) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 40% at 85% 10%, rgba(56, 189, 248, 0.16) 0%, transparent 70%),
-    linear-gradient(180deg, #f5f7ff 0%, #eceffe 60%, #f7f8ff 100%);
+/* ---------- Home journey: the dashed path between scenes draws once, left to right, in under 1 s. Scenes are visible from the first frame. ---------- */
+.journey-path {
+  animation: journey-draw 220ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 160ms);
 }
-.arc-line {
-  position: absolute;
-  left: -20%;
-  right: -20%;
-  top: 46%;
-  height: 120%;
-  border-radius: 50%;
-  border-top: 1.5px solid rgba(99, 102, 241, 0.22);
-  background: radial-gradient(ellipse 60% 30% at 50% 0%, rgba(255, 255, 255, 0.9), transparent 70%);
-  pointer-events: none;
+@keyframes journey-draw {
+  from { clip-path: inset(-4px 100% -4px -4px); }
+  to { clip-path: inset(-4px); }
 }
-[data-reveal] {
-  opacity: 0;
-  transform: perspective(900px) translateY(48px) rotateX(16deg) scale(0.97);
-  transform-origin: 50% 100%;
-  transition: opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transition-delay: var(--d, 0ms);
+@media (hover: hover) and (pointer: fine) {
+  .journey-scene { transition: transform 150ms ease; }
+  .journey-scene:hover { transform: translateY(-4px); }
 }
-[data-reveal].in {
-  opacity: 1;
-  transform: none;
-}
-.float {
-  animation: float 6s ease-in-out infinite;
-  animation-delay: var(--f, 0s);
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-.tilt {
-  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0);
-  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
-  transform-style: preserve-3d;
-}
-.tilt-pop {
-  transform: translateZ(40px);
-}
-.screen-3d {
-  transform: perspective(1400px) rotateY(var(--sy, -16deg)) rotateX(8deg);
-  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transform-style: preserve-3d;
-}
-.screen-3d:hover,
-.in .screen-3d {
-  --sy: -6deg;
-}
-.screen-3d.flip {
-  --sy: 16deg;
-}
-.in .screen-3d.flip,
-.screen-3d.flip:hover {
-  --sy: 6deg;
-}
-.marquee {
-  display: flex;
-  width: max-content;
-  animation: marquee 40s linear infinite;
-}
-.marquee:hover {
-  animation-play-state: paused;
-}
-@keyframes marquee {
-  to { transform: translateX(-50%); }
-}
-.glow-ring {
-  animation: glow 3s ease-in-out infinite;
-}
-@keyframes glow {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
-}
+/* Reduced motion: the path is drawn complete and nothing moves. */
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal] { opacity: 1; transform: none; transition: none; }
-  .float, .marquee, .glow-ring { animation: none; }
-  .tilt, .screen-3d { transition: none; }
+  .journey-path { animation: none; }
+  .journey-scene { transition: none; }
+  .journey-scene:hover { transform: none; }
 }
 /* Net for kit components (popovers, sheets, toasts): with reduced motion nothing moves, content still shows. */
 @media (prefers-reduced-motion: reduce) {
