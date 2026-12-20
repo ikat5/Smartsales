@@ -1,5 +1,7 @@
 # DESIGN: the final design decisions
 
+> **Superseded on 21 Dec 2026 by [`SALESGATE.md`](SALESGATE.md) ([ADR-0001](../adr/0001-salesgate-dual-theme-replaces-brand-blue.md)).** Sections 1, 2, 4 and 5 below are history. Section 3's usability rules still bind, and SALESGATE.md section 11 restates them.
+
 The source of truth for the UI overhaul. `DESIGN_SYSTEM.md` is the brief with the starting values; where the two differ, this file wins. Written in Phase 0 on 20 Dec 2026 against `main` at `6bd2808`. Later sessions add rules at the end (section 7), each with its reason.
 
 ---
