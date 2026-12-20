@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { PingStatus } from "@/components/PingStatus";
-import { Button, Card, Empty, ErrorBox, Loading, Notice, Page } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, LinkButton, Loading, Notice, Page } from "@/components/ui";
 import { api } from "@/lib/api";
 import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
 import { translate, useLang } from "@/lib/i18n";
@@ -52,6 +52,7 @@ export default function SrPage() {
           {shown && <Notice kind={shown.result === "too_far" || shown.status === "late" ? "warn" : "info"}>{checkInMessage(shown, lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
           {done && <PingStatus />}
+          <div className="mt-3"><LinkButton href="/sr/shops">{t("shops")}</LinkButton></div>
           {!done && (
             <div className="mt-3">
               <Button onClick={checkIn} disabled={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Button>
