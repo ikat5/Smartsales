@@ -60,6 +60,8 @@ export type ProductionDayResponse = {
   output_kg: number;
   wastage_kg: number;
   wastage_pct: number | null;
+  threshold_pct?: number;
+  threshold_tag?: string;
   recent_days: ProductionDaySummary[];
 };
 
@@ -152,7 +154,10 @@ export function validateProductionForm(
 
   const seenRm = new Set<number>();
   for (const row of inputs) {
-    if (row.rawMaterialId === "") continue;
+    if (row.rawMaterialId === "") {
+      if (row.kg.trim() !== "") return "Choose a raw material for the kg you typed, or clear that line.";
+      continue;
+    }
     const kg = Number(row.kg);
     if (row.kg.trim() === "" || !Number.isFinite(kg) || kg < 0) {
       return "Enter a valid non-negative kg for every raw material line.";
@@ -165,7 +170,10 @@ export function validateProductionForm(
 
   const seenProd = new Set<number>();
   for (const row of outputs) {
-    if (row.productId === "") continue;
+    if (row.productId === "") {
+      if (row.cartons.trim() !== "" || row.kg.trim() !== "") return "Choose a product for the cartons or kg you typed, or clear that line.";
+      continue;
+    }
     const cartons = Number(row.cartons);
     if (row.cartons.trim() === "" || !Number.isFinite(cartons) || cartons < 0) {
       return "Enter a valid non-negative cartons value for every finished goods line.";
@@ -181,4 +189,18 @@ export function validateProductionForm(
   }
 
   return null;
+}
+
+/** The form's text fields for a saved day (or blank lines when the day has no record). Also what "Reset to saved" restores. */
+export function draftFromDay(day: Pick<ProductionDayResponse, "manpower" | "note" | "inputs" | "outputs"> | null | undefined) {
+  return {
+    manpower: day?.manpower != null ? String(day.manpower) : "",
+    note: day?.note ?? "",
+    inputs: day?.inputs?.length
+      ? day.inputs.map((x): InputDraft => ({ rawMaterialId: x.raw_material_id, kg: String(x.kg) }))
+      : [{ rawMaterialId: "" as const, kg: "" }],
+    outputs: day?.outputs?.length
+      ? day.outputs.map((x): OutputDraft => ({ productId: x.product_id, cartons: String(x.cartons), kg: x.kg != null ? String(x.kg) : "" }))
+      : [{ productId: "" as const, cartons: "", kg: "" }],
+  };
 }
