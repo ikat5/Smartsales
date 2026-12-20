@@ -23,7 +23,9 @@ import {
   ADJUSTMENT_KINDS,
   filterDailyByProduct,
   formatCartons,
+  formatDaysOfCover,
   formatDeliveryRate,
+  formatHoldingCost,
   ledgerCsvFilename,
   ledgerPath,
   ledgerSummaryText,
@@ -162,7 +164,7 @@ export default function CompanyFactoryStockPage() {
   return (
     <Page
       title="Company stock"
-      intro="Opening, produced, delivered, damaged, returned and closing stock in cartons, plus delivery rate against production."
+      intro="Opening, produced, delivered, damaged, returned and closing stock in cartons, plus delivery rate, days of cover and monthly holding cost."
       icon="box"
       back={DASH}
       ready={!!ledger}
@@ -213,7 +215,7 @@ export default function CompanyFactoryStockPage() {
       {!ledger && !ledgerReq.error && ledgerReq.loading && <Loading what="Loading company stock ledger" />}
 
       {totals && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="stock-stats">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="stock-stats">
           <Stat
             label="Produced"
             value={<span className="tabular-nums">{formatCartons(totals.produced)} ctn</span>}
@@ -238,6 +240,37 @@ export default function CompanyFactoryStockPage() {
             label="Damaged"
             value={<span className="tabular-nums">{formatCartons(totals.damaged)} ctn</span>}
             sub={<TagBadge tag={totals.source_tag} source="Stock adjustments" />}
+          />
+          <Stat
+            label="At run-out risk"
+            value={
+              <span
+                className={`tabular-nums ${(totals.at_risk_count ?? 0) > 0 ? "text-rose-700" : ""}`}
+                data-testid="at-risk-count"
+              >
+                {totals.at_risk_count ?? 0}
+              </span>
+            }
+            sub={
+              <>
+                Under {totals.lead_days ?? 4}d lead time
+                <TagBadge tag={totals.risk_tag ?? "estimated"} source="28-day average lifting" />
+              </>
+            }
+          />
+          <Stat
+            label="Monthly holding cost"
+            value={
+              <span className="tabular-nums" data-testid="monthly-holding-cost">
+                {formatHoldingCost(totals.total_monthly_holding_cost)}
+              </span>
+            }
+            sub={
+              <>
+                At {totals.holding_pct_year ?? 23.5}%/yr
+                <TagBadge tag={totals.risk_tag ?? "estimated"} source="Capital, storage & shrinkage rate" />
+              </>
+            }
           />
         </div>
       )}
@@ -281,7 +314,19 @@ export default function CompanyFactoryStockPage() {
             ) : (
               <Table
                 testId="ledger-table"
-                head={["Product", "Opening", "Produced", "Sold / Delivered", "Damaged", "Returned", "Closing", "Delivery rate", "Source"]}
+                head={[
+                  "Product",
+                  "Opening",
+                  "Produced",
+                  "Sold / Delivered",
+                  "Damaged",
+                  "Returned",
+                  "Closing",
+                  "Delivery rate",
+                  "Days of cover",
+                  "Holding cost / mo",
+                  "Source",
+                ]}
                 rows={summaryRows.map((r) => [
                   <div key="p" className="min-w-36">
                     <div className="font-medium text-slate-900">{r.product}</div>
@@ -296,6 +341,31 @@ export default function CompanyFactoryStockPage() {
                   </span>,
                   <span key="cl" className="whitespace-nowrap font-semibold tabular-nums">{formatCartons(r.closing)}</span>,
                   <span key="dr" className="whitespace-nowrap tabular-nums">{formatDeliveryRate(r.delivery_rate_pct)}</span>,
+                  <span key="doc" className="whitespace-nowrap tabular-nums">
+                    {r.runout_risk ? (
+                      <span
+                        data-testid={`runout-risk-${r.product_id}`}
+                        className="inline-flex items-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-300"
+                      >
+                        {formatDaysOfCover(r.days_of_cover, r.cover_status)} · At risk
+                      </span>
+                    ) : (
+                      <span className={r.cover_status === "no_recent_lifting" ? "text-slate-500" : ""}>
+                        {formatDaysOfCover(r.days_of_cover, r.cover_status)}
+                      </span>
+                    )}
+                    <TagBadge tag={r.risk_tag ?? "estimated"} source="28-day average lifting" />
+                  </span>,
+                  <span key="hc" className="whitespace-nowrap tabular-nums">
+                    {r.monthly_holding_cost == null ? (
+                      <span className="text-slate-500" title="Missing unit cost or pack size">–</span>
+                    ) : (
+                      <>
+                        {formatHoldingCost(r.monthly_holding_cost)}
+                        <TagBadge tag={r.risk_tag ?? "estimated"} source="Closing stock × carton cost × holding % / 12" />
+                      </>
+                    )}
+                  </span>,
                   <TagBadge key="t" tag={r.source_tag} source="Company stock ledger" />,
                 ])}
               />

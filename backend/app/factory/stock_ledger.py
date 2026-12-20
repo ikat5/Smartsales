@@ -19,6 +19,9 @@ LEDGER_COLUMNS = [
     Column("returned", "Returned (ctn)", "number"),
     Column("closing", "Closing (ctn)", "number"),
     Column("delivery_rate_pct", "Delivery rate (%)", "pct"),
+    Column("days_of_cover_csv", "Days of cover"),
+    Column("runout_risk_csv", "Run-out risk"),
+    Column("monthly_holding_cost_csv", "Holding cost / mo (BDT)", "money"),
 ]
 
 
@@ -263,6 +266,23 @@ def compute_ledger(
     return {"daily": daily_rows, "summary": summary_rows, "totals": totals, "warnings": warnings}
 
 
+def _csv_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    if "cover_status" not in out and "days_of_cover" not in out:
+        out["days_of_cover_csv"] = ""
+        out["runout_risk_csv"] = ""
+    else:
+        out["days_of_cover_csv"] = (
+            "No recent lifting"
+            if out.get("cover_status") == "no_recent_lifting"
+            else ("" if out.get("days_of_cover") is None else out["days_of_cover"])
+        )
+        out["runout_risk_csv"] = "Yes" if out.get("runout_risk") else "No"
+    hold = out.get("monthly_holding_cost")
+    out["monthly_holding_cost_csv"] = "" if hold is None else hold
+    return out
+
+
 def ledger_to_csv(summary_rows: Sequence[Mapping[str, Any]]) -> str:
     """Export the ledger summary as UTF-8 BOM CSV with formula-injection protection."""
-    return to_csv(LEDGER_COLUMNS, [dict(r) for r in summary_rows])
+    return to_csv(LEDGER_COLUMNS, [_csv_row(r) for r in summary_rows])

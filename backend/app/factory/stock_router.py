@@ -1,15 +1,25 @@
-"""Lane A3 endpoints: company stock ledger, delivery rate, and stock adjustments."""
+"""Lane A3/A4 endpoints: company stock ledger, delivery rate, run-out risk, holding cost, and adjustments."""
 from datetime import date, timedelta
+from functools import lru_cache
 from typing import Literal
 
+import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.clock import today
+from app.config import CONFIG_DIR
 from app.db import get_engine
 from app.factory.stock_ledger import compute_ledger, ledger_to_csv
+from app.factory.stock_risk import (
+    DEFAULT_LEAD_DAYS,
+    enrich_ledger_risk,
+    lifted_in_window,
+    sum_holding_pct,
+)
 from app.report_frame import DEFAULT_DAYS
+from app.routers.costs import _costs
 from app.security import CompanyCtx, company_for, writable_company
 
 router = APIRouter(prefix="/stock", tags=["factory"])
@@ -32,9 +42,27 @@ class StockAdjustmentIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+@lru_cache
+def _yaml_holding_costs() -> dict[str, dict]:
+    cfg = yaml.safe_load((CONFIG_DIR / "costs.yaml").read_text(encoding="utf-8"))
+    return {item["key"]: item for item in cfg.get("items", [])}
+
+
+@lru_cache
+def _default_lead_days() -> float:
+    cfg = yaml.safe_load((CONFIG_DIR / "engines.yaml").read_text(encoding="utf-8"))
+    val = cfg.get("inventory", {}).get("lead_days", {}).get("default", DEFAULT_LEAD_DAYS)
+    return float(val)
+
+
+def _load_holding_pct_year(conn, company_id) -> float:
+    db_costs = {row["key"]: row for row in _costs(conn, company_id)}
+    return sum_holding_pct(db_costs, _yaml_holding_costs())
+
+
 def _fetch_products(conn, company_id) -> list[dict]:
     rows = conn.execute(
-        text("""select id, sku, name, case_size, source_tag
+        text("""select id, sku, name, case_size, cogs, ptr, source_tag
                 from products
                 where company_id = :cid
                 order by name, sku, id"""),
@@ -106,12 +134,25 @@ def get_stock_ledger(
     with get_engine().connect() as conn:
         products = _fetch_products(conn, c.id)
         movements = _fetch_movements(conn, c.id, end)
+        holding_pct_year = _load_holding_pct_year(conn, c.id)
 
+    lead_days = _default_lead_days()
     ledger = compute_ledger(products, movements, start, end, q=q)
+    lifted_28d = lifted_in_window(movements, end)
+    products_by_id = {int(p["id"]): p for p in products}
+    summary, risk_totals = enrich_ledger_risk(
+        ledger["summary"],
+        products_by_id,
+        lifted_28d,
+        holding_pct_year,
+        lead_days,
+    )
+    totals = {**ledger["totals"], **risk_totals}
+
     if format == "csv":
         name = f"company-stock_{start}_{end}.csv"
         return Response(
-            ledger_to_csv(ledger["summary"]),
+            ledger_to_csv(summary),
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{name}"'},
         )
@@ -119,9 +160,9 @@ def get_stock_ledger(
     return {
         "date_from": start.isoformat(),
         "date_to": end.isoformat(),
-        "summary": ledger["summary"],
+        "summary": summary,
         "daily": ledger["daily"],
-        "totals": ledger["totals"],
+        "totals": totals,
         "warnings": ledger["warnings"],
         "products": [
             {"id": p["id"], "sku": p["sku"], "name": p["name"], "case_size": p["case_size"]}
