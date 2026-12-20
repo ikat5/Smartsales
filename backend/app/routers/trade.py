@@ -14,6 +14,7 @@ from app.trade import cash_api, dealers, inbox_api, sales
 from app.trade.dealer_map_router import router as dealer_map_router
 from app.trade.delivery_router import router as delivery_router
 from app.trade.liftings_api import router as liftings_router
+from app.trade.reports_router import reports_router
 
 router = APIRouter(prefix="/trade", tags=["trade"])
 router.include_router(inbox_api.router)
@@ -21,6 +22,7 @@ router.include_router(liftings_router)  # B2
 router.include_router(cash_api.router)  # B3
 router.include_router(delivery_router)  # B5
 router.include_router(dealer_map_router)  # B7: dealer supply map
+router.include_router(reports_router)  # B6
 
 
 @router.get("/reports/sr-orders")
