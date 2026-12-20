@@ -95,6 +95,18 @@ export const en = {
   reasonWrongItem: "Wrong item or quantity",
   reasonShopClosed: "Shop closed",
   reasonOther: "Other",
+  deliveryDay: "Delivery day",
+  printAll: "Print all orders",
+  printOrder: "Print",
+  ordersSummary: "{count} orders, total {total}",
+  noRoute: "No route",
+  noMarket: "No market",
+  owner: "Owner",
+  shopName: "Shop",
+  product: "Product",
+  price: "Price",
+  amount: "Amount",
+  orderNo: "Order {no}",
 };
 export type Key = keyof typeof en;
 
@@ -190,6 +202,18 @@ export const bn: Record<Key, string> = {
   reasonWrongItem: "ভুল পণ্য বা পরিমাণ",
   reasonShopClosed: "দোকান বন্ধ",
   reasonOther: "অন্য কারণ",
+  deliveryDay: "ডেলিভারির দিন",
+  printAll: "সব অর্ডার প্রিন্ট করুন",
+  printOrder: "প্রিন্ট",
+  ordersSummary: "{count}টি অর্ডার, মোট {total}",
+  noRoute: "রুট নেই",
+  noMarket: "বাজার নেই",
+  owner: "মালিক",
+  shopName: "দোকান",
+  product: "পণ্য",
+  price: "দাম",
+  amount: "টাকা",
+  orderNo: "অর্ডার নং {no}",
 };
 
 export type Lang = "bn" | "en";

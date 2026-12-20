@@ -44,8 +44,8 @@ def test_seed_command_calls_every_lane(monkeypatch, capsys):
         monkeypatch.setattr(erp, "get_engine", lambda company=company: type("E", (), {"begin": lambda _: Conn(company)})())
         if company:
             erp.main(["--company", "demo"])
-            assert calls == [("factory", "c1"), ("field", "c1")]
-            assert capsys.readouterr().out == "factory: nothing to seed yet\ntrade: dealers 2\nfield: nothing to seed yet\n"
+            assert calls == [("factory", "c1"), ("field", "c1"), ("dealer_orders", "c1")]
+            assert capsys.readouterr().out == "factory: nothing to seed yet\ntrade: dealers 2\nfield: nothing to seed yet\ndealer_orders: nothing to seed yet\n"
         else:
             with pytest.raises(SystemExit, match="No company has the slug 'nope'"):
                 erp.main(["--company", "nope"])

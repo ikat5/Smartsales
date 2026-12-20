@@ -4,9 +4,9 @@ import argparse
 from sqlalchemy import text
 
 from app.db import get_engine
-from simulator.erp import factory, field, trade
+from simulator.erp import dealer_orders, factory, field, trade
 
-SEEDERS = {"factory": factory.seed, "trade": trade.seed, "field": field.seed}  # products, then dealers, then orders
+SEEDERS = {"factory": factory.seed, "trade": trade.seed, "field": field.seed, "dealer_orders": dealer_orders.seed}  # products, then dealers, then markets, then orders
 
 
 def run(conn, slug: str) -> dict[str, dict[str, int]]:

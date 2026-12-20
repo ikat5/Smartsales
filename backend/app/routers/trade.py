@@ -10,9 +10,10 @@ from sqlalchemy.exc import IntegrityError
 from app.db import get_engine
 from app.report_frame import ReportQuery, fetch, report_defaults, report_query, respond
 from app.security import CompanyCtx, assert_own_dealer, company, company_for, create_user, writable_company
-from app.trade import dealers, sales
+from app.trade import dealers, inbox_api, sales
 
 router = APIRouter(prefix="/trade", tags=["trade"])
+router.include_router(inbox_api.router)
 
 
 @router.get("/reports/sr-orders")
