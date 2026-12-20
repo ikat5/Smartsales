@@ -17,10 +17,12 @@ from app.erp_config import get_erp_config
 from app.field.attendance import attendance_of, check_in_sr, today_market
 from app.field.geofence import parse_fence_geojson
 from app.field.store import refresh_auto_fence
+from app.field.tracking_api import router as tracking_router
 from app.report_frame import Column, Report, ReportQuery, fetch, report_query, respond
 from app.security import CompanyCtx, clear_auth_cache, company, company_for, create_user, normalize_phone, writable_company
 
 router = APIRouter(prefix="/field", tags=["field"])
+router.include_router(tracking_router)  # C4: ping, live list, one SR's day
 
 
 class CheckInIn(BaseModel):

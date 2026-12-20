@@ -24,3 +24,5 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Hotspot** | An area where a product should sell well, estimated from public data. | `engines/hotspots.py` |
 | **Region** | The district a shop lies in. Used when a report is grouped. | `admin_units`, level `district` |
 | **Check-in** | An SR pressing "Check in" at the market's starting point. Inside the start radius it is `on_time` (up to `work_start`, Bangladesh time) or `late`; outside it is refused. One per SR per day, stamped with the server's clock. | `attendance` |
+| **Ping** | The SR phone's location, sent every `ping_interval_s` while the SR page is open after check-in. Stored only from check-in, between the market's `work_start` and `work_end`; the time is the server's. | `location_pings` |
+| **Route adherence** | How well an SR's visits follow the market's routes: planned shops visited and missed, whether they were visited in plan order, and visits to shops on no route of the market. | `app/field/tracking.py` |

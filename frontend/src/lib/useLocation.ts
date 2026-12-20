@@ -7,10 +7,10 @@ const askBrowser = (ok: () => void, fail: (code: number) => void) =>
   navigator.geolocation.getCurrentPosition(ok, (e) => fail(e.code), { maximumAge: 60_000, timeout: 10_000 });
 
 /** Current fix for a check-in. Rejects with the name of the problem; a refusal also blocks the page at once. */
-export function getPosition(): Promise<{ lon: number; lat: number }> {
+export function getPosition(): Promise<{ lon: number; lat: number; accuracy: number }> {
   return new Promise((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lon: p.coords.longitude, lat: p.coords.latitude }),
+      (p) => resolve({ lon: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy }),
       (e) => {
         if (e.code === 1) window.dispatchEvent(new Event(DENIED));
         reject(geoProblem(e.code) satisfies GeoProblem);
