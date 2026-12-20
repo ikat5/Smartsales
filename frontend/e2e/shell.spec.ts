@@ -1,35 +1,15 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { bn, en } from "../src/lib/i18n";
 import { NAV } from "../src/lib/nav";
+import { EMPTY_REPORT, openAs } from "./fake-api";
 
 // Menus and pages of every role, the alert bell, a report and the language switch. The API is faked in the browser, so this needs no login and no database.
 type Role = keyof typeof NAV;
 
-const COMPANY = { id: "c", slug: "c", name: "Test company", source_tag: "real", has_sales: true, profile: {} };
 const alert = (id: number, kind: string, detail = {}) => ({ id, day: "2026-12-20", ts: "2026-12-20T03:00:00Z", kind, detail, seen_at: null, source_tag: "simulated", sr: "Hasan", sr_phone: "01711000001", market: "Colony Bazar", route: null });
 // The SR pages sit behind the location gate (C2): share a location so they open.
 test.use({ permissions: ["geolocation"], geolocation: { latitude: 24.8949, longitude: 91.8687 } });
 
-const EMPTY_FACTORY = {
-  "/factory/production/consumption": { date_from: "2026-12-14", date_to: "2026-12-20", rows: [], by_material: [], total_kg: 0, materials_count: 0, days_count: 0, source_tag: "real" },
-  "/factory/production/wastage": { date_from: "2026-12-14", date_to: "2026-12-20", rows: [], trend: "flat", avg_wastage_pct: 0, high_wastage_days: 0, threshold_pct: 10, threshold_tag: "estimated", total_wastage_kg: 0, data_error_days: 0, source_tag: "real" },
-} as Record<string, unknown>;
-const EMPTY_REPORT = { date_from: "2026-12-14", date_to: "2026-12-20", group: "overall", columns: [], rows: [] };
-
-/** Signs in as `role` with a faked API; `answer` can take over any address (return undefined for the default). */
-async function openAs(page: Page, role: Role, path: string, answer: (url: URL, r: Route) => unknown = () => undefined) {
-  await page.route("**/api/**", (r) => {
-    const url = new URL(r.request().url());
-    const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
-    return r.fulfill({ json });
-  });
-  await page.addInitScript((me) => {
-    localStorage.setItem("ss_token", "t");
-    localStorage.setItem("ss_me", JSON.stringify(me));
-  }, { user_id: "u", email: `${role}@test.local`, role, company_id: "c", company_slug: "c" });
-  await page.goto(path);
-}
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const isNew = (href: string) => !href.startsWith("/company") || /^\/company\/(factory|trade|field)/.test(href);
 
