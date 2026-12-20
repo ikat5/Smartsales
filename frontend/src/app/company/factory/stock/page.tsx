@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import {
   Button,
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui";
 import { api, download } from "@/lib/api";
 import { shortDate } from "@/lib/format";
+import { statusFor } from "@/lib/status";
 import {
   ADJUSTMENT_KINDS,
   filterDailyByProduct,
@@ -243,9 +245,10 @@ export default function CompanyFactoryStockPage() {
           />
           <Stat
             label="At run-out risk"
+            status={statusFor(totals.at_risk_count ?? 0, { problem: 0 }, "lower")}
             value={
               <span
-                className={`tabular-nums ${(totals.at_risk_count ?? 0) > 0 ? "text-rose-700" : ""}`}
+                className="tabular-nums"
                 data-testid="at-risk-count"
               >
                 {totals.at_risk_count ?? 0}
@@ -283,7 +286,7 @@ export default function CompanyFactoryStockPage() {
           <ul className="mt-1 list-disc pl-5">
             {warnings.map((w) => (
               <li key={w.product_id}>
-                <span className="font-medium">{w.name}</span> ({w.sku}): {formatCartons(w.returned_pieces)} pcs returned — {w.message}
+                <span className="font-medium">{w.name}</span> ({w.sku}): {formatCartons(w.returned_pieces)} pcs returned. {w.message}
               </li>
             ))}
           </ul>
@@ -343,12 +346,7 @@ export default function CompanyFactoryStockPage() {
                   <span key="dr" className="whitespace-nowrap tabular-nums">{formatDeliveryRate(r.delivery_rate_pct)}</span>,
                   <span key="doc" className="whitespace-nowrap tabular-nums">
                     {r.runout_risk ? (
-                      <span
-                        data-testid={`runout-risk-${r.product_id}`}
-                        className="inline-flex items-center rounded bg-rose-100 px-1.5 py-0.5 text-xs font-semibold text-rose-800 ring-1 ring-inset ring-rose-300"
-                      >
-                        {formatDaysOfCover(r.days_of_cover, r.cover_status)} · At risk
-                      </span>
+                      <StatusPill status="problem" label={`${formatDaysOfCover(r.days_of_cover, r.cover_status)} · At risk`} testId={`runout-risk-${r.product_id}`} />
                     ) : (
                       <span className={r.cover_status === "no_recent_lifting" ? "text-slate-500" : ""}>
                         {formatDaysOfCover(r.days_of_cover, r.cover_status)}
@@ -404,7 +402,7 @@ export default function CompanyFactoryStockPage() {
                     </span>,
                     <span key="cl" className="whitespace-nowrap font-semibold tabular-nums">
                       {formatCartons(r.closing)}
-                      {r.count_reset && <span className="ml-1 rounded bg-sky-100 px-1 py-0.5 text-[10px] font-medium text-sky-800">count</span>}
+                      {r.count_reset && <span className="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-800">count</span>}
                     </span>,
                     <TagBadge key="tg" tag={r.source_tag} source="Daily stock ledger" />,
                   ])}

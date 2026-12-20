@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { ProductionWorkspace } from "@/app/production/ProductionWorkspace";
+import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
 import {
   Button,
@@ -33,6 +34,7 @@ import {
 } from "@/components/ui";
 import { download } from "@/lib/api";
 import { longDate, num, pct, shortDate } from "@/lib/format";
+import { statusFor } from "@/lib/status";
 import { useApi } from "@/lib/useApi";
 import {
   buildConsumptionChartData,
@@ -57,6 +59,9 @@ function WastageDot(props: {
   const fill = payload.high_wastage ? "#dc2626" : "#0f766e";
   return <circle cx={cx} cy={cy} r={payload.high_wastage ? 5 : 3.5} fill={fill} stroke="#ffffff" strokeWidth={1.5} />;
 }
+
+// A day is a problem, a data error is something to check (watch); both always carry their word.
+const PILL = { ok: "good", high_wastage: "problem", data_error: "watch" } as const;
 
 export default function CompanyFactoryPage() {
   const [view, setView] = useState<ViewMode>("reports");
@@ -245,6 +250,7 @@ export default function CompanyFactoryPage() {
             />
             <Stat
               label="Average wastage"
+              status={statusFor(wastage.avg_wastage_pct, { problem: wastage.threshold_pct }, "lower")}
               value={
                 <span data-testid="kpi-avg-wastage">
                   {pct(wastage.avg_wastage_pct, 1)} <TagBadge tag={wastage.source_tag} source="Production days" />
@@ -269,6 +275,7 @@ export default function CompanyFactoryPage() {
             />
             <Stat
               label="High-wastage days"
+              status={statusFor(wastage.high_wastage_days, { problem: 0 }, "lower")}
               value={
                 <span
                   data-testid="kpi-high-wastage-days"
@@ -318,8 +325,8 @@ export default function CompanyFactoryPage() {
               <div className="mb-3">
                 <Notice kind="warn">
                   {wastage.data_error_days} day{wastage.data_error_days === 1 ? " has" : "s have"} finished goods kg
-                  higher than raw material kg. These are flagged as <b>Data error</b> rather than negative wastage —
-                  review the daily entry.
+                  higher than raw material kg. These are flagged as <b>Data error</b> rather than negative wastage.
+                  Review the daily entry.
                 </Notice>
               </div>
             )}
@@ -368,7 +375,7 @@ export default function CompanyFactoryPage() {
                 <div className="overflow-x-auto" data-testid="wastage-table">
                   <table className="min-w-full text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                      <tr className="border-b border-slate-200 text-left text-[13px] text-slate-600">
                         <th className="whitespace-nowrap px-2 py-2 font-medium">Date</th>
                         <th className="whitespace-nowrap px-2 py-2 font-medium">Input (kg)</th>
                         <th className="whitespace-nowrap px-2 py-2 font-medium">Output (kg)</th>
@@ -404,12 +411,7 @@ export default function CompanyFactoryPage() {
                               {r.data_error ? "–" : pct(r.wastage_pct, 1)}
                             </td>
                             <td className="whitespace-nowrap px-2 py-2">
-                              <span
-                                data-testid={`status-${st.kind}`}
-                                className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${st.badgeClass}`}
-                              >
-                                {st.label}
-                              </span>
+                              <StatusPill status={PILL[st.kind]} label={st.label} testId={`status-${st.kind}`} />
                             </td>
                             <td className="whitespace-nowrap px-2 py-2">
                               <TagBadge tag={r.source_tag} source="Daily production log" date={r.day} />
@@ -494,7 +496,7 @@ export default function CompanyFactoryPage() {
                           {num(m.total_kg, 2)} {m.unit}
                           <TagBadge tag={m.source_tag} source="Production inputs" />
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-600">
                           {m.code ? `${m.code} · ` : ""}{m.days} day{m.days === 1 ? "" : "s"}
                         </div>
                       </div>

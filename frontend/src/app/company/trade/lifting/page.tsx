@@ -32,7 +32,7 @@ function Sheet({ form, onSaved }: { form: Form; onSaved: () => void }) {
     <Card title={`${form.dealer.code} · ${form.dealer.name}, ${form.day}`} aside="Lifting counts as primary sales">
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm" data-testid="lifting-sheet">
-          <thead><tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+          <thead><tr className="border-b border-slate-200 text-left text-[13px] text-slate-600">
             <th className="py-2 pr-3">Product</th><th className="py-2 pr-3">Pieces per carton</th><th className="py-2 pr-3">Trade price</th>
             <th className="py-2 pr-3">Cartons</th><th className="py-2">Amount</th>
           </tr></thead>
