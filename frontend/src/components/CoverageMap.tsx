@@ -15,7 +15,7 @@ export function CoverageMap() {
   const [map, setMap] = useState<MLMap | null>(null);
   const fitted = useRef(false);
   useEffect(() => {
-    if (!map || !c) return;
+    if (!map || !c?.markets?.length) return;
     setLayer(map, "cover-areas", marketAreas(c.markets), [
       { id: "cover-areas-f", type: "fill", paint: { "fill-color": ["get", "c"], "fill-opacity": 0.18 } },
       { id: "cover-areas-l", type: "line", paint: { "line-color": ["get", "c"], "line-width": 2 } },
@@ -30,7 +30,7 @@ export function CoverageMap() {
 
   if (error) return <ErrorBox error={`Could not load the area map. ${error}`} onRetry={reload} />;
   if (!c) return <Loading what="Area map" />;
-  if (!c.markets.length) return null;
+  if (!c.markets?.length) return null;
   const s = coverStats(c), col = marketColours(c.markets);
   return (
     <Card title="Area covered by all salesmen today" className="mb-4">
