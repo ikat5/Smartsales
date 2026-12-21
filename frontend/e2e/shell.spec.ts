@@ -23,6 +23,7 @@ for (const role of Object.keys(NAV) as Role[]) {
         await openAs(page, role, n.href);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (NAV[role].length > 1) await expect(page.locator("nav a[aria-current=page]:visible").last()).toHaveText(n.tr ? bn[n.tr] : n.label); // Bangla is the default
+        if (await page.getByTestId("user-menu").count()) await page.getByTestId("user-menu").click(); // sign-out lives in the account menu
         await expect(page.getByTestId("sign-out")).toBeInViewport({ ratio: 1 });
         expect(await overflow(page), `${n.href} overflow`).toBeLessThanOrEqual(0);
       }
@@ -30,6 +31,18 @@ for (const role of Object.keys(NAV) as Role[]) {
     });
   }
 }
+
+test("the rail collapses to icons with names, and stays collapsed after a reload", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openAs(page, "company_user", "/company/trade");
+  await page.getByRole("button", { name: "Collapse menu" }).click();
+  await expect(page.getByRole("link", { name: "Trade" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Expand menu" })).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Expand menu" })).toBeVisible();
+  await page.getByRole("button", { name: "Expand menu" }).click();
+  await expect(page.getByRole("button", { name: "Collapse menu" })).toBeVisible();
+});
 
 test("a role that opens another role's page is sent to its own area", async ({ page }) => {
   await openAs(page, "sr", "/company/trade");
