@@ -46,8 +46,6 @@
   --color-brand-800: #15214A;
   --color-brand-900: #0C193B;
   --color-brand-950: #070F26;
-  --color-marigold-300: #fde047;
-  --color-marigold-400: #facc15;
   --color-good-50: #ecfdf5;
   --color-good-700: #047857;
   --color-watch-50: #fffbeb;
@@ -286,40 +284,6 @@ body {
 }
 
 @keyframes sg-draw { to { stroke-dashoffset: 0 } }
-
-/* Navy hero: deep navy into royal blue, a soft glow from below and a thin light arc. */
-.hero-navy {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 120%, rgba(59, 130, 246, 0.75) 0%, transparent 70%),
-    linear-gradient(160deg, #020a3f 0%, #04157a 55%, #1546c9 100%);
-}
-.hero-navy::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: -15%;
-  right: -15%;
-  top: 18%;
-  height: 160%;
-  border-radius: 50%;
-  border-top: 1px solid rgba(255, 255, 255, 0.28);
-  pointer-events: none;
-}
-.hero-navy::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: -10%;
-  right: -10%;
-  bottom: -55%;
-  height: 80%;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
-  pointer-events: none;
-}
 
 .maplibregl-popup-content {
   font-size: 12px;

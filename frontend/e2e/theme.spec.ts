@@ -182,7 +182,7 @@ for (const { path, role } of collectRoutes()) {
   }
 }
 
-// DEMO_SHOTS=1 npx playwright test theme -g "demo shot": the SR screens the home hero shows (public/demo/sr-<theme>.jpg).
+// DEMO_SHOTS=1 npx playwright test theme -g "demo shot": the screens the home page shows (public/demo/{sr,dashboard,dealer,field}-<theme>.jpg).
 const SHOPS = Array.from({ length: 14 }, (_, i) => ({
   id: i + 1, name: `Shop ${i + 1}`, lon: 91.86 + i * 0.002, lat: 24.89 + (i % 3) * 0.002, area: "Zindabazar",
   visited: i < 6, visited_at: i < 6 ? `2026-12-21T0${4 + (i >> 1)}:${(i % 2) * 30 + 10}:00Z` : null,
@@ -201,5 +201,36 @@ if (process.env.DEMO_SHOTS === "1") {
       await page.waitForTimeout(800);
       await page.screenshot({ path: `public/demo/sr-${theme}.jpg`, type: "jpeg", quality: 85 });
     });
+  }
+
+  // Desktop screens, 1440 x 900, JPEG 80, with the same fakes the dashboard, dealer-board and field-live specs use.
+  const TODAY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  const rep = (rows: object[]) => ({ date_from: TODAY, date_to: TODAY, group: "overall", columns: [], rows: rows.map((r) => ({ source_tag: "simulated", ...r })) });
+  const order = (id: number, status: string, shop: string) => ({
+    id, order_no: `270301-${id}`, status, shop_name: shop, order_day: TODAY, delivery_day: TODAY, dealer_id: 1, salesman_id: 1, salesman_name: "Sumon", shop_owner: "Rahim", shop_phone: null,
+    route_id: 1, route_name: "R1", market_name: "Colony", ordered_qty: 10, delivered_qty: status === "delivered" ? 10 : 0, ordered_total_value: 105, delivered_total_value: status === "delivered" ? 105 : 0,
+    collected_amount: null, delivery: null, returns: [], source_tag: "simulated", lines: [{ product_id: 1, product_name: "Biscuit", sku: "B", qty: 10, unit_price: 10.5, delivered_qty: null }],
+  });
+  const SR = { salesman_id: 7, name: "Hasan", phone: "01711000001", market: "Colony Bazar", assigned: true, checked_in: true, outside_fence: false, last_ping_at: new Date().toISOString(), lon: 91.87, lat: 24.9, accuracy: 10, source_tag: "simulated" };
+  const DESKTOP: { name: string; role: Role; path: string; answer: (p: string) => unknown }[] = [
+    { name: "dashboard", role: "company_user", path: "/company", answer: (p) => p.startsWith("/trade/reports") ? rep([{ day: TODAY, lifted: 12, sales: 184000, cash_in: 121000 }]) : p.startsWith("/field/reports") ? rep([{ assigned: 8, present: 7, late: 1 }]) : p === "/factory/production" ? { day: TODAY, exists: true, output_kg: 4200, wastage_pct: 8, high_wastage: false, threshold_pct: 15, source_tag: "simulated", recent_days: [] } : undefined },
+    { name: "dealer", role: "dealer", path: "/dealer", answer: (p) => p.endsWith("/trade/dealer/orders") ? { orders: [order(1, "placed", "Rahim Store"), order(2, "delivered", "Karim Store"), order(3, "cancelled", "Jamal Store")], return_reasons: [] } : p.endsWith("/trade/dealers/1") ? { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [], source_tag: "simulated" } : p.endsWith("/trade/inbox") ? { day: TODAY, count: 0, total: 0, markets: [] } : undefined },
+    { name: "field", role: "company_user", path: "/company/field/live", answer: (p) => p === "/field/live" ? { day: TODAY, demo: false, srs: [SR] } : undefined },
+  ];
+  for (const theme of THEMES) {
+    for (const d of DESKTOP) {
+      test(`demo shot ${d.name}-${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.addInitScript(() => localStorage.setItem("ss_lang", "en"));
+        await openAs(page, d.role, d.path, (url) => d.answer(url.pathname.replace("/api", "")), theme);
+        // openAs signs in without a dealer id; the dealer board needs one.
+        if (d.role === "dealer") {
+          await page.addInitScript(() => localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 })));
+          await page.reload();
+        }
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: `public/demo/${d.name}-${theme}.jpg`, type: "jpeg", quality: 80 });
+      });
+    }
   }
 }
