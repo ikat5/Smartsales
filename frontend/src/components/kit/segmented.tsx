@@ -30,7 +30,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      className="inline-flex rounded-full bg-subtle p-1"
+      className="inline-flex max-w-full flex-wrap rounded-[22px] bg-subtle p-1"
       role="radiogroup"
       aria-label={label}
       data-testid={testId}

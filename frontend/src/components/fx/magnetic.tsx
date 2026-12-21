@@ -34,6 +34,5 @@ export function Magnetic({ children }: { children: React.ReactNode }) {
     };
   }, [fine, reduced, x, y]);
 
-  if (!fine || reduced) return <div className="inline-block">{children}</div>;
-  return <motion.div ref={ref} className="inline-block" style={{ x, y }}>{children}</motion.div>;
+  return <motion.div ref={ref} className="inline-block" style={fine && !reduced ? { x, y } : undefined}>{children}</motion.div>;
 }
