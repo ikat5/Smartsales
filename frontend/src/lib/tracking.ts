@@ -1,4 +1,5 @@
 // Location pings (SR page) and the live map (management): the rules, kept apart from React so they can be tested.
+import type { Status } from "./status";
 export const DEFAULT_INTERVAL_S = 60;
 
 export type PingReply = { interval_s: number; stored: boolean; reason: string | null };
@@ -17,10 +18,11 @@ export function msUntilNextPing(lastAt: number | null, now: number, intervalS: n
 export type PingState = { sentAt: number | null; stored: boolean; failed: boolean };
 
 /** Which sentence the SR sees under the check-in card. */
-export function pingNote(s: PingState): "trackWaiting" | "trackOn" | "trackOutside" | "trackFail" {
-  if (s.failed) return "trackFail";
-  if (s.sentAt == null) return "trackWaiting";
-  return s.stored ? "trackOn" : "trackOutside";
+/** The word on the SR's ping chip and its status: the state is in the word, never in a pulsing dot. */
+export function pingNote(s: PingState): { key: "pingWaiting" | "pingOn" | "pingOutside" | "pingFail"; status: Status } {
+  if (s.failed) return { key: "pingFail", status: "problem" };
+  if (s.sentAt == null) return { key: "pingWaiting", status: "watch" };
+  return s.stored ? { key: "pingOn", status: "good" } : { key: "pingOutside", status: "watch" };
 }
 
 export type LiveSr = {

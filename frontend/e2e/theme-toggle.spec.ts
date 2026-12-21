@@ -79,6 +79,8 @@ test("fresh /sr is light at DOMContentLoaded", async ({ page }) => {
   await expect(page.getByTestId("theme-toggle")).toBeVisible();
   expect(await darkAtDcl(page)).toBe(false);
   expect(await isDark(page)).toBe(false);
+  await page.getByTestId("theme-toggle").click();
+  await expect.poll(() => isDark(page)).toBe(true);
 });
 
 test("Control+Shift+L toggles theme, but not while focused in an input", async ({ page }) => {
