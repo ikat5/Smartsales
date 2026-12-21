@@ -7,7 +7,6 @@
   --font-sans: var(--font-inter), var(--font-bengali), "Noto Sans Bengali", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-jakarta), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-serif: var(--font-instrument), Georgia, serif;
 
   /* Salesgate light palette (docs/design/SALESGATE.md 5.2): tab tone navy + cool greys. */
   --color-white: #FFFFFF;
@@ -76,6 +75,7 @@
 /* The names shadcn components and semantic utilities use, pointed at our theme tokens. */
 @theme inline {
   --font-heading: var(--font-sans);
+  --font-serif: var(--font-instrument), Georgia, serif;
   --color-canvas: var(--sg-canvas);
   --color-surface: var(--sg-surface);
   --color-raised: var(--sg-raised);
