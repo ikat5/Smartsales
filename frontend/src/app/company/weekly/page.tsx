@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -126,6 +127,7 @@ export default function Weekly() {
           >
             Download the {LABEL[kind].toLowerCase()} template
           </button>
+          <p className="text-sm text-slate-600">Raw materials, dealers, markets, company stock or another type? Upload it on the <Link href="/company/upload" className="text-brand-700 underline">Data page</Link>.</p>
           <DropZone key={inputKey} testId="weekly-file" file={file} accept=".csv,text/csv" hint={`CSV file, up to 50 MB. Columns: ${KINDS.find((k) => k.kind === kind)?.what}.`} onFile={(f) => { setFile(f); setWait(false); setStep(null); }} />
           <Button testId="weekly-check" size="lg" onClick={check} loading={step === "check"} disabled={!file || busy}>Check file</Button>
         </div>
