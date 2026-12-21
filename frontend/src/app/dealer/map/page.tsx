@@ -190,7 +190,7 @@ export default function DealerMapPage() {
                         <span className="inline-flex flex-wrap items-center gap-2">
                           <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: r.color }} aria-hidden />
                           <span>{r.name}</span>
-                          <span className="text-base font-normal text-slate-600">· {r.market_name}</span>
+                          <span className="text-base font-normal text-ink-2">· {r.market_name}</span>
                         </span>
                       }
                       aside={
@@ -207,13 +207,13 @@ export default function DealerMapPage() {
                       }
                     >
                       {stops.length === 0 ? (
-                        <p className="text-base text-slate-600">{t("mapNoStops")}</p>
+                        <p className="text-base text-ink-2">{t("mapNoStops")}</p>
                       ) : (
                         <ol aria-label={`${r.name} ${t("mapStopOrder")}`} className="grid gap-2 text-base sm:grid-cols-2">
                           {stops.map((s) => (
                             <li
                               key={s.shop_id}
-                              className="flex items-start gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2"
+                              className="flex items-start gap-2 rounded-lg border border-hairline bg-subtle px-3 py-2"
                             >
                               <span
                                 className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
@@ -222,9 +222,9 @@ export default function DealerMapPage() {
                                 {s.seq}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="truncate font-medium text-slate-900">{formatStopLabel(s)}</div>
+                                <div className="truncate font-medium text-ink">{formatStopLabel(s)}</div>
                                 {(s.owner_name || s.phone) && (
-                                  <div className="truncate text-base text-slate-600">
+                                  <div className="truncate text-base text-ink-2">
                                     {[s.owner_name, s.phone].filter(Boolean).join(" · ")}
                                   </div>
                                 )}

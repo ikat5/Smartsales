@@ -35,12 +35,12 @@ export default function DealerCashPage() {
         <Empty title={t("cashEmpty")}>{t("cashEmptyText")}</Empty>
       ) : (
         <Card title={t("cashBook")} aside={data.entries[0]?.source_tag ? <TagBadge tag={data.entries[0].source_tag} /> : undefined}>
-          <div className="mb-4 rounded-xl border border-line bg-slate-50/70 p-3" data-testid="cash-totals"><Money e={data} inline /></div>
+          <div className="mb-4 rounded-xl border border-hairline bg-subtle p-3" data-testid="cash-totals"><Money e={data} inline /></div>
           <Table testId="dealer-cash" head={[t("cashDay"), t("amount"), t("cashNote")]} align={["left", "left", "left"]}
             rows={data.entries.map((e) => [
-              <span key={`d-${e.id}`} className="text-base text-slate-900">{readableDay(e.day, today, lang) || e.day}</span>,
+              <span key={`d-${e.id}`} className="text-base text-ink">{readableDay(e.day, today, lang) || e.day}</span>,
               <Money key={e.id} e={e} />,
-              <span key={`n-${e.id}`} className="text-base text-slate-700">{e.note ?? "–"}</span>,
+              <span key={`n-${e.id}`} className="text-base text-ink-2">{e.note ?? "–"}</span>,
             ])} />
         </Card>
       )}
