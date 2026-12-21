@@ -76,9 +76,9 @@ export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => 
           <Button kind="secondary" disabled={busy || !d.path.length} testId="demo-reset" onClick={() => send("reset", {})}>{t("demoReset")}</Button>
         </div>
       )}
-      <ol className="mt-3 divide-y divide-slate-100" data-testid="route-shops">
+      <ol className="mt-3 divide-y divide-hairline" data-testid="route-shops">
         {d.shops.map((s, i) => {
-          const label = <><span className="font-medium text-slate-900">{digits(String(i + 1), lang)}. {s.name}</span>{s.area && <span className="text-sm text-slate-600"> {s.area}</span>}</>;
+          const label = <><span className="font-medium text-ink">{digits(String(i + 1), lang)}. {s.name}</span>{s.area && <span className="text-sm text-ink-2"> {s.area}</span>}</>;
           return (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
               {d.demo ? <button type="button" disabled={busy} className="min-h-11 flex-1 text-left hover:underline" onClick={() => send("step", { shop_id: s.id })}>{label}</button> : <span className="min-h-11 flex-1 py-2">{label}</span>}

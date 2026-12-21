@@ -33,6 +33,7 @@ function collectRoutes(): Entry[] {
   add("/admin/data", "admin");
   add("/admin/companies/c", "admin");
   add("/company/trade/reports/daily-trade", "company_user");
+  add("/sr/shops/order", "sr");
 
   const filter = (process.env.THEME_ROUTES ?? "")
     .split(",")
@@ -166,6 +167,12 @@ for (const { path, role } of collectRoutes()) {
           const shown = contrastFailures.slice(0, 20).join("\n  ");
           const more = contrastFailures.length > 20 ? `\n  ... and ${contrastFailures.length - 20} more` : "";
           problems.push(`Contrast failures (${contrastFailures.length}):\n  ${shown}${more}`);
+        }
+
+        // SR and dealer pages run on phones in the sun: no continuous animation (SALESGATE.md section 8)
+        if (/^\/(sr|dealer)(\/|$)/.test(path)) {
+          const loops = await page.evaluate(() => document.getAnimations().filter((a) => a.effect?.getTiming().iterations === Infinity).length);
+          if (loops) problems.push(`Infinite animations: ${loops}`);
         }
 
         expect(problems, problems.join("\n\n")).toEqual([]);

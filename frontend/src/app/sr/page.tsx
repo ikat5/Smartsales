@@ -57,17 +57,21 @@ export default function SrPage() {
         <Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty>
       ) : (
         <>
-          <Card title={t("todayMarket", { market: d.market })}>
-            <StatusPill
-              status={at && at.status === "on_time" ? "good" : "watch"}
-              label={at ? t(at.status === "late" ? "checkedInLate" : "checkedInOnTime", { time }) : t("notCheckedIn")}
-              testId="check-in-state"
-            />
+          <Card>
+            <h2 className="font-display text-xl font-semibold text-ink">{t("todayMarket", { market: d.market })}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <StatusPill
+                status={at && at.status === "on_time" ? "good" : "watch"}
+                label={at ? t(at.status === "late" ? "checkedInLate" : "checkedInOnTime") : t("notCheckedIn")}
+                testId="check-in-state"
+              />
+              {at && <time className="font-mono tabular-nums text-ink-2" data-testid="check-in-time">{time}</time>}
+              {at && route.data && !demo && <PingStatus />}
+            </div>
             <p className="mt-3">{at ? t("nextShops") : t("nextCheckIn", { market: d.market })}</p>
           </Card>
           {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
-          {at && route.data && !demo && <PingStatus />}
           {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={route.data} reload={route.reload} onMoved={today.reload} />}
           {(at || (route.data && !demo)) && <BottomBar>
             <BarAction>
