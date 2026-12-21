@@ -1,11 +1,20 @@
 // The supply network shown on the hotspot, distribution and route maps: types, colours, map features and information cards.
 import { num } from "./format";
+import type { Theme } from "./theme";
 
-/** One colour per kind of marker, the same on every map. */
+/** One colour per kind of marker, the same on every map (light theme; kept for existing imports). */
 export const MARK = {
   hotspot: "#dc2626", opportunity: "#ea580c", shop: "#2563eb", dealer: "#7c3aed", factory: "#111827", depot: "#64748b",
   chain: "#0f766e", visited: "#16a34a", pending: "#ea580c", missed: "#dc2626", live: "#2563eb", other: "#94a3b8",
 } as const;
+
+export const MARK_DARK = {
+  hotspot: "#FF8A8A", opportunity: "#FDBA74", shop: "#93C5FD", dealer: "#C4B5FD", factory: "#F6F8FB", depot: "#9CA1B5",
+  chain: "#5EEAD4", visited: "#4ADE80", pending: "#FDBA74", missed: "#FF8A8A", live: "#93C5FD", other: "#7C86A6",
+} as const;
+
+export type MarkPalette = Record<keyof typeof MARK, string>;
+export const markFor = (t: Theme): MarkPalette => (t === "dark" ? MARK_DARK : MARK);
 
 export type Leg = { km: number; kind: string; path: [number, number][] | null };
 export type Depot = { name: string; kind: string; address: string; lon: number; lat: number; location_note: string };
@@ -45,17 +54,17 @@ export function card({ title, kind, color, rows, note, tag, list }: { title: str
 export const dist = (km: number | null | undefined, kind = "straight line") => (km == null ? null : `${num(km, 1)} km (${kind})`);
 const at = (...parts: (string | null | undefined)[]) => [...new Set(parts.filter(Boolean))].join(", ") || null;
 
-export function dealerCard(d: Dealer, net: Pick<Net, "factory">): string {
+export function dealerCard(d: Dealer, net: Pick<Net, "factory">, t: Theme = "light"): string {
   return card({
-    title: d.name, kind: `Dealer ${d.code}`, color: MARK.dealer, tag: d.source_tag, note: d.location_note,
+    title: d.name, kind: `Dealer ${d.code}`, color: markFor(t).dealer, tag: d.source_tag, note: d.location_note,
     rows: [["Address", d.address ?? "not stored"], ["Area", d.area], ["Upazila", d.upazila], ["Phone", d.phone], ["Shops served", num(d.shops)], ["Supplied by", net.factory.name], ["From the factory", d.factory_leg && dist(d.factory_leg.km, d.factory_leg.kind)]],
   });
 }
 
-export function shopCard(s: Shop, net: Net): string {
+export function shopCard(s: Shop, net: Net, t: Theme = "light"): string {
   const mine = net.dealers.find((d) => d.id === s.dealer_id), near = net.dealers.find((d) => d.id === s.nearest_dealer_id);
   return card({
-    title: s.name, kind: s.shop_type ? `Shop, ${s.shop_type.replace("shpt_", "type ")}` : "Shop", color: MARK.shop, tag: s.source_tag,
+    title: s.name, kind: s.shop_type ? `Shop, ${s.shop_type.replace("shpt_", "type ")}` : "Shop", color: markFor(t).shop, tag: s.source_tag,
     rows: [
       ["Address", s.address ?? at(s.area, s.upazila, s.district)], ["Area", s.area], ["Upazila", s.upazila],
       ["Assigned dealer", mine ? mine.name : "none yet"], ["Dealer address", mine && (mine.address ?? mine.area)], ["From this dealer", s.dealer_leg && dist(s.dealer_leg.km, s.dealer_leg.kind)],
@@ -66,15 +75,19 @@ export function shopCard(s: Shop, net: Net): string {
   });
 }
 
-export const depotCard = (f: Depot) => card({ title: f.name, kind: f.kind === "factory" ? "Factory" : "Planned warehouse", color: f.kind === "factory" ? MARK.factory : MARK.depot, rows: [["Address", f.address]], note: f.location_note });
+export const depotCard = (f: Depot, t: Theme = "light") => {
+  const m = markFor(t);
+  return card({ title: f.name, kind: f.kind === "factory" ? "Factory" : "Planned warehouse", color: f.kind === "factory" ? m.factory : m.depot, rows: [["Address", f.address]], note: f.location_note });
+};
 
 type Spot = { label: string; locality?: string; union_or_ward?: string; upazila: string; district?: string; potential: number; rank: number; population?: number; reasons?: string[]; supply?: Supply };
 export const potentialWord = (p: number) => (p >= 80 ? "Top" : p >= 60 ? "High" : p >= 40 ? "Medium" : "Low");
 
-export function spotCard(t: Spot, kind: "Top hotspot" | "New opportunity" | "Possible shop location", product: string): string {
+export function spotCard(t: Spot, kind: "Top hotspot" | "New opportunity" | "Possible shop location", product: string, theme: Theme = "light"): string {
   const s = t.supply;
+  const m = markFor(theme);
   return card({
-    title: t.locality ? `Near ${t.locality}` : t.label, kind: `${kind} #${t.rank}`, color: kind === "Top hotspot" ? MARK.hotspot : MARK.opportunity, tag: "estimated",
+    title: t.locality ? `Near ${t.locality}` : t.label, kind: `${kind} #${t.rank}`, color: kind === "Top hotspot" ? m.hotspot : m.opportunity, tag: "estimated",
     rows: [
       ["Union / ward", t.union_or_ward], ["Upazila", t.upazila], ["District", t.district], ["Market potential", `${potentialWord(t.potential)}, ${num(t.potential)} of 100`], ["Product", product], ["People here", t.population != null && num(t.population)],
       ["Nearest dealer", s && (s.dealer ? s.dealer.name : "none on the map")], ["Dealer address", s?.dealer && (s.dealer.address ?? s.dealer.area)], ["To the dealer", s?.dealer && dist(s.dealer.km)],

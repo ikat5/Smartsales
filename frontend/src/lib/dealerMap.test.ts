@@ -1,3 +1,4 @@
+import { PALETTE, PALETTE_DARK } from "./palette";
 import { describe, expect, it } from "vitest";
 import {
   computeBounds,
@@ -106,6 +107,12 @@ describe("hasShortcutRoutes", () => {
 });
 
 describe("toMapGeoJson", () => {
+  it("swaps a PALETTE route colour for its dark slot in the dark theme and leaves other colours", () => {
+    const colours = (rs: typeof ROUTES, t: "light" | "dark") => toMapGeoJson(rs, t).features.map((f) => f.properties?.color);
+    expect(colours([{ ...ROUTES[0], color: PALETTE[1] }], "dark").every((c) => c === PALETTE_DARK[1])).toBe(true);
+    expect(colours([{ ...ROUTES[0], color: PALETTE[1] }], "light").every((c) => c === PALETTE[1])).toBe(true);
+    expect(colours([{ ...ROUTES[0], color: "#123456" }], "dark").every((c) => c === "#123456")).toBe(true);
+  });
   it("emits LineString in [lon, lat] for routes with >= 2 line points and Point features in seq order", () => {
     const gj = toMapGeoJson(ROUTES);
     const lines = gj.features.filter((f) => f.properties?.kind === "route");

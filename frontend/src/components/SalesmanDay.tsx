@@ -9,7 +9,9 @@ import { Num, TagBadge } from "@/components/Tag";
 import { Card, Empty, ErrorBox, Loading, Notice, Select, Stat, Table, Toggle } from "@/components/ui";
 import { DAY_STATUS, dayDealerCard, dayLegend, dayShopCard, dayShopFeatures, geofences, plannedLine, visitLine, type DayList, type DayRoute } from "@/lib/dayRoute";
 import { longDate, num } from "@/lib/format";
-import { MARK, card, dealerFeatures, dist, fc } from "@/lib/supply";
+import { card, dealerFeatures, dist, fc, markFor } from "@/lib/supply";
+import { mapChrome } from "@/lib/mapTheme";
+import { useTheme } from "@/lib/theme";
 import { hhmm, pathLine } from "@/lib/tracking";
 import type { useApi as UseApi } from "@/lib/useApi";
 import { useApi } from "@/lib/useApi";
@@ -28,6 +30,8 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   const sr = people?.find((p) => p.id === id) ?? people?.find((p) => p.days.length) ?? people?.[0];
   const day = sr ? (sr.days.includes(dayPick) ? dayPick : sr.default_day) : "";
   const { data: d, error, reload } = useApi<DayRoute>(sr ? `/field/day-routes/${sr.id}?day=${day}` : null);
+  const theme = useTheme(), mark = markFor(theme), chrome = mapChrome(theme);
+  const walked = theme === "dark" ? mark.live : "#1d4ed8"; // the recorded path: its own blue in light, a lighter one on navy
   const hasGps = !!d?.actual.path.length;
   const shown = hasGps ? mode : "plan";
   const byVisits = !!d && !hasGps && !d.planned.order.length && d.actual.order.length > 0; // no plan, no GPS: show the order of the visits
@@ -42,26 +46,26 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   useEffect(() => {
     if (!map || !d || !shops) return;
     const actual = shown === "actual";
-    setLayer(map, "market", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "market-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "fences", geofences({ shops, radius_m: d.radius_m }), [
+    setLayer(map, "market", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "market-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
+    setLayer(map, "fences", geofences({ shops, radius_m: d.radius_m }, theme), [
       { id: "fences-f", type: "fill", paint: { "fill-color": ["get", "c"], "fill-opacity": 0.12 } }, { id: "fences-l", type: "line", paint: { "line-color": ["get", "c"], "line-width": 1 } },
     ]);
-    setLayer(map, "planned", actual ? fc([]) : byVisits ? visitLine(d) : plannedLine(d), [{ id: "planned-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.chain, "line-width": 3, "line-dasharray": [2, 1.5] } }, arrowLayer("planned-a", MARK.chain)]);
-    setLayer(map, "gps", shown === "plan" ? fc([]) : pathLine(d.actual.path), [{ id: "gps-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#1d4ed8", "line-width": 3.5 } }, arrowLayer("gps-a", "#1d4ed8")]);
+    setLayer(map, "planned", actual ? fc([]) : byVisits ? visitLine(d) : plannedLine(d), [{ id: "planned-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.chain, "line-width": 3, "line-dasharray": [2, 1.5] } }, arrowLayer("planned-a", mark.chain)]);
+    setLayer(map, "gps", shown === "plan" ? fc([]) : pathLine(d.actual.path), [{ id: "gps-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": walked, "line-width": 3.5 } }, arrowLayer("gps-a", walked)]);
     setLayer(map, "starts", fc(actual || shown === "both" ? shops.flatMap((s) => (s.status === "outside_location" && s.visit_point ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: s.visit_point }, properties: { name: s.name, m: s.visit_distance_m } }] : [])) : []),
-      [{ id: "starts-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#fff", "circle-stroke-color": MARK.missed, "circle-stroke-width": 2.5 } }]);
-    setLayer(map, "day-shops", dayShopFeatures(shops, actual || byVisits ? "visit_no" : "plan_no"), [
-      { id: "day-shops-c", type: "circle", paint: { "circle-radius": 10, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
-      { id: "day-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } },
-      { id: "day-shops-t", type: "symbol", minzoom: 12, layout: { "text-field": ["get", "name"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2 }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 } },
+      [{ id: "starts-c", type: "circle", paint: { "circle-radius": 5, "circle-color": chrome.halo, "circle-stroke-color": mark.missed, "circle-stroke-width": 2.5 } }]);
+    setLayer(map, "day-shops", dayShopFeatures(shops, actual || byVisits ? "visit_no" : "plan_no", theme), [
+      { id: "day-shops-c", type: "circle", paint: { "circle-radius": 10, "circle-color": ["get", "c"], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } },
+      { id: "day-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": chrome.markerStroke } },
+      { id: "day-shops-t", type: "symbol", minzoom: 12, layout: { "text-field": ["get", "name"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1.2 }, paint: { "text-color": chrome.label, "text-halo-color": chrome.halo, "text-halo-width": 1.5 } },
     ]);
     setLayer(map, "day-dealer", dealerFeatures(d.dealer ? [{ ...d.dealer, factory_leg: null }] : []), [
-      { id: "day-dealer-c", type: "circle", paint: { "circle-radius": 12, "circle-color": MARK.dealer, "circle-stroke-color": "#fff", "circle-stroke-width": 3 } },
-      { id: "day-dealer-t", type: "symbol", layout: { "text-field": ["get", "name"], "text-size": 13, "text-font": ["Noto Sans Regular"], "text-offset": [0, 1.7] }, paint: { "text-color": MARK.dealer, "text-halo-color": "#fff", "text-halo-width": 2 } },
+      { id: "day-dealer-c", type: "circle", paint: { "circle-radius": 12, "circle-color": mark.dealer, "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 3 } },
+      { id: "day-dealer-t", type: "symbol", layout: { "text-field": ["get", "name"], "text-size": 13, "text-font": ["Noto Sans Regular"], "text-offset": [0, 1.7] }, paint: { "text-color": mark.dealer, "text-halo-color": chrome.halo, "text-halo-width": 2 } },
     ]);
-    setLayer(map, "now", fc(d.live ? [{ type: "Feature", geometry: { type: "Point", coordinates: [d.live.lon, d.live.lat] }, properties: {} }] : []), [{ id: "now-c", type: "circle", paint: { "circle-radius": 9, "circle-color": MARK.live, "circle-stroke-color": "#bfdbfe", "circle-stroke-width": 6 } }]);
+    setLayer(map, "now", fc(d.live ? [{ type: "Feature", geometry: { type: "Point", coordinates: [d.live.lon, d.live.lat] }, properties: {} }] : []), [{ id: "now-c", type: "circle", paint: { "circle-radius": 9, "circle-color": mark.live, "circle-stroke-color": "#bfdbfe", "circle-stroke-width": 6 } }]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `shops` follows d and only
-  }, [map, d, shown, only]);
+  }, [map, d, shown, only, theme]);
 
   const key = d && `${d.salesman.id}-${d.day}`, fitted = useRef<string | null>(null);
   useEffect(() => {
@@ -73,18 +77,18 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   const name = sr?.name ?? sr?.ext_id ?? "";
   const cards = useRef<Parameters<typeof popupCards>[1]>(() => ({}));
   cards.current = () => ({
-    "now-c": () => (d?.live ? card({ title: name, kind: "Salesman, last known place", color: MARK.live, tag: d.actual.tag, rows: [["Time", hhmm(d.live.ts)]] }) : null),
-    "day-shops-c": (p) => { const s = d?.shops.find((x) => x.shop_id === p.id); return s && d ? dayShopCard(s, d) : null; },
-    "day-dealer-c": () => (d?.dealer ? dayDealerCard(d.dealer, name) : null),
-    "starts-c": (p) => card({ title: String(p.name), kind: "Where the visit was started", color: MARK.missed, rows: [["From the shop", `${num(Number(p.m))} m`]] }),
+    "now-c": () => (d?.live ? card({ title: name, kind: "Salesman, last known place", color: mark.live, tag: d.actual.tag, rows: [["Time", hhmm(d.live.ts)]] }) : null),
+    "day-shops-c": (p) => { const s = d?.shops.find((x) => x.shop_id === p.id); return s && d ? dayShopCard(s, d, theme) : null; },
+    "day-dealer-c": () => (d?.dealer ? dayDealerCard(d.dealer, name, theme) : null),
+    "starts-c": (p) => card({ title: String(p.name), kind: "Where the visit was started", color: mark.missed, rows: [["From the shop", `${num(Number(p.m))} m`]] }),
   });
   const onReady = useCallback((m: MLMap) => { fitted.current = null; setMap(m); popupCards(m, () => cards.current()); }, []);
 
   if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />;
   if (!people) return <Loading what="Loading salesmen" />;
   if (!sr) return <Empty title="No salesman yet">Add a salesman and assign a market on the <Link className="underline" href="/company/field/salesmen">Salesmen page</Link>.</Empty>;
-  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: MARK.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts), ...(shown !== "actual" ? [{ color: MARK.chain, label: byVisits ? "Order of the visits (straight lines, not the real path)" : "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: "#1d4ed8", label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
-    ...(d.live ? [{ color: MARK.live, label: `Salesman now (${hhmm(d.live.ts)})` }] : []), { color: "rgba(100,116,139,.35)", label: `Geofence, ${num(d.radius_m)} m around each shop`, shape: "area" as const }, ...(d.market?.fence ? [{ color: "#64748b", label: "Market border", dashed: true }] : [])] : [];
+  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: mark.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts, theme), ...(shown !== "actual" ? [{ color: mark.chain, label: byVisits ? "Order of the visits (straight lines, not the real path)" : "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: walked, label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
+    ...(d.live ? [{ color: mark.live, label: `Salesman now (${hhmm(d.live.ts)})` }] : []), { color: "rgba(100,116,139,.35)", label: `Geofence, ${num(d.radius_m)} m around each shop`, shape: "area" as const }, ...(d.market?.fence ? [{ color: mark.depot, label: "Market border", dashed: true }] : [])] : [];
   return (
     <>
       <Card>
