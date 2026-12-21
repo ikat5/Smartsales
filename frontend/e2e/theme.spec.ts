@@ -34,6 +34,7 @@ function collectRoutes(): Entry[] {
   add("/admin/companies/c", "admin");
   add("/company/trade/reports/daily-trade", "company_user");
   add("/sr/shops/order", "sr");
+  for (const p of ["setup", "weekly", "alerts", "about"]) add(`/company/${p}`, "company_user"); // Jump-to pages with no menu entry
 
   const filter = (process.env.THEME_ROUTES ?? "")
     .split(",")

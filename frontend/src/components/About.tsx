@@ -4,7 +4,7 @@ import { useApi } from "@/lib/useApi";
 import { TAGS, type Tag } from "@/lib/tags";
 import { stamp, wapePct } from "@/lib/format";
 import { Num, TagBadge } from "@/components/Tag";
-import { Card, Loading, Page, Table } from "@/components/ui";
+import { Card, ErrorBox, Loading, Page, Table } from "@/components/ui";
 import { useChartTheme } from "@/lib/chartTheme";
 import { axis, tooltip } from "@/components/kit/chart-frame";
 
@@ -15,9 +15,11 @@ type Engines = Record<string, { finished_at: string; code_version: string; secon
 
 export function AboutData({ company = true, back }: { company?: boolean; back?: { href: string; label: string } }) {
   const ct = useChartTheme();
-  const about = useApi<About>("/about-data").data;
+  const aboutApi = useApi<About>("/about-data");
+  const about = aboutApi.data;
   const bench = useApi<Bench>("/benchmarks").data;
   const engines = useApi<Engines>(company ? "/engines" : null).data;
+  if (aboutApi.error) return <ErrorBox error={aboutApi.error} onRetry={aboutApi.reload} />;
   return (
     <Page title={company ? "About the data" : "Data & licences"} intro="Where every number comes from, under which licence, and what each source badge means." ready={!!about} back={back} icon="info">
       <Card title="Source badges">

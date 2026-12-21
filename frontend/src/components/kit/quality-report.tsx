@@ -2,6 +2,7 @@ import { Icon } from "@/components/Icon";
 import { Table } from "@/components/ui";
 import { num } from "@/lib/format";
 import { explainIssue, hasProblems, summarize, type Report } from "@/lib/upload";
+import { Figure } from "./figure";
 import { StatusPill } from "./status-pill";
 
 const ORDER = { error: 0, warning: 1 } as Record<string, number>;
@@ -21,9 +22,9 @@ export function QualityReport({ report: r }: { report: Report }) {
       </div>
       <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {([["good", "Good rows", s.good], ["watch", "Warnings", s.warning], ["problem", "Errors", s.error]] as const).map(([st, label, n]) => (
-          <div key={st} className="min-w-0 rounded-xl border border-line p-3">
+          <div key={st} className="min-w-0 rounded-xl border border-hairline p-3">
             <dt><StatusPill status={st} label={label} /></dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{num(n)}</dd>
+            <dd className="mt-1 text-2xl font-semibold text-ink"><Figure value={n} unit="count" /></dd>
           </div>
         ))}
       </dl>
@@ -37,7 +38,7 @@ export function QualityReport({ report: r }: { report: Report }) {
                   {i.severity === "error" ? <StatusPill status="problem" label="Error" /> : i.severity === "warning" ? <StatusPill status="watch" label="Warning" /> : <span className="inline-flex items-center gap-1 text-[13px] text-slate-700"><Icon name="info" className="h-3.5 w-3.5" />Note</span>}
                   <b className="text-slate-900">{x.title}</b>
                 </div>
-                <p className="text-slate-800"><span className="tabular-nums">{x.where}</span>{x.column && <>, column <code className="rounded bg-slate-100 px-1">{x.column}</code></>}. {x.fix}</p>
+                <p className="text-ink"><span className="font-mono">{x.where}</span>{x.column && <>, column <code className="rounded bg-slate-100 px-1">{x.column}</code></>}. {x.fix}</p>
                 <p className="text-[13px] text-slate-600">{i.message} <span className="whitespace-nowrap">(check: {i.check}, {num(i.rows)} rows)</span></p>
               </li>
             );

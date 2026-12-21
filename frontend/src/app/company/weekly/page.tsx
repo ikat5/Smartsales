@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { api, download, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
 import { howOften, longDate, num, stamp, timeLeft } from "@/lib/format";
-import { explainError, hasProblems, uploadSteps, type Report as FileReport } from "@/lib/upload";
+import { explainError, hasProblems, updateProgress, uploadSteps, type Report as FileReport } from "@/lib/upload";
 import { Button, Card, DASH, ErrorBox, Field, Notice, Page, Stat, Empty, LinkButton, inputCls } from "@/components/ui";
 import { DropZone } from "@/components/kit/drop-zone";
 import { JobProgress } from "@/components/kit/job-progress";
@@ -44,6 +44,7 @@ export default function Weekly() {
   const [leaveOut, setLeaveOut] = useState(false); // add the good rows and leave the rows with errors out
   const [, setJob] = useState<Job | null>(null);
   const h = hist.data;
+  if (hist.error) return <ErrorBox error={explainError(hist.error)} onRetry={hist.reload} />;
   if (h && !h.weeks) return <Empty title="No sales history yet" action={<LinkButton href="/company/upload">Upload data</LinkButton>}>First load your products, shops and full sales history on the Upload page. After that, send an update here {howOften(h.window.interval_days)}.</Empty>;
   const w = h?.window;
   const locked = !!w && !w.open; // unknown while loading: neither open nor locked
@@ -129,7 +130,7 @@ export default function Weekly() {
           </button>
           <p className="text-sm text-slate-600">Raw materials, dealers, markets, company stock or another type? Upload it on the <Link href="/company/upload" className="text-brand-700 underline">Data page</Link>.</p>
           <DropZone key={inputKey} testId="weekly-file" file={file} accept=".csv,text/csv" hint={`CSV file, up to 50 MB. Columns: ${KINDS.find((k) => k.kind === kind)?.what}.`} onFile={(f) => { setFile(f); setWait(false); setStep(null); }} />
-          <Button testId="weekly-check" size="lg" onClick={check} loading={step === "check"} disabled={!file || busy}>Check file</Button>
+          <Button testId="weekly-check" size="lg" kind={list.length ? "secondary" : "primary"} onClick={check} loading={step === "check"} disabled={!file || busy}>Check file</Button>
         </div>
         {wait && locked && <div className="mt-3" data-testid="weekly-wait"><Notice kind="warn">{lockMsg} Please upload this file then.</Notice></div>}
         {err && <div className="mt-3"><ErrorBox error={explainError(err)} /></div>}
@@ -172,7 +173,7 @@ export default function Weekly() {
             </div>
           </div>
         )}
-        {step && <div className="mt-3"><JobProgress testId="weekly-status" tone={step === "done" ? "done" : step === "failed" ? "failed" : "busy"}>{STEP[step]}</JobProgress></div>}
+        {step && <div className="mt-3"><JobProgress testId="weekly-status" value={updateProgress(step)} label="Data update progress" tone={step === "done" ? "done" : step === "failed" ? "failed" : "busy"}>{STEP[step]}</JobProgress></div>}
         {step === "done" && <div className="mt-3"><LinkButton href="/company/forecast" kind="secondary">See the forecast</LinkButton></div>}
       </Card>
     </Page>
