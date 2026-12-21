@@ -1,9 +1,14 @@
 "use client";
 import { Dialog } from "@base-ui/react/dialog";
-import { Command } from "cmdk";
+import { Command as Cmdk } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { matchJumps, type JumpTarget } from "@/lib/nav";
+import { motion } from "motion/react";
+import { Icon, type IconName } from "@/components/Icon";
+import { buildCommands, matchCommands, shouldOpenPalette, type Command } from "@/lib/commands";
+import { SPRING_PILL } from "@/lib/motion";
+import type { JumpTarget } from "@/lib/nav";
+import { setThemeChoice, useTheme } from "@/lib/theme";
 
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
@@ -11,33 +16,42 @@ const SearchIcon = () => (
   </svg>
 );
 
-/** A visible "Jump to" button and Ctrl K or ⌘K: type a word, open the page. The matching is `matchJumps`, so cmdk only draws the list. */
-export function JumpTo({ targets }: { targets: JumpTarget[] }) {
+const ICON: Record<string, IconName> = { theme: "eye", "data-update": "plus", alerts: "bell", "sign-out": "logout" };
+const KBD = "rounded-md px-1.5 font-mono text-[12px] text-ink-3 ring-1 ring-hairline";
+
+/** The ⌘K command palette: a search pill that opens a dialog of pages and actions. `matchCommands` filters, so cmdk only draws the list. */
+export function JumpTo({ targets, actions }: { targets: JumpTarget[]; actions: { dataUpdate: boolean; onSignOut: () => void } }) {
   const router = useRouter();
+  const { dataUpdate } = actions;
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [sel, setSel] = useState("");
   const [hint, setHint] = useState("Ctrl K");
   const button = useRef<HTMLButtonElement>(null);
-  const found = useMemo(() => matchJumps(targets, query), [targets, query]);
-  const groups = [...new Set(found.map((t) => t.group))];
+  const found = useMemo(() => matchCommands(buildCommands(targets, theme, { dataUpdate }), query), [targets, theme, dataUpdate, query]);
+  const groups = [...new Set(found.map((c) => c.group))];
 
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setHint("⌘K");
     const on = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((o) => {
-          if (o) setQuery("");
-          return !o;
-        });
-      }
+      if (!shouldOpenPalette({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, target: e.target as HTMLElement | null })) return;
+      e.preventDefault();
+      setOpen(true);
     };
     document.addEventListener("keydown", on);
     return () => document.removeEventListener("keydown", on);
   }, []);
 
   const change = (next: boolean) => { setOpen(next); setQuery(""); };
-  const go = (href: string) => { change(false); router.push(href); };
+  const run = (c: Command) => {
+    change(false);
+    if (c.kind === "page") router.push(c.href);
+    else if (c.id === "theme") setThemeChoice(theme === "dark" ? "light" : "dark");
+    else if (c.id === "data-update") router.push("/company/weekly");
+    else if (c.id === "alerts") router.push("/company/alerts");
+    else actions.onSignOut();
+  };
 
   return (
     <>
@@ -48,21 +62,32 @@ export function JumpTo({ targets }: { targets: JumpTarget[] }) {
       <Dialog.Root open={open} onOpenChange={change}>
         <Dialog.Portal>
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-[color:var(--sg-canvas)]/60 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:bg-[color:var(--sg-canvas)]/70" />
-          <Dialog.Popup finalFocus={button} className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-1.5rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-2xl border border-hairline bg-raised text-ink shadow-[var(--shadow-overlay)] outline-hidden transition-[transform,opacity] duration-200 ease-(--ease-out) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
-            <Dialog.Title className="sr-only">Jump to a page</Dialog.Title>
-            <Command label="Jump to a page" shouldFilter={false} loop>
-              <Command.Input aria-label="Jump to a page" value={query} onValueChange={setQuery} placeholder="Type a page, like cash or forecast" className="h-14 w-full border-b border-hairline bg-transparent px-4 text-base text-ink outline-none placeholder:text-ink-3" />
-              <Command.List className="max-h-[min(60vh,22rem)] overflow-y-auto p-2">
-                <Command.Empty className="px-4 py-6 text-center text-[15px] text-ink-2">Nothing matches “{query.trim()}”. Try a page name, like cash, forecast or field.</Command.Empty>
+          <Dialog.Popup finalFocus={button} className="fixed left-1/2 top-[14vh] z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl border border-hairline bg-raised text-ink shadow-[var(--shadow-overlay)] outline-hidden transition-[transform,opacity] duration-[180ms] ease-(--ease-out) data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
+            <Dialog.Title className="sr-only">Command palette</Dialog.Title>
+            <Cmdk label="Command palette" shouldFilter={false} loop value={sel} onValueChange={setSel}>
+              <div className="flex h-[52px] items-center gap-3 border-b border-hairline px-4 text-ink-3">
+                <SearchIcon />
+                <Cmdk.Input aria-label="Search pages or type a command" value={query} onValueChange={setQuery} placeholder="Search pages or type a command…" className="h-full w-full bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-3" />
+              </div>
+              <Cmdk.List className="max-h-[min(420px,60vh)] overflow-y-auto p-2">
+                <Cmdk.Empty className="px-4 py-6 text-center text-[15px] text-ink-3">Nothing matches “{query.trim()}”.</Cmdk.Empty>
                 {groups.map((g) => (
-                  <Command.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-3">
-                    {found.filter((t) => t.group === g).map((t) => (
-                      <Command.Item key={t.href} value={t.href} onSelect={() => go(t.href)} className="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-[15px] text-ink data-[selected=true]:bg-subtle data-[selected=true]:text-ink">{t.label}</Command.Item>
+                  <Cmdk.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-3">
+                    {found.filter((c) => c.group === g).map((c) => (
+                      <Cmdk.Item key={c.id} value={c.id} onSelect={() => run(c)} className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-[15px] text-ink-2 data-[selected=true]:text-ink">
+                        {sel === c.id && <motion.span layoutId="cmdk-pill" transition={SPRING_PILL} className="absolute inset-0 rounded-xl bg-subtle" />}
+                        <Icon name={c.kind === "page" ? "arrow" : ICON[c.id]} className="relative z-[1] h-4 w-4 shrink-0" />
+                        <span className="relative z-[1]">{c.label}</span>
+                        {c.kind === "action" && c.hint && <kbd className={`relative z-[1] ml-auto ${KBD}`}>{c.hint}</kbd>}
+                      </Cmdk.Item>
                     ))}
-                  </Command.Group>
+                  </Cmdk.Group>
                 ))}
-              </Command.List>
-            </Command>
+              </Cmdk.List>
+            </Cmdk>
+            <div className="flex gap-4 border-t border-hairline px-4 py-2 text-[12px] text-ink-3 max-sm:hidden">
+              <span><kbd className="font-mono">↑↓</kbd> to move</span><span><kbd className="font-mono">↵</kbd> to open</span><span><kbd className="font-mono">esc</kbd> to close</span>
+            </div>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
