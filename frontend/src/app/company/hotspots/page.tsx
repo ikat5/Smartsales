@@ -43,15 +43,15 @@ const MODES: { value: Mode; label: string }[] = [
 ];
 
 function fill(mode: Mode, layer: Layer): unknown {
-  if (mode === "gi") return layer === "cell" ? ["match", ["get", "gi"], "hot", "#dc2626", "cold", "#2563eb", "rgba(0,0,0,0)"] : ["step", ["get", "hot_cells"], "rgba(0,0,0,0)", 1, "#fca5a5", 5, "#ef4444", 20, "#b91c1c"];
-  if (mode === "opportunity") return layer === "cell" ? ["case", ["get", "opportunity"], "#f97316", "rgba(0,0,0,0)"] : ["step", ["get", "opportunity_cells"], "rgba(0,0,0,0)", 1, "#fed7aa", 5, "#fb923c", 20, "#c2410c"];
+  if (mode === "gi") return layer === "cell" ? ["match", ["get", "gi"], "hot", MARK.hotspot, "cold", MARK.shop, "rgba(0,0,0,0)"] : ["step", ["get", "hot_cells"], "rgba(0,0,0,0)", 1, "#fca5a5", 5, "#ef4444", 20, "#b91c1c"];
+  if (mode === "opportunity") return layer === "cell" ? ["case", ["get", "opportunity"], MARK.opportunity, "rgba(0,0,0,0)"] : ["step", ["get", "opportunity_cells"], "rgba(0,0,0,0)", 1, "#fed7aa", 5, "#fb923c", 20, "#c2410c"];
   if (mode === "combined" && layer !== "cell") return ramp100("potential");
   return ramp100(mode);
 }
 
 function legend(mode: Mode) {
-  if (mode === "gi") return [{ color: "#dc2626", label: "Hot spot (significant cluster of high values)", shape: "area" as const }, { color: "#2563eb", label: "Cold spot", shape: "area" as const }];
-  if (mode === "opportunity") return [{ color: "#f97316", label: "High potential, low or no sales", shape: "area" as const }];
+  if (mode === "gi") return [{ color: MARK.hotspot, label: "Hot spot (significant cluster of high values)", shape: "area" as const }, { color: MARK.shop, label: "Cold spot", shape: "area" as const }];
+  if (mode === "opportunity") return [{ color: MARK.opportunity, label: "High potential, low or no sales", shape: "area" as const }];
   return [{ color: RAMP[1], label: "Low, 0 to 40" }, { color: RAMP[2], label: "Medium, 40 to 60" }, { color: RAMP[3], label: "High, 60 to 80" }, { color: RAMP[4], label: "Top, 80 to 100" }].map((i) => ({ ...i, shape: "area" as const }));
 }
 
@@ -138,14 +138,14 @@ export default function HotspotsPage() {
     if (!map || !geo || !data) return;
     setLayer(map, "hs", geo, [
       { id: "hs-fill", type: "fill", paint: { "fill-color": fill(showMode, layer), "fill-opacity": 0.75 } },
-      { id: "hs-line", type: "line", paint: { "line-color": "#64748b", "line-width": layer === "cell" ? 0 : 0.5 } },
+      { id: "hs-line", type: "line", paint: { "line-color": MARK.depot, "line-width": layer === "cell" ? 0 : 0.5 } },
     ]);
     const pts = (k: string, rows: { lon: number; lat: number }[], extra: (r: never) => object) => ({
       type: "FeatureCollection" as const,
       features: rows.map((r) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [r.lon, r.lat] }, properties: { k, ...extra(r as never) } })),
     });
     setLayer(map, "cl", pts("cluster", show.clusters ? data.clusters : [], (r: Cluster) => ({ shops: r.shops, label: r.label })), [
-      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 6, 60, 16], "circle-color": "rgba(15,118,110,0.2)", "circle-stroke-color": "#0f766e", "circle-stroke-width": 2 } },
+      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 6, 60, 16], "circle-color": "rgba(15,118,110,0.2)", "circle-stroke-color": MARK.chain, "circle-stroke-width": 2 } },
     ]);
     setPoints(map, "shops", shopFeatures((show.shops && seen?.shops) || []), MARK.shop, { r: 5 });
     setPoints(map, "dealers", dealerFeatures((show.dealers && seen?.dealers) || []), MARK.dealer, { r: 8, namesFrom: 10 });
@@ -234,7 +234,7 @@ export default function HotspotsPage() {
           <Select label="Supply of opportunities" value={cover} onChange={setCover} options={[{ value: "", label: "All opportunities" }, ...(Object.keys(SUPPLY_LABEL) as Supply["type"][]).map((k) => ({ value: k, label: SUPPLY_LABEL[k] }))]} testId="cover" />
         </div>
       </Card>
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {starter && <Notice>Estimate without sales data: potential comes from population, income, age, weather and the shops already there. Upload your sales and run the analysis again to check it against what you sell.</Notice>}
       {!data && !error && !notFound && <Loading what="Loading hotspots" />}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -246,7 +246,7 @@ export default function HotspotsPage() {
             ))}
           </fieldset>
           <MapView onReady={onReady} className="h-[460px]" label="Map of hotspots, shops and dealers. The top places are listed in the tables below" />
-          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: MARK.hotspot, label: "Top hotspot, one of the best places to sell" }, { color: MARK.opportunity, label: starter ? "Possible shop location" : "New opportunity" }, { color: MARK.shop, label: "Your shop" }, { color: MARK.dealer, label: "Dealer (place from their address)" }, { color: MARK.factory, label: "Factory", shape: "factory" as const }, ...(net?.depots?.length ? [{ color: MARK.depot, label: "Planned warehouse, not built yet", shape: "factory" as const }] : []), ...(show.clusters && !starter ? [{ color: "#0f766e", label: "Sales cluster", shape: "ring" as const }] : [])]} />
+          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: MARK.hotspot, label: "Top hotspot, one of the best places to sell" }, { color: MARK.opportunity, label: starter ? "Possible shop location" : "New opportunity" }, { color: MARK.shop, label: "Your shop" }, { color: MARK.dealer, label: "Dealer (place from their address)" }, { color: MARK.factory, label: "Factory", shape: "factory" as const }, ...(net?.depots?.length ? [{ color: MARK.depot, label: "Planned warehouse, not built yet", shape: "factory" as const }] : []), ...(show.clusters && !starter ? [{ color: MARK.chain, label: "Sales cluster", shape: "ring" as const }] : [])]} />
           {net?.dealers && !net.dealers.length && <div className="mt-2"><Notice>No dealer is recorded yet, so the map has no dealer markers. Add dealers on the Trade page to see who can supply each opportunity.</Notice></div>}
           <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. A dot with a number is a group: click it to zoom in. Point at or tap a marker or cell for details. Sales basis: {data?.sales_basis}.</p>
         </Card>
