@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Notice } from "@/components/ui";
+import { StatusPill } from "@/components/kit/status-pill";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
@@ -45,6 +45,6 @@ export function PingStatus() {
     };
   }, []);
 
-  const note = pingNote(s);
-  return <Notice kind={note === "trackFail" ? "warn" : "info"}>{t(note, { time: digits(s.time, lang) })}</Notice>;
+  const { key, status } = pingNote(s);
+  return <StatusPill status={status} label={t(key, { time: digits(s.time, lang) })} testId="ping-status" />;
 }

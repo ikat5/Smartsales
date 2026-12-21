@@ -3,6 +3,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
+import { Figure } from "@/components/kit/figure";
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
 import { Button, Card, Details, Empty, ErrorBox, Field, LinkButton, Loading, Notice, Page, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -45,7 +46,7 @@ function Order() {
     }
   }
 
-  if (!visit || !shopId) return <Empty title={t("todayEmpty")} action={<LinkButton href="/sr/shops" size="lg">{t("backToShops")}</LinkButton>} />;
+  if (!visit || !shopId) return <Page title={t("orders")} icon="route"><Empty title={t("todayEmpty")} action={<LinkButton href="/sr/shops" size="lg">{t("backToShops")}</LinkButton>} /></Page>;
   if (products.error) return <LoadFailed error={`${t("productsError")} ${products.error}`} onRetry={products.reload} />;
   if (!products.data) return <Loading what={t("orders")} />;
   const shop = plan.data?.routes.flatMap((r) => r.shops).find((s) => s.id === shopId);
@@ -58,8 +59,9 @@ function Order() {
       </Page>
     );
   }
-  if (!products.data.length) return <Empty title={t("noProducts")}>{t("noProductsText")}</Empty>;
-  const total = money(cartTotal(cart, products.data), lang);
+  if (!products.data.length) return <Page title={t("orders")} icon="route"><Empty title={t("noProducts")}>{t("noProductsText")}</Empty></Page>;
+  const sum = cartTotal(cart, products.data);
+  const total = money(sum, lang);
   const lines = reviewLines(cart, products.data);
   function review() {
     if (!lines.length) return setProblem(t("nothingToSubmit"));
@@ -72,18 +74,18 @@ function Order() {
         <Field label={t("findProduct")}>
           <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="product-search" />
         </Field>
-        <ul className="mt-3 divide-y divide-slate-100">
+        <ul className="mt-3 divide-y divide-hairline">
           {filterProducts(products.data, search).map((p) => {
             const line = cart[p.id];
             return (
-              <li key={p.id} className="py-3" data-testid="product-row">
-                <div className={`break-words font-medium ${line?.refused ? "text-slate-600 line-through" : "text-slate-900"}`}>{p.name}</div>
-                <div className="text-slate-600">{t("perPiece", { price: money(p.price, lang) })}</div>
+              <li key={p.id} className="min-h-14 py-3" data-testid="product-row">
+                <div className={`break-words font-medium ${line?.refused ? "text-ink-2 line-through" : "text-ink"}`}>{p.name}</div>
+                <div className="font-mono tabular-nums text-ink-2">{t("perPiece", { price: money(p.price, lang) })}</div>
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <QtyStepper product={p.name} qty={line?.qty ?? 0} onChange={(n) => setCart(setQty(cart, p.id, n))} />
                   {line && (
-                    <label className="flex min-h-12 items-center gap-2 text-slate-800">
-                      <input type="checkbox" className="h-6 w-6 accent-brand-700" checked={line.refused} data-testid="refuse" onChange={() => setCart(toggleRefused(cart, p.id))} /> {t("refusedLine")}
+                    <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-hairline px-4 text-ink-2 has-[:checked]:border-ink has-[:checked]:bg-subtle has-[:checked]:font-semibold has-[:checked]:text-ink">
+                      <input type="checkbox" className="h-6 w-6 accent-ink" checked={line.refused} data-testid="refuse" onChange={() => setCart(toggleRefused(cart, p.id))} /> {t("refusedLine")}
                     </label>
                   )}
                 </div>
@@ -103,7 +105,10 @@ function Order() {
       </Details>
       <BottomBar cover>
         {problem && <div className="basis-full"><ErrorBox error={problem} /></div>}
-        <div className="min-w-0 flex-1 text-lg font-semibold tabular-nums text-slate-900" data-testid="total">{t("orderTotal", { total })}</div>
+        {/* Bangla keeps static digits; English rolls through Figure (DESIGN.md rule 1) */}
+        <div className="min-w-0 flex-1 text-lg font-semibold text-ink" data-testid="total">
+          {t("totalLabel")} {lang === "bn" ? <span className="font-mono tabular-nums">{total}</span> : <Figure value={sum} unit="bdt" />}
+        </div>
         <Button size="lg" onClick={review} disabled={busy} testId="submit-order">{t("reviewOrder")}</Button>
       </BottomBar>
       <Drawer open={reviewing} onOpenChange={setReviewing} showSwipeHandle>
@@ -113,8 +118,8 @@ function Order() {
             {lines.map((l) => (
               <li key={l.id} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <div className={`break-words font-medium ${l.refused ? "text-slate-600 line-through" : "text-slate-900"}`}>{l.name}</div>
-                  <div className="text-slate-600">{l.refused ? t("refusedLine") : t("reviewLine", { qty: digits(String(l.qty), lang), price: money(l.price, lang) })}</div>
+                  <div className={`break-words font-medium ${l.refused ? "text-ink-2 line-through" : "text-ink"}`}>{l.name}</div>
+                  <div className="text-ink-2">{l.refused ? t("refusedLine") : t("reviewLine", { qty: digits(String(l.qty), lang), price: money(l.price, lang) })}</div>
                 </div>
                 <div className="shrink-0 font-semibold tabular-nums">{l.refused ? "–" : money(l.amount, lang)}</div>
               </li>
