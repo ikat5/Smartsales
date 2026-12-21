@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { api, waitForJob, type Job } from "@/lib/api";
 import { clearCache, useApi } from "@/lib/useApi";
+import { dhakaToday } from "@/lib/dashboard";
+import { rangeDates, seriesOf } from "@/lib/velocity";
+import type { ReportData } from "@/lib/report";
 import { longDate, stamp, timeLeft } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
 import { AttentionToday } from "@/components/AttentionToday";
+import { SalesVelocity } from "@/components/SalesVelocity";
 import { Skeleton } from "@/components/kit/skeleton";
 import { useSession } from "@/components/Shell";
-import { Button, Page } from "@/components/ui";
+import { Button, Card, Page } from "@/components/ui";
 
 type Engines = Record<string, { finished_at: string; tag: string; blocked?: unknown } | null>;
 type Upload = { id: string; kind: string; status: string; created_at: string };
@@ -46,6 +50,10 @@ export default function Dashboard() {
   const hist = useApi<{ next_week: string | null; window: { open: boolean; next_update_at: string | null; seconds_left: number; interval_days: number } }>("/company/sales-history").data;
   const locked = !!hist?.window && !hist.window.open;
   const due = !!hist?.window?.open;
+  const today = useMemo(() => dhakaToday(new Date()), []);
+  const { from, to, prevFrom } = rangeDates(today, 30);
+  const month = useApi<ReportData>(`/trade/reports/daily-trade?date_from=${prevFrom}&date_to=${to}`).data; // same request as the 30D velocity card
+  const week = useMemo(() => month && { sales: seriesOf(month, from, to, "sales").slice(-7).map((p) => p.sales), cash: seriesOf(month, from, to, "cash_in").slice(-7).map((p) => p.sales) }, [month, from, to]);
   const [job, setJob] = useState<Job | null>(null);
   const loaded = new Set((ups.data ?? []).filter((u) => u.status === "loaded").map((u) => u.kind));
   const hasData = ["products", "shops", "sales"].every((k) => loaded.has(k));
@@ -77,16 +85,19 @@ export default function Dashboard() {
 
   return (
     <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Today at a glance: what needs attention first, then your figures and analyses." ready={ready}>
-      <AttentionToday />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-8"><SalesVelocity /></div>
+        <AttentionToday week={week} />
+      </div>
       {!ready && <Skeleton className="min-h-28 rounded-2xl" />}
       {ready && (
-        <section className="flex flex-col gap-3 hero-navy rounded-2xl p-6 text-white shadow-lg shadow-blue-900/20 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
+        <Card title="Analyses"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
           {!hasData ? (
             <>
               <div>
-                <div className="text-sm font-medium text-blue-200">Step 1 of 2</div>
+                <div className="text-sm font-medium text-ink-3">Step 1 of 2</div>
                 <div className="mt-1 text-lg font-medium">{estimated ? "Your estimate is ready. Upload your sales for results of your own." : "Upload your products, shops and sales to get started."}</div>
-                <div className="text-sm text-slate-300" data-testid="job-status">
+                <div className="text-sm text-ink-2" data-testid="job-status">
                   {job ? jobText(job) : estimated ? "It uses weather, festivals, census and existing shops. Distribution, targets, stock and routes appear once your sales are uploaded." : "No sales data yet? Run the analysis anyway: you get a demand forecast, hotspots and possible shop locations from weather, festivals, census and existing shops."}
                 </div>
               </div>
@@ -98,9 +109,9 @@ export default function Dashboard() {
           ) : missing || outdated || running ? (
             <>
               <div>
-                <div className="text-sm font-medium text-blue-200">Step 2 of 2</div>
+                <div className="text-sm font-medium text-ink-3">Step 2 of 2</div>
                 <div className="mt-1 text-lg font-medium">{running ? "Analysing your data…" : outdated ? "You uploaded new data. Run the analysis again." : "Your data is in. Run the analysis."}</div>
-                <div className="text-sm text-slate-300" data-testid="job-status">
+                <div className="text-sm text-ink-2" data-testid="job-status">
                   {job ? jobText(job) : "It runs all six analyses at once, usually in 1–4 minutes."}
                 </div>
               </div>
@@ -108,11 +119,11 @@ export default function Dashboard() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-slate-300">Last analysed {stamp(runs[runs.length - 1])}. {locked ? <>Next data upload in <b className="text-white">{timeLeft(hist!.window.seconds_left)}</b> (opens {stamp(hist!.window.next_update_at)}).</> : due && hist?.next_week ? <>You can upload new data now, starting with the sales of the week of {longDate(hist.next_week)}.</> : null}</div></div></div>
-              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition-[transform,background-color] duration-[120ms] ease-(--ease-out) active:scale-[0.97] ${due ? "bg-marigold-400 text-slate-900 hover:bg-marigold-300" : "bg-white/10 text-white ring-1 ring-white/30 hover:bg-white/20"}`}><Icon name="plus" className="h-4 w-4" /> {locked ? "See when" : "Upload new data"}</Link>
+              <div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-500 text-slate-900"><Icon name="check" /></span><div><div className="text-lg font-medium">All results are up to date.</div><div className="text-sm text-ink-2">Last analysed {stamp(runs[runs.length - 1])}. {locked ? <>Next data upload in <b className="text-ink">{timeLeft(hist!.window.seconds_left)}</b> (opens {stamp(hist!.window.next_update_at)}).</> : due && hist?.next_week ? <>You can upload new data now, starting with the sales of the week of {longDate(hist.next_week)}.</> : null}</div></div></div>
+              <Link href="/company/weekly" data-testid="weekly-button" className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition-[transform,background-color] duration-[120ms] ease-(--ease-out) active:scale-[0.97] ${"text-ink ring-1 ring-hairline-strong hover:bg-subtle"}`}><Icon name="plus" className="h-4 w-4" /> {locked ? "See when" : "Upload new data"}</Link>
             </>
           )}
-        </section>
+        </div></Card>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="boxes">
         {!(ready && company) && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="min-h-44 rounded-2xl" />)}
