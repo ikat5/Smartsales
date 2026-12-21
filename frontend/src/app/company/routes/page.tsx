@@ -9,7 +9,8 @@ import { MapLegend } from "@/components/kit/map-legend";
 import { CoverageMap } from "@/components/CoverageMap";
 import { SalesmanDay } from "@/components/SalesmanDay";
 import type { DayList } from "@/lib/dayRoute";
-import { MARK } from "@/lib/supply";
+import { markFor } from "@/lib/supply";
+import { useTheme } from "@/lib/theme";
 import { MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { Num } from "@/components/Tag";
 import { Figure } from "@/components/kit/figure";
@@ -42,6 +43,7 @@ export default function RoutesPage() {
 }
 
 function Planner({ toggle }: { toggle: React.ReactNode }) {
+  const mark = markFor(useTheme());
   const [net, setNet] = useState<Net>("normal");
   const all = useApi<Resp>(`/engines/routes?network=${net}`);
   const hist = useApi<{ next_week: string | null }>("/company/sales-history").data;
@@ -71,11 +73,11 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
     const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     const road = (legs: Leg[]) => fc(legs.length ? [{ type: "Feature", geometry: { type: "LineString", coordinates: roads(legs).flat() }, properties: {} }] : []); // a day without visits has no line
     setLayer(map, "before", road(d.before),
-      [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.depot, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
+      [{ id: "before-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.depot, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
     setLayer(map, "after", road(d.after),
-      [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": MARK.chain, "line-width": 4 } }]);
+      [{ id: "after-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.chain, "line-width": 4 } }]);
     setLayer(map, "boats", fc(boats.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))),
-      [{ id: "boats-l", type: "line", paint: { "line-color": MARK.shop, "line-width": 4, "line-dasharray": [1, 1] } }]);
+      [{ id: "boats-l", type: "line", paint: { "line-color": mark.shop, "line-width": 4, "line-dasharray": [1, 1] } }]);
     // arrows show the direction of travel; a label halfway shows the distance from stop to stop
     setLayer(map, "legs", fc(after.map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }))), [
       { id: "legs-a", type: "symbol", layout: { "symbol-placement": "line", "symbol-spacing": 70, "text-field": "▶", "text-size": 13, "text-font": ["Noto Sans Regular"], "text-keep-upright": false, "text-max-angle": 180, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#0f766e", "text-halo-color": "#fff", "text-halo-width": 2 } },
@@ -83,16 +85,16 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
     const mid = (c: number[][]) => { const k = (c.length - 1) / 2, [a, b] = [c[Math.floor(k)], c[Math.ceil(k)]]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
     setLayer(map, "km", fc(after.flatMap((c, i) => d.after[i].leg_km == null ? [] : [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: mid(c) }, properties: { km: `${num(d.after[i].leg_km, 1)} km` } }])),
       [{ id: "km-t", type: "symbol", layout: { "text-field": ["get", "km"], "text-size": 12, "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 3 } }]);
-    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_name, area: l.area, name: `${l.shop_name}\n${l.area}`, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? MARK.chain : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
+    setLayer(map, "stops", fc(d.after.filter((l) => l.shop_id).map((l) => ({ type: "Feature", geometry: { type: "Point", coordinates: [l.lon, l.lat] }, properties: { seq: l.seq, shop: l.shop_name, area: l.area, name: `${l.shop_name}\n${l.area}`, at: minutesToClock(l.arrive_min), pu: l.product_units_month ?? -1, c: l.product_units_month == null ? mark.chain : l.product_units_month > 0 ? "#f59e0b" : "#cbd5e1" } }))),
       [{ id: "stops-c", type: "circle", paint: { "circle-radius": 9, "circle-color": ["get", "c"], "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
        nameLayer("stops-t"),
-       { id: "stops-n", type: "symbol", layout: { "text-field": ["to-string", ["get", "seq"]], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-padding": 0, "symbol-sort-key": ["get", "seq"] }, paint: { "text-color": ["match", ["get", "c"], MARK.chain, "#ffffff", "#111827"] } }]);
+       { id: "stops-n", type: "symbol", layout: { "text-field": ["to-string", ["get", "seq"]], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-padding": 0, "symbol-sort-key": ["get", "seq"] }, paint: { "text-color": ["match", ["get", "c"], mark.chain, "#ffffff", "#111827"] } }]);
     setLayer(map, "dropped", fc(d.dropped.map((x) => ({ type: "Feature", geometry: { type: "Point", coordinates: [x.lon, x.lat] }, properties: { shop: x.shop_name, area: x.area, name: `${x.shop_name}\n${x.area}`, tier: x.tier, v: Math.round(x.value_week) } }))),
-      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": MARK.missed, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
+      [{ id: "dropped-c", type: "circle", paint: { "circle-radius": 5, "circle-color": mark.missed, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } }, nameLayer("dropped-t")]);
     setLayer(map, "base", fc([{ type: "Feature", geometry: { type: "Point", coordinates: [d.base.lon, d.base.lat] }, properties: {} }]),
-      [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
+      [{ id: "base-c", type: "circle", paint: { "circle-radius": 8, "circle-color": mark.factory, "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
     fitTo(map, [...after.flat(), ...d.dropped.map((x) => [x.lon, x.lat])] as [number, number][]);
-  }, [map, d]);
+  }, [map, d, mark]);
 
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
@@ -180,7 +182,7 @@ function Planner({ toggle }: { toggle: React.ReactNode }) {
       )}
       <Card title="Before and after" aside={one.data?.baseline}>
         <MapView onReady={onReady} className="h-[460px]" label="Map of the salesman's route, before and after" />
-        <MapLegend title="Map key" items={[{ color: MARK.chain, label: "After: optimised order", shape: "line" }, { color: MARK.depot, label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: MARK.shop, label: "Boat leg", dashed: true }, { color: MARK.missed, label: "Visit dropped today", problem: true }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: MARK.factory, label: "Base, where the day starts and ends", shape: "ring" as const }]} />
+        <MapLegend title="Map key" items={[{ color: mark.chain, label: "After: optimised order", shape: "line" }, { color: mark.depot, label: "Before: nearest-next order (estimated baseline)", dashed: true }, { color: mark.shop, label: "Boat leg", dashed: true }, { color: mark.missed, label: "Visit dropped today", problem: true }, ...(pid ? [{ color: "#f59e0b", label: "Stop that sells the chosen product" }] : []), { color: mark.factory, label: "Base, where the day starts and ends", shape: "ring" as const }]} />
         <p className="mt-1 text-xs text-slate-500">{d && !d.after.length ? "No visits fit on this day, so the salesman does not travel." : d?.after.some((l) => l.path) ? net === "monsoon" ? "Lines follow the dry roads. Straight parts cross water or flooded ground: a boat between two ghats, or the way from a shop to its nearest dry road." : "Lines follow the roads between stops; short straight ends join a shop to its nearest road. Where both orders use the same road, only the green line shows." : "Straight lines join the stops; run the analysis again to see the roads."} Distances and estimated times: {roadSrc} ({net === "monsoon" ? "flooded roads removed, boats added" : "normal season"}).</p>
         {!!d?.after.length && (
           <div className="mt-4">

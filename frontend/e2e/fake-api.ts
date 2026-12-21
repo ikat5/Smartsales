@@ -42,11 +42,16 @@ export const ADMIN = {
 
 export const EMPTY_REPORT = { date_from: "2026-12-14", date_to: "2026-12-20", group: "overall", columns: [], rows: [] };
 
+// Engine pages that crash on `[]` get a 404, which they render as their "run the analysis" empty state.
+const NO_RESULTS = Symbol("no-results");
+const NOT_RUN = /^\/engines\/(forecast$|distribution|targets|routes|inventory)/;
+
 async function mockApi(page: Page, answer: Answer = () => undefined) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
     const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? ADMIN[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    const json = answer(url, r) ?? (NOT_RUN.test(p) ? NO_RESULTS : p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? ADMIN[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    if (json === NO_RESULTS) return r.fulfill({ status: 404, json: { detail: "no results yet" } });
     return r.fulfill({ json });
   });
 }

@@ -6,7 +6,8 @@ import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { colourFor } from "@/lib/palette";
-import { MARK } from "@/lib/supply";
+import { markFor } from "@/lib/supply";
+import { useTheme } from "@/lib/theme";
 import { bdt, num, pct } from "@/lib/format";
 import { MapLegend } from "@/components/kit/map-legend";
 import { Figure } from "@/components/kit/figure";
@@ -32,6 +33,7 @@ type NewShopOut = { neighbours: number[]; neighbour_km_max: number; full_month_u
 const PAGE = 25;
 
 export default function TargetsPage() {
+  const theme = useTheme(), mark = markFor(theme);
   const [pid] = useProduct();
   const { data, error, notFound, reload } = useApi<Targets>(`/engines/targets?page_size=5000${pid ? `&product_id=${pid}` : ""}`);
   const products = useApi<{ id: number; name: string }[]>("/products").data;
@@ -44,7 +46,7 @@ export default function TargetsPage() {
   const [ns, setNs] = useState<NewShopOut | null>(null);
   const [nsErr, setNsErr] = useState<string | null>(null);
   const pname = useMemo(() => Object.fromEntries((products ?? []).map((p) => [String(p.id), p.name])), [products]);
-  const colours = useMemo(() => colourFor((data?.territories ?? []).map((t) => t.territory_id)), [data]);
+  const colours = useMemo(() => colourFor((data?.territories ?? []).map((t) => t.territory_id), theme), [data, theme]);
   const shops = useMemo(() => (data?.shops.items ?? []).filter((s) => terr === "all" || s.territory_id === terr), [data, terr]);
   const types = useMemo(() => [...new Set((data?.shops.items ?? []).map((s) => s.shop_type).filter(Boolean))].sort(), [data]);
 
@@ -52,18 +54,18 @@ export default function TargetsPage() {
     if (!map || !data) return;
     setLayer(map, "shops", {
       type: "FeatureCollection",
-      features: data.shops.items.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, c: s.territory_id ? colours[s.territory_id] : MARK.other, tier: s.tier, t: s.territory_id ?? "via wholesaler", v: Math.round(s.target_value) } })),
+      features: data.shops.items.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, c: s.territory_id ? colours[s.territory_id] : mark.other, tier: s.tier, t: s.territory_id ?? "via wholesaler", v: Math.round(s.target_value) } })),
     }, [{ id: "shops-c", type: "circle", paint: { "circle-radius": ["match", ["get", "tier"], "A", 4, "B", 3, 2], "circle-color": ["get", "c"], "circle-opacity": 0.85, "circle-stroke-width": 0 } }]);
     setLayer(map, "bases", {
       type: "FeatureCollection",
       features: data.territories.map((t) => ({ type: "Feature", geometry: { type: "Point", coordinates: [t.base_lon, t.base_lat] }, properties: { c: colours[t.territory_id], name: t.name } })),
-    }, [{ id: "bases-c", type: "circle", paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": MARK.factory, "circle-stroke-width": 2 } }]);
-  }, [map, data, colours]);
+    }, [{ id: "bases-c", type: "circle", paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": mark.factory, "circle-stroke-width": 2 } }]);
+  }, [map, data, colours, mark]);
   useEffect(() => {
     if (!map) return;
     setLayer(map, "pin", { type: "FeatureCollection", features: pin ? [{ type: "Feature", geometry: { type: "Point", coordinates: [pin.lon, pin.lat] }, properties: {} }] : [] },
-      [{ id: "pin-c", type: "circle", paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
-  }, [map, pin]);
+      [{ id: "pin-c", type: "circle", paint: { "circle-radius": 8, "circle-color": mark.factory, "circle-stroke-color": "#fde047", "circle-stroke-width": 3 } }]);
+  }, [map, pin, mark]);
 
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
@@ -122,7 +124,7 @@ export default function TargetsPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Territories" aside="Tap the map anywhere to place a new shop">
           <MapView onReady={onReady} className="h-[440px]" label="Map of shops by salesman territory" />
-          <MapLegend title="Map key: colour is the salesman territory" items={[...data.territories.map((t) => ({ color: colours[t.territory_id], label: `Territory ${t.territory_id}` })), { color: MARK.other, label: "Tier C shop, served through a wholesaler" }, { color: MARK.factory, label: "Salesman base", shape: "ring" as const }]} />
+          <MapLegend title="Map key: colour is the salesman territory" items={[...data.territories.map((t) => ({ color: colours[t.territory_id], label: `Territory ${t.territory_id}` })), { color: mark.other, label: "Tier C shop, served through a wholesaler" }, { color: mark.factory, label: "Salesman base", shape: "ring" as const }]} />
           <p className="mt-1 text-xs text-slate-500">Travel times: {s.travel_times}. Big dots = salesman bases.</p>
         </Card>
         <Card title="Workload per salesman" aside="% of a 26-day month (visits + travel)">
