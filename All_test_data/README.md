@@ -61,17 +61,14 @@ Then press **Run analysis**.
 
 To test only forecast, hotspots, targets and stock, files 1, 2, 4 and 5 are enough.
 
-## Part 2: later updates
+## Part 2: a later update
 
-Load one folder at a time, in order, then run the analysis again. Each folder has `sales.csv` and `stock.csv`.
+After part 1, load `sales.csv` and `stock.csv` of this folder, then run the analysis again.
 Compare the pages before and after.
 
 | Folder | What is in it | What should change |
 |---|---|---|
 | `2_update_week_2026-12-07` | a normal week, 959 units | one new week in the sales history (71 weeks); the forecast starts one week later |
-| `3_update_week_2026-12-14` | winter creams sell about 65 % more than usual, talcum and sunscreen less | the forecast of Cold cream, Beauty cream, Lip balm, Body lotion and Petroleum jelly should go up |
-| `4_update_week_2026-12-21` | winter creams higher again | the same, stronger; more low-stock shops for creams |
-| `5_update_week_2026-12-28` | all products about 30 % up | total sales go up |
 
 The exact forecast numbers cannot be told in advance. The week count and the stock figures can be checked exactly.
 
@@ -80,7 +77,7 @@ The exact forecast numbers cannot be told in advance. The week count and the sto
 then runs by itself (1 to 4 minutes).
 
 **Daily sales.** For single days, name the first column `date` in place of `week_start`. The days are added up per week.
-The forecast counts a week when its Sunday is in, so use the weekly folders above to show a change in the forecast.
+The forecast counts a week when its Sunday is in, so use the weekly folder above to show a change in the forecast.
 
 ## Good to know
 
@@ -88,5 +85,4 @@ The forecast counts a week when its Sunday is in, so use the weekly folders abov
 - `13_visits.csv` has visit times but no GPS points, so these visits show as "Visited, not verified". To test the geofence,
   create a login for a salesman and check in on a phone.
 - Dealer phone numbers (+8801000000001 ...) are not real numbers. Use your own number to create a dealer login.
-- Raw materials and daily production (Factory page): see `7_production_test`.
-- Not included: dealer lifting (there is no file number 10), orders and cash book. Enter those on the website.
+- Not included: dealer lifting (there is no file number 10), raw materials, daily production, orders and cash book. Enter those on the website.
