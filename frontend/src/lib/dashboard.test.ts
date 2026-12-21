@@ -12,6 +12,7 @@ const calm = (): Inputs => ({
   production: production(),
   trade: report([{ day: TODAY, lifted: 4, cartons: 30, sales: 100000, cash_in: 60000, cash_out: 0 }]),
   attendance: report([{ assigned: 6, present: 5, on_time: 5, late: 0 }]),
+  shop: null, // no uploaded shop sales
 });
 
 describe("dhakaToday", () => {
@@ -60,7 +61,7 @@ describe("attention", () => {
     expect(a.notLoaded).toEqual(["alerts", "trade"]);
     expect(a.headline).toBe("Nothing flagged, but alerts and trade did not load");
     expect(a.headline).not.toMatch(/Nothing needs attention/);
-    expect(attention({}, TODAY).notLoaded).toEqual(["alerts", "production", "trade", "field"]);
+    expect(attention({}, TODAY).notLoaded).toEqual(["alerts", "production", "trade", "field", "shop sales"]);
   });
   it("still lists what it found when another part did not load", () => {
     const a = attention({ ...calm(), attendance: undefined, production: production({ high_wastage: true, wastage_pct: 20, threshold_pct: 15 }) }, TODAY);
@@ -92,5 +93,36 @@ describe("kpis", () => {
   it("compares output with the last earlier day in the production list", () => {
     const p = production({ output_kg: 800, recent_days: [{ day: TODAY, output_kg: 800 }, { day: "2026-12-18", output_kg: 600 }, { day: "2026-12-19", output_kg: 1000 }] });
     expect(by(kpis({ ...calm(), production: p }, TODAY), "output").delta?.text).toBe("20% less than yesterday");
+  });
+  it("does not call an older day yesterday", () => {
+    const k = kpis({ ...calm(), trade: report([{ day: "2026-12-10", sales: 5, cash_in: 5 }, { day: TODAY, sales: 100, cash_in: 60 }]) }, TODAY);
+    expect(by(k, "sales").delta).toBeNull();
+    expect(by(k, "cash").delta).toBeNull();
+  });
+});
+
+describe("kpis with uploaded shop sales", () => {
+  const sale = (latest: object | null) => kpis({ ...calm(), shop: { last_day: null, rows: [], latest: latest as never } }, TODAY)[0];
+  it("names the week of a weekly total, and does not use the dealer lifting", () =>
+    expect(sale({ start: "2026-12-07", end: "2026-12-13", sales: 1100, previous: 1000, source_tag: "real" })).toMatchObject({ label: "Sales, week of 7 Dec", value: 1100, delta: { text: "10% more than the week before", dir: "up" }, tag: "real" }));
+  it("says today only for a daily figure of today", () => {
+    expect(sale({ start: TODAY, end: TODAY, sales: 5, previous: 5, source_tag: "real" })).toMatchObject({ label: "Sales today", delta: { text: "Same as yesterday" } });
+    expect(sale({ start: "2026-12-18", end: "2026-12-18", sales: 5, previous: null, source_tag: "real" })).toMatchObject({ label: "Sales on 18 Dec", delta: null });
+    expect(sale({ start: "2026-12-14", end: TODAY, sales: 5, previous: null, source_tag: "real" }).label).toBe("Sales, week of 14 Dec"); // a weekly total that ends today
+  });
+  it("has no value when nothing is stored or it did not load", () => {
+    expect(sale(null).value).toBeNull();
+    expect(kpis({ ...calm(), shop: undefined }, TODAY)[0].value).toBeNull();
+  });
+});
+
+describe("cash in", () => {
+  const cash = (rows: Record<string, unknown>[] | undefined) => kpis({ ...calm(), trade: rows && report(rows) }, TODAY)[1];
+  it("falls back to the last day with a payment and names it", () =>
+    expect(cash([{ day: "2026-12-10", cash_in: 700 }, { day: "2026-12-15", cash_in: 900 }, { day: "2026-12-18", cash_in: 0 }, { day: TODAY, cash_in: 0, sales: 4 }])).toMatchObject({ label: "Cash in on 15 Dec", value: 900, delta: null }));
+  it("never takes cash from sales: no payment is no value, with the way to enter one", () => {
+    expect(cash([{ day: TODAY, sales: 5000, cash_in: 0 }])).toMatchObject({ label: "Cash in today", value: null, link: { href: "/company/trade/cash" } });
+    expect(cash([]).sub).toMatch(/No payment/);
+    expect(cash(undefined).sub).toBeUndefined();
   });
 });

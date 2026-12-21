@@ -191,6 +191,7 @@ def test_role_endpoints_require_auth_and_reject_cross_tenant():
 COMPANY_BUSINESS_GETS = [
     "/company",
     "/company/sales-history",
+    "/company/shop-sales",
     "/products",
     "/uploads",
     "/jobs",

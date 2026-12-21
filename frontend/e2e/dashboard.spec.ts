@@ -92,6 +92,24 @@ test("the sales figure shows the period total, scrubs to one day under the point
   await shows(`৳${sum(53, 59)}`);
 });
 
+test("uploaded weekly sales show up to their last day, with the latest week and no made-up cash", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  const day = (i: number) => new Date(Date.parse("2026-01-11") - (59 - i) * 86_400_000).toISOString().slice(0, 10);
+  const rows = Array.from({ length: 60 }, (_, i) => ({ day: day(i), sales: 100, source_tag: "estimated", spread: true }));
+  await open(page, {
+    "/company": { ...COMPANY, has_sales: true }, "/trade/reports/daily-trade": report([]),
+    "/company/shop-sales": { last_day: "2026-01-11", rows, latest: { start: "2026-01-05", end: "2026-01-11", sales: 700, previous: 350, source_tag: "real" } },
+  });
+  await expect(page.getByTestId("velocity-figure")).toMatchAriaSnapshot("- text: ৳ 3 , 0 0 0");
+  await expect(page.getByTestId("velocity-label")).toHaveText("30 days to 11 Jan");
+  await expect(page.getByTestId("velocity-spread")).toContainText("spread evenly");
+  const kpis = page.getByTestId("kpis");
+  await expect(kpis).toContainText("Sales, week of 5 Jan");
+  await expect(kpis).toContainText("100% more than the week before");
+  await expect(kpis).toContainText("No payment in the cash book yet");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 const NET = { factory: { name: "Gazipur plant" }, depots: [{}, {}], dealers: [{}, {}, {}, {}, {}], shops: Array.from({ length: 40 }, () => ({})) };
 const ALERTS = { unread: 0, items: [1, 2, 3, 4, 5].map((id) => ({ id, day: TODAY, ts: `${TODAY}T0${id}:00:00Z`, kind: "late_arrival", detail: {}, seen_at: null, source_tag: "simulated", sr: "Hasan", sr_phone: null, market: "Bazar", route: null })) };
 

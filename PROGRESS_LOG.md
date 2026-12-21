@@ -594,3 +594,12 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** lint, types and build clean; 533 Vitest tests pass. Playwright with a faked API: 232 pass, 26 fail. 24 of them also fail on `main` before the merge (1745769); the other 2 are a timing race in `home.spec.ts` (#153): the magnetic button is mounted again just after load, while the test measures it.
 - **Known failures, not fixed:** `/` in the dark theme has low contrast on the yellow buttons; Hotspots is 93 px too wide at 360 px; the salesman's day test crashes with its mock data; theme tests of forecast, distribution, targets, routes and inventory crash on the empty fake answer.
 - **Not done:** the backend tests were not run (no backend file changed). `All_test_data/README.md` lists `10_lifting.csv`, but that file is not in the folder.
+
+
+## 2026-12-21 · The dashboard shows the uploaded sales (ikat5 session)
+- **Request:** the dashboard showed ৳0 sales for Bhai Bhai group although `sales.csv` was loaded; show the uploaded sales, sales today and cash in today.
+- **Found:** the Sales card, "Sales today" and "Cash in today" read only the daily trade report (dealer lifting and cash book). The company has 16,226 uploaded sales rows, no lifting and no cash entry.
+- **Done:** new `GET /company/shop-sales` (`app/shop_sales.py`). A company with uploaded sales sees them up to the last day that has any, not up to today. A weekly total is spread over its 7 days, tagged `estimated`, and the small card shows the latest day or week by name. A company without uploaded sales still sees dealer lifting. Cash in shows the last payment in the cash book, or a link to enter one.
+- **Decision:** cash is not worked out from sales. A sales file has no payments, so the figure would be invented.
+- **Checks:** 7 backend tests (100 % of the new module), 542 Vitest, 261 Playwright with a faked API, lint, types and build.
+- **Not done:** the full backend suite was not run.

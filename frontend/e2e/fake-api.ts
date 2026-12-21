@@ -14,6 +14,7 @@ export const EMPTY_FACTORY = {
 /** Pages that read an object, not a list, need an object from the default answer too. */
 export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/engines": {},
+  "/company/shop-sales": { last_day: null, rows: [], latest: null },
   "/factory/production": { day: "2026-12-20", exists: false, output_kg: 0, wastage_pct: null, source_tag: null, recent_days: [] },
 };
 

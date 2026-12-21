@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportData } from "./report";
-import { rangeDates, seriesOf, total, velocitySeries } from "./velocity";
+import { periodLabel, rangeDates, seriesOf, shopSalesPath, total, velocitySeries } from "./velocity";
 
 const rep = (rows: object[]) => ({ date_from: "", date_to: "", group: "overall", columns: [], rows: rows.map((r) => ({ source_tag: "x", ...r })) }) as ReportData;
 
@@ -24,3 +24,8 @@ describe("velocitySeries", () => {
 
 it("total of nothing is 0", () => expect(total([])).toBe(0));
 it("seriesOf reads another column", () => expect(seriesOf(rep([{ day: "2026-12-15", sales: 1, cash_in: 7 }]), "2026-12-15", "2026-12-15", "cash_in")).toEqual([{ day: "2026-12-15", sales: 7 }]));
+it("names the period by its last day unless that is today", () => {
+  expect(periodLabel(30, "2026-12-21", "2026-12-21")).toBe("Last 30 days");
+  expect(periodLabel(30, "2026-12-13", "2026-12-21")).toBe("30 days to 13 Dec");
+});
+it("asks for twice the period, for the comparison", () => expect(shopSalesPath(7)).toBe("/company/shop-sales?days=14"));

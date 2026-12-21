@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
@@ -15,6 +15,7 @@ from app.config import DERIVED_DIR
 from app.db import get_engine
 from app.models import Base
 from app.security import CompanyCtx, company, writable_company
+from app.shop_sales import shop_sales
 
 router = APIRouter(prefix="/company", tags=["company"])
 
@@ -152,6 +153,13 @@ def sales_history(c: CompanyCtx = Depends(company)):
     return {"first_week": r["first_week"].isoformat(), "last_week": r["last_week"].isoformat(), "weeks": r["weeks"],
             "rows": r["rows"], "next_week": nxt.isoformat(), "ready_from": (nxt + timedelta(days=7)).isoformat(),
             "open_week_last_day": last_day.isoformat() if unfinished else None, "window": window}
+
+
+@router.get("/shop-sales")
+def shop_sales_per_day(days: int = Query(60, ge=1, le=366), c: CompanyCtx = Depends(company)):
+    """Uploaded shop sales of the last `days` days that have sales, and the latest recorded day or week."""
+    with get_engine().connect() as conn:
+        return shop_sales(conn, c.id, days)
 
 
 class UpdateIn(BaseModel):
