@@ -14,6 +14,19 @@ The website labels uploaded files "real", because it cannot know that they are t
 
 ## Before you start
 
+**Your own database? Load the map data first.** A new database has no map of unions and wards. Then every shop fails
+with "The shop is outside Sylhet Division", although the file is right. Run these once (about 25 minutes, needs internet):
+
+```bash
+cd backend
+.venv/bin/alembic upgrade head
+.venv/bin/python -m etl.run_all          # stopped half-way? continue with: --from <step>
+.venv/bin/python -m engines.run roads
+.venv/bin/python -m app.jobs             # the worker: leave it running, in place of the command below
+```
+
+The live website already has the map data.
+
 The analysis runs on the laptop, not on Render. Start the worker first, from the project folder. Without it,
 "Run analysis" waits for ever.
 
