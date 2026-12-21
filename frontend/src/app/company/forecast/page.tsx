@@ -5,9 +5,9 @@ import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import { useUnits, zoneNames } from "@/lib/geo";
 import { bdt, num, pct, shortDate, wapePct } from "@/lib/format";
-import { PALETTE } from "@/lib/palette";
+import { useChartTheme } from "@/lib/chartTheme";
 import { axisMin, forecastSentence } from "@/lib/sentences";
-import { AXIS, ChartFrame, GRID, endLabel } from "@/components/kit/chart-frame";
+import { ChartFrame, axis, endLabel, grid, tooltip } from "@/components/kit/chart-frame";
 import { Term } from "@/components/kit/term";
 import { Num, TagBadge } from "@/components/Tag";
 import { Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Stat, Table } from "@/components/ui";
@@ -28,8 +28,6 @@ type Forecast = {
 };
 type Metrics = { metrics: { series_dense_lightgbm: Acc; series_sparse: Acc | null; dense_series: number; sparse_series: number; by_horizon_series: number[]; first_week: string; last_week: string; history_weeks?: number } };
 
-const FORECAST = PALETTE[0]; // history is a neutral grey so the one coloured line is the story
-const ACTUAL = "#64748b";
 const LEVELS: { value: Level; label: string }[] = [
   { value: "division", label: "Whole division" },
   { value: "zone", label: "Logistics zone" },
@@ -39,6 +37,7 @@ const LEVELS: { value: Level; label: string }[] = [
 ];
 
 export default function ForecastPage() {
+  const ct = useChartTheme(); // history is the ink line, so the one pink line is the story
   const [level, setLevel] = useState<Level>("division");
   const [unit, setUnit] = useState<string>("");
   const [product] = useProduct();
@@ -129,19 +128,19 @@ export default function ForecastPage() {
             source={starterSrc}
             answer={peak ? `Demand peaks in the week of ${shortDate(peak.week_start)}, ${vsAverage(peak.p50 - 100)} an average week.` : undefined}
             alt={`Line chart of the weekly demand index for the next 8 weeks, where 100 is an average week. ${peak ? `The peak is the week of ${shortDate(peak.week_start)} at ${num(peak.p50)}.` : ""}`}
-            legend={[{ color: FORECAST, label: "Demand index" }, { color: ACTUAL, label: "Average week of the year (100)", kind: "dashed" }]}
+            legend={[{ color: ct.highlight, label: "Demand index" }, { color: ct.second, label: "Average week of the year (100)", kind: "dashed" }]}
             empty={chart.length ? undefined : "No weeks to draw for this selection."}
             table={{ head: ["Week of", "Demand index"], align: ["left", "right"], rows: fc.map((r) => [shortDate(r.week_start), num(r.p50)]) }}
             testId="forecast-chart"
           >
             <ResponsiveContainer>
               <ComposedChart data={chart} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
-                <CartesianGrid {...GRID} />
-                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...AXIS} />
-                <YAxis width={44} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...AXIS} axisLine={false} />
-                <Tooltip labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => num(v as number)} isAnimationActive={false} />
-                <ReferenceLine y={100} stroke={ACTUAL} strokeDasharray="4 4" />
-                <Line dataKey="p50" name="Demand index" stroke={FORECAST} strokeWidth={2} dot={{ r: 3 }} label={endLabel(chart.length - 1, "Demand index")} isAnimationActive={false} />
+                <CartesianGrid {...grid(ct)} />
+                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...axis(ct)} />
+                <YAxis width={44} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...axis(ct)} axisLine={false} />
+                <Tooltip {...tooltip(ct)} labelFormatter={(l) => `Week of ${shortDate(String(l))}`} formatter={(v: unknown) => num(v as number)} isAnimationActive={false} />
+                <ReferenceLine y={100} stroke={ct.second} strokeDasharray="4 4" />
+                <Line dataKey="p50" name="Demand index" stroke={ct.highlight} strokeWidth={2} dot={{ r: 3 }} label={endLabel(chart.length - 1, "Demand index", ct.highlight)} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </ChartFrame>
@@ -172,7 +171,7 @@ export default function ForecastPage() {
             date={data.weeks[0]}
             answer={answer ?? undefined}
             alt={`Line chart of actual weekly units and the forecast with its likely range. ${answer ?? ""}`}
-            legend={[{ color: ACTUAL, label: "Actual sales" }, { color: FORECAST, label: "Forecast" }, { color: FORECAST, label: "Likely range", kind: "band" }]}
+            legend={[{ color: ct.main, label: "Actual sales" }, { color: ct.highlight, label: "Forecast" }, { color: ct.band, label: "Likely range", kind: "band" }]}
             note={<>The <Term word="Likely range">likely range</Term> is where the middle 8 of 10 possible outcomes fall. Intervals: {data.notes.intervals}. Future promotions: {data.notes.future_promotions}.</>}
             table={{ head: ["Week of", "Actual", "Forecast", "Likely range"], align: ["left", "right", "right", "right"], rows: data.rows.map((r) => [shortDate(r.week_start), r.kind === "actual" ? num(r.p50) : "–", r.kind === "forecast" ? num(r.p50) : "–", r.kind === "forecast" && r.p10 != null && r.p90 != null ? `${num(r.p10)} to ${num(r.p90)}` : "–"]) }}
             empty={chart.length ? undefined : "No weeks to draw for this selection."}
@@ -180,10 +179,11 @@ export default function ForecastPage() {
           >
             <ResponsiveContainer>
               <ComposedChart data={chart} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
-                <CartesianGrid {...GRID} />
-                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...AXIS} />
-                <YAxis width={52} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...AXIS} axisLine={false} />
+                <CartesianGrid {...grid(ct)} />
+                <XAxis dataKey="week" tickFormatter={shortDate} minTickGap={24} {...axis(ct)} />
+                <YAxis width={52} domain={[yMin, "auto"]} tickFormatter={(v) => num(v)} {...axis(ct)} axisLine={false} />
                 <Tooltip
+                  {...tooltip(ct)}
                   labelFormatter={(l) => `Week of ${shortDate(String(l))}`}
                   formatter={(v: unknown, name, item) => {
                     if (Array.isArray(v)) return `${num(v[0])} to ${num(v[1])} units`;
@@ -192,9 +192,9 @@ export default function ForecastPage() {
                   }}
                   isAnimationActive={false}
                 />
-                <Area dataKey="band" name="Likely range" fill={FORECAST} fillOpacity={0.18} stroke="none" isAnimationActive={false} />
-                <Line dataKey="actual" name="Actual sales" stroke={ACTUAL} dot={false} strokeWidth={2} label={endLabel(lastActual, "Actual sales")} isAnimationActive={false} />
-                <Line dataKey="p50" name="Forecast" stroke={FORECAST} strokeWidth={2} dot={{ r: 2 }} label={endLabel(chart.length - 1, "Forecast")} isAnimationActive={false} />
+                <Area dataKey="band" name="Likely range" fill={ct.band} fillOpacity={ct.bandOpacity} stroke="none" isAnimationActive={false} />
+                <Line dataKey="actual" name="Actual sales" stroke={ct.main} dot={false} strokeWidth={2} label={endLabel(lastActual, "Actual sales", ct.main)} isAnimationActive={false} />
+                <Line dataKey="p50" name="Forecast" stroke={ct.highlight} strokeWidth={2} dot={{ r: 2 }} label={endLabel(chart.length - 1, "Forecast", ct.highlight)} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </ChartFrame>

@@ -34,6 +34,8 @@ import {
   inputCls,
 } from "@/components/ui";
 import { download } from "@/lib/api";
+import { useChartTheme, type ChartTheme } from "@/lib/chartTheme";
+import { axis, grid, tooltip } from "@/components/kit/chart-frame";
 import { longDate, num, pct, shortDate } from "@/lib/format";
 import { filterSummary } from "@/lib/report";
 import { statusFor } from "@/lib/status";
@@ -52,20 +54,22 @@ import {
 type ViewMode = "reports" | "entry";
 
 function WastageDot(props: {
+  ct: ChartTheme;
   cx?: number;
   cy?: number;
   payload?: WastageChartPoint;
 }) {
-  const { cx, cy, payload } = props;
+  const { ct, cx, cy, payload } = props;
   if (cx == null || cy == null || !payload || payload.wastage_pct == null) return null;
-  const fill = payload.high_wastage ? "#dc2626" : "#0f766e";
-  return <circle cx={cx} cy={cy} r={payload.high_wastage ? 5 : 3.5} fill={fill} stroke="#ffffff" strokeWidth={1.5} />;
+  const fill = payload.high_wastage ? ct.problem : ct.main;
+  return <circle cx={cx} cy={cy} r={payload.high_wastage ? 5 : 3.5} fill={fill} stroke={ct.tooltipBg} strokeWidth={1.5} />;
 }
 
 // A day is a problem, a data error is something to check (watch); both always carry their word.
 const PILL = { ok: "good", high_wastage: "problem", data_error: "watch" } as const;
 
 export default function CompanyFactoryPage() {
+  const ct = useChartTheme();
   const [view, setView] = useState<ViewMode>("reports");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -98,8 +102,8 @@ export default function CompanyFactoryPage() {
   const wastage = wastRes.data;
 
   const consChart = useMemo(
-    () => (consumption ? buildConsumptionChartData(consumption.rows, consumption.by_material, 5) : { series: [], data: [] }),
-    [consumption],
+    () => (consumption ? buildConsumptionChartData(consumption.rows, consumption.by_material, 5, ct.second) : { series: [], data: [] }),
+    [consumption, ct.second],
   );
   const wastChart = useMemo(
     () => (wastage ? buildWastageChartData(wastage.rows) : []),
@@ -379,27 +383,28 @@ export default function CompanyFactoryPage() {
                 <div className="h-64 w-full min-w-0" data-testid="wastage-chart">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={wastChart} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={12} minTickGap={20} />
-                      <YAxis fontSize={12} width={45} unit="%" domain={[0, "auto"]} />
+                      <CartesianGrid {...grid(ct)} />
+                      <XAxis dataKey="day" tickFormatter={shortDate} minTickGap={20} {...axis(ct)} />
+                      <YAxis width={45} unit="%" domain={[0, "auto"]} {...axis(ct)} axisLine={false} />
                       <Tooltip
+                        {...tooltip(ct)}
                         labelFormatter={(l) => longDate(String(l))}
                         formatter={(v: unknown) => (v == null ? "Data error / N/A" : pct(Number(v), 1))}
                       />
                       <ReferenceLine
                         y={wastage.threshold_pct}
-                        stroke="#dc2626"
+                        stroke={ct.problem}
                         strokeDasharray="4 4"
-                        label={{ value: `${wastage.threshold_pct}% threshold`, fill: "#dc2626", fontSize: 12, position: "insideTopRight" }}
+                        label={{ value: `${wastage.threshold_pct}% threshold`, fill: ct.problem, fontSize: 12, position: "insideTopRight" }}
                       />
                       <Line
                         type="monotone"
                         dataKey="wastage_pct"
                         name="Wastage %"
-                        stroke="#0f766e"
+                        stroke={ct.main}
                         strokeWidth={2}
                         connectNulls={false}
-                        dot={<WastageDot />}
+                        dot={<WastageDot ct={ct} />}
                         isAnimationActive={false}
                       />
                     </ComposedChart>
@@ -508,10 +513,11 @@ export default function CompanyFactoryPage() {
                 <div className="h-72 w-full min-w-0" data-testid="consumption-chart">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={consChart.data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                      <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="day" tickFormatter={shortDate} fontSize={12} minTickGap={20} />
-                      <YAxis fontSize={12} width={52} tickFormatter={(v) => num(Number(v))} />
+                      <CartesianGrid {...grid(ct)} />
+                      <XAxis dataKey="day" tickFormatter={shortDate} minTickGap={20} {...axis(ct)} />
+                      <YAxis width={52} tickFormatter={(v) => num(Number(v))} {...axis(ct)} axisLine={false} />
                       <Tooltip
+                        {...tooltip(ct)}
                         labelFormatter={(l) => longDate(String(l))}
                         formatter={(v: unknown) => `${num(Number(v), 2)} kg`}
                       />
