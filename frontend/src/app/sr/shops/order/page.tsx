@@ -46,7 +46,7 @@ function Order() {
     }
   }
 
-  if (!visit || !shopId) return <Empty title={t("todayEmpty")} action={<LinkButton href="/sr/shops" size="lg">{t("backToShops")}</LinkButton>} />;
+  if (!visit || !shopId) return <Page title={t("orders")} icon="route"><Empty title={t("todayEmpty")} action={<LinkButton href="/sr/shops" size="lg">{t("backToShops")}</LinkButton>} /></Page>;
   if (products.error) return <LoadFailed error={`${t("productsError")} ${products.error}`} onRetry={products.reload} />;
   if (!products.data) return <Loading what={t("orders")} />;
   const shop = plan.data?.routes.flatMap((r) => r.shops).find((s) => s.id === shopId);
@@ -59,7 +59,7 @@ function Order() {
       </Page>
     );
   }
-  if (!products.data.length) return <Empty title={t("noProducts")}>{t("noProductsText")}</Empty>;
+  if (!products.data.length) return <Page title={t("orders")} icon="route"><Empty title={t("noProducts")}>{t("noProductsText")}</Empty></Page>;
   const sum = cartTotal(cart, products.data);
   const total = money(sum, lang);
   const lines = reviewLines(cart, products.data);
@@ -84,8 +84,8 @@ function Order() {
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <QtyStepper product={p.name} qty={line?.qty ?? 0} onChange={(n) => setCart(setQty(cart, p.id, n))} />
                   {line && (
-                    <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-hairline px-4 text-ink-2 has-[:checked]:border-ink has-[:checked]:bg-subtle has-[:checked]:font-semibold has-[:checked]:text-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink">
-                      <input type="checkbox" role="switch" className="sr-only" checked={line.refused} data-testid="refuse" onChange={() => setCart(toggleRefused(cart, p.id))} /> {t("refusedLine")}
+                    <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-hairline px-4 text-ink-2 has-[:checked]:border-ink has-[:checked]:bg-subtle has-[:checked]:font-semibold has-[:checked]:text-ink">
+                      <input type="checkbox" className="h-6 w-6 accent-ink" checked={line.refused} data-testid="refuse" onChange={() => setCart(toggleRefused(cart, p.id))} /> {t("refusedLine")}
                     </label>
                   )}
                 </div>
