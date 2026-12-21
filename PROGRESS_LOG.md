@@ -590,7 +590,7 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 
 ## 2026-12-21 · All open Salesgate UI pull requests merged, test data added (ikat5 session)
 - **Request:** merge every open branch, deploy the latest commit, and push `All_test_data` so a teammate can run the analysis on their own machine.
-- **Done:** merged PRs #137 to #151 (SG-5, SG-6, SG-8 to SG-20). Conflicts were in `e2e/fake-api.ts` and `e2e/theme.spec.ts` (kept both sides), `About.tsx` (chart theme and the error box) and `SalesmanDay.tsx` (SG-6's themed colours, which cover SG-14's). Added `All_test_data/`; all of it is made up.
-- **Checks:** lint, types and build clean; 527 Vitest tests pass. Playwright with a faked API: 233 pass, 24 fail. The same 24 fail on `main` before the merge (1745769).
+- **Done:** Azm1ne merged PRs #137 to #151 and #153 (SG-5, SG-6, SG-8 to SG-21) one by one. This session merged the same branches in a separate worktree to test them together; the app code on `main` (8cdff87) is identical to that tested version. Added `All_test_data/`; all of it is made up. The first version of this entry (`c76e43e`) was pushed too early, before the PRs were merged.
+- **Checks:** lint, types and build clean; 533 Vitest tests pass. Playwright with a faked API: 232 pass, 26 fail. 24 of them also fail on `main` before the merge (1745769); the other 2 are a timing race in `home.spec.ts` (#153): the magnetic button is mounted again just after load, while the test measures it.
 - **Known failures, not fixed:** `/` in the dark theme has low contrast on the yellow buttons; Hotspots is 93 px too wide at 360 px; the salesman's day test crashes with its mock data; theme tests of forecast, distribution, targets, routes and inventory crash on the empty fake answer.
 - **Not done:** the backend tests were not run (no backend file changed). `All_test_data/README.md` lists `10_lifting.csv`, but that file is not in the folder.
