@@ -101,7 +101,7 @@ for (const width of [1280, 360]) {
       await go();
       if (width < 768) await page.getByRole("button", { name: "Show results" }).click();
     };
-    await filters(() => page.getByTestId("group").selectOption("person"));
+    await filters(() => page.getByTestId("group").getByRole("radio", { name: "Person (SR)" }).click());
     await expect(page.getByTestId("report-table")).toContainText("Hasan");
     const file = page.waitForEvent("download");
     await page.getByTestId("export-csv").click();

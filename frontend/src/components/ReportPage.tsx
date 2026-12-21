@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { download } from "@/lib/api";
-import { GROUPS, cellText, filterSummary, isNumeric, reportPath, type Filters, type GroupOption, type ReportData, type StatusRule } from "@/lib/report";
+import { GROUPS, cellText, filterSummary, isNumeric, reportPath, totalsRow, type Filters, type GroupOption, type ReportData, type StatusRule } from "@/lib/report";
 import { useApi } from "@/lib/useApi";
-import type { IconName } from "./Icon";
+import { Icon, type IconName } from "./Icon";
+import { SegmentedControl } from "./kit/segmented";
 import { StatusPill } from "./kit/status-pill";
 import { Sheet } from "./kit/sheet";
 import { TagBadge } from "./Tag";
@@ -19,9 +20,10 @@ function RowPill({ look }: { look: ReturnType<StatusRule> }) {
  * `children` gets the loaded report, for a lane's own summary or chart above the table.
  * `group` is the grouping shown first; null hides the choice, for a report that has one fixed grouping.
  * `status` adds a Status column: a word, icon and colour per row (StatusPill), decided by the lane's rule.
+ * `totals` adds a Total row under the table; only for a report whose number columns all add up (no ranks, no distinct counts).
  * Below 768 px the filters collapse into one sentence and open in a bottom sheet.
  */
-export function ReportPage({ title, intro, icon, endpoint, group = "overall", groups, back, status, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: string | null; groups?: GroupOption[]; back?: { href: string; label: string }; status?: StatusRule; children?: (data: ReportData) => React.ReactNode }) {
+export function ReportPage({ title, intro, icon, endpoint, group = "overall", groups, back, status, totals, children }: { title: string; intro?: string; icon?: IconName; endpoint: string; group?: string | null; groups?: GroupOption[]; back?: { href: string; label: string }; status?: StatusRule; totals?: boolean; children?: (data: ReportData) => React.ReactNode }) {
   const [filters, setFilters] = useState<Filters>({ q: "", group: group ?? "overall" });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
@@ -47,29 +49,41 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
 
   const from = filters.date_from ?? report?.date_from, to = filters.date_to ?? report?.date_to;
   const summary = filterSummary(filters, from, to, (groups ?? GROUPS).find((g) => g.value === filters.group)?.label ?? filters.group, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }));
+  const groupOptions = groups ?? GROUPS;
   const fields = (
     <>
       <Field label="From" hint={from ? longDate(from) : undefined}><input type="date" className={inputCls} value={from ?? ""} onChange={(e) => set({ date_from: e.target.value || undefined })} /></Field>
       <Field label="To" hint={to ? longDate(to) : undefined}><input type="date" className={inputCls} value={to ?? ""} onChange={(e) => set({ date_to: e.target.value || undefined })} /></Field>
-      <Field label="Search"><input type="search" maxLength={100} className={inputCls} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
-      {group && <Select<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groups ?? GROUPS} testId="group" />}
+      <Field label="Search">
+        <span className="relative block">
+          <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-3" />
+          <input type="search" maxLength={100} className={`${inputCls} pl-9`} placeholder="Name, mobile or product" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </span>
+      </Field>
+      {group && (groupOptions.length <= 4 ? (
+        <div className="min-w-0 text-sm">
+          <span className="mb-1 block font-medium text-ink-2">Group by</span>
+          {/* the pills do not wrap: on a narrow phone they scroll inside their own box */}
+          <div className="max-w-full overflow-x-auto"><SegmentedControl<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groupOptions} testId="group" /></div>
+        </div>
+      ) : <Select<string> label="Group by" value={filters.group} onChange={(g) => set({ group: g })} options={groupOptions} testId="group" />)}
     </>
   );
 
   return (
     <Page title={title} intro={intro} icon={icon} back={back} ready={!!data}>
-      <Card>
+      <div className="rounded-2xl border border-hairline bg-surface p-3">
         <div className={`flex flex-wrap items-center gap-3 md:grid ${group ? "md:grid-cols-[auto_auto_1fr_auto_auto]" : "md:grid-cols-[auto_auto_1fr_auto]"} md:items-start`} data-testid="filters">
-          <p className="w-full text-[15px] text-slate-700 md:hidden" data-testid="filter-summary">{summary}</p>
+          <p className="w-full text-[15px] text-ink-2 md:hidden" data-testid="filter-summary">{summary}</p>
           <div className="md:hidden">
             <Button kind="secondary" onClick={() => setSheet(true)} testId="open-filters">Filters</Button>
           </div>
           {!sheet && <div className="hidden md:contents">{fields}</div>}
-          <div className="md:mt-6">
+          <div className="md:mt-6 md:justify-self-end">
             <Button kind="secondary" onClick={exportCsv} disabled={!report?.rows.length} testId="export-csv">Export CSV</Button>
           </div>
         </div>
-      </Card>
+      </div>
       <Sheet open={sheet} onOpenChange={setSheet} title="Filters" description={summary} testId="filters-sheet">
         <div className="space-y-4">{fields}<Button onClick={() => setSheet(false)}>Show results</Button></div>
       </Sheet>
@@ -91,6 +105,7 @@ export function ReportPage({ title, intro, icon, endpoint, group = "overall", gr
                   ...(status ? [<RowPill key="status" look={status(r)} />] : []),
                   <TagBadge key="tag" tag={r.source_tag} source={title} />,
                 ])}
+                foot={totals && report.rows.length > 1 ? [...totalsRow(report.columns, report.rows)!, ...(status ? [""] : []), ""] : undefined}
               />
             </Card>
           )}

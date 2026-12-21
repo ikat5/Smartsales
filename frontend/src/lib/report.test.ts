@@ -1,5 +1,24 @@
 import { expect, it } from "vitest";
-import { cellText, countRule, filterSummary, isNumeric, reportPath, visitRule } from "./report";
+import { cellText, countRule, filterSummary, isNumeric, reportPath, totalsRow, visitRule, type ReportColumn } from "./report";
+
+it("totals number and money columns, leaves text, date and pct empty, and gives null for no rows", () => {
+  const cols: ReportColumn[] = [
+    { key: "dealer", label: "Dealer", kind: "text" },
+    { key: "day", label: "Day", kind: "date" },
+    { key: "cartons", label: "Cartons", kind: "number" },
+    { key: "value", label: "Value", kind: "money" },
+    { key: "share", label: "Share", kind: "pct" },
+  ];
+  const rows = [
+    { dealer: "A", day: "2026-12-20", cartons: 2.5, value: 1000, share: 40, source_tag: "real" },
+    { dealer: "B", day: "2026-12-21", cartons: 3, value: "500", share: 60, source_tag: "real" },
+    { dealer: "C", day: "2026-12-21", cartons: null, value: undefined, share: null, source_tag: "real" }, // missing counts as nothing
+  ];
+  expect(totalsRow(cols, rows)).toEqual(["Total", "", "5.5", "৳1,500", ""]);
+  expect(totalsRow(cols, [])).toBeNull();
+  // first column holds a sum: no room for the label, and pct stays empty
+  expect(totalsRow([{ key: "n", label: "N", kind: "number" }, { key: "p", label: "P", kind: "pct" }], [{ n: -2, p: 1, source_tag: "real" }])).toEqual(["-2", ""]);
+});
 
 it("leaves empty filters out of the address and encodes the rest", () => {
   expect(reportPath("/reports/alerts", { q: "  ", group: "overall" })).toBe("/reports/alerts?group=overall");

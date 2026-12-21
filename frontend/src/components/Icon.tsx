@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   down: "M12 5v14m0 0-6-6m6 6 6-6",
   minus: "M5 12h14",
   close: "M6 6l12 12M18 6 6 18",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4",
 };
 export type IconName = keyof typeof P;
 
