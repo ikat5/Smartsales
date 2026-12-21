@@ -1,0 +1,16 @@
+sku,name,category,pack_type,mrp,ptr,cogs,case_size,weight_g
+CC-100,Cold cream 100 ml,lotion_cold_cream,jar,220.0,187.0,95.0,48,120.0
+FW-100,Face wash 100 ml,face_wash_sunscreen,tube,280.0,238.0,115.0,48,115.0
+LIP-4,Lip balm 4 g,lotion_cold_cream,stick,150.0,128.0,45.0,144,15.0
+LOT-200,Body lotion 200 ml,lotion_cold_cream,bottle,320.0,272.0,150.0,24,230.0
+OIL-200,Coconut hair oil 200 ml,hair_care,bottle,190.0,162.0,85.0,36,220.0
+PHP-100,Prickly heat powder 100 g,powder,bottle,110.0,94.0,45.0,72,115.0
+PJ-50,Petroleum jelly 50 ml,lotion_cold_cream,jar,90.0,77.0,38.0,72,60.0
+SHB-180,Shampoo bottle 180 ml,hair_care,bottle,330.0,281.0,140.0,36,200.0
+SHS-12,Shampoo sachet strip (12 x 6 ml),sachet_soap,sachet,60.0,51.0,26.0,40,80.0
+SOAP-100,Beauty soap 100 g,sachet_soap,wrapper,75.0,64.0,30.0,72,110.0
+SUN-50,Sunscreen 50 ml,face_wash_sunscreen,tube,450.0,383.0,170.0,48,65.0
+TAL-100,Talcum powder 100 g,powder,bottle,130.0,111.0,52.0,72,120.0
+BC-50,Beauty cream 50 g,lotion_cold_cream,jar,180.0,153.0,78.0,72,70.0
+AHO-100,Almond hair oil 100 ml,hair_care,bottle,160.0,136.0,70.0,48,120.0
+NSP-75,Neem soap 75 g,sachet_soap,wrapper,55.0,47.0,22.0,72,85.0

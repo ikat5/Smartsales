@@ -586,3 +586,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Found:** no failed attempt is stored for the company. On the live site, with a throwaway company (deleted), the Data page loaded the file and the daily entry form saved a day. The Data update page (yellow button) does not offer `raw_materials`, dealers, markets or company stock, and did not say where to upload them.
 - **Done:** one line on the Data update page links to the Data page for the other file types. Bhai Bhai group got 5 raw materials and 3 production days (19 to 21 Dec 2026), tagged `simulated`; the reports give 1,830 kg in, 206.4 kg wastage, 1 high-wastage day.
 - **Not done:** the user's own error was not seen, so the cause is likely, not proven. Production days still have no file upload; they are typed in.
+
+
+## 2026-12-21 · All open Salesgate UI pull requests merged, test data added (ikat5 session)
+- **Request:** merge every open branch, deploy the latest commit, and push `All_test_data` so a teammate can run the analysis on their own machine.
+- **Done:** merged PRs #137 to #151 (SG-5, SG-6, SG-8 to SG-20). Conflicts were in `e2e/fake-api.ts` and `e2e/theme.spec.ts` (kept both sides), `About.tsx` (chart theme and the error box) and `SalesmanDay.tsx` (SG-6's themed colours, which cover SG-14's). Added `All_test_data/`; all of it is made up.
+- **Checks:** lint, types and build clean; 527 Vitest tests pass. Playwright with a faked API: 233 pass, 24 fail. The same 24 fail on `main` before the merge (1745769).
+- **Known failures, not fixed:** `/` in the dark theme has low contrast on the yellow buttons; Hotspots is 93 px too wide at 360 px; the salesman's day test crashes with its mock data; theme tests of forecast, distribution, targets, routes and inventory crash on the empty fake answer.
+- **Not done:** the backend tests were not run (no backend file changed). `All_test_data/README.md` lists `10_lifting.csv`, but that file is not in the folder.
