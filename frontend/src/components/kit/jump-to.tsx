@@ -41,9 +41,9 @@ export function JumpTo({ targets }: { targets: JumpTarget[] }) {
 
   return (
     <>
-      <button ref={button} type="button" onClick={() => change(true)} aria-haspopup="dialog" aria-expanded={open} aria-keyshortcuts="Control+K Meta+K" data-testid="jump-to" className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 text-sm text-ink-2 ring-1 ring-hairline transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-subtle hover:text-ink active:scale-[0.97]">
-        <SearchIcon /><span className="max-sm:sr-only">Jump to</span>
-        <kbd className="hidden rounded border border-hairline px-1.5 text-xs text-ink-3 lg:inline" aria-hidden>{hint}</kbd>
+      <button ref={button} type="button" onClick={() => change(true)} aria-haspopup="dialog" aria-expanded={open} aria-keyshortcuts="Control+K Meta+K" data-testid="jump-to" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-subtle text-sm text-ink-3 ring-1 ring-inset ring-hairline md:w-[260px] md:justify-start md:gap-2 md:px-3">
+        <SearchIcon /><span className="max-md:sr-only">Search or jump to…</span>
+        <kbd className="ml-auto font-mono text-[12px] text-ink-3 max-md:hidden" aria-hidden>{hint}</kbd>
       </button>
       <Dialog.Root open={open} onOpenChange={change}>
         <Dialog.Portal>
