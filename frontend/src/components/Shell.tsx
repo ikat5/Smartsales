@@ -178,7 +178,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
                 <Link href="/company" aria-label="Dashboard"><CompanyBrand sub={sub} compact /></Link>
               </div>
               <div className="ml-auto flex items-center gap-2">
-                <JumpTo targets={targets} />
+                <JumpTo targets={targets} actions={{ dataUpdate: true, onSignOut: signOut }} />
                 <Link href="/company/weekly" className={`${DATA_UPDATE} max-md:hidden`}><Icon name="plus" className="h-4 w-4" /> Data update</Link>
                 <AlertBell />
                 <ThemeToggle />

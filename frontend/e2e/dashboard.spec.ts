@@ -21,14 +21,14 @@ test("Jump to opens from the button and from Ctrl K, finds the cash book by 'mon
   await open(page);
   const button = page.getByTestId("jump-to");
   await button.click();
-  await page.getByPlaceholder(/Type a page/).fill("money");
+  await page.getByPlaceholder(/Search pages/).fill("money");
   await expect(page.getByRole("option")).toHaveText(["Cash book"]);
-  await page.getByPlaceholder(/Type a page/).fill("qzxv");
+  await page.getByPlaceholder(/Search pages/).fill("qzxv");
   await expect(page.getByText("Nothing matches")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
   await page.keyboard.press("Control+k");
-  await page.getByPlaceholder(/Type a page/).fill("cash");
+  await page.getByPlaceholder(/Search pages/).fill("cash");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/company/trade/cash");
 });
