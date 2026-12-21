@@ -7,7 +7,7 @@ import { toMonthInput } from "@/lib/srTargets";
 import { useApi } from "@/lib/useApi";
 import { ReportPage } from "@/components/ReportPage";
 import { TagBadge } from "@/components/Tag";
-import { Button, Card, ErrorBox, Field, Table, inputCls } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, Table, inputCls } from "@/components/ui";
 
 type TargetItem = {
   salesman_id: number;
@@ -84,7 +84,7 @@ export default function SrTargetsPage() {
             </Link>
           </div>
           <Card title="Set monthly target" aside="Replaces any existing target for the same SR, product and month">
-            {(formErr ?? error) && <div className="mb-3"><ErrorBox error={(formErr ?? error)!} /></div>}
+            {(formErr ?? error) && <div className="mb-3"><ErrorBox error={(formErr ?? error)!} onRetry={formErr ? undefined : reload} /></div>}
             <form onSubmit={saveTarget} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" data-testid="sr-target-form">
               <Field label="Month">
                 <input type="month" className={inputCls} value={activeMonth} onChange={(e) => setMonth(e.target.value)} required />
@@ -118,9 +118,14 @@ export default function SrTargetsPage() {
                     toMonthInput(it.month),
                     num(it.target_qty),
                     <TagBadge key="t" tag={it.source_tag} source="SR targets" />,
-                    <button key="d" type="button" className="text-xs text-rose-700 underline" onClick={() => void removeTarget(it)}>Remove</button>,
+                    <button key="d" type="button" className="min-h-11 px-2 text-xs text-rose-700 underline" onClick={() => void removeTarget(it)}>Remove</button>,
                   ])}
                 />
+              </div>
+            )}
+            {data && data.items.length === 0 && (
+              <div className="mt-4">
+                <Empty title="No targets for this month">Choose an SR and a product above, then save a target.</Empty>
               </div>
             )}
           </Card>

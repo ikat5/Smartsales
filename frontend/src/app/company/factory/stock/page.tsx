@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Figure } from "@/components/kit/figure";
 import { Sheet } from "@/components/kit/sheet";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
@@ -283,7 +284,7 @@ export default function CompanyFactoryStockPage() {
                 className="tabular-nums"
                 data-testid="at-risk-count"
               >
-                {totals.at_risk_count ?? 0}
+                <Figure value={totals.at_risk_count ?? 0} unit="count" />
               </span>
             }
             sub={
@@ -297,7 +298,7 @@ export default function CompanyFactoryStockPage() {
             label="Monthly holding cost"
             value={
               <span className="tabular-nums" data-testid="monthly-holding-cost">
-                {formatHoldingCost(totals.total_monthly_holding_cost)}
+                <Figure value={totals.total_monthly_holding_cost ?? null} unit="bdt" />
               </span>
             }
             sub={

@@ -14,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { ProductionWorkspace } from "@/app/production/ProductionWorkspace";
+import { Figure } from "@/components/kit/figure";
 import { Sheet } from "@/components/kit/sheet";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
@@ -281,7 +282,7 @@ export default function CompanyFactoryPage() {
               label="Raw material used"
               value={
                 <span data-testid="kpi-total-consumption">
-                  {num(consumption.total_kg, 2)} kg <TagBadge tag={consumption.source_tag} source="Production inputs" />
+                  <Figure value={consumption.total_kg} unit="kg" /> <TagBadge tag={consumption.source_tag} source="Production inputs" />
                 </span>
               }
               sub={`${consumption.materials_count} materials · ${consumption.days_count} days`}
@@ -291,7 +292,7 @@ export default function CompanyFactoryPage() {
               status={statusFor(wastage.avg_wastage_pct, { problem: wastage.threshold_pct }, "lower")}
               value={
                 <span data-testid="kpi-avg-wastage">
-                  {pct(wastage.avg_wastage_pct, 1)} <TagBadge tag={wastage.source_tag} source="Production days" />
+                  <Figure value={wastage.avg_wastage_pct} unit="pct" /> <TagBadge tag={wastage.source_tag} source="Production days" />
                 </span>
               }
               sub={`Total wastage: ${num(wastage.total_wastage_kg, 2)} kg`}
@@ -319,7 +320,7 @@ export default function CompanyFactoryPage() {
                   data-testid="kpi-high-wastage-days"
                   className={wastage.high_wastage_days > 0 ? "text-rose-700" : ""}
                 >
-                  {wastage.high_wastage_days}
+                  <Figure value={wastage.high_wastage_days} unit="count" />
                 </span>
               }
               sub={
@@ -503,7 +504,7 @@ export default function CompanyFactoryPage() {
               <Empty
                 title="No raw material consumption in this period"
                 action={
-                  <Button onClick={() => setView("entry")}>Enter daily production</Button>
+                  <Button kind="secondary" onClick={() => setView("entry")}>Enter daily production</Button>
                 }
               >
                 No raw material lines match the selected dates and search filter.

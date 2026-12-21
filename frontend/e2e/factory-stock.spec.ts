@@ -1,5 +1,10 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
+// NumberFlow draws digit wheels, so its textContent is "0123456789"; read the value it announces instead.
+// shortcut: reads the element's private _data, switch to toHaveAccessibleName if Playwright learns ElementInternals roles.
+const figureText = (page: Page, testId: string) =>
+  page.getByTestId(testId).locator("number-flow-react").evaluate((el) => (el as unknown as { _data: { valueAsString: string } })._data.valueAsString);
+
 const COMPANY = { id: "c", slug: "c", name: "Test company", source_tag: "real", has_sales: true, profile: {} };
 
 const LEDGER = {
@@ -169,8 +174,8 @@ for (const width of [1280, 360]) {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Company stock");
     await expect(page.getByTestId("delivery-rate")).toHaveText("50%");
-    await expect(page.getByTestId("at-risk-count")).toHaveText("1");
-    await expect(page.getByTestId("monthly-holding-cost")).toHaveText("৳3,079");
+    await expect.poll(() => figureText(page, "at-risk-count")).toBe("1");
+    await expect.poll(() => figureText(page, "monthly-holding-cost")).toBe("৳3,079");
     await expect(page.getByTestId("runout-risk-1")).toContainText("3.5 d");
     await expect(page.getByTestId("runout-risk-1")).toContainText("At risk");
     await expect(page.getByTestId("ledger-table")).toContainText("Demo Herbal Soap 75g");
