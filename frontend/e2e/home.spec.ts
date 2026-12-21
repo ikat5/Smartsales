@@ -29,8 +29,9 @@ for (const [w, h] of [[360, 800], [1440, 900]]) {
   test(`the headline and the Open Salesgate button fit ${w} x ${h} and nothing scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
-    const box = await page.getByRole("link", { name: "Open Salesgate" }).boundingBox();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(h);
+    const link = page.getByRole("link", { name: "Open Salesgate" });
+    // Magnetic swaps its wrapper after hydration, so the box is null for a moment on a slower first paint.
+    await expect.poll(async () => { const b = await link.boundingBox(); return b ? b.y + b.height : null; }).toBeLessThanOrEqual(h);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
