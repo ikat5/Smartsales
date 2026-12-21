@@ -408,3 +408,17 @@ body {
 .sg-indent-bg { position: fixed; inset: 0; z-index: -1; background: var(--sg-canvas); }
 .sg-indent-bg[data-active] { background: #000; } /* slop-ok: the dark gap behind a receding page */
 @media (prefers-reduced-motion: reduce) { .sg-indent[data-active] { transform: none; } }
+
+/* SG-11 showpieces: both loops pause off screen and in a hidden tab (data-paused), and stand still under reduced motion. */
+.sg-packet { animation: sg-packet 2.4s linear infinite; } /* slop-ok: the one live flow, paused off screen */
+@keyframes sg-packet { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } }
+[data-paused] .sg-packet { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sg-packet { animation: none; stroke-dashoffset: 50; } }
+@property --sg-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.sg-beam { position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--sg-angle), transparent 0 82%, var(--sg-action) 92%, transparent 100%); /* slop-ok: the one border beam */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: sg-beam 6s linear infinite; } /* slop-ok: the one border beam, paused off screen */
+@keyframes sg-beam { to { --sg-angle: 360deg; } }
+[data-paused] .sg-beam { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .sg-beam { animation: none; background: var(--sg-action); } }
