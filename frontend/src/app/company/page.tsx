@@ -9,6 +9,9 @@ import type { ReportData } from "@/lib/report";
 import { longDate, stamp, timeLeft } from "@/lib/format";
 import { Icon, type IconName } from "@/components/Icon";
 import { AttentionToday } from "@/components/AttentionToday";
+import { ActivityFeed } from "@/components/ActivityFeed";
+import { Spotlight } from "@/components/fx/spotlight";
+import { SupplyFlow } from "@/components/SupplyFlow";
 import { SalesVelocity } from "@/components/SalesVelocity";
 import { Skeleton } from "@/components/kit/skeleton";
 import { useSession } from "@/components/Shell";
@@ -85,10 +88,14 @@ export default function Dashboard() {
 
   return (
     <Page title={company ? `Welcome, ${company.name}` : "Dashboard"} intro="Today at a glance: what needs attention first, then your figures and analyses." ready={ready}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="min-w-0 sm:col-span-2 lg:col-span-8"><SalesVelocity /></div>
-        <AttentionToday week={week} />
-      </div>
+      <Spotlight>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="min-w-0 sm:col-span-2 lg:col-span-8"><SalesVelocity /></div>
+          <AttentionToday week={week} />
+          <SupplyFlow className="sm:col-span-2 lg:col-span-8" />
+          <ActivityFeed className="sm:col-span-2 lg:col-span-4" />
+        </div>
+      </Spotlight>
       {!ready && <Skeleton className="min-h-28 rounded-2xl" />}
       {ready && (
         <Card title="Analyses"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" data-testid="next-step">
@@ -115,7 +122,7 @@ export default function Dashboard() {
                   {job ? jobText(job) : "It runs all six analyses at once, usually in 1–4 minutes."}
                 </div>
               </div>
-              <Button testId="run-all" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
+              <Button testId="run-all" kind="secondary" onClick={runAll} disabled={running}><Icon name="play" className="h-4 w-4" /> {running ? "Running…" : "Run analysis"}</Button>
             </>
           ) : (
             <>
