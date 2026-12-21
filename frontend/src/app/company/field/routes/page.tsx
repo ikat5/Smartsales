@@ -6,15 +6,16 @@ import { useSession } from "@/components/Shell";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Select, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { move, parseGeoJsonText, routeGeoJson, type MarketDetail, type RouteShop } from "@/lib/field";
-import { PALETTE } from "@/lib/palette";
-import { MARK } from "@/lib/supply";
+import { paletteFor } from "@/lib/palette";
+import { useTheme } from "@/lib/theme";
+import { markFor } from "@/lib/supply";
 import { useApi } from "@/lib/useApi";
 
 type MarketRow = { id: number; name: string };
 type ShopHit = { id: number; ext_id: string; name: string | null; owner_name: string | null; phone: string | null };
-const COLORS = PALETTE.slice(0, 5);
 
 function RouteMap({ detail }: { detail: MarketDetail }) {
+  const theme = useTheme(), mark = markFor(theme), COLORS = paletteFor(theme);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -23,16 +24,16 @@ function RouteMap({ detail }: { detail: MarketDetail }) {
     const data = routeGeoJson(detail);
     const color: unknown = ["match", ["get", "route"], 0, COLORS[0], 1, COLORS[1], 2, COLORS[2], 3, COLORS[3], COLORS[4]];
     setLayer(m, "field-route", data, [
-      { id: "fence-fill", type: "fill", filter: ["==", ["get", "kind"], "fence"], paint: { "fill-color": MARK.chain, "fill-opacity": 0.12 } },
-      { id: "fence-line", type: "line", filter: ["==", ["get", "kind"], "fence"], paint: { "line-color": MARK.chain, "line-width": 2, "line-dasharray": [2, 2] } },
+      { id: "fence-fill", type: "fill", filter: ["==", ["get", "kind"], "fence"], paint: { "fill-color": mark.chain, "fill-opacity": 0.12 } },
+      { id: "fence-line", type: "line", filter: ["==", ["get", "kind"], "fence"], paint: { "line-color": mark.chain, "line-width": 2, "line-dasharray": [2, 2] } },
       { id: "route-line", type: "line", filter: ["==", ["get", "kind"], "route"], paint: { "line-color": color, "line-width": 2 } },
       { id: "shop-dot", type: "circle", filter: ["==", ["get", "kind"], "shop"], paint: { "circle-radius": 4, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
-      { id: "start-dot", type: "circle", filter: ["==", ["get", "kind"], "start"], paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+      { id: "start-dot", type: "circle", filter: ["==", ["get", "kind"], "start"], paint: { "circle-radius": 8, "circle-color": mark.factory, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
     ]);
     const pts = data.features.flatMap((f) => (f.geometry.type === "Point" ? [f.geometry.coordinates] : f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : []));
     const lons = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
     m.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 40, maxZoom: 15, duration: 0 });
-  }, [detail, ready]);
+  }, [detail, ready, COLORS, mark.chain, mark.factory]);
   return <MapView className="h-[320px] sm:h-[420px]" onReady={(m) => { map.current = m; setReady(true); }} />;
 }
 
@@ -93,6 +94,7 @@ function ShopEditor({ routeId, shops, onSaved }: { routeId: number; shops: Route
 }
 
 function MarketView({ id, readOnly }: { id: number; readOnly: boolean }) {
+  const COLORS = paletteFor(useTheme()).slice(0, 5);
   const { data, error, loading, reload } = useApi<MarketDetail>(`/field/markets/${id}`);
   const [route, setRoute] = useState("");
   const [open, setOpen] = useState<number | null>(null);

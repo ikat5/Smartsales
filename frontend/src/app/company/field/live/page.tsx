@@ -7,7 +7,8 @@ import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { statusFor } from "@/lib/status";
 import { lines } from "@/lib/routeMap";
-import { MARK, fc } from "@/lib/supply";
+import { markFor, fc } from "@/lib/supply";
+import { useTheme } from "@/lib/theme";
 import { agoLabel, coveredAreas, fencePoints, hhmm, pathLine, shopPoints, srPoints, type LiveSr, type SrDay } from "@/lib/tracking";
 import { useApi } from "@/lib/useApi";
 
@@ -15,9 +16,10 @@ const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // in click mode a manager w
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 // Same colours as the layers below; problems are red (NFR-08).
-const KEY = [[MARK.live, "Salesman, inside the market"], [MARK.missed, "Salesman, outside the market"], [MARK.visited, "Shop visited"], [MARK.pending, "Visit outside the market"], [MARK.missed, "Shop not visited"], [MARK.chain, "Way the salesman went (location points)"], [MARK.visited, "Shops visited in order, along the roads"]];
+const key = (mark: ReturnType<typeof markFor>) => [[mark.live, "Salesman, inside the market"], [mark.missed, "Salesman, outside the market"], [mark.visited, "Shop visited"], [mark.pending, "Visit outside the market"], [mark.missed, "Shop not visited"], [mark.chain, "Way the salesman went (location points)"], [mark.visited, "Shops visited in order, along the roads"]];
 
 export default function CompanyFieldLivePage() {
+  const mark = markFor(useTheme());
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   const [picked, setSel] = useState<number | null>(null);
@@ -38,19 +40,19 @@ export default function CompanyFieldLivePage() {
   const d = sel ? day.data : undefined;
   useEffect(() => {
     if (!map || !srs) return;
-    setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": MARK.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], MARK.missed, MARK.live], 8), nameLayer("srs-t", 1.2)]);
-    setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": MARK.chain, "line-width": 3 } }, arrowLayer("path-a", MARK.chain)]);
-    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": MARK.visited, "line-width": 3 } }, arrowLayer("visit-line-a", MARK.visited)]);
-    setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", MARK.visited), nameLayer("visited-t")]);
-    setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", MARK.pending, 7), nameLayer("outside-t")]);
-    setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", MARK.missed), nameLayer("missed-t")]);
+    setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
+    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], mark.missed, mark.live], 8), nameLayer("srs-t", 1.2)]);
+    setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": mark.chain, "line-width": 3 } }, arrowLayer("path-a", mark.chain)]);
+    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.visited, "line-width": 3 } }, arrowLayer("visit-line-a", mark.visited)]);
+    setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", mark.visited), nameLayer("visited-t")]);
+    setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", mark.pending, 7), nameLayer("outside-t")]);
+    setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", mark.missed), nameLayer("missed-t")]);
     const key = `${sel ?? "all"}${demo && sel ? d?.path.length : ""}`; // fit once per selection (in click mode: per move); the refresh must not fight the user's panning
     if (fitted.current !== key && (sel == null || d)) {
       fitted.current = key;
       fitTo(map, [...fencePoints(d?.fence), ...(d?.path.map((p) => [p.lon, p.lat] as [number, number]) ?? []), ...srPoints(srs, sel).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])]);
     }
-  }, [map, srs, d, sel, demo]);
+  }, [map, srs, d, sel, demo, mark]);
 
   const search = (e: React.FormEvent) => { e.preventDefault(); setQ(typed.trim()); setSel(null); };
   const now = Date.now();
@@ -67,7 +69,7 @@ export default function CompanyFieldLivePage() {
           <p role="status" className="sr-only">{srs.length} salesmen shown, {srs.filter((s) => s.outside_fence).length} outside the market. Updated every {demo ? 4 : 30} seconds.</p>
           <MapView onReady={setMap} className="h-[320px] sm:h-[460px]" />
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-700" aria-label="Map key">
-            {KEY.map(([color, word]) => <li key={word} className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: color }} />{word}</li>)}
+            {key(mark).map(([color, word]) => <li key={word} className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: color }} />{word}</li>)}
           </ul>
           {srs.length === 0 ? (
             <Empty title={q ? "No salesman has this mobile number" : "No salesman is on the map yet"}>

@@ -9,9 +9,10 @@ import { useUnits } from "@/lib/geo";
 import { bdt, num } from "@/lib/format";
 import { MapLegend } from "@/components/kit/map-legend";
 import { Term } from "@/components/kit/term";
-import { MARK, SUPPLY_LABEL, areaOptions, dealerCard, dealerFeatures, depotCard, depotFeatures, esc, fc, inArea, inGeometry, shopCard, shopFeatures, spotCard, type Net, type Supply } from "@/lib/supply";
+import { markFor, SUPPLY_LABEL, areaOptions, dealerCard, dealerFeatures, depotCard, depotFeatures, esc, fc, inArea, inGeometry, shopCard, shopFeatures, spotCard, type MarkPalette, type Net, type Supply } from "@/lib/supply";
 import { HotspotIntelligence, type Intelligence } from "@/components/HotspotIntelligence";
-import { MapView, RAMP, nameLayer, popupCards, ramp100, setFactories, setLayer, setPoints, fitTo } from "@/components/MapView";
+import { MapView, rampFor, nameLayer, popupCards, ramp100, setFactories, setLayer, setPoints, fitTo } from "@/components/MapView";
+import { useTheme } from "@/lib/theme";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, Details, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Select, Table, Toggle } from "@/components/ui";
 
@@ -42,20 +43,21 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "opportunity", label: "Opportunities" },
 ];
 
-function fill(mode: Mode, layer: Layer): unknown {
-  if (mode === "gi") return layer === "cell" ? ["match", ["get", "gi"], "hot", MARK.hotspot, "cold", MARK.shop, "rgba(0,0,0,0)"] : ["step", ["get", "hot_cells"], "rgba(0,0,0,0)", 1, "#fca5a5", 5, "#ef4444", 20, "#b91c1c"];
-  if (mode === "opportunity") return layer === "cell" ? ["case", ["get", "opportunity"], MARK.opportunity, "rgba(0,0,0,0)"] : ["step", ["get", "opportunity_cells"], "rgba(0,0,0,0)", 1, "#fed7aa", 5, "#fb923c", 20, "#c2410c"];
+function fill(mode: Mode, layer: Layer, mark: MarkPalette): unknown {
+  if (mode === "gi") return layer === "cell" ? ["match", ["get", "gi"], "hot", mark.hotspot, "cold", mark.shop, "rgba(0,0,0,0)"] : ["step", ["get", "hot_cells"], "rgba(0,0,0,0)", 1, "#fca5a5", 5, "#ef4444", 20, "#b91c1c"];
+  if (mode === "opportunity") return layer === "cell" ? ["case", ["get", "opportunity"], mark.opportunity, "rgba(0,0,0,0)"] : ["step", ["get", "opportunity_cells"], "rgba(0,0,0,0)", 1, "#fed7aa", 5, "#fb923c", 20, "#c2410c"];
   if (mode === "combined" && layer !== "cell") return ramp100("potential");
   return ramp100(mode);
 }
 
-function legend(mode: Mode) {
-  if (mode === "gi") return [{ color: MARK.hotspot, label: "Hot spot (significant cluster of high values)", shape: "area" as const }, { color: MARK.shop, label: "Cold spot", shape: "area" as const }];
-  if (mode === "opportunity") return [{ color: MARK.opportunity, label: "High potential, low or no sales", shape: "area" as const }];
+function legend(mode: Mode, mark: MarkPalette, RAMP: readonly string[]) {
+  if (mode === "gi") return [{ color: mark.hotspot, label: "Hot spot (significant cluster of high values)", shape: "area" as const }, { color: mark.shop, label: "Cold spot", shape: "area" as const }];
+  if (mode === "opportunity") return [{ color: mark.opportunity, label: "High potential, low or no sales", shape: "area" as const }];
   return [{ color: RAMP[1], label: "Low, 0 to 40" }, { color: RAMP[2], label: "Medium, 40 to 60" }, { color: RAMP[3], label: "High, 60 to 80" }, { color: RAMP[4], label: "Top, 80 to 100" }].map((i) => ({ ...i, shape: "area" as const }));
 }
 
 export default function HotspotsPage() {
+  const theme = useTheme(), mark = markFor(theme);
   const products = useApi<{ id: number; name: string }[]>("/engines/products").data;
   const [pid] = useProduct(); // 0 = all: hotspots are per product, so the first product is shown
   const [layer, setLayerKind] = useState<Layer>("cell");
@@ -137,26 +139,26 @@ export default function HotspotsPage() {
   useEffect(() => {
     if (!map || !geo || !data) return;
     setLayer(map, "hs", geo, [
-      { id: "hs-fill", type: "fill", paint: { "fill-color": fill(showMode, layer), "fill-opacity": 0.75 } },
-      { id: "hs-line", type: "line", paint: { "line-color": MARK.depot, "line-width": layer === "cell" ? 0 : 0.5 } },
+      { id: "hs-fill", type: "fill", paint: { "fill-color": fill(showMode, layer, mark), "fill-opacity": 0.75 } },
+      { id: "hs-line", type: "line", paint: { "line-color": mark.depot, "line-width": layer === "cell" ? 0 : 0.5 } },
     ]);
     const pts = (k: string, rows: { lon: number; lat: number }[], extra: (r: never) => object) => ({
       type: "FeatureCollection" as const,
       features: rows.map((r) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [r.lon, r.lat] }, properties: { k, ...extra(r as never) } })),
     });
     setLayer(map, "cl", pts("cluster", show.clusters ? data.clusters : [], (r: Cluster) => ({ shops: r.shops, label: r.label })), [
-      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 6, 60, 16], "circle-color": "rgba(15,118,110,0.2)", "circle-stroke-color": MARK.chain, "circle-stroke-width": 2 } },
+      { id: "cl-c", type: "circle", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "shops"], 5, 6, 60, 16], "circle-color": "rgba(15,118,110,0.2)", "circle-stroke-color": mark.chain, "circle-stroke-width": 2 } },
     ]);
-    setPoints(map, "shops", shopFeatures((show.shops && seen?.shops) || []), MARK.shop, { r: 5 });
-    setPoints(map, "dealers", dealerFeatures((show.dealers && seen?.dealers) || []), MARK.dealer, { r: 8, namesFrom: 10 });
+    setPoints(map, "shops", shopFeatures((show.shops && seen?.shops) || []), mark.shop, { r: 5 });
+    setPoints(map, "dealers", dealerFeatures((show.dealers && seen?.dealers) || []), mark.dealer, { r: 8, namesFrom: 10 });
     setFactories(map, "factory", show.factory && seen ? depotFeatures(seen as Net) : fc([]));
     const name = (r: Top | Place) => [...new Set([r.union_or_ward, r.upazila])].filter(Boolean).join(", ");
     const found = data.basis === "starter" ? spots.locations : spots.opportunities;
     setLayer(map, "top", pts("top", [...(show.hotspots ? spots.hotspots.map((r) => ({ ...r, list: "hotspots" })) : []), ...(show.opportunities ? found.map((r) => ({ ...r, list: "found" })) : [])], (r: Top & { list: string }) => ({ rank: r.rank, list: r.list, name: name(r) })), [
-      { id: "top-c", type: "circle", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "list"], "hotspots", MARK.hotspot, MARK.opportunity], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+      { id: "top-c", type: "circle", paint: { "circle-radius": 8, "circle-color": ["match", ["get", "list"], "hotspots", mark.hotspot, mark.opportunity], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
       { ...nameLayer("top-t"), minzoom: 8.5 },
     ]);
-  }, [map, geo, data, layer, showMode, show, seen, spots]);
+  }, [map, geo, data, layer, showMode, show, seen, spots, mark]);
 
   // the cards read the latest data through this ref, because the map's listeners are added once
   const pname = products?.find((p) => p.id === product)?.name ?? "this product";
@@ -246,7 +248,7 @@ export default function HotspotsPage() {
             ))}
           </fieldset>
           <MapView onReady={onReady} className="h-[460px]" label="Map of hotspots, shops and dealers. The top places are listed in the tables below" />
-          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode), { color: MARK.hotspot, label: "Top hotspot, one of the best places to sell" }, { color: MARK.opportunity, label: starter ? "Possible shop location" : "New opportunity" }, { color: MARK.shop, label: "Your shop" }, { color: MARK.dealer, label: "Dealer (place from their address)" }, { color: MARK.factory, label: "Factory", shape: "factory" as const }, ...(net?.depots?.length ? [{ color: MARK.depot, label: "Planned warehouse, not built yet", shape: "factory" as const }] : []), ...(show.clusters && !starter ? [{ color: MARK.chain, label: "Sales cluster", shape: "ring" as const }] : [])]} />
+          <MapLegend title={`Map key: colour shows ${MODES.find((m) => m.value === showMode)?.label.toLowerCase()}`} items={[...legend(showMode, mark, rampFor(theme)), { color: mark.hotspot, label: "Top hotspot, one of the best places to sell" }, { color: mark.opportunity, label: starter ? "Possible shop location" : "New opportunity" }, { color: mark.shop, label: "Your shop" }, { color: mark.dealer, label: "Dealer (place from their address)" }, { color: mark.factory, label: "Factory", shape: "factory" as const }, ...(net?.depots?.length ? [{ color: mark.depot, label: "Planned warehouse, not built yet", shape: "factory" as const }] : []), ...(show.clusters && !starter ? [{ color: mark.chain, label: "Sales cluster", shape: "ring" as const }] : [])]} />
           {net?.dealers && !net.dealers.length && <div className="mt-2"><Notice>No dealer is recorded yet, so the map has no dealer markers. Add dealers on the Trade page to see who can supply each opportunity.</Notice></div>}
           <p className="mt-1 text-xs text-slate-500">The name beside a dot is its union or ward, then its upazila; zoom in to see every name. A dot with a number is a group: click it to zoom in. Point at or tap a marker or cell for details. Sales basis: {data?.sales_basis}.</p>
         </Card>

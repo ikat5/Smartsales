@@ -2,7 +2,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { PALETTE } from "@/lib/palette";
+import { paletteFor } from "@/lib/palette";
+import { useTheme } from "@/lib/theme";
 import { useChartTheme } from "@/lib/chartTheme";
 import { axisMin, costTrendSentence } from "@/lib/sentences";
 import { ChartFrame, axis, endLabel, grid, tooltip } from "@/components/kit/chart-frame";
@@ -14,7 +15,7 @@ import { useProduct } from "@/lib/product";
 import { OPTION_LABEL, bdt, num, pct, plural } from "@/lib/format";
 import { MapView, arrowLayer, fitTo, nameLayer, popupCards, setFactories, setLayer } from "@/components/MapView";
 import { SupplyChainMap } from "@/components/SupplyChainMap";
-import { MARK, card } from "@/lib/supply";
+import { markFor, card } from "@/lib/supply";
 import { Num, TagBadge } from "@/components/Tag";
 import { Button, Card, DASH, ErrorBox, Loading, NeedsAnalysis, Notice, Page, ProductPicker, Stat, Table } from "@/components/ui";
 
@@ -35,7 +36,7 @@ type WhatIf = { plan: Plan; totals: Totals; places: PlaceRow[]; sites: Site[] };
 type Cost = { key: string; value: number | null; value_min: number | null; value_max: number | null; unit: string; source: string; as_of: string; tag: string };
 type Vendors = { vendors: { name: string; kind: string | string[]; quote_status: string; last_quote: unknown }[] };
 
-const MODE_COLOR: Record<string, string> = Object.fromEntries(["direct", "local_distributor", "rented_warehouse", "own_warehouse", "shared_warehouse", "full_3pl"].map((m, i) => [m, PALETTE[i]]));
+const MODES = ["direct", "local_distributor", "rented_warehouse", "own_warehouse", "shared_warehouse", "full_3pl"];
 const label = (m: string) => OPTION_LABEL[m] ?? m;
 const src = "Distribution engine (HiGHS MILP) with costs from the cost table";
 
@@ -51,6 +52,8 @@ function Route({ p, factory, siteKm }: { p: PlaceRow; factory: string; siteKm?: 
 }
 
 export default function DistributionPage() {
+  const theme = useTheme(), mark = markFor(theme);
+  const modeColor = useMemo<Record<string, string>>(() => Object.fromEntries(MODES.map((m, i) => [m, paletteFor(theme)[i]])), [theme]);
   const ct = useChartTheme();
   const [pid] = useProduct();
   const pname = useApi<{ id: number; name: string }[]>("/products").data?.find((p) => p.id === pid)?.name;
@@ -87,28 +90,28 @@ export default function DistributionPage() {
     const siteAt = Object.fromEntries(sites.map((s) => [s.site_id, s]));
     // one colour from the factory to the place; the marker colours still show how each place is served
     setLayer(map, "links", fc([...sites.map((s) => ({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: [[data.factory.lon, data.factory.lat], [s.lon, s.lat]] }, properties: {} })), ...places.filter((p) => p.site_id && siteAt[p.site_id]).map((p) => ({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: p.path ?? [[siteAt[p.site_id!].lon, siteAt[p.site_id!].lat], [p.lon, p.lat]] }, properties: {} }))]),
-      [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": MARK.chain, "line-width": 2.5 } }, arrowLayer("links-a", MARK.chain)]);
+      [{ id: "links-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.chain, "line-width": 2.5 } }, arrowLayer("links-a", mark.chain)]);
     setFactories(map, "plan-factory", fc([pt(data.factory.lon, data.factory.lat, { kind: "factory", name: `Factory, ${data.factory.city}` })]));
     setLayer(map, "unserved", fc(data.unserved.map((u) => pt(u.lon, u.lat, { name: u.name, pot: u.potential, near: u.nearest_site ?? "", km: u.nearest_site_km ?? "" }))),
-      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": MARK.other, "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
-    setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: MODE_COLOR[p.mode] ?? MARK.other, r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
+      [{ id: "unserved-c", type: "circle", paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": mark.other, "circle-stroke-width": 2 } }, nameLayer("unserved-t")]);
+    setLayer(map, "places", fc(places.map((p) => pt(p.lon, p.lat, { id: p.place_id, name: p.name, mode: label(p.mode), via: p.site_name ?? "", c: modeColor[p.mode] ?? mark.other, r: 4 + Math.sqrt(p.units_day), cost: p.monthly_bdt, unit: p.bdt_per_unit }))),
       [{ id: "places-c", type: "circle", paint: { "circle-radius": ["min", 14, ["get", "r"]], "circle-color": ["get", "c"], "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
        { ...nameLayer("places-t", ["/", ["+", 4, ["min", 14, ["get", "r"]]], 11]), filter: ["!", ["in", ["get", "id"], ["literal", sites.map((s) => s.site_id)]]] }]); // a warehouse writes its own name
-    setLayer(map, "sites", fc(sites.map((s) => pt(s.lon, s.lat, { name: s.name, kind: label(s.kind), c: MODE_COLOR[s.kind], n: s.places }))),
-      [{ id: "sites-c", type: "circle", paint: { "circle-radius": 11, "circle-color": MARK.factory, "circle-stroke-color": ["get", "c"], "circle-stroke-width": 4 } },
+    setLayer(map, "sites", fc(sites.map((s) => pt(s.lon, s.lat, { name: s.name, kind: label(s.kind), c: modeColor[s.kind], n: s.places }))),
+      [{ id: "sites-c", type: "circle", paint: { "circle-radius": 11, "circle-color": mark.factory, "circle-stroke-color": ["get", "c"], "circle-stroke-width": 4 } },
        { id: "sites-t", type: "symbol", layout: { "text-field": ["get", "name"], "text-offset": [0, 1.6], "text-size": 12, "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 } }]);
     fitTo(map, [...places.map((p) => [p.lon, p.lat]), ...data.unserved.map((u) => [u.lon, u.lat])] as [number, number][]);
-  }, [map, places, sites, data]);
+  }, [map, places, sites, data, mark, modeColor]);
 
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
     popupCards(m, () => ({
-      "sites-c": (p) => card({ title: String(p.name), kind: `Planned warehouse, ${String(p.kind).toLowerCase()}`, color: MARK.factory, rows: [["Serves", `${p.n} places`]], note: "Suggested by this analysis. It does not exist yet." }),
+      "sites-c": (p) => card({ title: String(p.name), kind: `Planned warehouse, ${String(p.kind).toLowerCase()}`, color: mark.factory, rows: [["Serves", `${p.n} places`]], note: "Suggested by this analysis. It does not exist yet." }),
       "places-c": (p) => card({ title: String(p.name), kind: "Place you sell to", color: String(p.c), rows: [["Best way", String(p.mode)], ["From", String(p.via)], ["Cost a month", bdt(Number(p.cost))], ["Cost per unit", `৳${num(Number(p.unit), 2)}`]] }),
-      "unserved-c": (p) => card({ title: String(p.name), kind: "Hotspot place, no sales yet", color: MARK.depot, rows: [["Potential", `${p.pot} of 100`], ["Nearest warehouse", p.near ? `${p.near}, about ${p.km} km by road (estimate)` : null]] }),
-      "plan-factory-c": (p) => card({ title: String(p.name), kind: "Factory", color: MARK.factory, rows: [], note: "Centre of the city: the exact address is not stored." }),
+      "unserved-c": (p) => card({ title: String(p.name), kind: "Hotspot place, no sales yet", color: mark.depot, rows: [["Potential", `${p.pot} of 100`], ["Nearest warehouse", p.near ? `${p.near}, about ${p.km} km by road (estimate)` : null]] }),
+      "plan-factory-c": (p) => card({ title: String(p.name), kind: "Factory", color: mark.factory, rows: [], note: "Centre of the city: the exact address is not stored." }),
     }));
-  }, []);
+  }, [mark]);
 
   const byMode = useMemo(() => {
     const o: Record<string, number> = {};
@@ -173,7 +176,7 @@ export default function DistributionPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="The suggested warehouse plan" aside={whatIf ? "What-if result" : `Factory in ${f}, about ${num(Math.min(...data.places.map((p) => p.factory_km)))}–${num(Math.max(...data.places.map((p) => p.factory_km)))} km away`}>
           <MapView onReady={onReady} className="h-[460px]" label="Map of warehouses and the places they serve" />
-          <MapLegend title="Map key: colour is how a place is served" items={[{ color: MARK.factory, label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: MODE_COLOR[m], label: label(m) })), { color: MARK.other, label: "Hotspot place with no sales yet", shape: "ring" }, { color: MARK.chain, label: "Way of the goods: factory, warehouse, place", shape: "line" }, { color: MARK.factory, label: "Factory", shape: "factory" }]} />
+          <MapLegend title="Map key: colour is how a place is served" items={[{ color: mark.factory, label: "Warehouse, ring colour shows its kind", shape: "ring" }, ...Object.keys(byMode).map((m) => ({ color: modeColor[m], label: label(m) })), { color: mark.other, label: "Hotspot place with no sales yet", shape: "ring" }, { color: mark.chain, label: "Way of the goods: factory, warehouse, place", shape: "line" }, { color: mark.factory, label: "Factory", shape: "factory" }]} />
           <p className="mt-1 text-xs text-slate-500">Dot size = units a day. {places?.some((p) => p.path) ? "Lines follow the road from the warehouse to each place it serves; the line from the factory to a warehouse is straight." : "Lines join each place to the warehouse that serves it; run the analysis again to see the roads."} Point at or tap a dot for its cost.</p>
         </Card>
         <Card title="What if?" aside="Recalculated now, not saved">
@@ -223,7 +226,7 @@ export default function DistributionPage() {
                 <Fragment key={p.place_id}>
                   <tr className={`cursor-pointer border-b border-slate-100 align-top hover:bg-teal-50 ${open === p.place_id ? "bg-teal-50" : ""}`} onClick={() => setOpen(open === p.place_id ? null : p.place_id)}>
                     <td className="px-2 py-2"><button type="button" aria-expanded={open === p.place_id} onClick={(e) => { e.stopPropagation(); setOpen(open === p.place_id ? null : p.place_id); }} className="text-left font-semibold text-slate-900 hover:underline">{p.name}</button><div className="text-xs text-slate-500">{p.district} · {p.shops} shops{p.haor_share > 0 ? ` · ${pct(p.haor_share * 100, 0)} haor` : ""}</div></td>
-                    <td className="px-2 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: MODE_COLOR[p.mode] }} />{label(p.mode)}</span></td>
+                    <td className="px-2 py-2"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: modeColor[p.mode] }} />{label(p.mode)}</span></td>
                     <td className="px-2 py-2 text-xs"><Route p={p} factory={f} siteKm={sites?.find((s) => s.site_id === p.site_id)?.factory_km} /></td>
                     <td className="px-2 py-2 text-right">{num(p.units_day, 1)}</td>
                     <td className="px-2 py-2 text-right"><Num tag={p.tag} source={src}>{bdt(p.monthly_bdt)}</Num></td>

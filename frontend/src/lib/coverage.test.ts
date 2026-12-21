@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_ROUTE, coverShops, coverStats, marketAreas, type Coverage } from "./coverage";
-import { PALETTE } from "./palette";
-import { MARK } from "./supply";
+import { PALETTE, PALETTE_DARK } from "./palette";
+import { MARK, MARK_DARK } from "./supply";
 
 const sq: GeoJSON.Geometry = { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] };
 const C: Coverage = {
@@ -18,6 +18,8 @@ describe("coverage", () => {
   });
   it("colours shops: visited green, on a route by market, on no route grey", () =>
     expect(coverShops(C).features.map((f) => f.properties!.c)).toEqual([MARK.visited, PALETTE[0], NO_ROUTE]));
+  it("uses the dark palette and marks on the dark theme", () =>
+    expect(coverShops(C, "dark").features.map((f) => f.properties!.c)).toEqual([MARK_DARK.visited, PALETTE_DARK[0], MARK_DARK.other]));
   it("counts shops on and off routes, and markets with a salesman", () => {
     expect(coverStats(C)).toEqual({ shops: 3, onRoute: 2, noRoute: 1, visited: 1, staffed: 1, markets: 2 });
     expect(coverStats({ day: "", markets: [], shops: [] })).toEqual({ shops: 0, onRoute: 0, noRoute: 0, visited: 0, staffed: 0, markets: 0 });
