@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { MapLegend } from "@/components/kit/map-legend";
 import { StatusPill } from "@/components/kit/status-pill";
@@ -9,9 +9,9 @@ import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
 import { herePoint, nextShop, routeLine, routeShops, visitedLine, type RouteMap } from "@/lib/routeMap";
-import { MARK, fc } from "@/lib/supply";
-
-const WALKED = "#1d4ed8", DONE = "#16a34a";
+import { fc, markFor } from "@/lib/supply";
+import { mapChrome } from "@/lib/mapTheme";
+import { useTheme } from "@/lib/theme";
 
 /** Today's shops with names, the planned line and the visited shops in order. In click mode a tap moves the SR there. */
 export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => void; onMoved: () => void }) {
@@ -20,6 +20,8 @@ export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const next = nextShop(d.shops);
+  const theme = useTheme(), mark = markFor(theme), chrome = useMemo(() => mapChrome(theme), [theme]);
+  const walked = theme === "dark" ? mark.live : "#1d4ed8"; // the walked path needs its own blue in light, a lighter one on navy
 
   async function send(path: "step" | "reset", json: object) {
     if (busy) return;
@@ -44,16 +46,16 @@ export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => 
 
   useEffect(() => {
     if (!map) return;
-    setLayer(map, "sr-fence", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "sr-fence-l", type: "line", paint: { "line-color": "#64748b", "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "sr-plan", routeLine(d), [{ id: "sr-plan-l", type: "line", paint: { "line-color": MARK.chain, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
-    setLayer(map, "sr-path", visitedLine(d), [{ id: "sr-path-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": DONE, "line-width": 4 } }, arrowLayer("sr-path-a", DONE)]);
-    setLayer(map, "sr-here", herePoint(d.path), [{ id: "sr-here-c", type: "circle", paint: { "circle-radius": 17, "circle-color": WALKED, "circle-opacity": 0.35, "circle-stroke-color": WALKED, "circle-stroke-width": 2 } }]);
+    setLayer(map, "sr-fence", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "sr-fence-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
+    setLayer(map, "sr-plan", routeLine(d), [{ id: "sr-plan-l", type: "line", paint: { "line-color": mark.chain, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
+    setLayer(map, "sr-path", visitedLine(d), [{ id: "sr-path-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.visited, "line-width": 4 } }, arrowLayer("sr-path-a", mark.visited)]);
+    setLayer(map, "sr-here", herePoint(d.path), [{ id: "sr-here-c", type: "circle", paint: { "circle-radius": 17, "circle-color": walked, "circle-opacity": 0.35, "circle-stroke-color": walked, "circle-stroke-width": 2 } }]);
     setLayer(map, "sr-shops", routeShops(d.shops), [
-      { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["case", ["==", ["get", "v"], 1], MARK.visited, MARK.pending], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
-      { id: "sr-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } },
+      { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["case", ["==", ["get", "v"], 1], mark.visited, mark.pending], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } },
+      { id: "sr-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": chrome.markerStroke } },
       nameLayer("sr-shops-t", 1.3),
     ]);
-  }, [map, d]);
+  }, [map, d, mark, chrome, walked]);
   const fitted = useRef(false);
   useEffect(() => {
     if (!map || fitted.current) return;
@@ -68,7 +70,7 @@ export function SrRouteMap({ d, reload, onMoved }: { d: RouteMap; reload: () => 
       {problem && <div className="mt-3"><ErrorBox error={problem} /></div>}
       <div className="mt-3">
         <MapView onReady={(m) => { setMap(m); m.on("click", (e) => click.current(e)); }} className={`h-[380px] ${d.demo ? "[&_canvas]:!cursor-pointer" : ""}`} label={t("myRoute")} />
-        <MapLegend title={t("mapKey")} items={[{ color: MARK.visited, label: t("keyVisited") }, { color: MARK.pending, label: t("keyPending") }, { color: DONE, label: t("keyDone") }, { color: WALKED, label: t("keyHere") }, { color: MARK.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: "#64748b", label: t("keyFence"), dashed: true }] : [])]} />
+        <MapLegend title={t("mapKey")} items={[{ color: mark.visited, label: t("keyVisited") }, { color: mark.pending, label: t("keyPending") }, { color: mark.visited, label: t("keyDone") }, { color: walked, label: t("keyHere") }, { color: mark.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: mark.depot, label: t("keyFence"), dashed: true }] : [])]} />
       </div>
       {d.demo && (
         <div className="mt-3 flex flex-wrap gap-2">

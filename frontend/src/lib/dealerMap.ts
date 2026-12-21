@@ -1,4 +1,6 @@
 // B7 (FR-RTE-03): Pure helpers for the dealer supply map. No React and no network, so Vitest can test them.
+import { PALETTE, PALETTE_DARK } from "./palette";
+import type { Theme } from "./theme";
 
 export type DealerMapStop = {
   seq: number;
@@ -112,9 +114,13 @@ export function hasShortcutRoutes(routes: DealerMapRoute[]): boolean {
 }
 
 /** Build GeoJSON features (LineString in [lon, lat] + Point stops in seq order) for MapView. */
-export function toMapGeoJson(routes: DealerMapRoute[]): GeoJSON.FeatureCollection {
+/** The server colours routes from `PALETTE` by index; in the dark theme each gets the same slot of `PALETTE_DARK`. */
+const routeColour = (c: string, t: Theme) => (t === "dark" && PALETTE.includes(c) ? PALETTE_DARK[PALETTE.indexOf(c)] : c);
+
+export function toMapGeoJson(routes: DealerMapRoute[], theme: Theme = "light"): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
-  for (const r of routes) {
+  for (const rt of routes) {
+    const r = { ...rt, color: routeColour(rt.color, theme) };
     if (r.line.length >= 2) {
       features.push({
         type: "Feature",

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { Legend, MapView, esc, fitTo, setLayer } from "@/components/MapView";
 import { useSession } from "@/components/Shell";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/dealerMap";
 import { num } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
+import { mapChrome } from "@/lib/mapTheme";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 export default function DealerMapPage() {
@@ -26,6 +28,8 @@ export default function DealerMapPage() {
   const [marketId, setMarketId] = useState<number>(0);
   const [routeId, setRouteId] = useState<number>(0);
   const [map, setMap] = useState<MLMap | null>(null);
+  const theme = useTheme(), chrome = useMemo(() => mapChrome(theme), [theme]);
+  const themed = useRef(theme); // a theme switch recolours the layers but must not move the view
 
   const routesInMarket = useMemo(
     () => filterRoutes(data?.routes ?? [], marketId || null, null),
@@ -40,7 +44,7 @@ export default function DealerMapPage() {
 
   useEffect(() => {
     if (!map || !data) return;
-    const gj = toMapGeoJson(visibleRoutes);
+    const gj = toMapGeoJson(visibleRoutes, theme);
     setLayer(map, "dealer-supply", gj, [
       {
         id: "dealer-route-road",
@@ -63,7 +67,7 @@ export default function DealerMapPage() {
         paint: {
           "circle-radius": 9,
           "circle-color": ["get", "color"],
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": chrome.markerStroke,
           "circle-stroke-width": 2,
         },
       },
@@ -77,11 +81,12 @@ export default function DealerMapPage() {
           "text-font": ["Noto Sans Regular"],
           "text-allow-overlap": true,
         },
-        paint: { "text-color": "#ffffff" },
+        paint: { "text-color": chrome.markerStroke },
       },
     ]);
-    fitTo(map, fitPoints(visibleRoutes));
-  }, [map, data, visibleRoutes]);
+    if (themed.current === theme) fitTo(map, fitPoints(visibleRoutes));
+    themed.current = theme;
+  }, [map, data, visibleRoutes, theme, chrome]);
 
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
