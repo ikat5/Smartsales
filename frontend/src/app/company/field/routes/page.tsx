@@ -6,11 +6,13 @@ import { useSession } from "@/components/Shell";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Select, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { move, parseGeoJsonText, routeGeoJson, type MarketDetail, type RouteShop } from "@/lib/field";
+import { PALETTE } from "@/lib/palette";
+import { MARK } from "@/lib/supply";
 import { useApi } from "@/lib/useApi";
 
 type MarketRow = { id: number; name: string };
 type ShopHit = { id: number; ext_id: string; name: string | null; owner_name: string | null; phone: string | null };
-const COLORS = ["#0f766e", "#b45309", "#7c3aed", "#be123c", "#1d4ed8"];
+const COLORS = PALETTE.slice(0, 5);
 
 function RouteMap({ detail }: { detail: MarketDetail }) {
   const map = useRef<MLMap | null>(null);
@@ -21,11 +23,11 @@ function RouteMap({ detail }: { detail: MarketDetail }) {
     const data = routeGeoJson(detail);
     const color: unknown = ["match", ["get", "route"], 0, COLORS[0], 1, COLORS[1], 2, COLORS[2], 3, COLORS[3], COLORS[4]];
     setLayer(m, "field-route", data, [
-      { id: "fence-fill", type: "fill", filter: ["==", ["get", "kind"], "fence"], paint: { "fill-color": "#0f766e", "fill-opacity": 0.12 } },
-      { id: "fence-line", type: "line", filter: ["==", ["get", "kind"], "fence"], paint: { "line-color": "#0f766e", "line-width": 2, "line-dasharray": [2, 2] } },
+      { id: "fence-fill", type: "fill", filter: ["==", ["get", "kind"], "fence"], paint: { "fill-color": MARK.chain, "fill-opacity": 0.12 } },
+      { id: "fence-line", type: "line", filter: ["==", ["get", "kind"], "fence"], paint: { "line-color": MARK.chain, "line-width": 2, "line-dasharray": [2, 2] } },
       { id: "route-line", type: "line", filter: ["==", ["get", "kind"], "route"], paint: { "line-color": color, "line-width": 2 } },
       { id: "shop-dot", type: "circle", filter: ["==", ["get", "kind"], "shop"], paint: { "circle-radius": 4, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1 } },
-      { id: "start-dot", type: "circle", filter: ["==", ["get", "kind"], "start"], paint: { "circle-radius": 8, "circle-color": "#dc2626", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
+      { id: "start-dot", type: "circle", filter: ["==", ["get", "kind"], "start"], paint: { "circle-radius": 8, "circle-color": MARK.factory, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
     ]);
     const pts = data.features.flatMap((f) => (f.geometry.type === "Point" ? [f.geometry.coordinates] : f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : []));
     const lons = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
@@ -111,7 +113,7 @@ function MarketView({ id, readOnly }: { id: number; readOnly: boolean }) {
       <RouteMap detail={data} />
       <p className="text-sm text-slate-600" data-testid="fence-state">
         Fence: {data.fence ? (data.fence_source === "upload" ? "uploaded GeoJSON" : "automatic, around the route shops") : "none yet; add route shops or upload a GeoJSON polygon"}.
-        Start point is the red dot ({data.start_radius_m} m).
+        Start point is the large dot ({data.start_radius_m} m).
       </p>
       {msg && <ErrorBox error={msg} />}
       {!readOnly && (
@@ -154,7 +156,7 @@ function MarketView({ id, readOnly }: { id: number; readOnly: boolean }) {
       {!readOnly && (
         <form className="flex items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (route.trim()) act(async () => { await api(`/field/markets/${id}/routes`, { method: "POST", json: { name: route } }); setRoute(""); }); }}>
           <Field label="New route name"><input className={inputCls} value={route} onChange={(e) => setRoute(e.target.value)} /></Field>
-          <Button type="submit">Add route</Button>
+          <Button type="submit" kind={open ? "secondary" : "primary"}>Add route</Button>
         </form>
       )}
     </div>
