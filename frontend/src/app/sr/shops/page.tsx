@@ -44,13 +44,13 @@ export default function ShopsPage() {
       {problem && <ErrorBox error={problem} />}
       {plan.data.routes.map((r) => (
         <Card key={r.id} title={t("routeName", { route: r.name })}>
-          <ol className="divide-y divide-slate-100">
+          <ol className="divide-y divide-hairline">
             {r.shops.map((s) => {
               const key = shopStatusKey(s.status);
               return (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3" data-testid="shop-row">
                   <div className="max-w-full flex-1 space-y-1">
-                    <div className="break-words font-medium text-slate-900">{digits(String(s.seq), lang)}. {s.name ?? s.owner_name}</div>
+                    <div className="break-words font-medium text-ink">{digits(String(s.seq), lang)}. {s.name ?? s.owner_name}</div>
                     {key && <StatusPill status={s.status === "ordered" ? "good" : "watch"} label={t(key)} />}
                   </div>
                   <div className="shrink-0 whitespace-nowrap">

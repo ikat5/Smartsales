@@ -19,10 +19,10 @@ describe("msUntilNextPing", () => {
 
 describe("pingNote", () => {
   it("names each state", () => {
-    expect(pingNote({ sentAt: null, stored: false, failed: false })).toBe("trackWaiting");
-    expect(pingNote({ sentAt: 1, stored: true, failed: false })).toBe("trackOn");
-    expect(pingNote({ sentAt: 1, stored: false, failed: false })).toBe("trackOutside");
-    expect(pingNote({ sentAt: 1, stored: true, failed: true })).toBe("trackFail");
+    expect(pingNote({ sentAt: null, stored: false, failed: false })).toEqual({ key: "pingWaiting", status: "watch" });
+    expect(pingNote({ sentAt: 1, stored: true, failed: false })).toEqual({ key: "pingOn", status: "good" });
+    expect(pingNote({ sentAt: 1, stored: false, failed: false })).toEqual({ key: "pingOutside", status: "watch" });
+    expect(pingNote({ sentAt: 1, stored: true, failed: true })).toEqual({ key: "pingFail", status: "problem" });
   });
 });
 
