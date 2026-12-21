@@ -59,7 +59,7 @@ test("dealer sees each order once, as a card with a status word, in Bangla, at 3
   const [barBox, tabBox] = await Promise.all([page.getByTestId("dealer-bar").boundingBox(), tabs.boundingBox()]);
   expect(barBox && tabBox && barBox.y + barBox.height <= tabBox.y + 1).toBe(true);
   // B5 delivery form opens on the single-rendered card
-  await page.getByTestId("open-delivery-1").click();
+  await page.getByTestId("order").first().click();
   await expect(page.getByTestId("delivery-form-1")).toBeVisible();
   await page.getByTestId("delivery-form-1").getByRole("button", { name: "বাতিল" }).click();
   await expect(page.getByTestId("delivery-form-1")).toBeHidden();
