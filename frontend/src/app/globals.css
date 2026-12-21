@@ -285,6 +285,8 @@ body {
   color: var(--sg-ink);
 }
 
+@keyframes sg-draw { to { stroke-dashoffset: 0 } }
+
 /* Navy hero: deep navy into royal blue, a soft glow from below and a thin light arc. */
 .hero-navy {
   position: relative;
