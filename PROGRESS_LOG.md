@@ -579,3 +579,10 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Done:** no new routing at page time. The Distribution analysis already stores the road line of each shop-to-shop leg of every route (`chain`, made by the laptop worker with OSRM, else the road graph). A new pure function `day_route.road_line` joins shops in any order with those lines, in either direction, and keeps a straight line where none is stored (two visited shops that are not neighbours on a route, or a shop that moved). Used by the salesman's route map (planned and visited), the live map (visited) and Routes > Salesman's day (visit order). On a wide screen the dealer and salesman pages show their pages in a side list and the page name in the header; phones keep the bottom tabs.
 - **Checks:** unit tests for `road_line`, 33 tracking API tests, Vitest, Playwright (16, with a side-menu test). For Bhai Bhai, Emon's 12 route shops give an 829-point road line.
 - **Limits:** a route added or changed after the last Distribution run has straight lines until Distribution runs again. Bhai Bhai's stored lines come from the road graph, as OSRM was off at that run; run Distribution with OSRM on for its car routes.
+
+
+## 2026-12-21 · Production test data, and a way out of the Data update page (ikat5 session)
+- **Request:** the upload of `raw_materials.csv` did not work; fix it and load the data so the production report can be seen.
+- **Found:** no failed attempt is stored for the company. On the live site, with a throwaway company (deleted), the Data page loaded the file and the daily entry form saved a day. The Data update page (yellow button) does not offer `raw_materials`, dealers, markets or company stock, and did not say where to upload them.
+- **Done:** one line on the Data update page links to the Data page for the other file types. Bhai Bhai group got 5 raw materials and 3 production days (19 to 21 Dec 2026), tagged `simulated`; the reports give 1,830 kg in, 206.4 kg wastage, 1 high-wastage day.
+- **Not done:** the user's own error was not seen, so the cause is likely, not proven. Production days still have no file upload; they are typed in.
