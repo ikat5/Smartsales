@@ -180,3 +180,25 @@ for (const { path, role } of collectRoutes()) {
     }
   }
 }
+
+// DEMO_SHOTS=1 npx playwright test theme -g "demo shot": the SR screens the home hero shows (public/demo/sr-<theme>.jpg).
+const SHOPS = Array.from({ length: 14 }, (_, i) => ({
+  id: i + 1, name: `Shop ${i + 1}`, lon: 91.86 + i * 0.002, lat: 24.89 + (i % 3) * 0.002, area: "Zindabazar",
+  visited: i < 6, visited_at: i < 6 ? `2026-12-21T0${4 + (i >> 1)}:${(i % 2) * 30 + 10}:00Z` : null,
+}));
+if (process.env.DEMO_SHOTS === "1") {
+  for (const theme of THEMES) {
+    test(`demo shot sr-${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript(() => localStorage.setItem("ss_lang", "en"));
+      await openAs(page, "sr", "/sr", (url) => {
+        const p = url.pathname.replace("/api", "");
+        if (p === "/field/sr/today") return { name: "Rahim", market: "Zindabazar", attendance: { status: "on_time", checked_in_at: "2026-12-21T03:41:00Z", distance_m: 20 } };
+        if (p === "/field/sr/route-map") return { demo: false, market: { name: "Zindabazar", fence: null }, shops: SHOPS, path: [] };
+      }, theme);
+      await expect(page.getByTestId("check-in-time")).toHaveText("09:41");
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `public/demo/sr-${theme}.jpg`, type: "jpeg", quality: 85 });
+    });
+  }
+}

@@ -349,25 +349,6 @@ body {
   color: var(--sg-ink-2);
 }
 
-/* ---------- Home journey: the dashed path between scenes draws once, left to right, in under 1 s. Scenes are visible from the first frame. ---------- */
-.journey-path {
-  animation: journey-draw 220ms var(--ease-out) both;
-  animation-delay: calc(var(--i) * 160ms);
-}
-@keyframes journey-draw {
-  from { clip-path: inset(-4px 100% -4px -4px); }
-  to { clip-path: inset(-4px); }
-}
-@media (hover: hover) and (pointer: fine) {
-  .journey-scene { transition: transform 150ms ease; }
-  .journey-scene:hover { transform: translateY(-4px); }
-}
-/* Reduced motion: the path is drawn complete and nothing moves. */
-@media (prefers-reduced-motion: reduce) {
-  .journey-path { animation: none; }
-  .journey-scene { transition: none; }
-  .journey-scene:hover { transform: none; }
-}
 /* Net for kit components (popovers, sheets, toasts): with reduced motion nothing moves, content still shows. */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
