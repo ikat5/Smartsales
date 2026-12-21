@@ -7,3 +7,5 @@
 }
 /* 48 px targets (the shared parts are 44 px on phones) */
 .sr-field :is(button, input:not([type="checkbox"]), select, textarea, a.inline-flex, [data-testid="back"]) { min-height: 3rem; }
+/* the map zoom buttons are 29 px squares by default */
+.sr-field .maplibregl-ctrl-group button { width: 3rem; height: 3rem; }
