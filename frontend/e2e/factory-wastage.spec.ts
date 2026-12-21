@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// NumberFlow draws digit wheels, so its textContent is "0123456789"; read the value it announces instead.
+// shortcut: reads the element's private _data, switch to toHaveAccessibleName if Playwright learns ElementInternals roles.
+const figureText = (page: Page, testId: string) =>
+  page.getByTestId(testId).locator("number-flow-react").evaluate((el) => (el as unknown as { _data: { valueAsString: string } })._data.valueAsString);
+
 const CONSUMPTION_REPORT = {
   date_from: "2026-12-18",
   date_to: "2026-12-20",
@@ -139,7 +144,7 @@ for (const width of [1280, 360]) {
 
     // Trend badge visible
     await expect(page.getByTestId("wastage-trend-badge")).toHaveText("Rising");
-    await expect(page.getByTestId("kpi-high-wastage-days")).toHaveText("1");
+    await expect.poll(() => figureText(page, "kpi-high-wastage-days")).toBe("1");
 
     // SRS example 2: 200 -> 180 = 20 kg, 10%, OK
     const rowNormal = page.getByTestId("wastage-row-2026-12-18");
@@ -173,5 +178,25 @@ for (const width of [1280, 360]) {
 
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
+  });
+}
+
+// The average-wastage pill compares against the API's threshold_pct, never a typed-in number.
+for (const [avg, word] of [[WASTAGE_REPORT.threshold_pct - 1, "On track"], [WASTAGE_REPORT.threshold_pct + 1, "Problem"]] as const) {
+  test(`average wastage ${avg}% against a ${WASTAGE_REPORT.threshold_pct}% threshold reads "${word}"`, async ({ page }) => {
+    await page.route("**/api/**", (route) => {
+      const p = new URL(route.request().url()).pathname.replace("/api", "");
+      if (p === "/factory/production/consumption") return route.fulfill({ json: CONSUMPTION_REPORT });
+      if (p === "/factory/production/wastage") return route.fulfill({ json: { ...WASTAGE_REPORT, avg_wastage_pct: avg } });
+      if (p === "/alerts") return route.fulfill({ json: { unread: 0, items: [] } });
+      return route.fulfill({ json: {} });
+    });
+    await page.addInitScript(() => {
+      localStorage.setItem("ss_token", "t");
+      localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: "m@test.local", role: "company_user", company_id: "c", company_slug: "c" }));
+    });
+    await page.goto("/company/factory");
+    const tile = page.getByTestId("factory-kpis").locator(":scope > div").filter({ hasText: "Average wastage" });
+    await expect(tile.locator("[data-status]")).toHaveText(word);
   });
 }
