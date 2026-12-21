@@ -3,8 +3,9 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Map as MLMap } from "maplibre-gl";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PALETTE } from "@/lib/palette";
+import { useChartTheme } from "@/lib/chartTheme";
 import { axisMin, costTrendSentence } from "@/lib/sentences";
-import { AXIS, ChartFrame, GRID, endLabel } from "@/components/kit/chart-frame";
+import { ChartFrame, axis, endLabel, grid, tooltip } from "@/components/kit/chart-frame";
 import { MapLegend } from "@/components/kit/map-legend";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -49,6 +50,7 @@ function Route({ p, factory, siteKm }: { p: PlaceRow; factory: string; siteKm?: 
 }
 
 export default function DistributionPage() {
+  const ct = useChartTheme();
   const [pid] = useProduct();
   const pname = useApi<{ id: number; name: string }[]>("/products").data?.find((p) => p.id === pid)?.name;
   const { data, error, notFound } = useApi<Dist>(`/engines/distribution${pid ? `?product_id=${pid}` : ""}`);
@@ -256,7 +258,7 @@ export default function DistributionPage() {
         source={src}
         answer={costTrendSentence(data.sensitivity)}
         alt={`Line chart of the cost per unit against units a day. ${costTrendSentence(data.sensitivity) ?? ""}`}
-        legend={[{ color: PALETTE[0], label: "Cost per unit (৳)" }]}
+        legend={[{ color: ct.main, label: "Cost per unit (৳)" }]}
         empty={data.sensitivity.length ? undefined : "No volumes were tested. Run the analysis again."}
         note="The plan is re-solved at each volume from 300 to 35,000 units a day. Hover or tap a point to see how many warehouses it opens."
         table={{ head: ["Units a day", "Cost per unit", "Warehouses"], align: ["right", "right", "right"], rows: data.sensitivity.map((r) => [num(r.units_day), `৳${num(r.bdt_per_unit, 2)}`, num(r.sites)]) }}
@@ -264,15 +266,16 @@ export default function DistributionPage() {
       >
         <ResponsiveContainer>
           <LineChart data={data.sensitivity} margin={{ top: 18, right: 10, bottom: 0, left: 0 }}>
-            <CartesianGrid {...GRID} />
-            <XAxis dataKey="units_day" tickFormatter={(v) => num(v)} {...AXIS} />
-            <YAxis width={48} domain={[axisMin(data.sensitivity.map((r) => r.bdt_per_unit)), "auto"]} tickFormatter={(v) => `৳${num(v)}`} {...AXIS} axisLine={false} />
+            <CartesianGrid {...grid(ct)} />
+            <XAxis dataKey="units_day" tickFormatter={(v) => num(v)} {...axis(ct)} />
+            <YAxis width={48} domain={[axisMin(data.sensitivity.map((r) => r.bdt_per_unit)), "auto"]} tickFormatter={(v) => `৳${num(v)}`} {...axis(ct)} axisLine={false} />
             <Tooltip
+              {...tooltip(ct)}
               formatter={(v: unknown, _n, item) => [`৳${num(v as number, 2)} per unit, ${plural((item.payload as { sites: number }).sites, "warehouse", "warehouses")}`, "Cost"]}
               labelFormatter={(l) => `${num(Number(l))} units a day`}
               isAnimationActive={false}
             />
-            <Line dataKey="bdt_per_unit" name="Cost per unit" stroke={PALETTE[0]} strokeWidth={2} dot={false} label={endLabel(data.sensitivity.length - 1, "Cost per unit")} isAnimationActive={false} />
+            <Line dataKey="bdt_per_unit" name="Cost per unit" stroke={ct.main} strokeWidth={2} dot={false} label={endLabel(data.sensitivity.length - 1, "Cost per unit", ct.main)} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </ChartFrame>

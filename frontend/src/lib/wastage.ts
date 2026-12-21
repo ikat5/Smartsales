@@ -225,7 +225,8 @@ export type ConsumptionChartData = {
 export function buildConsumptionChartData(
   rows: ConsumptionRow[],
   byMaterial: MaterialTotal[],
-  topN = 5,
+  topN: number,
+  otherColor: string,
 ): ConsumptionChartData {
   if (!rows.length || !byMaterial.length) return { series: [], data: [] };
 
@@ -239,7 +240,7 @@ export function buildConsumptionChartData(
     color: PALETTE[idx % PALETTE.length],
   }));
   if (hasOther) {
-    series.push({ key: "other", name: "Other", color: "#94a3b8" });
+    series.push({ key: "other", name: "Other", color: otherColor });
   }
 
   const byDay = new Map<string, Record<string, string | number>>();

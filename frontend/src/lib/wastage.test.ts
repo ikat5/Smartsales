@@ -126,14 +126,15 @@ describe("chart builders", () => {
       })),
       { day: "2026-12-19", raw_material_id: 1, code: "RM-01", name: "Material 1", unit: "kg", kg: 25, source_tag: "real" },
     ];
-    const chart = buildConsumptionChartData(rows, byMaterial, 3);
+    const chart = buildConsumptionChartData(rows, byMaterial, 3, "#123456");
     expect(chart.series.map((s) => s.name)).toEqual(["Material 1", "Material 2", "Material 3", "Other"]);
     expect(chart.data).toHaveLength(2);
     expect(chart.data[0].day).toBe("2026-12-18");
     expect(chart.data[0].other).toBe(60); // 30 + 20 + 10
+    expect(chart.series.find((s) => s.key === "other")?.color).toBe("#123456");
     expect(chart.data[1].m_1).toBe(25);
 
-    expect(buildConsumptionChartData([], [], 5)).toEqual({ series: [], data: [] });
+    expect(buildConsumptionChartData([], [], 5, "#123456")).toEqual({ series: [], data: [] });
   });
 
   it("maps wastage rows for Recharts trend line without negative values on data errors", () => {
