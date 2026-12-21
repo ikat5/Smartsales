@@ -76,7 +76,7 @@ export default function LiftingPage() {
   return (
     <Page title="Lifting" icon="truck" back={{ href: "/company/trade", label: "Trade" }} ready={!!dealers.data}
       intro="What a dealer lifts from the company, product by product in cartons. The amount is cartons x pieces per carton x trade price; you can change it.">
-      {dealers.error && <ErrorBox error={dealers.error} />}
+      {dealers.error && <ErrorBox error={dealers.error} onRetry={dealers.reload} />}
       {!dealers.data && !dealers.error && <Loading what="Loading dealers" />}
       {dealers.data && (
         <>
@@ -93,7 +93,7 @@ export default function LiftingPage() {
             <p className="mt-2 text-xs text-slate-500">Many days at once? Upload a CSV or Excel file of the type <b>lifting</b> on the <Link href="/company/upload" className="text-teal-800 hover:underline">Data</Link> page.</p>
           </Card>
           {dealers.data.length === 0 && <Notice>No dealers yet. Add one on the Dealers page first.</Notice>}
-          {form.error && <ErrorBox error={form.error} />}
+          {form.error && <ErrorBox error={form.error} onRetry={form.reload} />}
           {dealerId && !form.data && !form.error && <Loading what="Loading products" />}
           {form.data && <Sheet key={`${form.data.dealer.id}-${form.data.day}`} form={form.data} onSaved={form.reload} />}
         </>

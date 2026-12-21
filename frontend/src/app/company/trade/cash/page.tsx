@@ -12,7 +12,7 @@ const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in the
 function Today() {
   const t = today();
   const daily = useApi<{ rows: DailyRow[] }>(`/trade/reports/daily-trade?date_from=${t}&date_to=${t}`);
-  if (daily.error) return <ErrorBox error={daily.error} />;
+  if (daily.error) return <ErrorBox error={daily.error} onRetry={daily.reload} />;
   if (!daily.data) return <Loading what="Loading today" />;
   const r = daily.data.rows[0];
   return (
@@ -58,7 +58,7 @@ export default function CashPage() {
   return (
     <Page title="Cash book" icon="truck" back={{ href: "/company/trade", label: "Trade" }} ready={!!dealers.data}
       intro="Cash in (payment received) and cash out (refund or credit) of each dealer, by day. Total sales are the value of what the dealer lifted.">
-      {dealers.error && <ErrorBox error={dealers.error} />}
+      {dealers.error && <ErrorBox error={dealers.error} onRetry={dealers.reload} />}
       {!dealers.data && !dealers.error && <Loading what="Loading dealers" />}
       {dealers.data && (
         <>
@@ -81,7 +81,7 @@ export default function CashPage() {
             <div className="mt-3"><Button onClick={save} disabled={busy} testId="save-cash">{busy ? "Saving…" : "Save entry"}</Button></div>
           </Card>
           {dealers.data.length === 0 && <Notice>No dealers yet. Add one on the Dealers page first.</Notice>}
-          {book.error && <ErrorBox error={book.error} />}
+          {book.error && <ErrorBox error={book.error} onRetry={book.reload} />}
           {!book.data && !book.error && <Loading what="Loading entries" />}
           {book.data && (book.data.entries.length === 0 ? <Empty title="No cash entries in the last 30 days" /> : (
             <Card title={dealerId ? "Last 30 days of this dealer" : "Last 30 days, all dealers"}

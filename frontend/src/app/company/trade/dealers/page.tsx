@@ -27,7 +27,7 @@ export default function DealersPage() {
 
   return (
     <Page title="Dealers" icon="truck" back={{ href: "/company/trade", label: "Trade" }} ready={!!data} intro="Who buys from the company and delivers to shops. The markets you link to a dealer are its area.">
-      {error && <ErrorBox error={error} />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
       {!data && !error && <Loading what="Loading dealers" />}
       {data && (
         <>
@@ -85,7 +85,7 @@ function DealerCard({ dealer, onClose, onSaved }: { dealer?: Dealer; onClose: ()
         {FIELDS.map((f) => (
           <Field key={f.key} label={f.label}><input className={inputCls} maxLength={f.max} required={f.required} value={form[f.key]} onChange={(e) => setForm((x) => ({ ...x, [f.key]: e.target.value }))} /></Field>
         ))}
-        <div className="flex items-end"><Button type="submit" disabled={busy}>{dealer ? "Save changes" : "Add dealer"}</Button></div>
+        <div className="flex items-end"><Button type="submit" kind="secondary" disabled={busy}>{dealer ? "Save changes" : "Add dealer"}</Button></div>
       </form>
       {err && <div className="mt-3"><ErrorBox error={err} /></div>}
       {msg && <p className="mt-3 text-sm text-emerald-700" role="status">{msg}</p>}

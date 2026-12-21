@@ -36,6 +36,14 @@ export function cellText(kind: ReportColumn["kind"], v: unknown): string {
 
 export const isNumeric = (c: ReportColumn) => ["number", "money", "pct"].includes(c.kind);
 
+/** Table foot: the sum of each number and money column, written like its cells; other columns empty, "Total" in the first column when it holds no sum. Null for no rows. */
+export function totalsRow(columns: ReportColumn[], rows: ReportRow[]): string[] | null {
+  if (!rows.length) return null;
+  const cells = columns.map((c) => (c.kind === "number" || c.kind === "money" ? cellText(c.kind, rows.reduce((s, r) => s + (Number(r[c.key]) || 0), 0)) : ""));
+  if (cells[0] === "") cells[0] = "Total";
+  return cells;
+}
+
 /** One line for the collapsed filter bar on phones: "Today, all rows", "14 Dec to 20 Dec, matching “Hasan”, by Person (SR)". */
 export function filterSummary(f: Filters, from: string | undefined, to: string | undefined, groupLabel: string, today: string): string {
   const period = !from || !to ? "Default dates" : from === to ? (from === today ? "Today" : shortDate(from)) : `${shortDate(from)} to ${shortDate(to)}`;
