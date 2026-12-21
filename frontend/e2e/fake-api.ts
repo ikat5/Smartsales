@@ -15,7 +15,6 @@ export const EMPTY_FACTORY = {
 export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/engines": {},
   "/factory/production": { day: "2026-12-20", exists: false, output_kg: 0, wastage_pct: null, source_tag: null, recent_days: [] },
-  "/admin/overview": { companies: [], totals: { companies: 0, users: 0, admins: 0, with_data: 0, analysed: 0 } },
 };
 
 // The data pages read objects, not lists, so the theme harness can render them.
@@ -26,13 +25,28 @@ export const DATA_PAGES = {
   "/benchmarks": { label: "public retail benchmark, not Sylhet data", items: [] },
 } as Record<string, unknown>;
 
+const ADMIN_CO = { id: "c", slug: "c", name: "Test company", created_at: "2026-12-01T06:00:00Z", users: 1, shops: 0, products: 0, sales_rows: 0, sales_weeks: 0, last_upload: "2026-12-19T09:00:00Z", engines_done: 5, last_run: "2026-12-19T09:15:00Z" };
+
+// Admin console pages crash on the `[]` default, so they get the smallest real shapes.
+export const ADMIN = {
+  "/admin/overview": { companies: [ADMIN_CO], totals: { companies: 1, users: 1, admins: 1, with_data: 1, analysed: 1 } },
+  "/admin/companies/c": {
+    company: ADMIN_CO,
+    users: [{ id: "u-1", email: "manager@test.local", phone: null, role: "company_user", salesman_id: null, dealer_id: null, created_at: "2026-12-01T06:00:00Z" }],
+    salesmen: [], dealers: [],
+    uploads: [{ kind: "sales", filename: "sales.csv", rows: 1, status: "loaded", created_at: "2026-12-19T09:00:00Z" }],
+    engines: [{ engine: "engine.forecast", status: "succeeded", finished_at: "2026-12-19T09:15:00Z" }],
+    window: { interval_days: 7, last_update_at: "2026-12-16T09:00:00Z", next_update_at: null, open: true },
+  },
+} as Record<string, unknown>;
+
 export const EMPTY_REPORT = { date_from: "2026-12-14", date_to: "2026-12-20", group: "overall", columns: [], rows: [] };
 
 async function mockApi(page: Page, answer: Answer = () => undefined) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
     const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? ADMIN[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
     return r.fulfill({ json });
   });
 }
