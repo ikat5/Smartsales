@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { Map as MLMap, MapMouseEvent, Popup } from "maplibre-gl";
-import { MARK } from "@/lib/supply";
+import { mapChrome, rampFor, rasterPaint } from "@/lib/mapTheme";
+import { markFor } from "@/lib/supply";
+import { currentTheme, useTheme, type Theme } from "@/lib/theme";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 // OpenStreetMap raster basemap (needs internet; attribution shown on the map).
-const STYLE = {
+const styleFor = (t: Theme) => ({
   version: 8 as const,
   sources: {
     osm: {
@@ -16,13 +18,17 @@ const STYLE = {
       attribution: "© OpenStreetMap contributors",
     },
   },
-  layers: [{ id: "osm", type: "raster" as const, source: "osm", paint: { "raster-saturation": -0.6, "raster-opacity": 0.85 } }],
-};
+  layers: [{ id: "osm", type: "raster" as const, source: "osm", paint: rasterPaint(t) }],
+});
 
 export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.75], zoom = 7.6, label = "Map" }: { onReady: (m: MLMap) => void; className?: string; center?: [number, number]; zoom?: number; label?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   ready.current = onReady;
+  const theme = useTheme();
+  const themeNow = useRef(theme);
+  themeNow.current = theme;
+  const mapRef = useRef<MLMap | undefined>(undefined);
   useEffect(() => {
     let map: MLMap | undefined;
     let dead = false;
@@ -32,9 +38,9 @@ export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.
     import("maplibre-gl").then(({ Map, NavigationControl, setWorkerUrl }) => {
       if (dead || !el.current) return;
       setWorkerUrl("/maplibre-gl-worker.mjs"); // copied from node_modules by `npm run worker` (bundling breaks the default path)
-      map = new Map({ container: el.current, style: STYLE, center, zoom, attributionControl: { compact: true } });
+      map = new Map({ container: el.current, style: styleFor(themeNow.current), center, zoom, attributionControl: { compact: true } });
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      map.on("load", () => ready.current(map!));
+      map.on("load", () => { mapRef.current = map; ready.current(map!); });
     });
     return () => {
       dead = true;
@@ -43,7 +49,18 @@ export function MapView({ onReady, className = "h-[420px]", center = [91.75, 24.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <div ref={el} className={`map-box w-full rounded-lg border border-slate-200 ${className}`} role="region" aria-label={label} data-testid="map" />;
+  // A theme switch recolours the tiles and the labels and dots this file made, without a reload.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return; // set on load, so the style exists
+    const c = mapChrome(theme);
+    for (const [k, v] of Object.entries(rasterPaint(theme))) map.setPaintProperty("osm", k as "raster-opacity", v);
+    for (const l of map.getStyle().layers) {
+      if (l.type === "circle") map.setPaintProperty(l.id, "circle-stroke-color", c.markerStroke);
+      else if (l.type === "symbol" && l.id.endsWith("-t")) { map.setPaintProperty(l.id, "text-color", c.label); map.setPaintProperty(l.id, "text-halo-color", c.halo); }
+    }
+  }, [theme]);
+  return <div ref={el} className={`map-box w-full rounded-lg border border-[var(--sg-hairline)] ${className}`} style={{ background: mapChrome(theme).bg }} role="region" aria-label={label} data-testid="map" />;
 }
 
 type GJ = GeoJSON.FeatureCollection;
@@ -61,11 +78,14 @@ export function setLayer(map: MLMap, id: string, data: GJ, layers: Record<string
 }
 
 /** A layer that writes each point's `name` next to its dot. Names that would overlap appear on zooming in. */
-export const nameLayer = (id: string, offset: unknown = 1) => ({
+export const nameLayer = (id: string, offset: unknown = 1) => {
+  const c = mapChrome(currentTheme());
+  return {
   id, type: "symbol",
   layout: { "text-field": ["get", "name"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": offset, "text-justify": "auto" },
-  paint: { "text-color": "#111827", "text-halo-color": "#fff", "text-halo-width": 1.5 },
-});
+  paint: { "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.5 },
+  };
+};
 
 /** Uploaded text (shop names) must be escaped before it goes into a popup's HTML. */
 export { esc } from "@/lib/supply";
@@ -81,11 +101,11 @@ export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
 
 /** Points of one kind (shops, dealers): grouped with a count when far out, single dots when near, names only when nearer still. */
 export function setPoints(map: MLMap, id: string, data: GJ, color: string | unknown[], { r = 6, namesFrom = 12, cluster = true, groupColor }: { r?: number; namesFrom?: number; cluster?: boolean; groupColor?: string } = {}) {
-  const one = ["!", ["has", "point_count"]];
+  const one = ["!", ["has", "point_count"]], stroke = mapChrome(currentTheme()).markerStroke;
   setLayer(map, id, data, [
-    { id: `${id}-cluster`, type: "circle", filter: ["has", "point_count"], paint: { "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 2, 11, 50, 20], "circle-color": groupColor ?? color, "circle-opacity": 0.85, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } },
-    { id: `${id}-count`, type: "symbol", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-size": 12, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": "#fff" } },
-    { id: `${id}-c`, type: "circle", filter: one, paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } },
+    { id: `${id}-cluster`, type: "circle", filter: ["has", "point_count"], paint: { "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 2, 11, 50, 20], "circle-color": groupColor ?? color, "circle-opacity": 0.85, "circle-stroke-color": stroke, "circle-stroke-width": 2 } },
+    { id: `${id}-count`, type: "symbol", filter: ["has", "point_count"], layout: { "text-field": ["to-string", ["get", "point_count"]], "text-size": 12, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": mapChrome(currentTheme()).markerStroke } },
+    { id: `${id}-c`, type: "circle", filter: one, paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": stroke, "circle-stroke-width": 1.5 } },
     { ...nameLayer(`${id}-t`), filter: one, minzoom: namesFrom },
   ], cluster ? { cluster: true, clusterRadius: 36, clusterMaxZoom: 11 } : {});
 }
@@ -94,26 +114,27 @@ export function setPoints(map: MLMap, id: string, data: GJ, color: string | unkn
 export const arrowLayer = (id: string, color: string) => ({
   id, type: "symbol",
   layout: { "symbol-placement": "line", "symbol-spacing": 90, "text-field": "▶", "text-size": 12, "text-font": ["Noto Sans Regular"], "text-keep-upright": false, "text-max-angle": 180, "text-allow-overlap": true, "text-ignore-placement": true },
-  paint: { "text-color": color, "text-halo-color": "#fff", "text-halo-width": 2 },
+  paint: { "text-color": color, "text-halo-color": mapChrome(currentTheme()).halo, "text-halo-width": 2 },
 });
 
 /** The factory (dark) and planned warehouses (grey) as a building sign, not a dot. */
 export function setFactories(map: MLMap, id: string, data: GJ) {
-  for (const [name, color] of [["factory-icon", MARK.factory], ["depot-icon", MARK.depot]]) {
+  const t = currentTheme(), m = markFor(t), edge = mapChrome(t).markerStroke;
+  for (const [name, color] of [[`factory-icon-${t}`, m.factory], [`depot-icon-${t}`, m.depot]]) {
     if (map.hasImage(name)) continue;
     const c = document.createElement("canvas");
     c.width = c.height = 52;
     const g = c.getContext("2d");
     if (!g) return;
-    g.fillStyle = "#fff"; g.fillRect(0, 0, 52, 52);
+    g.fillStyle = edge; g.fillRect(0, 0, 52, 52);
     g.fillStyle = color; g.fillRect(3, 3, 46, 46);
-    g.fillStyle = "#fff"; g.beginPath(); // a saw-tooth roof and a chimney
+    g.fillStyle = edge; g.beginPath(); // a saw-tooth roof and a chimney
     for (const [x, y] of [[10, 42], [10, 26], [20, 19], [20, 26], [30, 19], [30, 26], [34, 23], [34, 10], [42, 10], [42, 42]]) g.lineTo(x, y);
     g.fill();
     map.addImage(name, g.getImageData(0, 0, 52, 52), { pixelRatio: 2 });
   }
   setLayer(map, id, data, [
-    { id: `${id}-c`, type: "symbol", layout: { "icon-image": ["match", ["get", "kind"], "factory", "factory-icon", "depot-icon"], "icon-allow-overlap": true } },
+    { id: `${id}-c`, type: "symbol", layout: { "icon-image": ["match", ["get", "kind"], "factory", `factory-icon-${t}`, `depot-icon-${t}`], "icon-allow-overlap": true } },
     { ...nameLayer(`${id}-t`, 1.6), minzoom: 8 },
   ]);
 }
@@ -158,6 +179,6 @@ export function popupCards(map: MLMap, html: () => Record<string, (p: Record<str
 /** The old name, kept for pages that import it: the key is the always-visible kit MapLegend. */
 export { MapLegend as Legend } from "./kit/map-legend";
 
-export const RAMP = ["#f7fcf5", "#c7e9c0", "#74c476", "#31a354", "#006d2c"];
+export { RAMP, RAMP_DARK, rampFor } from "@/lib/mapTheme";
 /** Step colour expression for a 0-100 value. */
-export const ramp100 = (prop: string) => ["step", ["coalesce", ["get", prop], 0], RAMP[0], 20, RAMP[1], 40, RAMP[2], 60, RAMP[3], 80, RAMP[4]];
+export const ramp100 = (prop: string, t: Theme = currentTheme()) => { const R = rampFor(t); return ["step", ["coalesce", ["get", prop], 0], R[0], 20, R[1], 40, R[2], 60, R[3], 80, R[4]]; };
