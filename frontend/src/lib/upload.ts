@@ -87,6 +87,21 @@ export function uploadSteps(s: { hasFile: boolean; checked: boolean; problems: b
   return ["Choose file", "Check", "Fix problems", "Save"].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "current" : "next" }));
 }
 
+const UPDATE_STAGES = ["check", "load", "run"];
+
+/** A data update runs check, load, then the analysis: the share of those stages finished, or null when there is nothing to show (failed, idle). */
+export function updateProgress(step: string | null): number | null {
+  if (step === "done") return 1;
+  const i = UPDATE_STAGES.indexOf(step ?? "");
+  return i < 0 ? null : i / UPDATE_STAGES.length;
+}
+
+/** A 0-to-1 share as the bar's scale and a whole percent. */
+export function stageProgress(p: number): { scale: number; pct: number } {
+  const scale = Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 0;
+  return { scale, pct: Math.round(scale * 100) };
+}
+
 /** First-time setup: the first step not done is the current one. Unknown (still loading) counts as not done. */
 export function setupSteps(done: [profile: boolean, products: boolean, analysed: boolean]): Step[] {
   const at = done.indexOf(false);

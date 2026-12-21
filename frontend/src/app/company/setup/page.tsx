@@ -171,7 +171,7 @@ function Products({ products: { data, error, reload } }: { products: ReturnType<
           <Field label="PTR (price to retailer)" hint="Example: 100">
             <Unit unit="BDT"><input className={withUnit} type="number" inputMode="decimal" min={0} value={f.ptr} onChange={(e) => setF({ ...f, ptr: e.target.value })} /></Unit>
           </Field>
-          <Button type="submit" size="lg">Add product</Button>
+          <Button type="submit" size="lg" kind="secondary">Add product</Button>
         </form>
       )}
       {msg && <p className="mt-2 text-sm text-problem-700" role="alert">{msg}</p>}

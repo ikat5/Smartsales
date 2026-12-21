@@ -18,13 +18,21 @@ export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/admin/overview": { companies: [], totals: { companies: 0, users: 0, admins: 0, with_data: 0, analysed: 0 } },
 };
 
+// The data pages read objects, not lists, so the theme harness can render them.
+export const DATA_PAGES = {
+  "/uploads/templates": { required_files: ["products", "shops", "sales"], templates: { products: { required: ["sku", "name"], optional: ["mrp"], key: ["sku"] }, shops: { required: ["shop_id"], optional: [], key: ["shop_id"] }, sales: { required: ["week_start", "shop_id", "sku", "qty"], optional: [], key: [] } }, rules: { sales: "One row per shop, product and week." } },
+  "/company/sales-history": { first_week: "2026-01-05", last_week: "2026-12-14", weeks: 50, rows: 1000, next_week: "2026-12-21", ready_from: null, window: { interval_days: 7, last_update_at: null, next_update_at: null, open: true, seconds_left: 0 } },
+  "/about-data": { sources: { bbs: { title: "Bangladesh Census 2022", publisher: "BBS", url: "https://bbs.gov.bd", licence: "Public", as_of: "2022", use: "Population baseline" } } },
+  "/benchmarks": { label: "public retail benchmark, not Sylhet data", items: [] },
+} as Record<string, unknown>;
+
 export const EMPTY_REPORT = { date_from: "2026-12-14", date_to: "2026-12-20", group: "overall", columns: [], rows: [] };
 
 async function mockApi(page: Page, answer: Answer = () => undefined) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
     const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? EMPTY_OBJECTS[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
     return r.fulfill({ json });
   });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSave, explainError, explainIssue, fileProblem, hasProblems, importResult, setupSteps, sizeLabel, summarize, uploadSteps, type Issue, type Report } from "./upload";
+import { canSave, explainError, explainIssue, fileProblem, hasProblems, importResult, setupSteps, sizeLabel, stageProgress, updateProgress, summarize, uploadSteps, type Issue, type Report } from "./upload";
 
 const issue = (o: Partial<Issue>): Issue => ({ check: "number", severity: "error", rows: 1, examples: [4], message: "`qty` is not a number.", ...o });
 const report = (o: Partial<Report> = {}): Report => ({ rows_in: 10, rows_valid: 10, rows_excluded: 0, can_load: true, forecast_blocked: null, issues: [], ...o });
@@ -148,4 +148,26 @@ describe("setupSteps", () => {
     expect(st([true, true, true])).toEqual(["done", "done", "done"]);
   });
   it("points at the first gap when a later part is already done", () => expect(st([false, true, true])).toEqual(["current", "done", "done"]));
+});
+
+describe("updateProgress", () => {
+  it("counts the stages of a data update that are finished", () => {
+    expect(updateProgress("check")).toBe(0);
+    expect(updateProgress("load")).toBeCloseTo(1 / 3);
+    expect(updateProgress("run")).toBeCloseTo(2 / 3);
+    expect(updateProgress("done")).toBe(1);
+  });
+  it("shows no bar for a failed or unknown stage", () => {
+    expect(updateProgress("failed")).toBeNull();
+    expect(updateProgress(null)).toBeNull();
+  });
+});
+
+describe("stageProgress", () => {
+  it("rounds to a whole percent", () => expect(stageProgress(1 / 3)).toEqual({ scale: 1 / 3, pct: 33 }));
+  it("clamps values outside 0 to 1", () => {
+    expect(stageProgress(-0.5)).toEqual({ scale: 0, pct: 0 });
+    expect(stageProgress(1.7)).toEqual({ scale: 1, pct: 100 });
+  });
+  it("treats NaN as nothing done", () => expect(stageProgress(NaN)).toEqual({ scale: 0, pct: 0 }));
 });

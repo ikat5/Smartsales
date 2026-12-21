@@ -50,7 +50,8 @@ function JobLine({ job }: { job: Job | null }) {
 export default function UploadPage() {
   const readOnly = false;
   const router = useRouter();
-  const tpl = useApi<Templates>("/uploads/templates").data;
+  const tpls = useApi<Templates>("/uploads/templates");
+  const tpl = tpls.data;
   const history = useApi<UploadRow[]>("/uploads");
   const [kind, setKind] = useState("products");
   const [file, setFile] = useState<File | null>(null);
@@ -173,6 +174,7 @@ export default function UploadPage() {
   }
 
   const activeTpl = tpl?.templates[kind];
+  if (tpls.error) return <ErrorBox error={explainError(tpls.error)} onRetry={tpls.reload} />;
   const missingReq = preview && activeTpl ? missingRequiredFields(kind, activeTpl, mapping) : [];
   const problems = !!res && hasProblems(res.report) && !leaveOut;
   const next = ORDER[ORDER.indexOf(kind) + 1];
@@ -311,7 +313,7 @@ export default function UploadPage() {
         )}
             {err && <ErrorBox error={explainError(err)} />}
             <div className="flex flex-wrap gap-3">
-              <Button size="lg" onClick={() => void check()} loading={checking || previewBusy} disabled={readOnly || !file || (!!preview && missingReq.length > 0)}>
+              <Button size="lg" kind={res ? "secondary" : "primary"} onClick={() => void check()} loading={checking || previewBusy} disabled={readOnly || !file || (!!preview && missingReq.length > 0)}>
                 {preview ? "Check mapped file" : "Check file"}
               </Button>
               {file && !preview && !isSpreadsheetName(file.name) && (
@@ -349,7 +351,7 @@ export default function UploadPage() {
       <Card title="Run the analysis" aside="Forecast, hotspots, distribution, targets and routes, all from your data">
         <div className="max-w-xl space-y-3">
           <p className="text-sm text-slate-700">Usually 1 to 4 minutes. You can also start it from the dashboard. Without sales data it gives an estimated forecast, hotspots and possible shop locations.</p>
-          <Button testId="rerun-all" size="lg" loading={running} disabled={readOnly} onClick={runAnalysis}>Run analysis</Button>
+          <Button testId="rerun-all" size="lg" kind="secondary" loading={running} disabled={readOnly} onClick={runAnalysis}>Run analysis</Button>
           <JobLine job={runJob} />
           {runJob?.status === "succeeded" && <LinkButton href="/company/forecast" kind="secondary">See the forecast</LinkButton>}
         </div>
