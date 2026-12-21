@@ -13,7 +13,7 @@ import { TagBadge } from "./Tag";
 const POLL_MS = 30_000;
 const TOAST_MS = 10_000;
 
-/** Management's bell: red badge with the unread count, the newest alerts, and a toast when an SR arrives on time. */
+/** Management's bell: badge with the unread count, the newest alerts, and a toast when an SR arrives on time. */
 export function AlertBell() {
   const { data, error, reload } = useApi<AlertList>("/alerts?limit=20");
   const [open, setOpen] = useState(false);
@@ -44,10 +44,10 @@ export function AlertBell() {
   const unread = data?.unread ?? 0;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"} data-testid="alert-bell" className="relative grid h-11 w-11 place-items-center rounded-lg text-slate-700 ring-1 ring-line transition-colors duration-150 hover:bg-slate-50">
+      <PopoverTrigger aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"} data-testid="alert-bell" className="relative grid h-10 w-10 place-items-center rounded-full text-ink-2 ring-1 ring-hairline hover:text-ink">
         <Icon name="bell" className="h-5 w-5" />
         {/* The count never animates: it is a fact, not a decoration (NFR-08). */}
-        {unread > 0 && <span data-testid="alert-badge" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-problem-700 px-1 text-center text-xs font-semibold leading-5 tabular-nums text-white">{badge(unread)}</span>}
+        {unread > 0 && <span data-testid="alert-badge" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-ink px-1 text-center text-xs font-semibold leading-5 tabular-nums text-canvas">{badge(unread)}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" data-testid="alert-panel" className="w-[min(24rem,calc(100vw-1.5rem))] gap-0 p-0">
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-sm">

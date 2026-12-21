@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { CompanyRow } from "../src/lib/admin";
 
-// Admin console with the API faked in the browser: navy bar, plain lists, zero company business data (NFR-02),
+// Admin console with the API faked in the browser: plain lists, zero company business data (NFR-02),
 // update-window sentences, Base UI AlertDialog typed confirmation, keyboard Escape/Cancel, and 360 px phone layout.
 const NOW = new Date("2026-12-20T10:00:00Z");
 const IN_3_DAYS = new Date(NOW.getTime() + 2 * 86_400_000 + 3_600_000).toISOString();
@@ -73,7 +73,7 @@ async function openAdmin(page: Page, path: string, answer: (url: URL, r: Route) 
 }
 
 for (const width of [1440, 360]) {
-  test(`admin overview: navy bar, plain list, create company toast hides password, zero business data at ${width} px`, async ({ page }) => {
+  test(`admin overview: plain list, create company toast hides password, zero business data at ${width} px`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: 800 });
@@ -91,7 +91,6 @@ for (const width of [1440, 360]) {
     });
 
     await expect(page.locator("[data-ready='1']")).toBeVisible();
-    await expect(page.locator("header").first()).toHaveCSS("background-color", "rgb(2, 10, 63)");
     await expect(page.getByText("Admin console")).toBeVisible();
     await expect(page.getByTestId("companies").locator("th")).toHaveText(["Company", "Users", "Last upload"]);
     await expect(page.getByTestId("companies")).toContainText("Analysed");

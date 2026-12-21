@@ -11,13 +11,20 @@ export const EMPTY_FACTORY = {
   "/factory/production/wastage": { date_from: "2026-12-14", date_to: "2026-12-20", rows: [], trend: "flat", avg_wastage_pct: 0, high_wastage_days: 0, threshold_pct: 10, threshold_tag: "estimated", total_wastage_kg: 0, data_error_days: 0, source_tag: "real" },
 } as Record<string, unknown>;
 
+/** Pages that read an object, not a list, need an object from the default answer too. */
+export const EMPTY_OBJECTS: Record<string, unknown> = {
+  "/engines": {},
+  "/factory/production": { day: "2026-12-20", exists: false, output_kg: 0, wastage_pct: null, source_tag: null, recent_days: [] },
+  "/admin/overview": { companies: [], totals: { companies: 0, users: 0, admins: 0, with_data: 0, analysed: 0 } },
+};
+
 export const EMPTY_REPORT = { date_from: "2026-12-14", date_to: "2026-12-20", group: "overall", columns: [], rows: [] };
 
 async function mockApi(page: Page, answer: Answer = () => undefined) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
     const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    const json = answer(url, r) ?? (p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? EMPTY_OBJECTS[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
     return r.fulfill({ json });
   });
 }
