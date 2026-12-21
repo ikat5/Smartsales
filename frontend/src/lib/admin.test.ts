@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyStatus, confirmMatches, windowSentence, type CompanyRow } from "./admin";
+import { companyStatus, confirmMatches, jobStatus, windowSentence, type CompanyRow } from "./admin";
 
 const now = new Date("2026-12-20T10:00:00Z");
 const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
@@ -39,4 +39,25 @@ describe("companyStatus", () => {
   it("waits for data", () => expect(companyStatus(c({}))).toEqual({ status: "watch", label: "Waiting for data" }));
   it("has data but is not analysed", () => expect(companyStatus(c({ sales_rows: 9, engines_done: 4 }))).toEqual({ status: "watch", label: "Data in, not analysed" }));
   it("is analysed at five", () => expect(companyStatus(c({ sales_rows: 9, engines_done: 5 }))).toEqual({ status: "good", label: "Analysed" }));
+});
+
+describe("jobStatus", () => {
+  it("finished work is good", () => {
+    expect(jobStatus("succeeded")).toEqual({ status: "good", label: "Done" });
+    expect(jobStatus("loaded")).toEqual({ status: "good", label: "Loaded" });
+  });
+  it("failed or rejected work is a problem", () => {
+    expect(jobStatus("failed")).toEqual({ status: "problem", label: "Failed" });
+    expect(jobStatus("rejected")).toEqual({ status: "problem", label: "Rejected" });
+  });
+  it("work in progress is watch, with its own word", () => {
+    expect(jobStatus("queued")).toEqual({ status: "watch", label: "Queued" });
+    expect(jobStatus("running")).toEqual({ status: "watch", label: "Running" });
+    expect(jobStatus("validated")).toEqual({ status: "watch", label: "Validated" });
+  });
+  it("no run yet is watch, never good", () => {
+    expect(jobStatus(undefined)).toEqual({ status: "watch", label: "Not run" });
+    expect(jobStatus("")).toEqual({ status: "watch", label: "Not run" });
+  });
+  it("an unknown status keeps its word as watch", () => expect(jobStatus("part_done")).toEqual({ status: "watch", label: "Part done" }));
 });

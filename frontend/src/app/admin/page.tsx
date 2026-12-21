@@ -10,7 +10,9 @@ import { companyStatus, type CompanyRow } from "@/lib/admin";
 import { Credentials } from "@/components/Credentials";
 import { Icon } from "@/components/Icon";
 import { StatusPill } from "@/components/kit/status-pill";
-import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Stat, Table, inputCls } from "@/components/ui";
+import { KpiTile } from "@/components/kit/kpi-tile";
+import { Figure } from "@/components/kit/figure";
+import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
 
 type Overview = { companies: CompanyRow[]; totals: { companies: number; users: number; admins: number; with_data: number; analysed: number } };
 
@@ -65,18 +67,18 @@ export default function AdminHome() {
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Companies" value={num(data.totals.companies)} />
-          <Stat label="Company users" value={num(data.totals.users)} sub={plural(data.totals.admins, "administrator", "administrators")} />
-          <Stat label="With data uploaded" value={num(data.totals.with_data)} />
-          <Stat label="Fully analysed" value={num(data.totals.analysed)} />
+          <KpiTile label="Companies" value={<Figure value={data.totals.companies} unit="count" />} />
+          <KpiTile label="Company users" value={<Figure value={data.totals.users} unit="count" />} sub={plural(data.totals.admins, "administrator", "administrators")} />
+          <KpiTile label="With data uploaded" value={<Figure value={data.totals.with_data} unit="count" />} />
+          <KpiTile label="Fully analysed" value={<Figure value={data.totals.analysed} unit="count" />} />
         </div>
       )}
-      <Card title="New company" aside={!open && <Button testId="open-create" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Create company</Button>}>
-        {open ? <CreateCompany onDone={() => { setOpen(false); reload(); }} /> : <p className="text-sm text-slate-600">Each company gets its own private workspace and a first user who can upload data and run the analysis.</p>}
+      <Card title="New company" aside={!open && <Button testId="open-create" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add company</Button>}>
+        {open ? <CreateCompany onDone={() => { setOpen(false); reload(); }} /> : <p className="text-sm text-ink-2">Each company gets its own private workspace and a first user who can upload data and run the analysis.</p>}
       </Card>
       <Card title="All companies" aside="Shows who has sent data and run the analysis, never the business figures">
-        {!data ? <Loading what="Loading companies" /> : !data.companies.length ? (
-          <Empty title="No companies yet" action={!open && <Button onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Create the first company</Button>}>Each company gets its own private workspace and a first user.</Empty>
+        {!data ? !error && <Loading what="Loading companies" /> : !data.companies.length ? (
+          <Empty title="No companies yet" action={!open && <Button kind="secondary" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add the first company</Button>}>Each company gets its own private workspace and a first user.</Empty>
         ) : (
           <Table
             testId="companies"
@@ -85,7 +87,7 @@ export default function AdminHome() {
             rows={data.companies.map((c) => {
               const s = companyStatus(c);
               return [
-                <div key="n"><Link href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline sm:min-h-0">{c.name}</Link><div className="text-xs text-slate-600">{c.slug}</div><div className="mt-1"><StatusPill status={s.status} label={s.label} /></div></div>,
+                <div key="n"><Link href={`/admin/companies/${c.id}`} className="inline-flex min-h-11 items-center font-medium text-ink underline sm:min-h-0">{c.name}</Link><div className="font-mono text-xs text-ink-2">{c.slug}</div><div className="mt-1"><StatusPill status={s.status} label={s.label} /></div></div>,
                 num(c.users),
                 stamp(c.last_upload) || "–",
               ];

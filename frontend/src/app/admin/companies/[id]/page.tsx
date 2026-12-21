@@ -7,12 +7,14 @@ import type { Role } from "@/lib/nav";
 import { useApi } from "@/lib/useApi";
 import { plural, stamp } from "@/lib/format";
 import { newPassword } from "@/lib/password";
-import { companyStatus, windowSentence, type CompanyRow } from "@/lib/admin";
+import { companyStatus, jobStatus, windowSentence, type CompanyRow } from "@/lib/admin";
 import { Credentials } from "@/components/Credentials";
 import { Icon } from "@/components/Icon";
 import { StatusPill } from "@/components/kit/status-pill";
 import { ConfirmDialog } from "@/components/kit/alert-dialog";
-import { Button, Card, ErrorBox, Field, Loading, Page, Stat, Table, inputCls } from "@/components/ui";
+import { KpiTile } from "@/components/kit/kpi-tile";
+import { Figure } from "@/components/kit/figure";
+import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
 
 type CompanyRole = Exclude<Role, "admin">;
 const ROLE_LABELS: Record<CompanyRole, string> = {
@@ -104,22 +106,22 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
   return (
     <Page title={c.name} intro={<>Short id <span className="font-mono">{c.slug}</span> · created {stamp(c.created_at)} · <StatusPill status={status.status} label={status.label} /></>} back={{ href: "/admin", label: "All companies" }} icon="building" ready>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Users" value={String(data.users.length)} sub="Each can sign in to this company only" />
-        <Stat label="Last upload" value={c.last_upload ? stamp(c.last_upload) : "none"} sub={c.last_upload ? undefined : "Waiting for the company to upload"} />
-        <Stat label="Last analysis" value={c.last_run ? stamp(c.last_run) : "never"} sub={`${c.engines_done} of 5 analyses done`} />
+        <KpiTile label="Users" value={<Figure value={data.users.length} unit="count" />} sub="Each can sign in to this company only" />
+        <KpiTile label="Last upload" value={c.last_upload ? stamp(c.last_upload) : "none"} sub={c.last_upload ? undefined : "Waiting for the company to upload"} />
+        <KpiTile label="Last analysis" value={c.last_run ? stamp(c.last_run) : "never"} sub={`${c.engines_done} of 5 analyses done`} />
       </div>
       {err && <ErrorBox error={err} onRetry={reload} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Users" aside="Each role sees only its own part of this company">
           {cred && <div className="mb-3"><Credentials email={cred.email} phone={cred.phone} password={cred.password} onClose={() => setCred(null)} /></div>}
-          <ul className="divide-y divide-slate-100" data-testid="users">
+          <ul className="divide-y divide-hairline" data-testid="users">
             {data.users.filter((u) => !gone.has(u.id)).map((u) => {
               const linked = u.salesman_id ? salesmenById.get(u.salesman_id)?.name : u.dealer_id ? dealersById.get(u.dealer_id)?.name : null;
               return (
                 <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <div>
-                    <div className="font-medium">{u.email ?? u.phone}{u.email && u.phone ? <span className="ml-2 font-mono text-xs text-slate-500">{u.phone}</span> : null}</div>
-                    <div className="text-xs text-slate-600">{ROLE_LABELS[u.role] ?? u.role}{linked ? ` · ${linked}` : ""} · added {stamp(u.created_at)}</div>
+                    <div className="font-medium">{u.email ?? u.phone}{u.email && u.phone ? <span className="ml-2 font-mono text-xs text-ink-3">{u.phone}</span> : null}</div>
+                    <div className="text-xs text-ink-2">{ROLE_LABELS[u.role] ?? u.role}{linked ? ` · ${linked}` : ""} · added {stamp(u.created_at)}</div>
                   </div>
                   <div className="flex gap-2">
                     <Button kind="secondary" onClick={() => { setAsk({ kind: "reset", user: u }); setAsking(true); }}><Icon name="key" className="h-4 w-4" /> Reset password</Button>
@@ -128,10 +130,10 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
                 </li>
               );
             })}
-            {!data.users.filter((u) => !gone.has(u.id)).length && <li className="py-2 text-sm text-slate-500">No users. Add one below.</li>}
+            {!data.users.filter((u) => !gone.has(u.id)).length && <li className="py-2 text-sm text-ink-3">No users. Add one below.</li>}
           </ul>
           <form
-            className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-2"
+            className="mt-4 grid gap-2 border-t border-hairline pt-4 sm:grid-cols-2"
             data-testid="add-user"
             onSubmit={(e) => {
               e.preventDefault();
@@ -184,20 +186,21 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
               </div>
             )}
             <div className="sm:col-span-2">
-              <Button type="submit" disabled={(role === "sr" && !salesmanId) || (role === "dealer" && !dealerId)}><Icon name="plus" className="h-4 w-4" /> Add user</Button>
+              <Button kind="secondary" type="submit" disabled={(role === "sr" && !salesmanId) || (role === "dealer" && !dealerId)}><Icon name="plus" className="h-4 w-4" /> Add user</Button>
             </div>
           </form>
         </Card>
         <Card title="Analyses">
           <Table head={["Analysis", "Status", "Finished"]} rows={Object.keys(ENGINE_LABEL).map((k) => {
             const r = data.engines.find((x) => x.engine === k);
-            return [ENGINE_LABEL[k], r ? r.status : "not run", stamp(r?.finished_at) || "–"];
+            const s = jobStatus(r?.status);
+            return [ENGINE_LABEL[k], <StatusPill key="s" status={s.status} label={s.label} />, stamp(r?.finished_at) || "–"];
           })} />
-          <p className="mt-2 text-xs text-slate-500">The company runs the analysis itself after uploading, from its dashboard.</p>
+          <p className="mt-2 text-xs text-ink-3">The company runs the analysis itself after uploading, from its dashboard.</p>
         </Card>
       </div>
       <Card title="Data update window" aside="How often this company may send new data">
-        <p className="text-[15px] text-slate-800" data-testid="window">
+        <p className="text-[15px] text-ink" data-testid="window">
           <b>{windowSentence(data.window, new Date())}</b>{" "}
           {data.window.interval_days ? `One update every ${plural(data.window.interval_days, "day", "days")}.` : "No limit on updates."} {data.window.last_update_at ? `Last update ${stamp(data.window.last_update_at)}.` : "No update sent yet."}
           {!data.window.open && data.window.next_update_at ? ` Opens ${stamp(data.window.next_update_at)}.` : ""}
@@ -212,10 +215,10 @@ export default function CompanyAdmin({ params }: { params: Promise<{ id: string 
         </form>
       </Card>
       <Card title="Uploads">
-        {data.uploads.length ? <Table head={["When", "File", "Type", "Status"]} rows={data.uploads.map((u) => [stamp(u.created_at), u.filename, u.kind, u.status])} /> : <p className="text-sm text-slate-500">Nothing uploaded yet.</p>}
+        {data.uploads.length ? <Table head={["When", "File", "Type", "Status"]} rows={data.uploads.map((u) => { const s = jobStatus(u.status); return [stamp(u.created_at), u.filename, u.kind, <StatusPill key="s" status={s.status} label={s.label} />]; })} /> : <Empty title="Nothing uploaded yet">The company uploads its data from its own dashboard.</Empty>}
       </Card>
       <Card title="Danger zone">
-        <p className="max-w-[65ch] text-[15px] text-slate-800">Neither action can be undone. You will see exactly what is deleted and type the company name before anything happens.</p>
+        <p className="max-w-[65ch] text-[15px] text-ink">Neither action can be undone. You will see exactly what is deleted and type the company name before anything happens.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button kind="danger" testId="delete-data" onClick={() => { setAsk({ kind: "data" }); setAsking(true); }}><Icon name="trash" className="h-4 w-4" /> Delete all data</Button>
           <Button kind="danger" testId="delete-company" onClick={() => { setAsk({ kind: "company" }); setAsking(true); }}><Icon name="trash" className="h-4 w-4" /> Delete company and users</Button>
