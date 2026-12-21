@@ -38,7 +38,6 @@ the files in the order of their numbers.
 | `7_markets.csv` | markets | supply chain map, Salesman's day |
 | `8_route_shops.csv` | route_shops | supply chain map, Salesman's day |
 | `9_sr_assignments.csv` | sr_assignments | Salesman's day |
-| `10_lifting.csv` | lifting | Trade |
 | `11_opening_stock.csv` | opening_stock | Company stock |
 | `12_sr_targets.csv` | sr_targets | SR targets |
 | `13_visits.csv` | visits | Salesman's day |
@@ -77,4 +76,4 @@ The forecast counts a week when its Sunday is in, so use the weekly folders abov
   create a login for a salesman and check in on a phone.
 - Dealer phone numbers (+8801000000001 ...) are not real numbers. Use your own number to create a dealer login.
 - Raw materials and daily production (Factory page): see `7_production_test`.
-- Not included: orders and cash book. Enter those on the website.
+- Not included: dealer lifting (there is no file number 10), orders and cash book. Enter those on the website.
