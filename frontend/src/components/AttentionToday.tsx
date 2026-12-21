@@ -5,6 +5,7 @@ import type { AlertList } from "@/lib/alerts";
 import { attention, dhakaToday, kpis, type Inputs } from "@/lib/dashboard";
 import type { ReportData } from "@/lib/report";
 import { useApi } from "@/lib/useApi";
+import { BorderBeam } from "./fx/border-beam";
 import { Icon } from "./Icon";
 import { Figure } from "./kit/figure";
 import { KpiTile } from "./kit/kpi-tile";
@@ -45,13 +46,17 @@ export function AttentionToday({ week }: { week?: { sales: number[]; cash: numbe
         </div>
         {a.items.length > 0 && (
           <ul className="mt-3 divide-y divide-hairline">
-            {a.items.map((i) => (
-              <li key={i.id} data-testid={`attention-${i.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+            {a.items.map((i, n) => {
+              const row = (
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <StatusPill status={i.status} />
                 <span className="min-w-0 flex-1 basis-48 text-[15px] text-ink">{i.text}</span>
                 <Link href={i.href} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-ink ring-1 ring-hairline-strong transition-[transform,background-color] duration-[120ms] ease-(--ease-out) hover:bg-subtle active:scale-[0.97]">{i.action} <Icon name="arrow" className="h-4 w-4" /></Link>
-              </li>
-            ))}
+              </div>
+              );
+              return <li key={i.id} data-testid={`attention-${i.id}`}>{n === 0 ? <BorderBeam className="rounded-xl px-3">{row}</BorderBeam> : row}</li>;
+            })}
           </ul>
         )}
         {a.more > 0 && <p className="mt-2 text-sm text-ink-2">And {a.more} more.</p>}

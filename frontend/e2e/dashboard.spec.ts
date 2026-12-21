@@ -91,3 +91,28 @@ test("the sales figure shows the period total, scrubs to one day under the point
   await page.getByRole("radio", { name: "7D" }).click();
   await shows(`৳${sum(53, 59)}`);
 });
+
+const NET = { factory: { name: "Gazipur plant" }, depots: [{}, {}], dealers: [{}, {}, {}, {}, {}], shops: Array.from({ length: 40 }, () => ({})) };
+const ALERTS = { unread: 0, items: [1, 2, 3, 4, 5].map((id) => ({ id, day: TODAY, ts: `${TODAY}T0${id}:00:00Z`, kind: "late_arrival", detail: {}, seen_at: null, source_tag: "simulated", sr: "Hasan", sr_phone: null, market: "Bazar", route: null })) };
+
+test("the supply flow shows real counts, opens Dealers, and its packets pause off screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await open(page, { "/trade/supply-map": NET, "/alerts": ALERTS });
+  await expect(page.getByTestId("supply-flow")).toHaveAttribute("aria-label", "Supply flow: 1 factory, 2 depots, 5 dealers, 40 shops");
+  await expect(page.getByTestId("activity").getByText("Hasan arrived late at Bazar")).toHaveCount(5);
+  await expect(page.getByTestId("border-beam")).toHaveCount(1);
+  await page.getByTestId("supply-flow").scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => document.querySelector(".sg-packet")!.getAnimations()[0]?.playState)).toBe("running");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => document.querySelector(".sg-packet")!.getAnimations()[0]?.playState)).toBe("paused");
+  await page.getByTestId("supply-flow").scrollIntoViewIfNeeded();
+  await page.getByTestId("flow-dealers").click();
+  await page.waitForURL("**/company/trade/dealers");
+});
+
+test("reduced motion: the packet and the beam stand still and stay visible", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { "/trade/supply-map": NET, "/alerts": { unread: 1, items: [ALERTS.items[0]] } });
+  await expect(page.locator(".sg-packet").first()).toBeAttached();
+  expect(await page.evaluate(() => document.querySelector(".sg-packet")!.getAnimations().length)).toBe(0);
+});
