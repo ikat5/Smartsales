@@ -5,6 +5,8 @@ import { TAGS, type Tag } from "@/lib/tags";
 import { stamp, wapePct } from "@/lib/format";
 import { Num, TagBadge } from "@/components/Tag";
 import { Card, Loading, Page, Table } from "@/components/ui";
+import { useChartTheme } from "@/lib/chartTheme";
+import { axis, tooltip } from "@/components/kit/chart-frame";
 
 type Source = { title: string; publisher: string; url: string; licence: string; as_of?: string; use: string };
 type About = { sources: Record<string, Source> };
@@ -12,6 +14,7 @@ type Bench = { label: string; items: { id: number; name: string; dataset: string
 type Engines = Record<string, { finished_at: string; code_version: string; seconds: number } | null>;
 
 export function AboutData({ company = true, back }: { company?: boolean; back?: { href: string; label: string } }) {
+  const ct = useChartTheme();
   const about = useApi<About>("/about-data").data;
   const bench = useApi<Bench>("/benchmarks").data;
   const engines = useApi<Engines>(company ? "/engines" : null).data;
@@ -37,10 +40,10 @@ export function AboutData({ company = true, back }: { company?: boolean; back?: 
             <div className="h-32">
               <ResponsiveContainer>
                 <BarChart layout="vertical" data={[{ n: "Our model", v: b.value * 100 }, { n: "Same week last year", v: b.baseline_value * 100 }]}>
-                  <XAxis type="number" fontSize={10} unit="%" />
-                  <YAxis type="category" dataKey="n" fontSize={11} width={120} />
-                  <Tooltip formatter={(v: unknown) => `${(v as number).toFixed(1)}%`} />
-                  <Bar dataKey="v" fill="#0369a1" isAnimationActive={false} />
+                  <XAxis type="number" unit="%" {...axis(ct)} />
+                  <YAxis type="category" dataKey="n" width={120} {...axis(ct)} />
+                  <Tooltip {...tooltip(ct)} formatter={(v: unknown) => `${(v as number).toFixed(1)}%`} />
+                  <Bar dataKey="v" fill={ct.main} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

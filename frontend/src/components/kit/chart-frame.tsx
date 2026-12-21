@@ -1,18 +1,24 @@
 "use client";
 import { TagBadge } from "@/components/Tag";
 import { Card, Details, Table } from "@/components/ui";
+import type { ChartTheme } from "@/lib/chartTheme";
 
 export type ChartKey = { color: string; label: string; kind?: "line" | "dashed" | "band" };
 
-/** Shared recharts props: hairline grid, 12 px quiet axis text, no tick marks. */
-export const GRID = { stroke: "#e2e8f0", strokeWidth: 1, vertical: false } as const;
-export const AXIS = { tick: { fontSize: 12, fill: "#475569" }, tickLine: false, axisLine: { stroke: "#cbd5e1" } } as const;
+/** Shared recharts props: hairline grid, 12 px quiet axis text, no tick marks, raised tooltip. */
+export const grid = (ct: ChartTheme) => ({ stroke: ct.grid, strokeWidth: 1, vertical: false }) as const;
+export const axis = (ct: ChartTheme) => ({ tick: { fontSize: 12, fill: ct.axis }, tickLine: false, axisLine: { stroke: ct.grid } }) as const;
+export const tooltip = (ct: ChartTheme) => ({
+  contentStyle: { background: ct.tooltipBg, border: `1px solid ${ct.tooltipBorder}`, borderRadius: 12, color: ct.text, fontSize: 13 },
+  labelStyle: { color: ct.text },
+  cursor: { stroke: ct.crosshair, strokeWidth: 1 },
+});
 
 type EndLabelProps = { x?: number | string; y?: number | string; index?: number };
 /** `label` for a recharts Line: names the line at its last point (index `last`) in text colour, so no legend lookup is needed. */
-export const endLabel = (last: number, text: string) =>
+export const endLabel = (last: number, text: string, color: string) =>
   function EndLabel({ x, y, index }: EndLabelProps) {
-    return index === last && x != null && y != null ? <text x={Number(x)} y={Number(y) - 10} textAnchor="end" fontSize={12} fontWeight={600} fill="#334155">{text}</text> : <g />;
+    return index === last && x != null && y != null ? <text x={Number(x)} y={Number(y) - 10} textAnchor="end" fontSize={12} fontWeight={600} fill={color}>{text}</text> : <g />;
   };
 
 function Key({ k }: { k: ChartKey }) {
