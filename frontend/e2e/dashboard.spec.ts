@@ -71,3 +71,23 @@ test("a part that fails to load is said so, never shown as all clear", async ({ 
   await expect(panel).not.toContainText("Nothing needs attention today");
   await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+test("the sales figure shows the period total, scrubs to one day under the pointer, and follows the 7D switch", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const day = (i: number) => new Date(Date.parse(TODAY) - (59 - i) * 86_400_000).toISOString().slice(0, 10);
+  const rows = Array.from({ length: 60 }, (_, i) => ({ day: day(i), sales: 1000 + i, cash_in: 500, lifted: 1 }));
+  await open(page, { "/trade/reports/daily-trade": report(rows) });
+  const figure = page.getByTestId("velocity-figure");
+  // NumberFlow draws digit reels, so its text is read from the accessibility tree: "৳ 3 1 , 3 3 5".
+  const shows = (v: string) => expect(figure).toMatchAriaSnapshot(`- text: ${[...v].join(" ")}`);
+  const sum = (a: number, b: number) => { let t = 0; for (let i = a; i <= b; i++) t += 1000 + i; return t.toLocaleString("en-IN"); };
+  await shows(`৳${sum(30, 59)}`);
+  const box = (await page.getByTestId("velocity-chart").boundingBox())!;
+  await page.mouse.move(box.x + box.width - 12, box.y + box.height / 2);
+  await shows("৳1,059");
+  await expect(page.getByTestId("velocity-label")).toContainText(new Date(day(59) + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }));
+  await page.mouse.move(box.x + box.width / 2, box.y - 100);
+  await shows(`৳${sum(30, 59)}`);
+  await page.getByRole("radio", { name: "7D" }).click();
+  await shows(`৳${sum(53, 59)}`);
+});
