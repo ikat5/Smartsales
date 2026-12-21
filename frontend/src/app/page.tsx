@@ -5,24 +5,7 @@ import { useEffect, useState } from "react";
 import { session } from "@/lib/api";
 import { homeFor } from "@/lib/nav";
 import { GateMark, Wordmark } from "@/components/kit/gate-mark";
-import { IsoScene, type SceneName } from "@/components/Iso";
-
-// The journey: what happens to a company's data, left to right. `lift` is the scene's height in the arc, in px at full size.
-const JOURNEY: { scene: SceneName; title: string; lift: number }[] = [
-  { scene: "upload", title: "Your sales data", lift: 76 },
-  { scene: "forecast", title: "8-week forecast", lift: 28 },
-  { scene: "hotspots", title: "Hotspots", lift: 0 },
-  { scene: "distribution", title: "Cheapest delivery", lift: 28 },
-  { scene: "routes", title: "Targets & routes", lift: 76 },
-];
-
-const FACTS = [
-  { v: 3, s: "", l: "CSV files to start" },
-  { v: 6, s: "", l: "analyses from one click" },
-  { v: 8, s: " weeks", l: "forecast, with a likely range" },
-  { v: 4, s: "", l: "districts, down to every ward" },
-  { v: 7, s: " days", l: "between plan updates" },
-];
+import { HomeHero } from "@/components/HomeHero";
 
 // Screens of the Kohinoor demo company (simulated numbers), captured from this app. Sizes are the files' real pixels.
 const SCREENS = [
@@ -68,66 +51,8 @@ export default function Home() {
 
   return (
     <div className="bg-white text-slate-800">
-      <header className="sticky top-0 z-40 border-b border-line bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5 text-brand-900">
-            <GateMark className="h-7 w-7 shrink-0" />
-            <span className="leading-tight"><Wordmark className="block whitespace-nowrap" /><span className="hidden text-[13px] text-ink-3 lg:block">sales planning for Sylhet Division</span></span>
-          </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Home">
-            {[["#journey", "How it works"], ["#features", "What it does"], ["#trust", "Why trust it"]].map(([h, l]) => (
-              <a key={h} href={h} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-md px-3 text-[15px] font-semibold text-slate-800 hover:text-brand-700">{l}</a>
-            ))}
-          </nav>
-          <Link href={go} className={`${CTA} min-h-11 shrink-0 px-5 text-[15px]`} data-testid="header-signin">{goLabel}</Link>
-        </div>
-      </header>
-
       <main>
-      <section id="journey" className="flex min-h-[calc(100svh-4rem-1px)] scroll-mt-16 flex-col justify-center bg-brand-50 px-4 py-10 text-center sm:px-6">
-        <h1 className="mx-auto max-w-4xl text-balance text-4xl font-normal leading-[1.1] tracking-tight text-brand-900 sm:text-6xl lg:text-7xl">
-          Plan every sale in <b className="block font-extrabold text-brand-950">Sylhet Division</b>
-        </h1>
-        <p className="mx-auto mt-5 max-w-2xl text-pretty text-base text-slate-700 sm:text-lg">
-          Upload your shops, products and sales. Get the forecast, the best places for every product, the cheapest way to deliver, fair targets and weekly routes, each explained in plain words.
-        </p>
-        <div className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center">
-          <Link href={go} className={`${CTA} min-h-12 px-6 text-base`}>{home ? "Open my workspace" : "Sign in to your workspace"}</Link>
-          <a href="#features" className="inline-flex min-h-12 items-center justify-center rounded-lg px-4 text-base font-semibold text-brand-800 hover:underline">See what it does</a>
-        </div>
-
-        <ol className="mx-auto mt-10 grid w-full max-w-6xl grid-cols-5 items-start" aria-label="From your data to a weekly plan">
-          {JOURNEY.map((j, i) => {
-            const next = JOURNEY[i + 1];
-            const dy = next ? next.lift - j.lift : 0; // positive: the next scene sits lower
-            return (
-              <li key={j.scene} className="flex min-w-0 flex-col items-center px-0.5 [--k:0.25] sm:[--k:0.5] lg:[--k:1]" style={{ marginTop: `calc(${j.lift}px * var(--k))` }}>
-                <span className={`mb-2 flex min-h-8 items-end justify-center text-xs leading-4 sm:min-h-6 sm:text-sm lg:text-[15px] ${next ? "font-medium text-slate-700" : "font-bold text-brand-900"}`}>{j.title}</span>
-                <div className="journey-scene relative w-full">
-                  {next && (
-                    <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="journey-path pointer-events-none absolute left-1/2 z-0 w-full" style={{ "--i": i, top: dy > 0 ? "43%" : `calc(43% - ${-dy}px * var(--k))`, height: `calc(${Math.abs(dy)}px * var(--k))` } as React.CSSProperties}>
-                      <path d={dy > 0 ? "M0,0 C50,0 50,100 100,100" : "M0,100 C50,100 50,0 100,0"} fill="none" stroke="#5f8af2" strokeWidth="2" strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
-                    </svg>
-                  )}
-                  <IsoScene scene={j.scene} hot={!next} className="relative z-10 mx-auto w-full max-w-[220px]" />
-                </div>
-                {!next && <span className="mt-1 text-xs font-medium text-slate-700">every week</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      <section className="border-b border-line px-4 py-10 sm:px-6" aria-label="At a glance">
-        <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-          {FACTS.map((f, i) => (
-            <li key={f.l} data-testid="fact" className={`text-center ${i === FACTS.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
-              <div className="text-4xl font-bold tracking-tight text-brand-900 tabular-nums">{f.v}{f.s}</div>
-              <div className="mt-1 text-sm text-slate-700">{f.l}</div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <HomeHero />
 
       <section className="px-4 py-20 sm:px-6 sm:py-28">
         <div className="mx-auto max-w-6xl">
