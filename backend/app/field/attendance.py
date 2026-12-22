@@ -10,7 +10,7 @@ from app.field.checkin import BD, check_in
 
 # shortcut: the radius and work start come from config/erp.yaml unless the market sets its own; a per-company
 # override in companies.profile can be added here when a company needs one.
-TODAY_MARKET = """select m.id, m.name, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start
+TODAY_MARKET = """select m.id, m.name, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start, m.work_end
                   from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
                   where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 ATTENDANCE = """select status, checked_in_at, distance_m from attendance
@@ -25,13 +25,34 @@ def attendance_of(conn, company_id, salesman_id: int, day: date):
     return conn.execute(text(ATTENDANCE), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
 
 
+def ended_at(conn, company_id, salesman_id: int, day: date) -> datetime | None:
+    """When the SR stopped work that day, or None while they work. Kept as a `work_ended` alert, so management sees it."""
+    return conn.execute(text("""select max(ts) from alerts where company_id = :cid and salesman_id = :sid and day = :day
+                                and kind = 'work_ended' and detail->>'resumed_at' is null"""),
+                        dict(cid=company_id, sid=salesman_id, day=day)).scalar()
+
+
+def end_work(conn, company_id, salesman_id: int, ts: datetime, at: datetime, day: date, tag: str) -> datetime:
+    """Stop work at `ts`, kept between the check-in and now. A second stop returns the first one."""
+    done = attendance_of(conn, company_id, salesman_id, day)
+    if done is None:
+        raise HTTPException(409, "You have not started work on this day, so there is nothing to stop.")
+    conn.execute(text("select 1 from salesmen where id = :s for update"), {"s": salesman_id})  # two stops at once write one alert
+    if old := ended_at(conn, company_id, salesman_id, day):
+        return old
+    ts = min(max(ts, done["checked_in_at"]), at)
+    market = today_market(conn, company_id, salesman_id, day)
+    write_alert(conn, company_id, "work_ended", ts=ts, source_tag=tag, salesman_id=salesman_id, market_id=market and market["id"])
+    return ts
+
+
 def minutes_late(at: datetime, work_start: time) -> int:
     bd = at.astimezone(BD)
     return int((bd - datetime.combine(bd.date(), work_start, tzinfo=BD)).total_seconds() // 60)
 
 
 def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: datetime, day: date, tag: str) -> dict:
-    """Idempotent: a second check-in on the same day changes nothing and returns the first one."""
+    """Idempotent: a second check-in on the same day returns the first one. After a stop it starts the work again."""
     market = today_market(conn, company_id, salesman_id, day)
     if market is None:
         raise HTTPException(409, "No market is assigned to you today. Ask your manager to assign one.")
@@ -43,6 +64,9 @@ def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: 
     done = attendance_of(conn, company_id, salesman_id, day)
     reply = dict(market=market["name"], radius_m=radius, work_start=work_start.strftime("%H:%M"))
     if done:
+        conn.execute(text("""update alerts set detail = detail || jsonb_build_object('resumed_at', cast(:at as text)) where company_id = :cid
+                             and salesman_id = :sid and day = :day and kind = 'work_ended' and detail->>'resumed_at' is null"""),
+                     dict(at=at.isoformat(), cid=company_id, sid=salesman_id, day=day))
         return reply | dict(result="already", status=done["status"], checked_in_at=done["checked_in_at"],
                             distance_m=done["distance_m"])
     r = check_in((lon, lat), (market["lon"], market["lat"]), radius, work_start, at)

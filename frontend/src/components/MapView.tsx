@@ -90,13 +90,13 @@ export const nameLayer = (id: string, offset: unknown = 1) => {
 /** Uploaded text (shop names) must be escaped before it goes into a popup's HTML. */
 export { esc } from "@/lib/supply";
 
-export function fitTo(map: MLMap, pts: [number, number][], pad = 40) {
+export function fitTo(map: MLMap, pts: [number, number][], pad = 40, maxZoom = 13) {
   if (!pts.length) return;
   let [x0, y0, x1, y1] = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]];
   for (const [x, y] of pts) {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }
-  map.fitBounds([[x0, y0], [x1, y1]], { padding: pad, maxZoom: 13, duration: 0 });
+  map.fitBounds([[x0, y0], [x1, y1]], { padding: pad, maxZoom, duration: 0 });
 }
 
 /** Points of one kind (shops, dealers): grouped with a count when far out, single dots when near, names only when nearer still. */

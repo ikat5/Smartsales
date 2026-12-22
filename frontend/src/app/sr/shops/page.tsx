@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StatusPill } from "@/components/kit/status-pill";
 import { Button, Card, Empty, ErrorBox, Loading, Page } from "@/components/ui";
+import { inPhoneApp } from "@/lib/phoneApp";
 import { api } from "@/lib/api";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
@@ -17,7 +18,7 @@ export default function ShopsPage() {
   const router = useRouter();
   const plan = useApi<Plan>("/field/sr/routes");
   const mode = useApi<RouteMap>("/field/sr/route-map");
-  const tap = !!mode.data?.demo; // click mode: the shop is the position, so the manager's map moves too
+  const tap = !!mode.data?.demo && !inPhoneApp(); // click mode: the shop is the position, so the manager's map moves too
   const ready = !!(mode.data || mode.error); // a tap before this is known would take the wrong way
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

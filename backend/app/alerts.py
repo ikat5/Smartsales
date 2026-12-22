@@ -12,6 +12,7 @@ KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, al
     "geofence_exit": "Left the market",        # returned_at (ISO time)
     "late_arrival": "Late arrival",            # minutes_late
     "on_time_arrival": "On-time arrival",
+    "work_ended": "Finished work",             # resumed_at (ISO time) when the SR started again
     "visit_short": "Short visit",              # shop, minutes, planned_min
     "visit_long": "Long visit",                # shop, minutes, planned_min
     "failed_push": "Failed push",              # count (products the SR could not sell that day)

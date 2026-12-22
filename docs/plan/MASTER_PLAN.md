@@ -357,7 +357,7 @@ Effort: S (< half a day for an agent), M (about a day), L (more than a day). "Bl
 - **Accept:** an order with 3 lines, 1 refused, stores 2 order lines and 1 failed push; visit duration is recorded; the dealer's inbox (B4 API) lists it.
 
 **C4. GPS tracking, live map, search by mobile, today's path and route adherence** — L — blocked by C2
-- After check-in until `work_end` or "End day", the page sends a ping every 60 s while open; the server ignores pings outside working hours (FR-TRK-01, NFR-03).
+- After check-in until `work_end` or "End day", the page sends a ping every 60 s while open; the server ignores pings outside working hours (FR-TRK-01, NFR-03). The Android app (`mobile/android/`, 2026-12-22) also tracks with the screen off and sends the points it kept while offline (`POST /field/sr/pings`); their time comes from the phone, corrected to the server clock, and must lie between the check-in and the end of work.
 - `/company/field/live`: SRs with last ping time, search by mobile number, current position on the map (FR-TRK-02, RPT-15).
 - Click an SR: today's path, visited shops in visit order, planned shops of the routes they worked marked visited or missed, visits outside the assigned market flagged (FR-TRK-03).
 - Field route view shows the selected SR's path and current position, refreshed every 30 s (FR-TRK-04).

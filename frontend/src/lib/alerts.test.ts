@@ -9,6 +9,8 @@ describe("alertText", () => {
     [{ kind: "late_arrival", detail: { minutes_late: 10 } }, "Hasan arrived late by 10 min at Colony Bazar"],
     [{ kind: "late_arrival", market: null }, "Hasan arrived late at the market"],
     [{ kind: "geofence_exit" }, "Hasan left Colony Bazar"],
+    [{ kind: "work_ended" }, "Hasan finished work"],
+    [{ kind: "work_ended", detail: { resumed_at: "2026-12-20T07:10:00Z" } }, "Hasan finished work, started again at 13:10"],
     [{ kind: "geofence_exit", detail: { returned_at: "2026-12-20T07:10:00Z" } }, "Hasan left Colony Bazar, back at 13:10"],
     [{ kind: "visit_short", detail: { shop: "Ma Store", minutes: 9, planned_min: 20 } }, "Hasan: short visit at Ma Store, 9 min (planned 20)"],
     [{ kind: "visit_long" }, "Hasan: long visit"],
@@ -35,6 +37,6 @@ describe("newArrivals", () => {
 it("small helpers", () => {
   expect(newestId([{ id: 3 }, { id: 9 }, { id: 4 }])).toBe(9);
   expect([badge(1), badge(99), badge(100)]).toEqual(["1", "99", "99+"]);
-  expect([isProblem({ kind: "on_time_arrival" }), isProblem({ kind: "geofence_exit" })]).toEqual([false, true]);
+  expect([isProblem({ kind: "on_time_arrival" }), isProblem({ kind: "work_ended" }), isProblem({ kind: "geofence_exit" })]).toEqual([false, false, true]);
   expect(clock("2026-12-20T18:30:00Z")).toBe("00:30"); // Bangladesh is 6 hours ahead
 });

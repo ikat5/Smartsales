@@ -1,0 +1,11 @@
+<resources>
+    <color name="ink">#101A3A</color>
+    <color name="go">#15803D</color>
+    <color name="stop">#B91C1C</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:colorPrimary">@color/ink</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

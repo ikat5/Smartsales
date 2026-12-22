@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
 import { StatusPill } from "@/components/kit/status-pill";
 import { PingStatus } from "@/components/PingStatus";
@@ -10,6 +10,7 @@ import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
 import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
 import { digits } from "@/lib/order";
+import { inPhoneApp } from "@/lib/phoneApp";
 import type { RouteMap } from "@/lib/routeMap";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
@@ -19,16 +20,25 @@ type Today = {
   name: string | null;
   market: string | null;
   attendance: { status: "on_time" | "late"; checked_in_at: string; distance_m: number } | null;
+  ended_at?: string | null;
 };
 
 export default function SrPage() {
   const { t, lang } = useLang();
   const today = useApi<Today>("/field/sr/today");
   const route = useApi<RouteMap>("/field/sr/route-map");
-  const demo = !!route.data?.demo; // the clicks give the position, so the GPS must not
+  const phoneApp = inPhoneApp(); // the Android app checks in and sends the position itself
+  const demo = !!route.data?.demo && !phoneApp; // the clicks give the position, so the GPS must not
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<CheckInReply | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+
+  const refresh = route.reload, working = !!today.data?.attendance && !today.data.ended_at;
+  useEffect(() => { // the line on the map grows while the salesman works
+    if (!working) return;
+    const id = setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
+    return () => clearInterval(id);
+  }, [working, refresh]);
 
   async function checkIn() {
     setBusy(true);
@@ -66,14 +76,14 @@ export default function SrPage() {
                 testId="check-in-state"
               />
               {at && <time className="font-mono tabular-nums text-ink-2" data-testid="check-in-time">{time}</time>}
-              {at && route.data && !demo && <PingStatus />}
+              {at && d.ended_at ? <StatusPill status="good" label={t("workEnded")} testId="work-ended" /> : at && route.data && !demo && !phoneApp && <PingStatus />}
             </div>
-            <p className="mt-3">{at ? t("nextShops") : t("nextCheckIn", { market: d.market })}</p>
+            <p className="mt-3">{at ? t("nextShops") : t(phoneApp ? "nextStartWork" : "nextCheckIn", { market: d.market })}</p>
           </Card>
           {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
-          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={route.data} reload={route.reload} onMoved={today.reload} />}
-          {(at || (route.data && !demo)) && <BottomBar>
+          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={{ ...route.data, demo }} reload={route.reload} onMoved={today.reload} />}
+          {(at || (route.data && !demo && !phoneApp)) && <BottomBar>
             <BarAction>
               {at ? (
                 <LinkButton href="/sr/shops" size="lg">{t("goShops")}</LinkButton>

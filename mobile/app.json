@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Salesgate",
+    "slug": "salesgate-salesman",
+    "version": "1.0.0",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.salesgate.sr"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b810954b-f955-42d8-b3b6-20774ca7b0a4"
+      }
+    }
+  }
+}

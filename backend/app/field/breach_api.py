@@ -36,9 +36,9 @@ ROUTE_SQL = """select rs.route_id from visits v join route_shops rs on rs.shop_i
 
 def sync_breach(conn, company_id, salesman_id: int, day: date, at: datetime, tag: str, all_day: bool = False) -> None:
     """Call once after an in-hours ping is stored, in the same transaction. A market without a fence does nothing here;
-    the breach report says so. `all_day` ignores the working hours (demo mode)."""
+    the breach report says so. Only points up to `at` count, so late points can be replayed in order. `all_day` ignores the working hours (demo mode)."""
     conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"breach:{company_id}:{salesman_id}"})
-    p = dict(cid=company_id, sid=salesman_id, day=day, lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
+    p = dict(cid=company_id, sid=salesman_id, day=day, lo=datetime.combine(day, time.min, DHAKA), hi=at)
     m = conn.execute(text(MARKET_SQL), p).mappings().first()
     if m is None or not m["has_fence"]:
         return

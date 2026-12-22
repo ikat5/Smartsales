@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
-from app.field.attendance import attendance_of, check_in_sr, today_market
+from app.field.attendance import attendance_of, check_in_sr, ended_at, today_market
 from app.field.demo_walk import router as demo_router
 from app.field.geofence import parse_fence_geojson
 from app.field.breach_api import router as breach_router
@@ -44,8 +44,9 @@ def sr_today(c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(
     sid, day = c.principal.salesman_id, today(at)
     with get_engine().connect() as conn:
         m, a = today_market(conn, c.id, sid, day), attendance_of(conn, c.id, sid, day)
+        ended = ended_at(conn, c.id, sid, day) if a else None
         name = conn.execute(text("select name from salesmen where id = :s and company_id = :c"), {"s": sid, "c": c.id}).scalar()
-    return {"day": day, "name": name, "market": m["name"] if m else None, "attendance": a}
+    return {"day": day, "name": name, "market": m["name"] if m else None, "attendance": a, "ended_at": ended}
 
 
 @router.post("/sr/check-in")

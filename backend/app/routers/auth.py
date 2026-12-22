@@ -6,6 +6,8 @@ from sqlalchemy import text
 from app.db import get_engine
 from app.security import (
     DEMO_SLUG,
+    DEVICE_TOKEN_HOURS,
+    TOKEN_HOURS,
     Principal,
     current_user,
     hash_password,
@@ -23,6 +25,7 @@ class Login(BaseModel):
     identifier: str | None = None
     email: str | None = None  # backwards-compatible alias: accepts email or mobile number
     password: str
+    device: bool = False  # the salesman's phone app asks for a longer sign-in; other roles never get one
 
     @model_validator(mode="after")
     def _has_identifier(self):
@@ -66,7 +69,8 @@ def login(body: Login):
                           {"v": value}).first()
     if not verify_password(body.password, u.password_hash if u else _DUMMY_HASH) or u is None:
         raise HTTPException(401, "Wrong email or password (check your email or mobile number).")
-    return Token(access_token=issue_token(u.id, u.role), role=u.role, company_slug=u.slug)
+    hours = DEVICE_TOKEN_HOURS if body.device and u.role == "sr" else TOKEN_HOURS
+    return Token(access_token=issue_token(u.id, u.role, hours), role=u.role, company_slug=u.slug)
 
 
 @router.post("/demo", response_model=Token)

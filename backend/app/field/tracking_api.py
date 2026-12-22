@@ -5,17 +5,17 @@ import logging
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 
 from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
-from app.field.attendance import attendance_of, today_market
+from app.field.attendance import attendance_of, end_work, ended_at, today_market
 from app.field import day_route
 from app.field.breach_api import sync_breach
 from app.field.demo_walk import demo_on
-from app.field.tracking import area_cover, drop_reason, phone_matches, route_adherence
+from app.field.tracking import FUTURE_S, MAX_AGE_H, area_cover, drop_reason, late_point_reason, phone_matches, route_adherence
 from app.security import CompanyCtx, company_for
 from app.trade import supply
 
@@ -28,6 +28,19 @@ class PingIn(BaseModel):
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
     accuracy: float | None = Field(None, ge=0, le=100_000)  # metres, as the browser reports it
+
+
+class PointIn(PingIn):
+    """A point the phone app kept, with its time on the server's clock (the app corrects its own by the server's Date header)."""
+    ts: AwareDatetime
+
+
+class PointsIn(BaseModel):
+    points: list[PointIn] = Field(max_length=200)
+
+
+class EndIn(BaseModel):
+    ts: AwareDatetime | None = None  # when Stop was tapped; the phone may have been offline. Default: now
 
 
 def _span(day: date) -> dict:
@@ -45,7 +58,7 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
     reply = dict(interval_s=cfg["ping_interval_s"].value)
     with get_engine().begin() as conn:
         hrs = conn.execute(text(HOURS_SQL), dict(cid=c.id, sid=sid, day=day)).mappings().first()
-        why = drop_reason(at, attendance_of(conn, c.id, sid, day) is not None,
+        why = "work_ended" if ended_at(conn, c.id, sid, day) else drop_reason(at, attendance_of(conn, c.id, sid, day) is not None,
                           (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value), hrs and hrs["work_end"])
         if why:
             return reply | dict(stored=False, reason=why)
@@ -61,12 +74,74 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
     return reply | dict(stored=True, reason=None)
 
 
+def _store_day(conn, c: CompanyCtx, day: date, points: list[PointIn], at: datetime) -> tuple[int, str | None]:
+    """Store one day's points in time order. Returns how many are new, and why a point of this moment would be dropped."""
+    sid, cfg = c.principal.salesman_id, get_erp_config()
+    hrs = conn.execute(text(HOURS_SQL), dict(cid=c.id, sid=sid, day=day)).mappings().first()
+    a, tag = attendance_of(conn, c.id, sid, day), "simulated" if c.is_demo else "real"
+    rule = (a and a["checked_in_at"], ended_at(conn, c.id, sid, day) if a else None,
+            (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value), hrs and hrs["work_end"])
+    keep = sorted((p for p in points if late_point_reason(p.ts, at, *rule) is None), key=lambda p: p.ts)
+    if keep:
+        # one statement: a batch sent again after a lost reply adds nothing, as its times are already there
+        new = conn.execute(text("""
+            with x as (select distinct on (ts) * from unnest(cast(:ts as timestamptz[]), cast(:lon as float8[]), cast(:lat as float8[]), cast(:acc as float8[]))
+                       as x(ts, lon, lat, acc)),
+            ins as (insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, source_tag)
+                select :c, :s, x.ts, st_setsrid(st_makepoint(x.lon, x.lat), 4326), x.acc, :tag from x where not exists
+                (select 1 from location_pings p where p.company_id = :c and p.salesman_id = :s and p.ts = x.ts) returning ts, point)
+            select ins.ts, coalesce(st_covers(k.fence, ins.point), true) inside from ins
+            left join sr_assignments g on g.company_id = :c and g.salesman_id = :s and g.day = :day
+            left join markets k on k.id = g.market_id and k.company_id = :c order by ins.ts"""),
+                           dict(c=c.id, s=sid, day=day, tag=tag, ts=[p.ts for p in keep], lon=[p.lon for p in keep],
+                                lat=[p.lat for p in keep], acc=[p.accuracy for p in keep])).all()
+        turns = [ts for i, (ts, inside) in enumerate(new) if i in (0, len(new) - 1) or inside != new[i - 1].inside]
+        try:  # as in sr_ping: an alerting bug must never lose the points
+            with conn.begin_nested():
+                for ts in turns:  # replay each crossing of the fence, so one that happened offline is reported too
+                    sync_breach(conn, c.id, sid, day, ts, tag)
+        except Exception:
+            log.exception("geofence breach detection failed for salesman %s; the points are kept", sid)
+    else:
+        new = []
+    return len(new), late_point_reason(at, at, *rule)
+
+
+@router.post("/sr/pings")
+def sr_pings(body: PointsIn, c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
+    """The phone app's points, also those it kept while offline. Send an empty list to ask only whether to go on:
+    `stop` is true when the work of today is over."""
+    days: dict[date, list[PointIn]] = {today(at): []}
+    for p in body.points:
+        if not at - timedelta(hours=MAX_AGE_H) <= p.ts <= at + timedelta(seconds=FUTURE_S):
+            continue  # late_point_reason would drop it; here it also keeps a silly date out of the day maths
+        days.setdefault(today(p.ts), []).append(p)
+    with get_engine().begin() as conn:
+        conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"breach:{c.id}:{c.principal.salesman_id}"})
+        done = {d: _store_day(conn, c, d, points, at) for d, points in days.items()}
+    why = done[today(at)][1]
+    return dict(interval_s=get_erp_config()["ping_interval_s"].value, stored=sum(n for n, _ in done.values()), reason=why,
+                stop=why in ("not_checked_in", "after_work_end", "work_ended"))
+
+
+@router.post("/sr/end-day")
+def sr_end_day(body: EndIn, c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
+    """Stop work. Points after this are dropped until the SR starts again."""
+    ts = min(max(body.ts or at, at - timedelta(hours=MAX_AGE_H)), at)
+    with get_engine().begin() as conn:
+        return {"ended_at": end_work(conn, c.id, c.principal.salesman_id, ts, at, today(ts), "simulated" if c.is_demo else "real")}
+
+
 LIVE_SQL = """
     select m.id salesman_id, m.name, m.phone, k.name market, (a.salesman_id is not null) assigned,
            (t.salesman_id is not null) checked_in, p.ts last_ping_at, st_x(p.point) lon, st_y(p.point) lat,
            p.accuracy_m accuracy, p.source_tag,
            exists (select 1 from alerts g where g.company_id = m.company_id and g.salesman_id = m.id and g.day = :day
-                   and g.kind = 'geofence_exit' and g.detail->>'returned_at' is null) outside_fence
+                   and g.kind = 'geofence_exit' and g.detail->>'returned_at' is null) outside_fence,
+           coalesce((select max(g.ts) from alerts g where g.company_id = m.company_id and g.salesman_id = m.id and g.day = :day
+                     and g.kind = 'work_ended' and g.detail->>'resumed_at' is null),
+                    case when t.salesman_id is not null and :at > (cast(:day as date) + k.work_end) at time zone 'Asia/Dhaka'
+                         then (cast(:day as date) + k.work_end) at time zone 'Asia/Dhaka' end) ended_at
     from salesmen m
     left join sr_assignments a on a.salesman_id = m.id and a.day = :day
     left join markets k on k.id = a.market_id and k.company_id = m.company_id
@@ -82,7 +157,7 @@ def live(q: str | None = None, c: CompanyCtx = Depends(company_for("company_user
     """Today's SRs with their last ping. `q` searches every salesman of the company by mobile number, any format."""
     day = today(at)
     with get_engine().connect() as conn:
-        rows = conn.execute(text(LIVE_SQL), dict(cid=c.id, day=day, **_span(day))).mappings().all()
+        rows = conn.execute(text(LIVE_SQL), dict(cid=c.id, day=day, at=at, **_span(day))).mappings().all()
         demo = demo_on(conn, c.id)
     try:
         keep = [r for r in rows if phone_matches(r["phone"], q)] if q else [r for r in rows if r["assigned"] or r["last_ping_at"]]

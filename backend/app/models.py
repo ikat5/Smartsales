@@ -692,7 +692,7 @@ class Alert(Base):
     company_id: Mapped[uuid.UUID] = _cid()
     day: Mapped[date] = mapped_column(Date)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # geofence_exit|late_arrival|on_time_arrival|visit_short|visit_long|failed_push|high_wastage
+    # geofence_exit|late_arrival|on_time_arrival|visit_short|visit_long|failed_push|high_wastage|work_ended
     kind: Mapped[str] = mapped_column(String(24))
     salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
     market_id: Mapped[int | None] = mapped_column(ForeignKey("markets.id", ondelete="SET NULL"))

@@ -74,6 +74,7 @@ backend/
 frontend/       Next.js app (homepage, sign-in, company and admin areas)
 config/         YAML settings: engines, zones, products, costs, vendors, calendar
 sample_csv/     upload templates and sample files
+mobile/         the salesman's Android app (Kotlin): location tracking around the website's salesman pages
 docker/         Redis compose file (optional, untested)
 reports/        acceptance reports and data summaries per build phase
 PHASE_*_NOTES.md, PROGRESS_LOG.md   build notes and decision log
@@ -119,6 +120,30 @@ PostGIS and H3 (a free [Neon](https://neon.tech) project works).
    cd backend
    SMARTSALES_PASSWORD='choose-a-strong-one' .venv/bin/python -m app.manage create-user you@example.com --role admin
    ```
+
+## The salesman's Android app
+
+A phone browser stops sending the location when the screen is off; the app in `mobile/android/` does not. The salesman signs in with the
+same mobile number and password, taps **Start work** within the start radius of today's market, and **Stop work** at the end.
+The app sends the position about once a minute, keeps the points while there is no internet, and stops by itself when the market's office
+time ends. Management sees the way on Field > Live map. The pages inside the app are the website's own.
+
+```bash
+cd mobile/android && echo "sdk.dir=$HOME/Android/Sdk" > local.properties        # Java 21 and Android SDK 36; Android 8 or newer on the phone
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew testDebugUnitTest assembleRelease    # app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDebug -Pserver=http://localhost:3000                   # against a local website, after `adb reverse tcp:3000 tcp:3000`
+```
+
+To build the APK for the phones on Expo (install page with a QR code at expo.dev, project `salesgate-salesman`):
+
+```bash
+cd mobile && EAS_NO_VCS=1 npx eas-cli build --platform android --profile preview
+```
+
+This needs `mobile/salesgate.jks` and `mobile/credentials.json` (the signing key, not in git). Keep a safe copy: without it a new
+version cannot be installed over the old one. Raise `versionCode` in `mobile/android/app/build.gradle` for each new version.
+
+The server needs the matching version (`/field/sr/pings`), so deploy the website before handing out the app.
 
 ## Tests
 

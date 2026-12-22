@@ -17,6 +17,7 @@ export function alertText(a: Pick<Alert, "kind" | "detail" | "sr" | "market">): 
     case "on_time_arrival": return `${who}, on the location, on time`;
     case "late_arrival": return `${who} arrived late${d.minutes_late != null ? ` by ${d.minutes_late} min` : ""} at ${market}`;
     case "geofence_exit": return `${who} left ${market}${d.returned_at ? `, back at ${clock(String(d.returned_at))}` : ""}`;
+    case "work_ended": return `${who} finished work${d.resumed_at ? `, started again at ${clock(String(d.resumed_at))}` : ""}`;
     case "visit_short": return visit("short");
     case "visit_long": return visit("long");
     case "failed_push": return `${who} tried to push ${d.count ?? "some"} product${d.count === 1 ? "" : "s"} and could not`;
@@ -25,8 +26,8 @@ export function alertText(a: Pick<Alert, "kind" | "detail" | "sr" | "market">): 
   }
 }
 
-/** Problems are red; an on-time arrival is good news (NFR-08). */
-export const isProblem = (a: Pick<Alert, "kind">) => a.kind !== "on_time_arrival";
+/** Problems are red; an on-time arrival and the end of work are not problems (NFR-08). */
+export const isProblem = (a: Pick<Alert, "kind">) => a.kind !== "on_time_arrival" && a.kind !== "work_ended";
 
 export const newestId = (items: Pick<Alert, "id">[]) => items.reduce((m, a) => Math.max(m, a.id), 0);
 

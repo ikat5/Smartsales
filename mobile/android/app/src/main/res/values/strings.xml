@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">Salesgate</string>
+    <string name="sign_in">সাইন ইন · Sign in</string>
+    <string name="phone">মোবাইল নম্বর · Mobile number</string>
+    <string name="password">পাসওয়ার্ড · Password</string>
+    <string name="consent">“কাজ শুরু” থেকে “কাজ শেষ” পর্যন্ত, শুধু অফিস সময়ে, আপনার লোকেশন ম্যানেজার দেখবেন।\n\nYour manager sees your location only in office time, from Start work until Stop work.</string>
+    <string name="start">কাজ শুরু · Start work</string>
+    <string name="stop">কাজ শেষ · Stop work</string>
+    <string name="stop_ask">আজকের কাজ শেষ করবেন? লোকেশন পাঠানো বন্ধ হবে।\n\nStop work for today? Your location will no longer be sent.</string>
+    <string name="yes">হ্যাঁ · Yes</string>
+    <string name="no">না · No</string>
+    <string name="wait">অপেক্ষা করুন · Please wait…</string>
+    <string name="idle">কাজ শুরু হয়নি · Not working. Location is off.</string>
+    <string name="on">লোকেশন চালু · Location is on</string>
+    <string name="on_sent">লোকেশন চালু, পাঠানো %1$s · Location on, sent %1$s</string>
+    <string name="on_offline">ইন্টারনেট নেই, %1$d পয়েন্ট জমা · No internet, %1$d points kept</string>
+    <string name="on_gps_off">ফোনের লোকেশন (GPS) চালু করুন · Turn on location (GPS)</string>
+    <string name="ending">শেষ পয়েন্ট পাঠানো হচ্ছে · Sending the last points</string>
+    <string name="ended_office">অফিস সময় শেষ, লোকেশন বন্ধ · Office time is over, location is off</string>
+    <string name="finding">আপনার জায়গা খোঁজা হচ্ছে · Finding your position…</string>
+    <string name="no_fix">জায়গা পাওয়া যায়নি। GPS চালু করে খোলা জায়গায় আবার চেষ্টা করুন। · Position not found. Turn on GPS, go to an open place and try again.</string>
+    <string name="too_far">আপনি %1$s থেকে %2$d মিটার দূরে। %3$d মিটারের মধ্যে যান। · You are %2$d m from %1$s. Go within %3$d m and try again.</string>
+    <string name="need_location">সঠিক (Precise) লোকেশনের অনুমতি দিন · Allow precise location for this app</string>
+    <string name="settings">সেটিংস · Settings</string>
+    <string name="no_net">ইন্টারনেট নেই বা সার্ভার চালু হচ্ছে। এক মিনিট পরে আবার চেষ্টা করুন। · No internet, or the server is waking up. Try again in a minute.</string>
+    <string name="page_fail">পেজ খোলেনি। ট্র্যাকিং এতে বন্ধ হয় না। · The page did not open. Tracking is not affected.</string>
+    <string name="retry">আবার চেষ্টা করুন · Try again</string>
+    <string name="only_sr">এই অ্যাপ শুধু সেলসম্যানদের জন্য · This app is for salesmen only</string>
+    <string name="stop_first">আগে “কাজ শেষ” চাপুন, তারপর সাইন আউট করুন · Tap Stop work first, then sign out</string>
+    <string name="sign_again">আবার সাইন ইন করুন · Sign in again. Your points are kept.</string>
+    <string name="restart">ট্র্যাকিং বন্ধ হয়ে গেছে। অ্যাপ খুলুন। · Tracking stopped. Open the app to go on.</string>
+    <string name="channel">লোকেশন · Location tracking</string>
+</resources>

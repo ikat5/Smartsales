@@ -603,3 +603,12 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Decision:** cash is not worked out from sales. A sales file has no payments, so the figure would be invented.
 - **Checks:** 7 backend tests (100 % of the new module), 542 Vitest, 261 Playwright with a faked API, lint, types and build.
 - **Not done:** the full backend suite was not run.
+
+
+## 2026-12-22 · Android app for the salesman (ikat5 session)
+- **Request:** a small Android app: the salesman starts it at office time, the location is traced and shown on the map, they stop after work, and the manager sees it. Real places are used as markets.
+- **Done:** `mobile/android/` (Kotlin, no libraries, 0.7 MB): sign-in, Start work (the usual check-in at the market's starting point), Stop work, and the website's salesman pages inside. A foreground service records with the screen off, keeps the points in a file while offline, starts again after a crash and stops when the office time ends. Website: the salesman's map draws the way walked and also shows for a market without shops; the live map shows "Finished work hh:mm".
+- **API:** new `POST /field/sr/pings` (up to 200 points with their times; a repeat adds nothing; an exit from the market while offline is still reported) and `POST /field/sr/end-day`; alert kind `work_ended`; `ended_at` in `/field/sr/today` and `/field/live`; `device: true` at sign-in gives a salesman 30 days. No migration.
+- **Decision:** the time of a point comes from the phone, corrected by the server's clock, and is accepted only between the check-in and the end of work. Without this, the points kept offline would all get the time of the upload. In the app, tap mode is ignored, so no made-up point mixes with a real one.
+- **Checks:** see the tests in `test_field_tracking_api.py`, `PointsTest.kt` and `field-sr.spec.ts`; on an Android 15 emulator with a throwaway company (deleted): too far, start, walk with the screen off, 45 seconds without network, crash, sign-out while working, stop, office time over.
+- **Not done:** not tried on a real phone or outdoors; battery use is not measured. The APK for the phones is built on Expo (`mobile/`, project `salesgate-salesman`) with a key that is only on this laptop and not in git. The full backend suite was not run.

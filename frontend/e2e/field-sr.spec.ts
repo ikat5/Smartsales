@@ -202,3 +202,24 @@ test("wide screen: the SR pages are listed on the left and the header names the 
   await expect(side).toBeHidden();
   await expect(page.getByRole("navigation", { name: bn.tabs })).toBeVisible();
 });
+
+test.describe("inside the Android app", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Linux; Android 15; wv) Chrome/140 Mobile SalesgateApp/1.0" });
+  test("the app checks in and tracks, so the page does neither; a market without shops still has its map", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    let gps = 0;
+    await openAs(page, "/signin");
+    await page.route("**/api/field/sr/ping", (r) => { gps++; return r.fulfill({ json: {} }); });
+    await page.route("**/api/field/sr/route-map", (r) => r.fulfill({ json: { demo: true, market: { name: "Panshi", lon: 91.87, lat: 24.9, fence: null }, shops: [], path: [{ ts: "2026-12-20T03:05:00Z", lon: 91.87, lat: 24.9 }, { ts: "2026-12-20T03:06:00Z", lon: 91.871, lat: 24.9 }] } }));
+    await page.goto("/sr");
+    await expect(page.getByText(bn.nextStartWork.replace("{market}", "Colony Bazar"))).toBeVisible();
+    await expect(page.getByTestId("map")).toBeVisible();
+    await expect(page.getByTestId("check-in")).toHaveCount(0);
+    await expect(page.getByText(bn.demoHelp)).toHaveCount(0); // tap mode would mix made-up points with the real ones
+    TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 20 }, ended_at: "2026-12-20T11:00:00Z" } as typeof TODAY.value;
+    await page.reload();
+    await expect(page.getByTestId("work-ended")).toBeVisible();
+    expect(gps).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

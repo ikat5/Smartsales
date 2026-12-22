@@ -50,7 +50,7 @@ export default function CompanyFieldLivePage() {
     const key = `${sel ?? "all"}${demo && sel ? d?.path.length : ""}`; // fit once per selection (in click mode: per move); the refresh must not fight the user's panning
     if (fitted.current !== key && (sel == null || d)) {
       fitted.current = key;
-      fitTo(map, [...fencePoints(d?.fence), ...(d?.path.map((p) => [p.lon, p.lat] as [number, number]) ?? []), ...srPoints(srs, sel).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])]);
+      fitTo(map, [...fencePoints(d?.fence), ...(d?.path.map((p) => [p.lon, p.lat] as [number, number]) ?? []), ...srPoints(srs, sel).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])], 40, sel ? 16 : 13);
     }
   }, [map, srs, d, sel, demo, mark]);
 
@@ -79,7 +79,7 @@ export default function CompanyFieldLivePage() {
             <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
-                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence ? <StatusPill status="problem" label="Outside the market" /> : s.checked_in && <StatusPill status="good" label="In market" />}</span></span>,
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence ? <StatusPill status="problem" label="Outside the market" /> : s.checked_in && !s.ended_at && <StatusPill status="good" label="In market" />}{s.ended_at && <StatusPill status="good" label={`Finished work ${hhmm(s.ended_at)}`} />}</span></span>,
                 <Button key="b" kind="secondary" onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}

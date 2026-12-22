@@ -83,7 +83,7 @@ def route_map(c: CompanyCtx = SR, at: datetime = Depends(now)):
     for s in shops:
         routes.setdefault(s["route_id"], []).append((s["id"], s["lon"], s["lat"]))
     done = sorted((s for s in shops if s["visited_at"]), key=lambda s: s["visited_at"])
-    return out | dict(market=dict(name=m["name"], fence=fence and json.loads(fence)), path=[dict(x) for x in path],
+    return out | dict(market=dict(name=m["name"], lon=m["lon"], lat=m["lat"], fence=fence and json.loads(fence)), path=[dict(x) for x in path],
                       shops=[{k: v for k, v in x.items() if k != "route_id"} | dict(visited=x["visited_at"] is not None) for x in shops],
                       plan_paths=[road_line(r, stored) for r in routes.values()],  # the roads between the shops, in route order
                       visit_path=road_line([(s["id"], s["lon"], s["lat"]) for s in done], stored))

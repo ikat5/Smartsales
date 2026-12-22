@@ -3,7 +3,7 @@ import { fc, lineFeature } from "./supply";
 
 export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null };
 export type RouteMap = {
-  demo: boolean; market: { name: string; fence: GeoJSON.Geometry | null } | null;
+  demo: boolean; market: { name: string; lon?: number | null; lat?: number | null; fence: GeoJSON.Geometry | null } | null;
   shops: RouteShop[]; path: { ts: string; lon: number; lat: number }[];
   plan_paths?: number[][][]; visit_path?: number[][]; // along the stored roads, straight where none is stored
 };
@@ -27,6 +27,10 @@ export const visitedLine = ({ shops, visit_path }: Pick<RouteMap, "shops" | "vis
 /** Where the SR is now: the last stored point. */
 export const herePoint = (path: RouteMap["path"]) =>
   fc(path.slice(-1).map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: {} })));
+
+/** The place where the day starts. A market can have no shops yet; its map still shows this. */
+export const startPoint = (m: RouteMap["market"]) =>
+  fc(m?.lon == null || m.lat == null ? [] : [{ type: "Feature", geometry: { type: "Point", coordinates: [m.lon, m.lat] }, properties: { name: m.name } }]);
 
 /** The first shop of the route that is not visited yet. */
 export const nextShop = (shops: RouteShop[]) => shops.find((s) => !s.visited) ?? null;

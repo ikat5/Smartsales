@@ -19,6 +19,7 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Market** | A trading area an SR works in, such as Colony Bazar. Called **area** when a report is grouped. | `markets` |
 | **Route** | A road or beat inside a market with its ordered list of shops. Not the route planner's driving order. | `routes`, `route_shops` |
 | **Starting point** | The place where an SR's work day in a market begins. | `markets.start_point` |
+| **Finished work** | The SR tapped Stop work, or the market's office time ended. From then on no location is stored; starting again on the same day is allowed. | alert `work_ended`, `POST /field/sr/end-day` |
 | **Geo-fence** | Boundary around a market. Leaving it in working hours raises an alert. | `markets.fence` |
 | **Push** | An SR trying to sell a product to a shop. A **failed push** is an order line the shop refused, so it was cancelled. | `failed_pushes` |
 | **Return (kick-back)** | Ordered goods the shopkeeper refused or gave back at delivery. | `returns` |

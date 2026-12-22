@@ -1,0 +1,10 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "credentialsSource": "local",
+      "android": { "image": "latest", "buildType": "apk", "gradleCommand": ":app:testDebugUnitTest :app:assembleRelease" }
+    }
+  }
+}

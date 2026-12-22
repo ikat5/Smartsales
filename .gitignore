@@ -16,3 +16,4 @@ reports/*.log
 .coverage
 frontend/coverage/
 .design/
+*.apk

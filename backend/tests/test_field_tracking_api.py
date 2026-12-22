@@ -366,3 +366,92 @@ def test_coverage_shows_each_market_its_salesmen_and_the_shops_on_no_route(world
     assert track["market_b"] not in {x["id"] for x in r.json()["markets"]}  # another company's markets stay hidden
     assert cl.get("/field/coverage").status_code == 401
     assert cl.get("/field/coverage", headers=track["h_hasan"]).status_code == 403
+
+
+# ---- the phone app: points kept offline, stop and start again ----
+def pt(ts, lon=91.871, lat=24.9):
+    return dict(ts=ts.isoformat(), lon=lon, lat=lat, accuracy=8)
+
+
+def send(world, who, points):
+    return world["client"].post("/field/sr/pings", json={"points": points}, headers=who)
+
+
+def test_offline_points_keep_their_own_times_and_a_repeat_adds_nothing(world, eng, track, day):
+    check_in(eng, world, track["hasan"], day, 8, 50)
+    at(day, 11)
+    batch = [pt(bd(day, 10, 5)), pt(bd(day, 10)), pt(bd(day, 10)), pt(bd(day, 8, 55)), pt(bd(day, 12)), pt(bd(day, 10) - timedelta(days=9000))]
+    r = send(world, track["h_hasan"], batch)
+    assert r.json() == {"interval_s": 60, "stored": 2, "reason": None, "stop": False}, r.text  # not: repeat, before 9:00, future, too old
+    assert send(world, track["h_hasan"], batch).json()["stored"] == 0
+    p = world["client"].get(f"/field/live/{track['hasan']}", headers=world["h_a"]).json()["path"]
+    assert [datetime.fromisoformat(x["ts"]) for x in p] == [bd(day, 10), bd(day, 10, 5)]
+
+
+def test_an_empty_batch_tells_the_phone_when_to_stop(world, eng, track, day):
+    at(day, 10)
+    assert send(world, track["h_hasan"], []).json()["reason"] == "not_checked_in"
+    check_in(eng, world, track["hasan"], day)
+    for hm, stop in (((8, 58), False), ((10, 0), False), ((18, 0), False), ((18, 1), True)):
+        at(day, *hm)
+        assert send(world, track["h_hasan"], []).json()["stop"] is stop, hm
+    assert send(world, track["h_hasan"], [pt(bd(day, 17, 59))]).json()["stored"] == 1  # late, but recorded in office time
+
+
+def test_leaving_the_market_while_offline_is_still_reported(world, eng, track, day):
+    with eng.begin() as c:
+        refresh_auto_fence(c, world["a"], track["market"])
+    check_in(eng, world, track["hasan"], day)
+    at(day, 13)
+    far = START[0] + 0.1
+    send(world, track["h_hasan"], [pt(bd(day, 10)), pt(bd(day, 11), far), pt(bd(day, 11, 30), far), pt(bd(day, 12))])
+    a = rows(eng, "select ts, detail from alerts where salesman_id = :s and day = :d and kind = 'geofence_exit'", s=track["hasan"], d=day)
+    assert len(a) == 1 and a[0]["ts"] == bd(day, 11)
+    assert datetime.fromisoformat(a[0]["detail"]["returned_at"]) == bd(day, 12)
+
+
+def test_stop_and_start_again(world, eng, track, day):
+    cl, sr = world["client"], track["h_hasan"]
+
+    def live():
+        return next(s for s in cl.get("/field/live", headers=world["h_a"]).json()["srs"] if s["salesman_id"] == track["hasan"])["ended_at"]
+
+    at(day, 15)
+    assert cl.post("/field/sr/end-day", json={}, headers=sr).status_code == 409  # never started
+    check_in(eng, world, track["hasan"], day)
+    assert live() is None
+    r = cl.post("/field/sr/end-day", json={"ts": bd(day, 14, 30).isoformat()}, headers=sr)  # tapped while offline
+    assert datetime.fromisoformat(r.json()["ended_at"]) == bd(day, 14, 30) == datetime.fromisoformat(live())
+    assert cl.post("/field/sr/end-day", json={}, headers=sr).json() == r.json()  # a second stop changes nothing
+    assert cl.get("/field/sr/today", headers=sr).json()["ended_at"]
+    j = send(world, sr, [pt(bd(day, 14)), pt(bd(day, 14, 45))]).json()
+    assert (j["stored"], j["reason"], j["stop"]) == (1, "work_ended", True)
+    assert ping(world, sr, lon=91.871, lat=24.901).json()["reason"] == "work_ended"
+    assert cl.post("/field/sr/check-in", json={"lon": START[0], "lat": START[1]}, headers=sr).json()["result"] == "already"
+    assert live() is None and send(world, sr, []).json()["stop"] is False
+    at(day, 18, 30)
+    assert datetime.fromisoformat(live()) == bd(day, 18)  # nobody tapped Stop: the office time ended the work
+
+
+@pytest.mark.parametrize("path, body", [("pings", {"points": []}), ("end-day", {})])
+def test_phone_app_endpoints_are_for_salesmen_only(world, track, path, body):
+    cl = world["client"]
+    assert cl.post(f"/field/sr/{path}", json=body).status_code == 401
+    assert cl.post(f"/field/sr/{path}", json=body, headers=world["h_a"]).status_code == 403
+
+
+def test_bad_points_are_422(world, track):
+    for bad in ({}, {"points": [{"lon": 91, "lat": 24}]}, {"points": [pt(bd(DAY0, 10), 200)]}, {"points": [pt(bd(DAY0, 10))] * 201},
+                {"points": [pt(bd(DAY0, 10)) | {"ts": "2028-05-01T10:00:00"}]}):
+        assert world["client"].post("/field/sr/pings", json=bad, headers=track["h_hasan"]).status_code == 422, bad
+
+
+def test_only_a_salesman_gets_the_long_phone_sign_in(world, track):
+    import jwt
+
+    def hours(who):
+        t = world["client"].post("/auth/login", json={"identifier": who, "password": world["pw"], "device": True}).json()["access_token"]
+        c = jwt.decode(t, options={"verify_signature": False})
+        return (c["exp"] - c["iat"]) / 3600
+
+    assert (hours(track["hasan_email"]), hours("01722222222")) == (720, 8)

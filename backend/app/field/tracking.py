@@ -1,5 +1,5 @@
 """GPS tracking rules as pure functions (lane C, ticket C4): which pings are stored, route adherence, phone match."""
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from app.field.checkin import BD
 from app.security import normalize_phone
@@ -16,6 +16,24 @@ def drop_reason(at: datetime, checked_in: bool, work_start: time, work_end: time
     if work_end is not None and t > work_end:
         return "after_work_end"
     return None
+
+
+FUTURE_S, BEFORE_S, MAX_AGE_H = 60, 60, 24
+
+
+def late_point_reason(ts: datetime, at: datetime, checked_in_at: datetime | None, ended_at: datetime | None,
+                      work_start: time, work_end: time | None) -> str | None:
+    """Why a point the phone kept while it was offline is not stored, or None. `ts` comes from the phone, so it must lie between
+    the check-in and the end of work, both known to the server; a minute each way allows for the network delay."""
+    if ts > at + timedelta(seconds=FUTURE_S):
+        return "in_future"
+    if ts < at - timedelta(hours=MAX_AGE_H):
+        return "too_old"
+    if checked_in_at is not None and ts < checked_in_at - timedelta(seconds=BEFORE_S):
+        return "before_check_in"
+    if ended_at is not None and ts > ended_at:
+        return "work_ended"
+    return drop_reason(ts, checked_in_at is not None, work_start, work_end)
 
 
 def route_adherence(routes: list[list[int]], visited: list[int]) -> dict:

@@ -27,7 +27,7 @@ export function pingNote(s: PingState): { key: "pingWaiting" | "pingOn" | "pingO
 
 export type LiveSr = {
   salesman_id: number; name: string | null; phone: string | null; market: string | null; assigned: boolean;
-  checked_in: boolean; outside_fence: boolean; last_ping_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; source_tag: string | null;
+  checked_in: boolean; outside_fence: boolean; ended_at?: string | null; last_ping_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; source_tag: string | null;
 };
 
 /** "never today", "just now", "5 min ago", "2 h ago". */

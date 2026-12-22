@@ -1,0 +1,26 @@
+// Groovy, not Kotlin: Expo's build service adds its signing lines to this file.
+plugins { id 'com.android.application' }
+
+android {
+    namespace = 'com.salesgate.sr'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.salesgate.sr'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+        // Another server: ./gradlew assembleDebug -Pserver=http://localhost:3000 (plain http works in debug builds only)
+        buildConfigField 'String', 'SERVER', "\"${providers.gradleProperty('server').getOrElse('https://smartsales-web.onrender.com')}\""
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        release { signingConfig = signingConfigs.debug } // for local builds; Expo's build service signs with the real key
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }

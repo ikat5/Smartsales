@@ -26,6 +26,7 @@ COMPANY_ROLES = ("company_user", "production", "dealer", "sr")
 ROLES = ("admin",) + COMPANY_ROLES
 DEMO_SLUG = "demo"
 TOKEN_HOURS = 8
+DEVICE_TOKEN_HOURS = 24 * 30  # the salesman's phone app: a sign-in must not run out in the middle of a working day
 MIN_PASSWORD = 10
 _SCRYPT = dict(n=2**14, r=8, p=1)
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -146,9 +147,9 @@ def _secret() -> str:
     return s
 
 
-def issue_token(user_id: UUID, role: str) -> str:
+def issue_token(user_id: UUID, role: str, hours: int = TOKEN_HOURS) -> str:
     now = datetime.now(timezone.utc)
-    claims = {"sub": str(user_id), "role": role, "iat": now, "exp": now + timedelta(hours=TOKEN_HOURS)}
+    claims = {"sub": str(user_id), "role": role, "iat": now, "exp": now + timedelta(hours=hours)}
     return jwt.encode(claims, _secret(), algorithm="HS256")
 
 
