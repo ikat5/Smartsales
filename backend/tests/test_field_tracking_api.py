@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from app import clock
+from app.field import directions
 from app.field.checkin import BD
 from app.field.store import refresh_auto_fence
 from app.field.tracking import area_cover
@@ -455,3 +456,21 @@ def test_only_a_salesman_gets_the_long_phone_sign_in(world, track):
         return (c["exp"] - c["iat"]) / 3600
 
     assert (hours(track["hasan_email"]), hours("01722222222")) == (720, 8)
+
+
+def test_the_way_to_the_market_or_a_shop_is_answered_and_not_stored(world, eng, track, day, monkeypatch):
+    monkeypatch.setattr(directions, "road_way", lambda a, b: dict(km=1, minutes=1, kind="road", path=[list(a), list(b)]))
+    cl, sr, me = world["client"], track["h_hasan"], dict(lon=88.856, lat=25.931)
+    url = "/field/sr/directions"
+    at(day, 7)  # before work and far away: the way is shown, and nothing is stored
+    r = cl.post(url, headers=sr, json=me)
+    assert r.status_code == 200 and r.json()["path"][1] == [91.87, 24.9] and r.json()["source_tag"] == "estimated"
+    assert cl.post(url, headers=sr, json=me | dict(shop_id=track["shops"][1])).json()["path"][1] == [91.872, 24.9]
+    assert rows(eng, "select 1 from location_pings where salesman_id = :s and ts::date = :d", s=track["hasan"], d=day) == []
+    assert cl.post(url, headers=sr, json=me | dict(shop_id=track["stray"])).status_code == 403  # not on today's market
+    assert cl.post(url, headers=track["h_bela"], json=me | dict(shop_id=track["shops"][1])).status_code in (403, 409)  # another company
+    assert cl.post(url, headers=sr, json=dict(lon=200, lat=25)).status_code == 422
+    assert cl.post(url, json=me).status_code == 401
+    assert cl.post(url, headers=world["h_a"], json=me).status_code == 403
+    at(day - timedelta(days=60), 10)
+    assert cl.post(url, headers=sr, json=me).status_code == 409  # no market on that day

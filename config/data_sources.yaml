@@ -54,6 +54,12 @@ sources:
     url: https://photon.komoot.io/
     licence: ODbL 1.0
     use: "Address search on the Add a market form; the typed text is sent to photon.komoot.io"
+  osrm_public:
+    title: "OSRM public routing server (OpenStreetMap roads)"
+    publisher: "Project OSRM, hosted by FOSSGIS; OpenStreetMap contributors"
+    url: https://project-osrm.org/
+    licence: ODbL 1.0
+    use: "Road way on the salesman's map; only the two positions are sent, by our server, without a name or a company"
   mendeley_retail:
     title: "Comprehensive Retail Network Dataset for Bangladesh"
     publisher: "Mendeley Data, DOI 10.17632/mgzvngzng2.1"

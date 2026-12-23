@@ -612,3 +612,14 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Decision:** the time of a point comes from the phone, corrected by the server's clock, and is accepted only between the check-in and the end of work. Without this, the points kept offline would all get the time of the upload. In the app, tap mode is ignored, so no made-up point mixes with a real one.
 - **Checks:** see the tests in `test_field_tracking_api.py`, `PointsTest.kt` and `field-sr.spec.ts`; on an Android 15 emulator with a throwaway company (deleted): too far, start, walk with the screen off, 45 seconds without network, crash, sign-out while working, stop, office time over.
 - **Not done:** not tried on a real phone or outdoors; battery use is not measured. The APK for the phones is built on Expo (`mobile/`, project `salesgate-salesman`) with a key that is only on this laptop and not in git. The full backend suite was not run.
+
+
+## 2026-12-23 · The salesman's map shows the live position, the road way and the distance (ikat5 session)
+- **Request:** in Emon's portal the map did not show the user, who tests from Nilphamari; it must work like Pathao or Uber: own position, real route, distance to the shop.
+- **Found:** the map drew only points the server had stored. It stores none before the check-in, and the check-in needs the salesman within 100 m of the market (Emon's market is in Sunamganj). So there was no dot and no way.
+- **Done:** the page reads the phone's position live and draws it at once, also before Start work. The map is now first on the page, with the road way, km and minutes by car: to the market's start before work, then to the next shop, or to any shop that is tapped. Buttons "My location" and "Whole way". No new APK: the app shows this page.
+- **API:** new `POST /field/sr/directions` (own position, optional shop). The position is not stored. Without an answer from the road server it gives the straight-line distance and says so; the map then draws no line, because the user wants real roads only, and asks again. No migration.
+- **Outside service:** our server asks the public OSRM server (`directions_url` in `config/erp.yaml`) and sends only the two positions, no name or company. It allows about one request a second in all; the page asks after 50 m and at most every 20 s.
+- **Decision:** the 100 m rule of the check-in stays, so attendance keeps its meaning. The manager still sees a salesman only after Start work.
+- **Checks:** `test_field_directions.py`, `wayTo.test.ts`, `field-sr.spec.ts`; the real app on an Android emulator with a faked server, at Nilphamari and moving, with real roads.
+- **Not done:** not tried on a real phone. Minutes are for a car, not on foot. The full backend suite was not run.

@@ -3,12 +3,16 @@ import { useCallback, useEffect, useState } from "react";
 import { geoProblem, permFromGeoError, type GeoProblem, type Perm } from "./location";
 
 const DENIED = "ss-geo-denied";
+const WATCH = "ss-geo-watch"; // a running watch must stop while a fix is asked for: a phone that stands still would never get it
+let asking = 0;
+const pauseWatch = (n: 1 | -1) => { asking += n; window.dispatchEvent(new Event(WATCH)); };
 const askBrowser = (ok: () => void, fail: (code: number) => void) =>
   navigator.geolocation.getCurrentPosition(ok, (e) => fail(e.code), { maximumAge: 60_000, timeout: 10_000 });
 
 /** Current fix for a check-in. Rejects with the name of the problem; a refusal also blocks the page at once. */
 export function getPosition(): Promise<{ lon: number; lat: number; accuracy: number }> {
-  return new Promise((resolve, reject) =>
+  pauseWatch(1);
+  return new Promise<{ lon: number; lat: number; accuracy: number }>((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lon: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy }),
       (e) => {
@@ -17,7 +21,7 @@ export function getPosition(): Promise<{ lon: number; lat: number; accuracy: num
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
     ),
-  );
+  ).finally(() => pauseWatch(-1));
 }
 
 /** Where the browser's location permission stands; follows later changes and re-checks when the tab is shown again. */
@@ -55,4 +59,29 @@ export function useLocationPermission() {
   }, [check]);
 
   return { perm, ask, recheck: check };
+}
+
+/** The position while the page is open, for the map only: nothing is sent or stored from here. Null until the first fix. */
+export function useLivePosition() {
+  const [at, setAt] = useState<{ lon: number; lat: number; accuracy: number } | null>(null);
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    let id: number | null = null;
+    const sync = () => {
+      if (asking && id != null) { navigator.geolocation.clearWatch(id); id = null; }
+      if (asking || id != null) return;
+      id = navigator.geolocation.watchPosition(
+        (p) => setAt({ lon: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy }),
+        (e) => { if (e.code === 1) window.dispatchEvent(new Event(DENIED)); }, // no fix yet: the watch goes on
+        { enableHighAccuracy: true, maximumAge: 5_000 },
+      );
+    };
+    sync();
+    window.addEventListener(WATCH, sync);
+    return () => {
+      window.removeEventListener(WATCH, sync);
+      if (id != null) navigator.geolocation.clearWatch(id);
+    };
+  }, []);
+  return at;
 }

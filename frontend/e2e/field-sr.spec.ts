@@ -29,6 +29,7 @@ async function openAs(page: Page, path: string, ended: unknown[] = [], permissio
     if (p === "/field/sr/products") return r.fulfill({ json: PRODUCTS });
     if (p === "/field/sr/route-map") return r.fulfill({ json: ROUTE });
     if (p === "/field/sr/today") return r.fulfill({ json: TODAY.value });
+    if (p === "/field/sr/directions") return r.fulfill({ json: { km: 1.2, minutes: 3, kind: "road", path: [[91.8687, 24.8949], [91.87, 24.9]] } });
     if (p === "/field/sr/check-in") {
       TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 20 } };
       return r.fulfill({ json: { result: "on_time", status: "on_time", market: "Colony Bazar", radius_m: 100, work_start: "09:00", distance_m: 20, checked_in_at: "2026-12-20T03:05:00Z" } });
@@ -221,5 +222,34 @@ test.describe("inside the Android app", () => {
     await expect(page.getByTestId("work-ended")).toBeVisible();
     expect(gps).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+for (const ua of ["browser", "Android app"]) test.describe(`far from the market, in the ${ua}`, () => {
+  test.use({ geolocation: { latitude: 25.931, longitude: 88.856 }, ...(ua === "browser" ? {} : { userAgent: "Mozilla/5.0 (Linux; Android 15; wv) Chrome/140 Mobile SalesgateApp/1.0" }) });
+  test("before work the map shows the SR, the road way and the distance; it follows the SR and a picked shop", async ({ page, context }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const asked: { lon: number; lat: number; shop_id: number | null }[] = [];
+    await openAs(page, "/signin");
+    await page.addInitScript(() => localStorage.setItem("ss_lang", "en"));
+    await page.route("**/api/field/sr/route-map", (r) => r.fulfill({ json: { ...ROUTE, demo: true, market: { name: "Panshi", lon: 88.87, lat: 25.94, fence: null }, shops: [{ ...shop(7, "Rahim Store", 88.875), lat: 25.945 }] } }));
+    await page.route("**/api/field/sr/directions", (r) => {
+      const b = r.request().postDataJSON();
+      asked.push(b);
+      return r.fulfill({ json: b.shop_id ? { km: 0.85, minutes: 2, kind: "road", path: [[b.lon, b.lat], [88.875, 25.945]] } : { km: 3.08, minutes: 4, kind: "road", path: [[b.lon, b.lat], [88.86, 25.938], [88.87, 25.94]] } });
+    });
+    await page.goto("/sr");
+    await expect(page.getByTestId("way")).toContainText("Way to Panshi");
+    await expect(page.getByTestId("way-km")).toHaveText("3.1 km");
+    expect(asked[0]).toEqual({ lon: 88.856, lat: 25.931, shop_id: null });
+    await expect(page.getByTestId("way-me")).toBeVisible();
+    if (process.env.SHOT) { await page.waitForTimeout(2500); await page.screenshot({ path: `${process.env.SHOT}-${ua.replace(" ", "")}.png`, fullPage: true }); }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    if (ua === "browser") return; // there tap mode is on: a tap on a shop moves the SR instead
+    await page.getByRole("button", { name: /Rahim Store/ }).click();
+    await expect(page.getByTestId("way-km")).toHaveText("850 m");
+    await context.setGeolocation({ latitude: 25.935, longitude: 88.86 });
+    await expect.poll(() => asked.at(-1)?.lat, { timeout: 30_000 }).toBe(25.935);
+    expect(asked.at(-1)!.shop_id).toBe(7);
   });
 });

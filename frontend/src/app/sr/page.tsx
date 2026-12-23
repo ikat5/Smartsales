@@ -67,6 +67,9 @@ export default function SrPage() {
         <Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty>
       ) : (
         <>
+          {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
+          {problem && <ErrorBox error={problem} />}
+          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={today.reload} />}
           <Card>
             <h2 className="font-display text-xl font-semibold text-ink">{t("todayMarket", { market: d.market })}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -80,9 +83,6 @@ export default function SrPage() {
             </div>
             <p className="mt-3">{at ? t("nextShops") : t(phoneApp ? "nextStartWork" : "nextCheckIn", { market: d.market })}</p>
           </Card>
-          {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
-          {problem && <ErrorBox error={problem} />}
-          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={{ ...route.data, demo }} reload={route.reload} onMoved={today.reload} />}
           {(at || (route.data && !demo && !phoneApp)) && <BottomBar>
             <BarAction>
               {at ? (

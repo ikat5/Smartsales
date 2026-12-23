@@ -36,3 +36,6 @@ field_speed_kmh:
   {value: 20, unit: km/h, source: "Same speed as the straight-line fallback of the targets engine (20 km/h)", as_of: 2026-12-20, tag: estimated}
 road_detour:
   {value: 1.3, unit: ratio, source: "Same as distribution.road_detour in config/engines.yaml: road km per straight-line km", as_of: 2026-12-20, tag: estimated}
+# The road way on the salesman's map (2026-12-23)
+directions_url:
+  {value: "https://router.project-osrm.org/route/v1/driving", unit: url, source: "OSRM public server, OpenStreetMap roads, car speeds; covers all of Bangladesh", as_of: 2026-12-23, tag: estimated}
