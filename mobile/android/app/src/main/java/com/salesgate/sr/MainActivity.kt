@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -16,11 +17,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.webkit.GeolocationPermissions
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -41,6 +44,8 @@ import org.json.JSONObject
 private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Dhaka"))
 private const val FIX_WAIT_MS = 30_000L
 private const val GOOD_FIX_M = 30f
+private const val PHOTO = 2
+private val HOME = mapOf("sr" to "/sr", "dealer" to "/dealer", "shop" to "/shop") // role to its first page
 
 fun Context.statusText(s: Store, waiting: Int): String = when {
     s.problem == Problem.SIGN_IN -> getString(R.string.sign_again)
@@ -52,7 +57,7 @@ fun Context.statusText(s: Store, waiting: Int): String = when {
     else -> getString(R.string.on)
 }
 
-/** Sign-in, and then one bar with Start and Stop work above the salesman pages of the website (map, shops, orders). */
+/** Sign-in or shop sign-up, and then the pages of the role from the website. A salesman also gets a bar with Start and Stop work. */
 class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
     private val store get() = (application as App).store
     private val points get() = (application as App).points
@@ -62,6 +67,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private var busy: String? = null // what the salesman waits for
     private var shownWork: Work? = null
     private var afterPermission: (() -> Unit)? = null
+    private var joining = false // the sign-up page of a new shop is open, nobody is signed in yet
+    private var photoAsked: ValueCallback<Array<Uri>>? = null
+    private var cameraFile: Uri? = null
+    private val role get() = store.me?.let { JSONObject(it).optString("role") }
+    private val home get() = HOME[role] ?: "/sr"
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -75,9 +85,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
         setUpWeb()
         findViewById<Button>(R.id.sign_in).setOnClickListener { signIn() }
+        findViewById<Button>(R.id.join).setOnClickListener { showJoin() }
         findViewById<EditText>(R.id.password).setOnEditorActionListener { _, a, _ -> (a == EditorInfo.IME_ACTION_DONE).also { if (it) signIn() } }
         findViewById<Button>(R.id.toggle).setOnClickListener { if (store.work == Work.IDLE) startWork() else stopWork() }
-        findViewById<Button>(R.id.page_retry).setOnClickListener { openPages() }
+        findViewById<Button>(R.id.page_retry).setOnClickListener { if (joining) showJoin() else openPages() }
         store.prefs.registerOnSharedPreferenceChangeListener(this)
         if (store.token == null) showLogin() else showWork()
     }
@@ -100,6 +111,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     // ---- sign-in ----
     private fun showLogin(message: Int? = null) {
+        joining = false
         findViewById<View>(R.id.login).visibility = View.VISIBLE
         findViewById<View>(R.id.work).visibility = View.GONE
         findViewById<TextView>(R.id.login_error).text = message?.let(::getString) ?: ""
@@ -118,15 +130,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             store.token = null
             val r = store.call("/auth/login", body)
             if (r.status != 200) return@background r.detail ?: getString(R.string.no_net)
-            if (r.json.getString("role") != "sr") return@background getString(R.string.only_sr)
-            store.token = r.json.getString("access_token")
-            val me = store.call("/auth/me")
-            if (me.status != 200) { store.token = null; return@background me.detail ?: getString(R.string.no_net) }
-            val before = store.me?.let { JSONObject(it).optString("user_id") }
-            if (before != me.json.getString("user_id")) { points.clear(); store.work = Work.IDLE } // never send one salesman's points as another's
-            store.me = me.text
-            store.problem = Problem.NONE
-            null
+            if (r.json.getString("role") !in HOME) return@background getString(R.string.wrong_role)
+            adopt(r.json.getString("access_token"))
         }) { problem ->
             button.isEnabled = true
             error.text = problem ?: ""
@@ -138,11 +143,45 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
 
+    /** Keeps this sign-in. Not on the main thread. Gives the problem, or null. */
+    private fun adopt(token: String): String? {
+        store.token = token
+        val me = store.call("/auth/me")
+        if (me.status != 200) { store.token = null; return me.detail ?: getString(R.string.no_net) }
+        val before = store.me?.let { JSONObject(it).optString("user_id") }
+        if (before != me.json.getString("user_id")) { points.clear(); store.work = Work.IDLE } // never send one salesman's points as another's
+        store.me = me.text
+        store.problem = Problem.NONE
+        return null
+    }
+
     private fun showWork() {
+        joining = false
+        showPages(bar = role == "sr")
+        if (role == "sr") withLocation(quiet = true) { openPages() } else openPages()
+        render()
+    }
+
+    private fun showPages(bar: Boolean) {
         findViewById<View>(R.id.login).visibility = View.GONE
         findViewById<View>(R.id.work).visibility = View.VISIBLE
-        withLocation(quiet = true) { openPages() }
-        render()
+        findViewById<View>(R.id.bar).visibility = if (bar) View.VISIBLE else View.GONE
+    }
+
+    // ---- sign-up of a shop, on the website's page ----
+    private fun showJoin() {
+        joining = true
+        showPages(bar = false)
+        web.loadUrl(BuildConfig.SERVER + "/join")
+    }
+
+    /** The sign-up page went on to the shop's page: take over the sign-in it made. */
+    private fun joined() {
+        joining = false
+        web.evaluateJavascript("localStorage.getItem('ss_token')") { quoted ->
+            val token = runCatching { org.json.JSONTokener(quoted).nextValue() as? String }.getOrNull() ?: return@evaluateJavascript showLogin(R.string.sign_again)
+            background({ adopt(token) }) { problem -> if (problem != null) { showLogin(); say(problem) } }
+        }
     }
 
     // ---- start and stop ----
@@ -250,8 +289,27 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         web.settings.domStorageEnabled = true
         web.settings.userAgentString += " SalesgateApp/" + BuildConfig.VERSION_NAME // read by frontend/src/lib/phoneApp.ts
         web.webChromeClient = object : WebChromeClient() {
-            override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) =
-                cb.invoke(origin, origin.trimEnd('/') == BuildConfig.SERVER && hasFineLocation(), false)
+            override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) {
+                if (origin.trimEnd('/') != BuildConfig.SERVER || hasFineLocation()) cb.invoke(origin, origin.trimEnd('/') == BuildConfig.SERVER, false)
+                else { // a shop gives its place only when it taps the button for it
+                    afterPermission = { cb.invoke(origin, hasFineLocation(), false) }
+                    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1)
+                }
+            }
+
+            override fun onShowFileChooser(v: WebView, got: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                photoAsked?.onReceiveValue(null)
+                photoAsked = got
+                return try {
+                    @Suppress("DEPRECATION") // the replacement needs AndroidX
+                    startActivityForResult(photoIntent(), PHOTO)
+                    true
+                } catch (e: android.content.ActivityNotFoundException) {
+                    android.util.Log.w("Salesgate", "no app for photos", e)
+                    photoAsked = null
+                    false
+                }
+            }
         }
         web.webViewClient = object : WebViewClient() {
             private var failed = false
@@ -263,7 +321,9 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             }
 
             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
-                if (Uri.parse(url).let { ours(it) && isSignedOutPage(it) }) webSignedOut()
+                val u = Uri.parse(url)
+                if (!ours(u)) return
+                if (isSignedOutPage(u)) webSignedOut() else if (joining && u.path == HOME["shop"]) joined()
             }
 
             override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { failed = false }
@@ -277,17 +337,17 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private fun ours(u: Uri) = "${u.scheme}://${u.authority}" == BuildConfig.SERVER
     private fun isSignedOutPage(u: Uri) = u.path == "/signin" || u.path == "/" || u.path == ""
 
-    /** Hands the sign-in of the app to the website, then opens the salesman's page. */
+    /** Hands the sign-in of the app to the website, then opens the first page of the role. */
     private fun openPages() {
         val token = store.token ?: return
-        val js = "localStorage.setItem('ss_token',${JSONObject.quote(token)});localStorage.setItem('ss_me',${JSONObject.quote(store.me)});location.replace('/sr')"
-        web.loadDataWithBaseURL(BuildConfig.SERVER + "/sr", "<script>$js</script>", "text/html", "utf-8", null)
+        val js = "localStorage.setItem('ss_token',${JSONObject.quote(token)});localStorage.setItem('ss_me',${JSONObject.quote(store.me)});location.replace('$home')"
+        web.loadDataWithBaseURL(BuildConfig.SERVER + home, "<script>$js</script>", "text/html", "utf-8", null)
     }
 
-    /** The website shows its sign-in page: the salesman tapped Sign out, or the sign-in is no longer valid. */
+    /** The website shows its sign-in page: the user tapped Sign out, or the sign-in is no longer valid. */
     private fun webSignedOut() {
         web.stopLoading()
-        if (store.token == null) return
+        if (store.token == null) { if (joining) showLogin(); return }
         if (store.work == Work.IDLE) {
             store.token = null
             return showLogin()
@@ -300,8 +360,37 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     @Deprecated("The replacement needs Android 13")
     override fun onBackPressed() {
-        if (findViewById<View>(R.id.work).visibility == View.VISIBLE && web.url?.let { Uri.parse(it).path } != "/sr" && web.canGoBack()) web.goBack()
+        val path = web.url?.let { Uri.parse(it).path }
+        if (joining && path == "/join") showLogin()
+        else if (findViewById<View>(R.id.work).visibility == View.VISIBLE && path != home && web.canGoBack()) web.goBack()
         else moveTaskToBack(true)
+    }
+
+    // ---- photos of a shop, for the file fields of the website ----
+    /** The camera, or a picture already on the phone. Below Android 10 only the second: the camera would need a storage permission there. */
+    private fun photoIntent(): Intent {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        val both = Intent.createChooser(pick, null)
+        if (Build.VERSION.SDK_INT >= 29) {
+            cameraFile = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Salesgate")
+            })
+            if (cameraFile != null) both.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                .putExtra(MediaStore.EXTRA_OUTPUT, cameraFile).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)))
+        }
+        return both
+    }
+
+    @Deprecated("The replacement needs AndroidX")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        if (code != PHOTO) return
+        val shot = cameraFile
+        val chosen = if (result == RESULT_OK) data?.data ?: shot else null
+        if (shot != null && chosen != shot) contentResolver.delete(shot, null, null) // the empty place kept for the camera
+        photoAsked?.onReceiveValue(chosen?.let { arrayOf(it) })
+        photoAsked = null
+        cameraFile = null
     }
 
     // ---- small helpers ----

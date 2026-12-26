@@ -3,7 +3,7 @@
     <string name="sign_in">সাইন ইন · Sign in</string>
     <string name="phone">মোবাইল নম্বর · Mobile number</string>
     <string name="password">পাসওয়ার্ড · Password</string>
-    <string name="consent">“কাজ শুরু” থেকে “কাজ শেষ” পর্যন্ত, শুধু অফিস সময়ে, আপনার লোকেশন ম্যানেজার দেখবেন।\n\nYour manager sees your location only in office time, from Start work until Stop work.</string>
+    <string name="consent">বিক্রয় প্রতিনিধি: “কাজ শুরু” থেকে “কাজ শেষ” পর্যন্ত, শুধু অফিস সময়ে, আপনার লোকেশন ম্যানেজার দেখবেন।\n\nSalesmen: your manager sees your location only in office time, from Start work until Stop work.</string>
     <string name="start">কাজ শুরু · Start work</string>
     <string name="stop">কাজ শেষ · Stop work</string>
     <string name="stop_ask">আজকের কাজ শেষ করবেন? লোকেশন পাঠানো বন্ধ হবে।\n\nStop work for today? Your location will no longer be sent.</string>
@@ -23,9 +23,10 @@
     <string name="need_location">সঠিক (Precise) লোকেশনের অনুমতি দিন · Allow precise location for this app</string>
     <string name="settings">সেটিংস · Settings</string>
     <string name="no_net">ইন্টারনেট নেই বা সার্ভার চালু হচ্ছে। এক মিনিট পরে আবার চেষ্টা করুন। · No internet, or the server is waking up. Try again in a minute.</string>
-    <string name="page_fail">পেজ খোলেনি। ট্র্যাকিং এতে বন্ধ হয় না। · The page did not open. Tracking is not affected.</string>
+    <string name="page_fail">পেজ খোলেনি। ইন্টারনেট দেখে আবার চেষ্টা করুন। · The page did not open. Check the internet and try again.</string>
     <string name="retry">আবার চেষ্টা করুন · Try again</string>
-    <string name="only_sr">এই অ্যাপ শুধু সেলসম্যানদের জন্য · This app is for salesmen only</string>
+    <string name="wrong_role">এই অ্যাপ দোকান, ডিলার ও বিক্রয় প্রতিনিধির জন্য · This app is for shops, dealers and salesmen</string>
+    <string name="join">নতুন দোকান? যোগ দিন · New shop? Join</string>
     <string name="stop_first">আগে “কাজ শেষ” চাপুন, তারপর সাইন আউট করুন · Tap Stop work first, then sign out</string>
     <string name="sign_again">আবার সাইন ইন করুন · Sign in again. Your points are kept.</string>
     <string name="restart">ট্র্যাকিং বন্ধ হয়ে গেছে। অ্যাপ খুলুন। · Tracking stopped. Open the app to go on.</string>
