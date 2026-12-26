@@ -3,7 +3,7 @@ export type Me = {
   user_id: string;
   email: string | null;
   phone?: string | null;
-  role: "admin" | "company_user" | "production" | "dealer" | "sr";
+  role: "admin" | "company_user" | "production" | "dealer" | "sr" | "shop";
   company_id: string | null;
   company_slug: string | null;
   salesman_id?: number | null;
@@ -85,6 +85,13 @@ export async function signIn(token: string): Promise<Me> {
 }
 
 export type Job = { id: string; kind: string; status: string; result: unknown; error: string | null };
+
+/** A picture that needs the sign-in, as an address an <img> can show. The caller revokes it. */
+export async function photoUrl(path: string): Promise<string> {
+  const res = await fetch("/api" + path, { headers: { Authorization: `Bearer ${session.token()}` } });
+  if (!res.ok) throw new ApiError(res.status, `Photo failed (${res.status})`);
+  return URL.createObjectURL(await res.blob());
+}
 
 /** Poll a job until it leaves queued/running. */
 export async function waitForJob(id: string, onTick?: (j: Job) => void, everyMs = 2000): Promise<Job> {

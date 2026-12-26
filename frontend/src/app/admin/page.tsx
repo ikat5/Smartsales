@@ -14,7 +14,7 @@ import { KpiTile } from "@/components/kit/kpi-tile";
 import { Figure } from "@/components/kit/figure";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
 
-type Overview = { companies: CompanyRow[]; totals: { companies: number; users: number; admins: number; with_data: number; analysed: number } };
+type Overview = { site_company?: string | null;  companies: CompanyRow[]; totals: { companies: number; users: number; admins: number; with_data: number; analysed: number } };
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
@@ -73,12 +73,12 @@ export default function AdminHome() {
           <KpiTile label="Fully analysed" value={<Figure value={data.totals.analysed} unit="count" />} />
         </div>
       )}
-      <Card title="New company" aside={!open && <Button testId="open-create" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add company</Button>}>
+      {data && !data.site_company && <Card title="New company" aside={!open && <Button testId="open-create" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add company</Button>}>
         {open ? <CreateCompany onDone={() => { setOpen(false); reload(); }} /> : <p className="text-sm text-ink-2">Each company gets its own private workspace and a first user who can upload data and run the analysis.</p>}
-      </Card>
+      </Card>}
       <Card title="All companies" aside="Shows who has sent data and run the analysis, never the business figures">
         {!data ? !error && <Loading what="Loading companies" /> : !data.companies.length ? (
-          <Empty title="No companies yet" action={!open && <Button kind="secondary" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add the first company</Button>}>Each company gets its own private workspace and a first user.</Empty>
+          <Empty title="No companies yet" action={!open && !data.site_company && <Button kind="secondary" onClick={() => setOpen(true)}><Icon name="plus" className="h-4 w-4" /> Add the first company</Button>}>Each company gets its own private workspace and a first user.</Empty>
         ) : (
           <Table
             testId="companies"

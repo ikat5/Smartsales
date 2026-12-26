@@ -36,7 +36,7 @@ test("the rail collapses to icons with names, and stays collapsed after a reload
   await page.setViewportSize({ width: 1280, height: 800 });
   await openAs(page, "company_user", "/company/trade");
   await page.getByRole("button", { name: "Collapse menu" }).click();
-  await expect(page.getByRole("link", { name: "Trade" })).toBeVisible();
+  await expect(page.getByTitle("Trade")).toBeVisible();
   await expect(page.getByRole("button", { name: "Expand menu" })).toHaveAttribute("aria-expanded", "false");
   await page.reload();
   await expect(page.getByRole("button", { name: "Expand menu" })).toBeVisible();

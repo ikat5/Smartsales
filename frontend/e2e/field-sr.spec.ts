@@ -195,7 +195,7 @@ test("wide screen: the SR pages are listed on the left and the header names the 
   await openAs(page, "/sr/shops");
   const side = page.getByTestId("role-sidenav");
   await expect(side.getByRole("link", { name: bn.today })).toBeVisible();
-  await expect(side.getByRole("link", { name: bn.shops })).toHaveAttribute("aria-current", "page");
+  await expect(side.getByRole("link", { name: bn.shops, exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("role-page-title")).toHaveText(bn.shops);
   await side.getByRole("link", { name: bn.today }).click();
   await expect(page.getByTestId("role-page-title")).toHaveText(bn.today);

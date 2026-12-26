@@ -22,6 +22,7 @@ const ROLE_LABELS: Record<CompanyRole, string> = {
   production: "Production staff",
   dealer: "Dealer",
   sr: "SR (salesman)",
+  shop: "Shop owner",
 };
 type Detail = {
   company: CompanyRow;

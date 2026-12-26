@@ -9,6 +9,9 @@ export default function CompanyTradePage() {
         <Card title={<Link href="/company/trade/dealers" className="text-teal-800 hover:underline">Dealers</Link>}>
           <p className="text-sm text-slate-600">The dealer list, the markets each dealer serves, and their logins.</p>
         </Card>
+        <Card title={<Link href="/company/trade/shops" className="text-teal-800 hover:underline">New shops</Link>}>
+          <p className="text-sm text-slate-600">Shops that signed up themselves, the visit of the salesman, and the decision.</p>
+        </Card>
         <Card title={<Link href="/company/trade/lifting" className="text-teal-800 hover:underline">Lifting</Link>}>
           <p className="text-sm text-slate-600">What each dealer lifts from the company, in cartons, with the amount. These are the primary sales.</p>
         </Card>

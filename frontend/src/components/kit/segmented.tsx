@@ -10,13 +10,14 @@ export function SegmentedControl<T extends string>({
   testId,
   label,
 }: {
-  value: T;
+  value: T | undefined;
   onChange: (v: T) => void;
   options: { value: T; label: string }[];
   testId?: string;
   label?: string;
 }) {
   const id = useId();
+  const none = !options.some((o) => o.value === value); // nothing chosen yet: Tab must still reach the first one
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onKeyDown = (e: React.KeyboardEvent, idx: number) => {
@@ -44,7 +45,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
-            tabIndex={active ? 0 : -1}
+            tabIndex={active || (none && i === 0) ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`relative min-h-9 rounded-full px-3 text-sm transition-colors duration-150 ${

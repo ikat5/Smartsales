@@ -22,12 +22,13 @@ export function alertText(a: Pick<Alert, "kind" | "detail" | "sr" | "market">): 
     case "visit_long": return visit("long");
     case "failed_push": return `${who} tried to push ${d.count ?? "some"} product${d.count === 1 ? "" : "s"} and could not`;
     case "high_wastage": return `High wastage in production${d.pct != null ? `: ${d.pct}%` : ""}`;
+    case "shop_request": return `${d.shop ?? "A shop"} asks to join`;
     default: return a.kind.replaceAll("_", " ");
   }
 }
 
 /** Problems are red; an on-time arrival and the end of work are not problems (NFR-08). */
-export const isProblem = (a: Pick<Alert, "kind">) => a.kind !== "on_time_arrival" && a.kind !== "work_ended";
+export const isProblem = (a: Pick<Alert, "kind">) => a.kind !== "on_time_arrival" && a.kind !== "work_ended" && a.kind !== "shop_request";
 
 export const newestId = (items: Pick<Alert, "id">[]) => items.reduce((m, a) => Math.max(m, a.id), 0);
 

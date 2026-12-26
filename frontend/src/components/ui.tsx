@@ -127,7 +127,7 @@ export function Button({ children, onClick, kind = "primary", disabled, type = "
   );
 }
 
-export function Toggle<T extends string>(props: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string; label?: string }) {
+export function Toggle<T extends string>(props: { value: T | undefined; onChange: (v: T) => void; options: { value: T; label: string }[]; testId?: string; label?: string }) {
   return <SegmentedControl {...props} />;
 }
 

@@ -55,7 +55,7 @@ function Brand({ sub }: { sub: string }) {
   );
 }
 
-const ROLE_LABEL: Record<Me["role"], string> = { admin: "Administrator", company_user: "Company user", production: "Production", dealer: "Dealer", sr: "Sales representative" };
+const ROLE_LABEL: Record<Me["role"], string> = { admin: "Administrator", company_user: "Company user", production: "Production", dealer: "Dealer", sr: "Sales representative", shop: "Shop owner" };
 
 function UserMenu({ me }: { me: Me }) {
   const who = me.email ?? me.phone ?? "";
@@ -217,7 +217,8 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route" };
+const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route", "/dealer/shops": "building", "/sr/verify": "shield", "/shop": "building", "/shop/buy": "plus", "/shop/orders": "box" };
+const ROLE_KEY = { sr: "roleSr", dealer: "roleDealer", shop: "roleShop", production: "roleDealer" } as const;
 
 /** The pages of a dealer or an SR as a list down the left side of a wide screen. */
 function RoleSideNav({ nav, active, sub }: { nav: NavItem[]; active?: string; sub: string }) {
@@ -242,9 +243,9 @@ function RoleSideNav({ nav, active, sub }: { nav: NavItem[]; active?: string; su
   );
 }
 
-/** Frame for production staff, dealers and SRs. Dealers and SRs (Bangla, phone first) get a bottom tab bar and 48 px controls;
+/** Frame for production staff, dealers, SRs and shop owners. All but production (Bangla, phone first) get a bottom tab bar and 48 px controls;
  * on a wide screen the tabs become a list on the left and the header names the page. */
-export function RoleShell({ role, children }: { role: "production" | "dealer" | "sr"; children: React.ReactNode }) {
+export function RoleShell({ role, children }: { role: keyof typeof ROLE_KEY; children: React.ReactNode }) {
   const me = useGuard(role);
   const path = usePathname();
   const { lang, t } = useLang();
@@ -255,14 +256,14 @@ export function RoleShell({ role, children }: { role: "production" | "dealer" | 
   return (
     <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
       <div className={`min-h-screen ${translated ? "lg:pl-60" : ""}`} lang={translated ? lang : undefined}>
-        {translated && <RoleSideNav nav={nav} active={active?.href} sub={t(role === "sr" ? "roleSr" : "roleDealer")} />}
+        {translated && <RoleSideNav nav={nav} active={active?.href} sub={t(ROLE_KEY[role])} />}
         <header className={translated ? "sticky top-0 z-40 h-14 border-b border-hairline bg-surface print:hidden" : "sticky top-0 z-40 border-b border-hairline bg-surface/90 backdrop-blur-sm print:hidden"}>
           {translated ? (
             <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
               <h2 className="hidden text-lg font-semibold text-ink lg:block" data-testid="role-page-title">{active?.label}</h2>
               <Link href={nav[0].href} aria-label="Salesgate" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5 lg:hidden">
                 <GateMark className="h-7 w-7 shrink-0" />
-                <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(role === "sr" ? "roleSr" : "roleDealer")}</span></span>
+                <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(ROLE_KEY[role])}</span></span>
               </Link>
               <div className="flex items-center gap-2">
                 <LangSwitch value={lang} onChange={setLang} label={t("language")} />

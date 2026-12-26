@@ -12,7 +12,7 @@ import { digits, money } from "@/lib/order";
 import type { Status } from "@/lib/status";
 
 // Awaiting delivery needs the dealer, so it is "watch"; a cancelled order is a problem. The word always shows.
-export const STATUS_OF: Record<OrderStatus, Status> = { placed: "watch", delivered: "good", part_delivered: "watch", cancelled: "problem" };
+export const STATUS_OF: Record<OrderStatus, Status> = { requested: "watch", placed: "watch", delivered: "good", part_delivered: "watch", cancelled: "problem" };
 
 const WIDE = "(min-width: 1024px)";
 /** True at 1024 px and up; false on the server. */
@@ -40,7 +40,7 @@ export function OrderBoard({ orders, view, onOpen, lang }: { orders: DealerOrder
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         {view === "board" ? (
-          <div className="flex snap-x gap-3 overflow-x-auto sm:grid sm:grid-cols-4 sm:overflow-visible" data-testid="order-board">
+          <div className="flex snap-x gap-3 overflow-x-auto sm:grid sm:grid-cols-5 sm:overflow-visible" data-testid="order-board">
             {BOARD_ORDER.map((s) => (
               <section key={s} className="w-[85vw] shrink-0 snap-start sm:w-auto" data-testid={`board-col-${s}`}>
                 <header className="mb-2 flex items-center justify-between gap-2 px-1">

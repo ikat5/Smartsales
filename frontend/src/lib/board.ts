@@ -1,11 +1,11 @@
 import type { DealerOrder, OrderStatus } from "./delivery";
 import { bdt } from "./format";
 
-export const BOARD_ORDER: OrderStatus[] = ["placed", "part_delivered", "delivered", "cancelled"];
+export const BOARD_ORDER: OrderStatus[] = ["requested", "placed", "part_delivered", "delivered", "cancelled"];
 
 /** Orders grouped by status, every status present (empty array when none), each column sorted by delivery_day then order_no. */
 export function groupOrders(orders: DealerOrder[]): Record<OrderStatus, DealerOrder[]> {
-  const g: Record<OrderStatus, DealerOrder[]> = { placed: [], part_delivered: [], delivered: [], cancelled: [] };
+  const g: Record<OrderStatus, DealerOrder[]> = { requested: [], placed: [], part_delivered: [], delivered: [], cancelled: [] };
   for (const o of orders) g[o.status].push(o);
   for (const s of BOARD_ORDER) g[s].sort((a, b) => a.delivery_day.localeCompare(b.delivery_day) || a.order_no.localeCompare(b.order_no));
   return g;

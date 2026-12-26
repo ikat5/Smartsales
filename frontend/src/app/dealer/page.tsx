@@ -16,7 +16,7 @@ import { useLang } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 import { BottomBar } from "./BottomBar";
 
-type StatusFilter = "all" | "placed" | "delivered" | "part_delivered";
+type StatusFilter = "all" | "requested" | "placed" | "delivered" | "part_delivered";
 
 export default function DealerPage() {
   const { t, lang } = useLang();
@@ -74,6 +74,7 @@ export default function DealerPage() {
               testId="order-status-filter"
               options={[
                 { value: "all", label: t("filterAll") },
+                { value: "requested", label: t("statusRequested") },
                 { value: "placed", label: t("statusPlaced") },
                 { value: "delivered", label: t("statusDelivered") },
                 { value: "part_delivered", label: t("statusPartDelivered") },

@@ -26,6 +26,7 @@ import { bdt, stamp } from "@/lib/format";
 import { translate, useLang, type Key, type Lang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits, money } from "@/lib/order";
+import { answerProblem } from "@/lib/shop";
 
 function formatIssue(issue: DeliveryIssue, lang: Lang): string {
   switch (issue.kind) {
@@ -215,6 +216,50 @@ export function DeliveryForm({
   );
 }
 
+/** The dealer's answer to an order a shop sent itself: all of it, fewer pieces, or no. */
+function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => void }) {
+  const { t, lang } = useLang();
+  const [send, setSend] = useState<Record<number, number>>({});
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function answer(accept: boolean) {
+    const wrong = answerProblem(order.lines, send, reason, accept);
+    if (wrong) return setProblem(t(wrong));
+    setBusy(accept ? "accept" : "reject");
+    setProblem(null);
+    const lines = order.lines.map((l) => ({ product_id: l.product_id, qty: send[l.product_id] ?? l.qty }));
+    try {
+      await api(`/trade/dealer/orders/${order.id}/${accept ? "accept" : "reject"}`, { method: "POST", json: accept ? { lines, reason: reason.trim() || null } : { reason: reason.trim() } });
+      toast.success(t("ansDone", { no: order.order_no }));
+      onSaved();
+    } catch (e) {
+      setProblem((e as Error).message);
+      setBusy(null);
+    }
+  }
+  return (
+    <div className="space-y-4 border-t border-hairline pt-3" data-testid={`answer-form-${order.id}`}>
+      <p className="text-base text-ink">{t("ansTitle")}</p>
+      {order.lines.map((l) => (
+        <label key={l.product_id} className="flex flex-wrap items-center justify-between gap-2 text-base text-ink">
+          <span className="min-w-0 break-words">{l.product_name}<span className="block text-ink-2">{t("orderedQty")}: {digits(String(l.qty), lang)}</span></span>
+          <span className="flex items-center gap-2 text-ink-2">{t("ansQty")}
+            <input className={`${inputCls} !w-24 !min-h-12 !text-base text-center tabular-nums`} type="number" inputMode="numeric" min={0} max={l.qty} step={1} value={send[l.product_id] ?? l.qty} data-testid={`send-qty-${l.product_id}`}
+              onChange={(e) => setSend({ ...send, [l.product_id]: parseNonNegInt(e.target.value, l.qty) })} />
+          </span>
+        </label>
+      ))}
+      <Field label={t("ansReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} data-testid="answer-reason" onChange={(e) => setReason(e.target.value)} /></Field>
+      {problem && <ErrorBox error={problem} />}
+      <div className="flex flex-wrap gap-2">
+        <Button size="lg" onClick={() => answer(true)} disabled={!!busy} loading={busy === "accept"} testId="answer-accept">{t("ansAccept")}</Button>
+        <Button size="lg" kind="danger" onClick={() => answer(false)} disabled={!!busy} loading={busy === "reject"} testId="answer-reject">{t("ansReject")}</Button>
+      </div>
+    </div>
+  );
+}
+
 const TITLE: Record<string, Key> = { placed: "timelinePlaced", due: "timelineDue", delivered: "timelineDelivered", part_delivered: "timelinePartDelivered", returned: "timelineReturned" };
 
 export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }: { order: DealerOrder | null; returnReasons: string[]; onClose: () => void; onSaved: () => void; onPrint?: () => void }) {
@@ -263,6 +308,7 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
                 <span>{t("totalsOrdered")}: <span className="font-mono text-ink">{money(order.ordered_total_value, lang)}</span></span>
                 <span>{t("totalsDelivered")}: <span className="font-mono text-ink">{money(order.delivered_total_value, lang)}</span></span>
               </div>
+              {order.status === "requested" && <AnswerForm key={order.id} order={order} onSaved={onSaved} />}
               {order.status === "placed" && <DeliveryForm key={order.id} order={order} returnReasons={returnReasons} onCancel={onClose} onSaved={onSaved} />}
             </div>
             {onPrint && (

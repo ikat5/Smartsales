@@ -1,7 +1,7 @@
 import type { Key } from "./i18n";
 import { RETURN_REASONS } from "./order";
 
-export type OrderStatus = "placed" | "delivered" | "part_delivered" | "cancelled";
+export type OrderStatus = "requested" | "placed" | "delivered" | "part_delivered" | "cancelled";
 
 export type DealerOrderLine = {
   product_id: number;
@@ -40,7 +40,7 @@ export type DealerOrder = {
   delivery_day: string;
   status: OrderStatus;
   dealer_id: number | null;
-  salesman_id: number;
+  salesman_id: number | null; // null: the shop ordered itself
   salesman_name: string | null;
   shop_id: number;
   shop_name: string | null;
@@ -209,6 +209,8 @@ export const reasonLabelKey = (reason: string): Key | null => REASON_MAP.get(rea
 
 export function orderStatusKey(status: OrderStatus): Key {
   switch (status) {
+    case "requested":
+      return "statusRequested";
     case "placed":
       return "statusPlaced";
     case "delivered":

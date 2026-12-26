@@ -30,12 +30,12 @@ describe("resolveTheme", () => {
     expect(resolveTheme("system", "/sr", false)).toBe("light");
   });
 
-  it("null gives dark for management/marketing/admin/production and light for /sr and /dealer", () => {
-    for (const path of ["/company", "/", "/signin", "/admin", "/production", "/srx", "/dealers-list"]) {
+  it("null gives dark for management/marketing/admin/production and light for the phone pages", () => {
+    for (const path of ["/company", "/", "/signin", "/admin", "/production", "/srx", "/dealers-list", "/shops"]) {
       expect(resolveTheme(null, path, false), path).toBe("dark");
       expect(resolveTheme(null, path, true), path).toBe("dark");
     }
-    for (const path of ["/sr", "/sr/shops", "/dealer", "/dealer/cash"]) {
+    for (const path of ["/sr", "/sr/shops", "/dealer", "/dealer/cash", "/shop", "/shop/buy", "/join"]) {
       expect(resolveTheme(null, path, false), path).toBe("light");
       expect(resolveTheme(null, path, true), path).toBe("light");
     }

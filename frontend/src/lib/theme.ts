@@ -9,7 +9,7 @@ export const THEME_EVENT = "salesgate-theme";
 export function resolveTheme(stored: string | null, path: string, systemDark: boolean): Theme {
   if (stored === "dark" || stored === "light") return stored;
   if (stored === "system") return systemDark ? "dark" : "light";
-  return /^\/(sr|dealer)(\/|$)/.test(path) ? "light" : "dark";
+  return /^\/(sr|dealer|shop|join)(\/|$)/.test(path) ? "light" : "dark";
 }
 
 export const BOOT_SCRIPT = `(function(){try{var r=${resolveTheme.toString()};var t=r(localStorage.getItem(${JSON.stringify(THEME_KEY)}),location.pathname,matchMedia("(prefers-color-scheme: dark)").matches);var d=document.documentElement;d.classList.toggle("dark",t==="dark");d.style.colorScheme=t}catch(e){}})()`;

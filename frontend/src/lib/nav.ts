@@ -29,7 +29,10 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
       href: "/company/factory", label: "Factory", group: "Operate", icon: "building",
       pages: [{ href: "/company/factory", label: "Production" }, { href: "/company/factory/stock", label: "Company stock" }],
     },
-    { href: "/company/trade", label: "Trade", group: "Operate", icon: "database" },
+    {
+      href: "/company/trade", label: "Trade", group: "Operate", icon: "database",
+      pages: [{ href: "/company/trade", label: "Trade" }, { href: "/company/trade/shops", label: "New shops" }],
+    },
     {
       href: "/company/field", label: "Field", group: "Operate", icon: "eye",
       pages: [{ href: "/company/field", label: "Markets" }, { href: "/company/field/routes", label: "Field routes" }, { href: "/company/field/salesmen", label: "Salesmen" }, { href: "/company/field/live", label: "Live map" }, { href: "/company/field/attendance", label: "Attendance" }, { href: "/company/field/breaches", label: "Left the market" }, { href: "/company/field/visit-time", label: "Visit time" }],
@@ -37,11 +40,12 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
     { href: "/company/upload", label: "Data", group: "Data", icon: "upload" },
   ],
   production: [{ href: "/production", label: "Production" }],
-  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/cash", label: "Cash book", tr: "cashBook" }, { href: "/dealer/map", label: "Map", tr: "map" }],
-  sr: [{ href: "/sr", label: "Today", tr: "today" }, { href: "/sr/shops", label: "Shops", tr: "shops" }],
+  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/shops", label: "New shops", tr: "shopRequests" }, { href: "/dealer/cash", label: "Cash book", tr: "cashBook" }, { href: "/dealer/map", label: "Map", tr: "map" }],
+  sr: [{ href: "/sr", label: "Today", tr: "today" }, { href: "/sr/shops", label: "Shops", tr: "shops" }, { href: "/sr/verify", label: "New shops", tr: "verifyTab" }],
+  shop: [{ href: "/shop", label: "My shop", tr: "myShop", exact: true }, { href: "/shop/buy", label: "Order", tr: "buy" }, { href: "/shop/orders", label: "Orders", tr: "orders" }],
 };
 
-const HOME: Record<Role, string> = { admin: "/admin", company_user: "/company", production: "/production", dealer: "/dealer", sr: "/sr" };
+const HOME: Record<Role, string> = { admin: "/admin", company_user: "/company", production: "/production", dealer: "/dealer", sr: "/sr", shop: "/shop" };
 
 /** Where each role lands after sign-in. A role this version does not know goes to sign-in, never into another role's area. */
 export const homeFor = (me: Pick<Me, "role"> | null) => (me && HOME[me.role]) || "/signin";

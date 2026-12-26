@@ -13,6 +13,9 @@ export const EMPTY_FACTORY = {
 
 /** Pages that read an object, not a list, need an object from the default answer too. */
 export const EMPTY_OBJECTS: Record<string, unknown> = {
+  "/shops/join": { company: "Test company", shop_types: ["grocery"], max_photos: 4 },
+  "/shops/tasks": { checklist: [], tasks: [] },
+  "/shops/me": { shop_name: "Rahim Store", owner_name: "Rahim", phone: "+8801712345678", address: "12 Main Road", shop_type: "grocery", lon: 91.87, lat: 24.9, accuracy_m: null, location_source: "pin", status: "approved", photos: [], due_day: null, dealer: null, area: null, can_order: true, editable: false, timeline: [] },
   "/engines": {},
   "/company/shop-sales": { last_day: null, rows: [], latest: null },
   "/factory/production": { day: "2026-12-20", exists: false, output_kg: 0, wastage_pct: null, source_tag: null, recent_days: [] },

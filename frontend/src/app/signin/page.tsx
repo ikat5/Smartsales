@@ -123,7 +123,10 @@ export default function SignInPage() {
               </Button>
             </div>
           </form>
-          <p className="mt-4 text-center text-sm text-pretty text-ink-2">Forgot your password or need an account? Ask your administrator.</p>
+          <p className="mt-4 text-center text-sm text-pretty text-ink-2">
+            Shop owner? <Link href="/join" className="inline-flex min-h-11 items-center text-ink underline underline-offset-4">Join as a shop / দোকান নিবন্ধন</Link>
+          </p>
+          <p className="text-center text-sm text-pretty text-ink-2">Forgot your password or need an account? Ask your administrator.</p>
         </div>
         <p className="mt-6 text-center">
           <Link href="/" className="inline-flex min-h-11 items-center text-sm text-ink-2 underline underline-offset-4 transition-colors duration-150 hover:text-ink">
