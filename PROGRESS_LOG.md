@@ -623,3 +623,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Decision:** the 100 m rule of the check-in stays, so attendance keeps its meaning. The manager still sees a salesman only after Start work.
 - **Checks:** `test_field_directions.py`, `wayTo.test.ts`, `field-sr.spec.ts`; the real app on an Android emulator with a faked server, at Nilphamari and moving, with real roads.
 - **Not done:** not tried on a real phone. Minutes are for a car, not on foot. The full backend suite was not run.
+
+
+## 2026-12-27 · Backlog of 105 tickets and audit of the system (ikat5 session)
+- **Request:** turn the new backlog into tickets, audit the system, then build. One website serves one company, Alsaim LTD; no SMS check in version 1; the Shop Owner flow comes first.
+- **Done:** `docs/backlog/TICKETS.md` with an audit line on every ticket, and six documents in `docs/backlog/audit/`. GitHub issues #157 to #184 for the audit and the Shop Owner flow, with blocking links. Of 99 build tickets, 16 work, 51 are partial and 32 are missing.
+- **Database:** on the Neon test branch only, the old companies and admins were deleted and Alsaim LTD was created. `demo` stays there because tests need it. The live database was not changed.
+- **Checks:** full baseline in `docs/backlog/audit/SYSTEM_AUDIT.md`. The backend suite has 4 failures and 25 errors that existed before; all but one come from test files sharing a company and pass alone.
+- **Not done:** no product code changed. Browser tests with a login and a real phone were not run.
