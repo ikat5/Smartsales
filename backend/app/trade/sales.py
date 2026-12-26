@@ -1,6 +1,6 @@
 """Detail rows and rules of the sales reports: SR orders (RPT-07), top sellers per route (RPT-08), failed pushes (RPT-09).
 
-Ordered = lines of orders that are not cancelled, in pieces, at the price stored on the line.
+Ordered = lines of orders that are not cancelled and not waiting for the dealer's answer, in pieces, at the price stored on the line.
 The market of a row is the market of its route; without a route, the market the SR was assigned to that day.
 """
 import pandas as pd
@@ -8,18 +8,18 @@ import pandas as pd
 from app.report_frame import SHOP_REGION, Column, Report, market_region, weakest_tag
 
 ORDERED_SQL = f"""
-    select o.order_day as day, o.id order_id, o.salesman_id sr_id, m.name sr, m.phone sr_phone,
+    select o.order_day as day, o.id order_id, o.salesman_id sr_id, coalesce(m.name, 'Shop order') sr, m.phone sr_phone,
            k.id market_id, k.name market, {SHOP_REGION} region, r.id route_id, r.name route,
            s.name shop, s.phone shop_phone, p.name product, p.sku, l.qty, l.qty * l.unit_price as value, l.source_tag
     from orders o
     join order_lines l on l.order_id = o.id and l.company_id = o.company_id
     join products p on p.id = l.product_id and p.company_id = o.company_id
-    join salesmen m on m.id = o.salesman_id and m.company_id = o.company_id
+    left join salesmen m on m.id = o.salesman_id and m.company_id = o.company_id
     join shops s on s.id = o.shop_id and s.company_id = o.company_id
     left join routes r on r.id = o.route_id and r.company_id = o.company_id
     left join sr_assignments a on a.salesman_id = o.salesman_id and a.day = o.order_day and a.company_id = o.company_id
     left join markets k on k.id = coalesce(r.market_id, a.market_id) and k.company_id = o.company_id
-    where o.company_id = :cid and o.status <> 'cancelled' and o.order_day between :date_from and :date_to"""
+    where o.company_id = :cid and o.status not in ('cancelled', 'requested') and o.order_day between :date_from and :date_to"""
 
 # SRs sent to a market who have no order that day: they must show with 0, not disappear.
 NO_ORDER_SQL = f"""

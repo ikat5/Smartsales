@@ -39,3 +39,20 @@ road_detour:
 # The road way on the salesman's map (2026-12-23)
 directions_url:
   {value: "https://router.project-osrm.org/route/v1/driving", unit: url, source: "OSRM public server, OpenStreetMap roads, car speeds; covers all of Bangladesh", as_of: 2026-12-23, tag: estimated}
+# Shop owners (2026-12-27)
+shop_types:
+  value: [grocery, cosmetics, pharmacy, department_store, variety_store, beauty_parlour, other]
+  unit: type
+  source: "Our list of shop kinds that sell cosmetics; the owner picks one at sign-up"
+  as_of: 2026-12-27
+  tag: estimated
+verify_checklist:
+  value: [shop_exists, signboard_matches, owner_met, phone_confirmed, sells_our_category]
+  unit: check
+  source: "Backlog SHOP-006: what the salesman confirms at the shop"
+  as_of: 2026-12-27
+  tag: estimated
+duplicate_radius_m:
+  {value: 50, unit: m, source: "Our assumption: two shops this close with similar names may be the same shop", as_of: 2026-12-27, tag: estimated}
+verify_due_days:
+  {value: 3, unit: days, source: "Our assumption: days a salesman has for a verification visit when the dealer sets no date", as_of: 2026-12-27, tag: estimated}

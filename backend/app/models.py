@@ -159,11 +159,12 @@ class User(Base):
     company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), index=True)
     email: Mapped[str | None] = mapped_column(String(254), unique=True)  # SRs and dealers sign in by phone
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20))  # admin|company_user|production|dealer|sr
+    role: Mapped[str] = mapped_column(String(20))  # admin|company_user|production|dealer|sr|shop
     phone: Mapped[str | None] = mapped_column(String(32), unique=True)  # normalised by the login code (F2)
     # SET NULL, not CASCADE: a salesman or dealer row going away must never delete a login
     salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL"))
     dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
+    shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))  # set when the shop is approved
     created_at: Mapped[datetime] = _created()
 
 
@@ -194,7 +195,7 @@ class Shop(Base):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
-    source: Mapped[str] = mapped_column(String(32))  # mendeley|upload|simulator
+    source: Mapped[str] = mapped_column(String(32))  # mendeley|upload|simulator|self (approved sign-up)
     ext_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str | None] = mapped_column(String(200))
     shop_type: Mapped[str | None] = mapped_column(String(64))
@@ -574,6 +575,7 @@ class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
         UniqueConstraint("company_id", "order_no"),
+        UniqueConstraint("company_id", "client_key", name="uq_orders_company_client_key"),
         Index("ix_orders_company_day", "company_id", "order_day"),
         Index("ix_orders_company_salesman_day", "company_id", "salesman_id", "order_day"),
         Index("ix_orders_company_dealer_delivery", "company_id", "dealer_id", "delivery_day"),
@@ -581,15 +583,16 @@ class Order(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
     order_no: Mapped[str] = mapped_column(String(32))
-    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id"))
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id"))  # NULL: the shop ordered itself
     shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
     route_id: Mapped[int | None] = mapped_column(ForeignKey("routes.id", ondelete="SET NULL"))
     dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id"))
     order_day: Mapped[date] = mapped_column(Date)
     delivery_day: Mapped[date] = mapped_column(Date)  # order day + 1 unless the dealer changes it (plan decision 13)
-    status: Mapped[str] = mapped_column(String(16), server_default="placed")  # placed|delivered|part_delivered|cancelled
+    status: Mapped[str] = mapped_column(String(16), server_default="placed")  # requested|placed|delivered|part_delivered|cancelled
     # SET NULL: a visits upload deletes and re-inserts visits, which must never be blocked by an order
     visit_id: Mapped[int | None] = mapped_column(ForeignKey("visits.id", ondelete="SET NULL"))
+    client_key: Mapped[str | None] = mapped_column(String(80))  # shop id + the app's key: sending twice makes one order
     source_tag: Mapped[str] = _tag()
 
 
@@ -699,4 +702,83 @@ class Alert(Base):
     route_id: Mapped[int | None] = mapped_column(ForeignKey("routes.id", ondelete="SET NULL"))
     detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
+
+
+# ---------- Shop owners (migration 0009). A request stays out of `shops` until approval: the engines read every row there. ----------
+class ShopApplication(Base):
+    __tablename__ = "shop_applications"
+    __table_args__ = (Index("ix_shop_applications_company_status", "company_id", "status"),
+                      Index("ix_shop_applications_company_dealer", "company_id", "dealer_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), unique=True)
+    shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))  # set at approval
+    shop_name: Mapped[str] = mapped_column(String(200))
+    owner_name: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str] = mapped_column(String(32))
+    address: Mapped[str] = mapped_column(String(300))
+    shop_type: Mapped[str] = mapped_column(String(64))
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    location_source: Mapped[str] = mapped_column(String(8))  # gps|pin
+    located_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    union_or_ward_id: Mapped[str] = mapped_column(ForeignKey("admin_units.id"))
+    upazila_id: Mapped[str] = mapped_column(String(32))
+    h3: Mapped[str] = mapped_column(String(16))
+    market_id: Mapped[int | None] = mapped_column(ForeignKey("markets.id", ondelete="SET NULL"))
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL"))
+    due_day: Mapped[date | None] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")  # pending|assigned|visited|approved|rejected
+    photos: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # [{id, type}]; bytes in `blobs`
+    created_at: Mapped[datetime] = _created()
+    source_tag: Mapped[str] = _tag()
+
+
+class ShopVerification(Base):
+    """A salesman's visit to a shop that asked to join. Only inserted, never changed."""
+    __tablename__ = "shop_verifications"
+    __table_args__ = (Index("ix_shop_verifications_company_application", "company_id", "application_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    application_id: Mapped[int] = mapped_column(ForeignKey("shop_applications.id", ondelete="CASCADE"))
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL"))
+    visited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    distance_m: Mapped[float] = mapped_column(Float)
+    checklist: Mapped[dict] = mapped_column(JSONB)
+    note: Mapped[str | None] = mapped_column(String(500))
+    photos: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    source_tag: Mapped[str] = _tag()
+
+
+class ShopApplicationEvent(Base):
+    __tablename__ = "shop_application_events"
+    __table_args__ = (Index("ix_shop_application_events_company_application", "company_id", "application_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    application_id: Mapped[int] = mapped_column(ForeignKey("shop_applications.id", ondelete="CASCADE"))
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(16))  # submitted|resubmitted|routed|assigned|visited|revisit|approved|rejected
+    actor_id: Mapped[uuid.UUID | None] = _entered_by()
+    actor_role: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str | None] = mapped_column(String(500))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    source_tag: Mapped[str] = _tag()
+
+
+class OrderEvent(Base):
+    __tablename__ = "order_events"
+    __table_args__ = (Index("ix_order_events_company_order", "company_id", "order_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16))  # the status the order got
+    actor_id: Mapped[uuid.UUID | None] = _entered_by()
+    actor_role: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str | None] = mapped_column(String(500))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     source_tag: Mapped[str] = _tag()

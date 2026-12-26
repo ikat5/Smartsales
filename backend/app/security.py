@@ -22,11 +22,13 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.db import get_engine
 
-COMPANY_ROLES = ("company_user", "production", "dealer", "sr")
+STAFF_ROLES = ("company_user", "production", "dealer", "sr")  # logins that management creates
+COMPANY_ROLES = STAFF_ROLES + ("shop",)  # a shop owner signs up on /join
 ROLES = ("admin",) + COMPANY_ROLES
 DEMO_SLUG = "demo"
 TOKEN_HOURS = 8
-DEVICE_TOKEN_HOURS = 24 * 30  # the salesman's phone app: a sign-in must not run out in the middle of a working day
+DEVICE_TOKEN_HOURS = 24 * 30  # the phone app: a sign-in must not run out in the middle of a working day
+DEVICE_ROLES = ("sr", "dealer", "shop")
 MIN_PASSWORD = 10
 _SCRYPT = dict(n=2**14, r=8, p=1)
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -163,6 +165,7 @@ class Principal:
     phone: str | None = None
     salesman_id: int | None = None
     dealer_id: int | None = None
+    shop_id: int | None = None  # None until the shop is approved
 
 
 _bearer = HTTPBearer(auto_error=False)
@@ -181,14 +184,14 @@ def current_user(cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -
     def load():
         with get_engine().connect() as c:
             return c.execute(text("""select u.id, u.email, u.phone, u.role, u.company_id, co.slug,
-                                            u.salesman_id, u.dealer_id from users u
+                                            u.salesman_id, u.dealer_id, u.shop_id from users u
                                      left join companies co on co.id = u.company_id where u.id = :id"""),
                              {"id": user_id}).first()
 
     u = _cached(("user", user_id), load)
     if u is None:
         raise unauth
-    return Principal(u.id, u.email, u.role, u.company_id, u.slug, u.phone, u.salesman_id, u.dealer_id)
+    return Principal(u.id, u.email, u.role, u.company_id, u.slug, u.phone, u.salesman_id, u.dealer_id, u.shop_id)
 
 
 def require_role(*roles: str):

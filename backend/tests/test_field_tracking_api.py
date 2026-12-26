@@ -447,7 +447,7 @@ def test_bad_points_are_422(world, track):
         assert world["client"].post("/field/sr/pings", json=bad, headers=track["h_hasan"]).status_code == 422, bad
 
 
-def test_only_a_salesman_gets_the_long_phone_sign_in(world, track):
+def test_the_phone_app_gets_a_long_sign_in_and_office_roles_never(world, track):
     import jwt
 
     def hours(who):
@@ -455,7 +455,7 @@ def test_only_a_salesman_gets_the_long_phone_sign_in(world, track):
         c = jwt.decode(t, options={"verify_signature": False})
         return (c["exp"] - c["iat"]) / 3600
 
-    assert (hours(track["hasan_email"]), hours("01722222222")) == (720, 8)
+    assert (hours(track["hasan_email"]), hours("01722222222"), hours(world["a_email"])) == (720, 720, 8)
 
 
 def test_the_way_to_the_market_or_a_shop_is_answered_and_not_stored(world, eng, track, day, monkeypatch):

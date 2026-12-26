@@ -7,13 +7,14 @@ from sqlalchemy import text
 from app.field.orders import order_total
 
 # The dealer owns an order through the market of its route (so a market handed to another dealer takes its orders along);
-# an order with no route or no market falls back to the dealer the SR's market gave it. Cancelled orders are not delivered.
+# an order with no route or no market falls back to the dealer the SR's market gave it. Cancelled orders, and shop
+# orders the dealer has not accepted, are not delivered.
 ORDERS_SQL = """select o.id, o.order_no, o.status, o.order_day, o.delivery_day, s.name shop, s.owner_name, s.phone,
         r.id route_id, r.name route, m.id market_id, m.name market
     from orders o join shops s on s.id = o.shop_id
     left join routes r on r.id = o.route_id and r.company_id = o.company_id
     left join markets m on m.id = r.market_id and m.company_id = o.company_id
-    where o.company_id = :cid and coalesce(m.dealer_id, o.dealer_id) = :did and o.status <> 'cancelled'
+    where o.company_id = :cid and coalesce(m.dealer_id, o.dealer_id) = :did and o.status not in ('cancelled', 'requested')
       and (cast(:day as date) is null or o.delivery_day = :day) and (cast(:oid as bigint) is null or o.id = :oid)
     order by o.id"""
 LINES_SQL = """select l.order_id, p.name product, l.qty, l.unit_price from order_lines l join products p on p.id = l.product_id

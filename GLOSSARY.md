@@ -37,3 +37,7 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Opportunity supply type** | How a new place could be supplied: a dealer nearby serves it (`dealer_nearby`), a dealer is near but most shops around have none (`dealer_insufficient`), only the factory or a planned warehouse is near (`direct_supply`), or nothing is near (`no_dealer`). Limits are in `config/erp.yaml`. | `supply.opportunity` |
 | **Shop geofence** | A circle of `shop_radius_m` around a shop. A visit started inside is **verified**; one started outside failed the location check. A location point inside without a visit is only **entered**. | `app/field/day_route.py` |
 | **Skipped / missed shop** | Skipped: not visited although a later shop of the plan was. Missed: not visited and the day is over. | `app/field/day_route.py` |
+| **Shop request** | A shop owner's wish to join, with name, place and photos. It is not a shop in any report until it is approved. | `shop_applications` |
+| **Verification visit** | A salesman's check of a shop request on the spot: position, checklist, photos, note. It cannot be changed afterwards. | `shop_verifications` |
+| **Requested order** | An order a shop sent itself and the dealer has not answered. It is no sale and is not delivered; the dealer's yes makes it `placed`. | `orders.status` = `requested` |
+| **Site company** | The one company this website serves, set by `SITE_COMPANY`. Shop sign-ups go to it. | `app/config.py` |

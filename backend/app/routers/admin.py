@@ -11,11 +11,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.config import get_settings
 from app.db import get_engine
 from app.routers.company import delete_company_data, window_of
 from app.security import (
-    COMPANY_ROLES,
     MIN_PASSWORD,
+    STAFF_ROLES,
     Principal,
     clear_auth_cache,
     create_user,
@@ -49,7 +50,7 @@ def overview(_: Principal = Depends(require_admin)):
     with get_engine().connect() as conn:
         rows = [{**r, "id": str(r["id"])} for r in conn.execute(text(STATS + " order by c.name")).mappings()]
         admins = conn.execute(text("select count(*) from users where role = 'admin'")).scalar()
-    return {"companies": rows, "totals": {"companies": len(rows), "users": sum(r["users"] for r in rows), "admins": admins,
+    return {"companies": rows, "site_company": get_settings().site_company or None, "totals": {"companies": len(rows), "users": sum(r["users"] for r in rows), "admins": admins,
                                           "with_data": sum(1 for r in rows if r["sales_rows"]),
                                           "analysed": sum(1 for r in rows if r["engines_done"] >= 5)}}
 
@@ -99,7 +100,7 @@ class UserIn(BaseModel):
     email: str | None = None
     phone: str | None = None
     password: str
-    role: Literal[COMPANY_ROLES] = "company_user"
+    role: Literal[STAFF_ROLES] = "company_user"
     salesman_id: int | None = None
     dealer_id: int | None = None
 

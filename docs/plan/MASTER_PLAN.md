@@ -94,7 +94,11 @@ Rules for every new table: `company_id` NOT NULL with `ON DELETE CASCADE`, `sour
 | `salesmen` (+cols) | phone — unique (company_id, phone) | SR |
 | `sr_assignments` | company_id, day, salesman_id, market_id — PK (salesman_id, day) | SR |
 | `sr_targets` | company_id, salesman_id, product_id, month, target_qty — PK (salesman_id, product_id, month) | SR |
-| `orders` | id, company_id, order_no, salesman_id, shop_id, route_id, dealer_id, order_day, delivery_day, status (`placed`, `delivered`, `part_delivered`, `cancelled`), visit_id | Order |
+| `orders` | id, company_id, order_no, salesman_id (nullable since `0009`: a shop ordered itself), shop_id, route_id, dealer_id, order_day, delivery_day, status (`requested`, `placed`, `delivered`, `part_delivered`, `cancelled`), visit_id, client_key (unique per company) | Order |
+| `order_events` | id, company_id, order_id, ts, status, actor_id, actor_role, reason, detail (jsonb) | Order |
+| `shop_applications` | id, company_id, user_id, shop_id (after approval), what the owner wrote, point, area, market_id, dealer_id, salesman_id, due_day, status (`pending`, `assigned`, `visited`, `approved`, `rejected`), photos | Shop request |
+| `shop_verifications` | id, company_id, application_id, salesman_id, visited_at, point, distance_m, checklist, note, photos | Verification visit |
+| `shop_application_events` | id, company_id, application_id, ts, kind, actor_id, actor_role, reason, detail | Shop request |
 | `order_lines` | order_id, product_id, qty, unit_price, delivered_qty (nullable) | Order, Delivery |
 | `deliveries` | order_id (PK), delivered_at, amount_collected, entered_by | Delivery and return |
 | `failed_pushes` | id, company_id, day, salesman_id, shop_id, product_id, qty, order_id (nullable), visit_id | Failed push |
@@ -103,7 +107,9 @@ Rules for every new table: `company_id` NOT NULL with `ON DELETE CASCADE`, `sour
 | `location_pings` | id (bigserial), company_id, salesman_id, ts, point, accuracy_m — index (company_id, salesman_id, ts) | Location ping |
 | `visits` (+cols) | left_at, planned_min, order_id, arrive_point, distance_m. The existing table is reused so uploaded and app visits stay one dataset (master-prompt rule 3). | Shop visit |
 | `alerts` | id, company_id, day, ts, kind (`geofence_exit`, `late_arrival`, `on_time_arrival`, `visit_short`, `visit_long`, `failed_push`, `high_wastage`), salesman_id, market_id, route_id, detail (jsonb), seen_at | (NFR-06, NFR-08) |
-| `users` (+cols) | phone (unique), salesman_id, dealer_id; role adds `production`, `dealer`, `sr` | — |
+| `users` (+cols) | phone (unique), salesman_id, dealer_id, shop_id; role adds `production`, `dealer`, `sr`, `shop` | — |
+
+Migration `0009` (27 Dec 2026) relaxes one existing column, `orders.salesman_id`, from required to nullable. It is the only exception to rule 1 below; old code and rows keep working.
 
 Derived, never stored (single source of truth):
 
@@ -139,6 +145,7 @@ Migration rules (all lanes):
 | Production staff | `production` | `/production`: raw materials, daily production entry, damaged stock entry. No sales data. |
 | Dealer / distributor | `dealer` (user has `dealer_id`) | `/dealer`: own orders, print, delivery, returns, own markets map, own lifting and cash history. Nothing of other dealers. |
 | SR | `sr` (user has `salesman_id`) | `/sr`: own day only: check-in, market, routes, shops, orders, failed pushes, returns. |
+| Shop owner | `shop` (user has `shop_id` after approval) | `/shop`: own request and its status, own orders; can order only after approval. See [ADR 0002](../adr/0002-one-company-per-site-and-shop-sign-up.md). |
 | Platform admin | `admin` | Companies, users (all roles), update window, delete data, metadata. **No company business data** (decision 5). |
 
 Login: `POST /auth/login` accepts an email **or** a mobile number in the same field. SRs and dealers usually have no email.

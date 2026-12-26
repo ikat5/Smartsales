@@ -59,19 +59,19 @@ Use exactly these status values:
 | Done | 0 |
 | In progress | 0 |
 | Blocked | 0 |
-| In review | 6 |
-| Not started | 99 |
+| In review | 28 |
+| Not started | 77 |
 
 ## Epic summary
 
 | Epic | Tickets | Initial status |
 |---|---:|---|
 | Phase 0 — Existing-system audit | 6 | IN_REVIEW |
-| Foundation and architecture | 5 | NOT_STARTED |
-| Design system and experience | 10 | NOT_STARTED |
-| Identity, roles and tenant security | 5 | NOT_STARTED |
-| Shop onboarding and verification | 9 | NOT_STARTED |
-| Catalog and shop ordering | 7 | NOT_STARTED |
+| Foundation and architecture | 5 | 2 IN_REVIEW |
+| Design system and experience | 10 | 1 IN_REVIEW |
+| Identity, roles and tenant security | 5 | 3 IN_REVIEW |
+| Shop onboarding and verification | 9 | IN_REVIEW |
+| Catalog and shop ordering | 7 | 6 IN_REVIEW |
 | Dealer operations | 6 | NOT_STARTED |
 | Inventory and stock ledger | 7 | NOT_STARTED |
 | Route optimization and planning | 6 | NOT_STARTED |
@@ -83,7 +83,7 @@ Use exactly these status values:
 | Forecast, hotspots and targets | 5 | NOT_STARTED |
 | Analytics and recommendations | 5 | NOT_STARTED |
 | Notifications | 3 | NOT_STARTED |
-| Security, quality and release | 6 | NOT_STARTED |
+| Security, quality and release | 6 | 1 IN_REVIEW |
 
 ## Detailed ticket backlog
 
@@ -159,26 +159,26 @@ Use exactly these status values:
 
 #### ARC-001 — Define multi-tenant domain and ownership model
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Document company, factory, warehouse, dealer, salesman, territory, shop and user relationships using the existing schema as the starting point.
 - **Acceptance criteria:**
   - A reviewed ERD and ownership matrix define which tenant owns each record and which roles can access it.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Ownership is by `company_id` on every table; no ERD or ownership matrix. Now one company per website. Proof: `backend/app/models.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: docs/adr/0002, `SITE_COMPANY`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ARC-002 — Define role and permission matrix
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Define platform admin, company admin, factory user, dealer, salesman and shop owner capabilities, including role scopes.
 - **Acceptance criteria:**
   - A permission matrix exists and every protected use case maps to backend permissions and data scope.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Roles table in the master plan; guards in code. No `shop` role. Proof: `docs/plan/MASTER_PLAN.md`, `backend/app/security.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: role table in docs/adr/0002; `backend/app/security.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ARC-003 — Define API conventions and error contract
@@ -257,14 +257,14 @@ Use exactly these status values:
 
 #### UX-004 — Design unified APK navigation shell
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Create role-aware mobile app shell with app bar, profile/notifications and 3–5 role-specific primary destinations.
 - **Acceptance criteria:**
   - All mobile roles use the same design system and shell primitives; unauthorized destinations are not exposed.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Bottom tabs per role on the website. The APK accepts salesmen only. Proof: `frontend/src/components/Shell.tsx`, `mobile/android/app/src/main/java/com/salesgate/sr/MainActivity.kt`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `nav.ts`, `RoleShell`; one app for three roles. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### UX-005 — Design responsive web dashboard shell
@@ -343,26 +343,26 @@ Use exactly these status values:
 
 #### AUTH-001 — Implement or adapt shared authentication
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Reuse existing login and session infrastructure; support phone/password and OTP where already required or approved.
 - **Acceptance criteria:**
   - Shop Owner, Dealer and Salesman authenticate through the same identity service; token/session expiry and refresh are tested.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. One sign-in by email or mobile for 5 roles. No shop owner, no token refresh. Proof: `backend/app/routers/auth.py`, `backend/tests/test_auth.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: role `shop`, sign-in limit; `test_auth.py`, `test_shops_api.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### AUTH-002 — Implement backend RBAC enforcement
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Enforce permissions and role scopes in backend middleware/service layer, not only navigation.
 - **Acceptance criteria:**
   - Negative tests prove each role cannot invoke unauthorized APIs even by direct request.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** working. Every company endpoint names its roles; negative tests exist. Proof: `backend/app/security.py`, `backend/tests/test_roles.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `test_roles.py`, `test_shops_api.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### AUTH-003 — Enforce company and dealer data isolation
@@ -379,14 +379,14 @@ Use exactly these status values:
 
 #### AUTH-004 — Implement role-aware APK landing and navigation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Resolve the authenticated user's roles and assignments from the backend and load the correct dashboard.
 - **Acceptance criteria:**
   - Role is not trusted from a client-selected dropdown; multiple/changed assignments are handled safely.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. The website opens the right portal per role. The APK refuses other roles. Proof: `frontend/src/lib/nav.ts`, `mobile/android/app/src/main/java/com/salesgate/sr/MainActivity.kt`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `mobile/android` 1.1. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### AUTH-005 — Implement account lifecycle and recovery
@@ -405,184 +405,184 @@ Use exactly these status values:
 
 #### SHOP-001 — Implement Shop Owner self-registration
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Create phone verification and owner/shop profile registration without requiring an admin-created account.
 - **Acceptance criteria:**
   - A shop owner can create an account; server creates a PENDING_VERIFICATION application and records ownership.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No self sign-up.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `/join`, `POST /shops/join`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-002 — Capture shop address, category and GPS
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Collect structured Bangladesh address, category and location, with permission explanation and accuracy display.
 - **Acceptance criteria:**
   - Coordinates, accuracy, capture timestamp and address are validated and stored; denied GPS has a clear manual review path.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Uploads place a shop in its union from latitude and longitude. No owner form. Proof: `backend/app/uploads.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: GPS or map pin; `ShopForm.tsx`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-003 — Implement shop photo/document upload
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Support secure image/document upload with size/type validation and ownership checks.
 - **Acceptance criteria:**
   - Uploaded evidence is linked to the registration, access-controlled and retrievable by authorized reviewers.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No photo upload.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: photos only, no documents; `ShopPhotos.tsx`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-004 — Route verification request to dealer/territory
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Determine the responsible company/dealer from approved territory coverage rules.
 - **Acceptance criteria:**
   - A submitted application creates one traceable verification request and routes it to an eligible dealer queue; unassigned cases are visible.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No verification request.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: nearest market with a dealer; `store.nearest_market`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-005 — Assign field verification task to salesman
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Allow authorized dealer users to assign or reassign verification tasks to eligible salesmen.
 - **Acceptance criteria:**
   - Assignment history, due status and salesman notification are recorded; duplicate active assignments are prevented.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No verification task.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `/dealer/shops`, `/company/trade/shops`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-006 — Build salesman physical verification workflow
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Capture visit timestamp, GPS accuracy, actual location, photos, checklist, owner/contact confirmation and notes.
 - **Acceptance criteria:**
   - Evidence is immutable/audited; server validates assignment and location policy; GPS alone cannot auto-approve a shop.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No verification visit.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `/sr/verify`. Needs internet; offline is the offline epic. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-007 — Build dealer/company verification review
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Provide evidence review and approve, reject or request-review actions for authorized reviewers.
 - **Acceptance criteria:**
   - Only authorized reviewers can decide; reason is mandatory where required; decision and evidence history are retained.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No review.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `ShopRequests.tsx`, `store.decide`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-008 — Build owner verification tracking and appeals
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show application timeline, status explanation, missing information and re-verification/appeal request.
 - **Acceptance criteria:**
   - Owner receives status updates; pending/rejected states do not expose restricted ordering; appeals are auditable.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No status page.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `/shop`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### SHOP-009 — Prevent duplicate and fraudulent shop records
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Implement duplicate candidate checks using phone, location and business attributes with human review.
 - **Acceptance criteria:**
   - Potential duplicates are flagged, not silently merged; reviewer decisions are audited.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No duplicate check on shops.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: same mobile number, or close by with a similar name; `rules.duplicate_signs`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Catalog and shop ordering
 
 #### ORD-001 — Implement product catalog and price visibility
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Expose company/dealer-approved products, categories, units, images, prices and availability to eligible shops.
 - **Acceptance criteria:**
   - Catalog is tenant-scoped and only active/authorized products and price lists are shown.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Salesmen see priced products. No shop view, images or availability. Proof: `backend/app/field/orders.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: trade price and retail price; no product pictures exist. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-002 — Implement product detail, cart and quantity validation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Build product detail and cart with unit, price, stock and quantity rules.
 - **Acceptance criteria:**
   - Cart totals are calculated server-side at submission; invalid or unavailable quantities are rejected clearly.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Cart and server prices for the salesman only. Proof: `frontend/src/lib/order.ts`, `backend/app/field/orders.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: cart in `/shop/buy`; no separate product page. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-003 — Implement order placement and idempotency
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Allow verified/active shops to submit orders with unique request keys.
 - **Acceptance criteria:**
   - Pending or unverified shops cannot place orders; retrying the same request does not create duplicate orders.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. A visit can end once, so a salesman cannot double an order. Shops cannot order. Proof: `backend/app/field/orders.py`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `client_key`; `test_shops_api.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-004 — Implement dealer order queue and decision workflow
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Allow dealer to accept, reject or partially fulfill according to business rules.
 - **Acceptance criteria:**
   - Every decision has actor, timestamp, reason where applicable and order status history.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. An order goes straight to delivery; the dealer cannot accept or reject.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: accept, lower, reject; `OrderDrawer.tsx`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-005 — Implement order status timeline and notifications
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Expose order lifecycle to shop owner and dealer with clear timestamps.
 - **Acceptance criteria:**
   - Statuses are driven by backend events; clients cannot arbitrarily advance order state.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. Status only, no timeline.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: timeline done; push notifications are the NOTIF epic. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-006 — Implement reorder and purchase history
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show past orders and allow safe reorder using current price/availability validation.
 - **Acceptance criteria:**
   - Reorder creates a new order and does not copy stale price or stock assumptions.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No history or reorder for shops.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: `/shop/orders`, order again at today's price. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### ORD-007 — Implement invoice linkage for delivered quantities
@@ -1319,14 +1319,14 @@ Use exactly these status values:
 
 #### QA-002 — Build end-to-end business workflow tests
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Test factory receipt → dealer stock → shop registration/verification → order → route → delivery → payment → analytics.
 - **Acceptance criteria:**
   - Workflow passes against test data; stock and financial ledgers reconcile at each step.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Upload and analysis journey. Not the shop-to-payment flow. Proof: `frontend/e2e/app.spec.ts`.
 - **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Test/evidence:** 2026-12-27: this flow only; `e2e/shop.spec.ts` and a real run on the test branch. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### QA-003 — Build Android device and offline test matrix

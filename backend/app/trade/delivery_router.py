@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from app.clock import now, today
 from app.db import get_engine
 from app.security import CompanyCtx, assert_own_dealer, company_for
+from app.shops.orders import add_order_event, answer
 from app.trade.delivery import (
     ORDER_STATUSES,
     DeliveryLineInput,
@@ -39,6 +40,22 @@ class DeliveryLineIn(BaseModel):
     return_note: str | None = Field(default=None, max_length=500)
 
 
+class AcceptLineIn(BaseModel):
+    product_id: int = Field(gt=0)
+    qty: int = Field(ge=0, le=100_000)
+
+
+class AcceptIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    lines: list[AcceptLineIn] = Field(default_factory=list, max_length=500)  # only the products with a smaller quantity
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class RejectIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class DeliverIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     lines: list[DeliveryLineIn] = Field(default_factory=list, max_length=500)
@@ -59,7 +76,7 @@ _ORDER_HEADER_SQL = """
            d.source_tag as delivery_source_tag
     from orders o
     join shops s on s.id = o.shop_id and s.company_id = o.company_id
-    join salesmen sm on sm.id = o.salesman_id and sm.company_id = o.company_id
+    left join salesmen sm on sm.id = o.salesman_id and sm.company_id = o.company_id
     left join routes r on r.id = o.route_id and r.company_id = o.company_id
     left join markets m on m.id = r.market_id and m.company_id = o.company_id
     left join deliveries d on d.order_id = o.id and d.company_id = o.company_id
@@ -239,6 +256,29 @@ def get_dealer_order(order_id: int, c: CompanyCtx = DEALER_OR_MGMT):
     return {**order, "return_reasons": list(allowed_return_reasons())}
 
 
+def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: dict[int, int] | None, reason: str | None):
+    with get_engine().begin() as conn:
+        row = conn.execute(text("""select o.id, o.status, o.source_tag, o.dealer_id, m.dealer_id market_dealer_id from orders o
+                                   left join routes r on r.id = o.route_id left join markets m on m.id = r.market_id
+                                   where o.id = :o and o.company_id = :c for update of o"""), {"o": order_id, "c": c.id}).mappings().first()
+        if row is None or (c.principal.role == "dealer"
+                           and not _dealer_owns_order(row["dealer_id"], row["market_dealer_id"], c.principal.dealer_id)):
+            raise HTTPException(404, "Order not found.")
+        answer(conn, c.id, dict(row), accept, wanted, reason, at, c.principal.user_id, c.principal.role)
+        return _fetch_one_order(conn, c, order_id)
+
+
+@router.post("/orders/{order_id}/accept")
+def accept_order(order_id: int, body: AcceptIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    """Accept a shop's own order, whole or with smaller quantities. It then joins the delivery list."""
+    return _answer(order_id, c, at, True, {x.product_id: x.qty for x in body.lines}, body.reason or None)
+
+
+@router.post("/orders/{order_id}/reject")
+def reject_order(order_id: int, body: RejectIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    return _answer(order_id, c, at, False, None, body.reason)
+
+
 @router.post("/orders/{order_id}/deliver")
 def record_delivery(
     order_id: int,
@@ -263,6 +303,8 @@ def record_delivery(
             raise HTTPException(404, "Order not found.")
         if row["status"] == "cancelled":
             raise HTTPException(409, "Cancelled orders cannot be delivered.")
+        if row["status"] == "requested":
+            raise HTTPException(409, "Accept this order before you record its delivery.")
         already = conn.execute(
             text("select 1 from deliveries where order_id = :oid and company_id = :cid"),
             {"oid": order_id, "cid": c.id},
@@ -330,6 +372,8 @@ def record_delivery(
                 text("update orders set status = :st where id = :oid and company_id = :cid"),
                 {"st": plan.status, "oid": order_id, "cid": c.id},
             )
+
+        add_order_event(conn, c.id, order_id, plan.status, at, c.principal.user_id, c.principal.role, "real", body.note)
 
         ret_day = today(at)
         for line in plan.lines:

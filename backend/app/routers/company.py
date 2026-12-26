@@ -85,6 +85,7 @@ def delete_company_data(cid) -> dict:
     shutil.rmtree(DERIVED_DIR / "engine_cache" / str(cid), ignore_errors=True)  # cached engine inputs and results
     blobs.delete(f"results/{cid}")
     blobs.delete(f"uploads/{cid}")
+    blobs.delete(f"shopfiles/{cid}")
     return deleted
 
 

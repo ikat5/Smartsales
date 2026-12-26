@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from app.config import CONFIG_DIR
+from app.config import CONFIG_DIR, get_settings
 from app.db import get_engine
 from app.security import Principal, create_user, require_admin, scope
 from etl.costs import validate as validate_cost
@@ -151,6 +151,8 @@ def list_companies(_: Principal = Depends(require_admin)):
 
 @admin.post("/companies", status_code=201)
 def create_company(body: CompanyIn, _: Principal = Depends(require_admin)):
+    if get_settings().site_company:
+        raise HTTPException(409, "This website serves one company. Set up a new website for another company.")
     try:
         with get_engine().begin() as conn:
             cid = conn.execute(text("insert into companies (id, slug, name, profile) values (gen_random_uuid(), :s, :n, "

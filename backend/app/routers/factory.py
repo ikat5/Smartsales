@@ -238,7 +238,7 @@ ord as (
            min(ol.source_tag) source_tag
     from orders o
     join order_lines ol on ol.order_id = o.id and ol.company_id = o.company_id
-    where o.company_id = :cid and o.status <> 'cancelled'
+    where o.company_id = :cid and o.status not in ('cancelled', 'requested') and o.salesman_id is not null
       and o.order_day between :date_from and :date_to
     group by o.salesman_id, ol.product_id
 ),

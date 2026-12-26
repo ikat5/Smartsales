@@ -74,7 +74,7 @@ backend/
 frontend/       Next.js app (homepage, sign-in, company and admin areas)
 config/         YAML settings: engines, zones, products, costs, vendors, calendar
 sample_csv/     upload templates and sample files
-mobile/         the salesman's Android app (Kotlin): location tracking around the website's salesman pages
+mobile/         the Android app (Kotlin) for shops, dealers and salesmen: the website's pages, and location tracking for the salesman
 docker/         Redis compose file (optional, untested)
 reports/        acceptance reports and data summaries per build phase
 PHASE_*_NOTES.md, PROGRESS_LOG.md   build notes and decision log
@@ -121,7 +121,10 @@ PostGIS and H3 (a free [Neon](https://neon.tech) project works).
    SMARTSALES_PASSWORD='choose-a-strong-one' .venv/bin/python -m app.manage create-user you@example.com --role admin
    ```
 
-## The salesman's Android app
+## The Android app
+
+One app for shop owners, dealers and salesmen. Everyone signs in with a mobile number or email and sees the website's pages of their own role;
+a new shop taps **New shop? Join**. Only the salesman has the bar with Start and Stop work and is ever tracked.
 
 A phone browser stops sending the location when the screen is off; the app in `mobile/android/` does not. The salesman signs in with the
 same mobile number and password, taps **Start work** within the start radius of today's market, and **Stop work** at the end.
@@ -170,7 +173,8 @@ Two web services from this repo, in the region nearest the database, and the Neo
 | API | `backend` | `pip install -r requirements.lock.txt` | see below |
 | Website | `frontend` | `npm ci && npm run build` | `npx next start -p $PORT` |
 
-- **API environment:** `DATABASE_URL`, `JWT_SECRET`, `PYTHON_VERSION=3.12.8`; health check `/health`.
+- **API environment:** `DATABASE_URL`, `JWT_SECRET`, `SITE_COMPANY=<slug of the one company of this site>`, `PYTHON_VERSION=3.12.8`; health
+  check `/health`. Without `SITE_COMPANY` shops cannot sign up.
 - **Website environment:** `NODE_VERSION=22`, `API_URL=<the API's URL>`. It is read at build time, so redeploy
   after a change.
 - Run `alembic upgrade head` against the database once, from any machine.

@@ -8,7 +8,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.erp_config import get_erp_config
 
-ORDER_STATUSES = ("placed", "delivered", "part_delivered", "cancelled")
+ORDER_STATUSES = ("requested", "placed", "delivered", "part_delivered", "cancelled")
 
 
 @dataclass(frozen=True)
