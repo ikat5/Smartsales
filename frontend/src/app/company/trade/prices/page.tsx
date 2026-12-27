@@ -4,16 +4,46 @@ import { toast } from "sonner";
 import { useSession } from "@/components/Shell";
 import { StatusPill } from "@/components/kit/status-pill";
 import { Button, Card, Empty, ErrorBox, Field, LinkButton, Loading, Page, inputCls } from "@/components/ui";
-import { api } from "@/lib/api";
+import { usePicture } from "@/components/app/patterns";
+import { ApiError, api } from "@/lib/api";
 import { parseAmount } from "@/lib/delivery";
 import { longDate } from "@/lib/format";
 import { dhakaToday } from "@/lib/inbox";
 import { money } from "@/lib/order";
+import { photoForm, shrinkPhoto } from "@/lib/photo";
 import { useApi } from "@/lib/useApi";
 
 type Change = { id: number; from_day: string; ptr: number; old_ptr: number | null; waiting: boolean };
-type Row = { id: number; sku: string; name: string; mrp: number | null; price: number | null; discontinued_on: string | null; changes: Change[] };
+type Row = { id: number; sku: string; name: string; mrp: number | null; price: number | null; picture?: string | null; discontinued_on: string | null; changes: Change[] };
 const SHOWN = 30;
+
+/** The picture every app shows for this product. */
+function Picture({ r, readOnly, reload }: { r: Row; readOnly: boolean; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function pick(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      await api(`/pictures/products/${r.id}`, { method: "PUT", body: photoForm("photo", [await shrinkPhoto(file)]) });
+      toast.success("The picture is saved.");
+      reload();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "This file is not a picture that can be read. Pick a JPEG or PNG.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const src = usePicture(r.picture);
+  if (!src && readOnly) return null;
+  return (
+    <div className="flex items-center gap-3">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a blob address, nothing for the image service to do */}
+      {src && <img src={src} alt="" className="h-14 w-14 rounded-lg object-cover" data-testid="picture" />}
+      {!readOnly && <label className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-2 underline focus-within:outline focus-within:outline-2">{busy ? "Saving" : r.picture ? "Change picture" : "Add picture"}
+        <input type="file" accept="image/*" className="sr-only" disabled={busy} data-testid="picture-input" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+    </div>
+  );
+}
 
 function Product({ r, readOnly, reload }: { r: Row; readOnly: boolean; reload: () => void }) {
   const today = dhakaToday();
@@ -46,6 +76,7 @@ function Product({ r, readOnly, reload }: { r: Row; readOnly: boolean; reload: (
         <div className="min-w-0"><div className="break-words font-medium text-ink">{r.name}</div><div className="text-sm text-ink-2">{r.sku}{r.mrp != null && ` · MRP ${money(r.mrp, "en")}`}</div></div>
         <div className="flex items-center gap-3">{r.discontinued_on && <StatusPill status="problem" label="Not sold" />}<span className="text-lg font-semibold tabular-nums text-ink" data-testid="price-now">{r.price == null ? "No price" : money(r.price, "en")}</span></div>
       </div>
+      <Picture r={r} readOnly={readOnly} reload={reload} />
       {!readOnly && (
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-32"><Field label="New trade price"><input className={`${inputCls} tabular-nums`} inputMode="decimal" value={price} data-testid="price-new" onChange={(e) => setPrice(e.target.value)} /></Field></div>

@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Card, Empty, ErrorBox, Field, Loading, Page, inputCls } from "@/components/ui";
+import { Button, Card, Details, Empty, ErrorBox, Field, Loading, Page, inputCls } from "@/components/ui";
+import { PhotoPicker } from "@/components/ShopPhotos";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits } from "@/lib/order";
+import { sendPhotos } from "@/lib/photo";
 import { countedLines, type Arrival } from "@/lib/trading";
 import { useApi } from "@/lib/useApi";
 
@@ -14,18 +16,21 @@ const box = `${inputCls} !min-h-12 !text-base`;
 function Count({ a, onSaved }: { a: Arrival; onSaved: () => void }) {
   const { t, lang } = useLang();
   const [typed, setTyped] = useState<Record<number, string>>({});
+  const [damaged, setDamaged] = useState<Record<number, string>>({});
+  const [photos, setPhotos] = useState<Blob[]>([]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function save() {
-    const c = countedLines(a, typed);
+    const c = countedLines(a, typed, damaged);
     if (!c) return setProblem(t("rcNeedAll"));
     if (c.differs && note.trim().length < 3) return setProblem(t("rcNeedNote"));
     setBusy(true);
     setProblem(null);
     try {
       await api(`/trade/dealer/receipts/${a.day}`, { method: "POST", json: { lines: c.lines, note: note.trim() || null } });
-      toast.success(t("rcSaved"));
+      if (await sendPhotos(`/trade/dealer/receipts/${a.day}/photos`, photos)) toast.success(t("rcSaved"));
+      else toast.error(t("rcPhotoLost")); // the count itself is saved
       onSaved();
     } catch (e) {
       setProblem((e as Error).message);
@@ -45,6 +50,11 @@ function Count({ a, onSaved }: { a: Arrival; onSaved: () => void }) {
             </li>
           ))}
         </ul>
+        <Details summary={t("rcDamaged")}><div className="space-y-3">
+          {a.lines.map((l) => <label key={l.product_id} className="flex items-center justify-between gap-3 text-base text-ink"><span className="min-w-0 break-words">{l.name}</span>
+            <input className={`${box} !w-24 shrink-0 text-center tabular-nums`} inputMode="numeric" aria-label={`${l.name}: ${t("rcDamaged")}`} value={damaged[l.product_id] ?? ""} data-testid="damaged-qty" onChange={(e) => setDamaged({ ...damaged, [l.product_id]: e.target.value })} /></label>)}
+          <PhotoPicker lang={lang} photos={photos} onChange={setPhotos} max={4} />
+        </div></Details>
         <Field label={t("rcNote")}><input className={box} maxLength={500} value={note} data-testid="got-note" onChange={(e) => setNote(e.target.value)} /></Field>
         {problem && <ErrorBox error={problem} />}
         <Button size="lg" onClick={save} loading={busy} testId="got-save">{t("rcSave")}</Button>

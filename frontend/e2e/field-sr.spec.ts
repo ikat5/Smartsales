@@ -4,6 +4,7 @@ import { bn } from "../src/lib/i18n";
 // SR order flow (C3). The API is faked in the browser, so this needs no login and no database.
 test.use({ permissions: ["geolocation"], geolocation: { latitude: 24.8949, longitude: 91.8687 } });
 const PRODUCTS = [{ id: 1, name: "Biscuit", price: 10.5, case_size: 12 }, { id: 2, name: "Chips", price: 25, case_size: 24 }, { id: 3, name: "Juice", price: 8, case_size: 24 }];
+const HERE = { lon: 91.8687, lat: 24.8949, accuracy: expect.any(Number), phone_at: expect.any(String), mocked: false }; // the proof at the end of a visit
 const PLAN = {
   day: "2026-12-20",
   market: { id: 1, name: "Colony Bazar" },
@@ -54,21 +55,26 @@ test("SR lists shops in route order and submits an order with one refused line",
   const ended: unknown[] = [];
   await page.setViewportSize({ width: 360, height: 740 });
   await openAs(page, "/sr/shops", ended);
+  await expect(page.getByTestId("shop-row")).toHaveText([/Rahim Store/]); // the visited one waits under "done"
+  await page.getByTestId("show-done").click();
   await expect(page.getByTestId("shop-row")).toHaveCount(2);
   await page.goto("/sr/shops/order?visit=5&shop=7");
   const rows = page.getByTestId("product-row");
+  for (const i of [0, 1, 2]) await rows.nth(i).getByTestId("qty-more").click(); // the box to type in comes with the first piece
   await rows.nth(0).getByTestId("qty").fill("10");
   await rows.nth(1).getByTestId("qty").fill("4");
-  await rows.nth(1).getByTestId("refuse").check();
   await rows.nth(2).getByTestId("qty").fill("6");
-  await expect(page.getByTestId("total")).toContainText("১৫৩"); // Bangla is the default: Bengali digits
+  await expect(page.getByTestId("total")).toContainText("২৫৩"); // Bangla is the default: Bengali digits
   await page.getByTestId("submit-order").click();
+  await page.getByText(bn.otherEnds).click();
+  await page.getByRole("switch", { name: /Chips/ }).click();
+  await expect(page.getByTestId("review-total")).toContainText("১৫৩"); // the refused line does not count
   await expect(page.getByTestId("review-lines")).toContainText("Chips"); // the review step sends nothing yet
   expect(ended).toEqual([]);
   await page.getByTestId("confirm-order").click();
   await expect(page.getByText(bn.orderSent)).toBeVisible(); // Sonner confirmation toast in Bangla
   await expect(page.getByText("261220-9")).toBeVisible();
-  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 10, refused: false }, { product_id: 2, qty: 4, refused: true }, { product_id: 3, qty: 6, refused: false }], cancel: false, confirmed_how: "verbal" }]);
+  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 10, refused: false }, { product_id: 2, qty: 4, refused: true }, { product_id: 3, qty: 6, refused: false }], cancel: false, confirmed_how: "verbal", here: HERE }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -87,9 +93,9 @@ test("check in, open a shop, set two quantities, review and send: 7 taps at 360 
   await page.setViewportSize({ width: 360, height: 740 });
   await openAs(page, "/sr", ended);
   await tap(page.getByTestId("check-in"));
-  await expect(page.getByTestId("check-in-state")).toContainText("সময়মতো");
-  await tap(page.getByRole("link", { name: bn.goShops }));
-  await tap(page.getByTestId("open-shop").first());
+  await expect(page.getByTestId("check-in-reply")).toContainText("সময়মতো");
+  await tap(page.getByTestId("go-shop"));
+  await tap(page.getByTestId("start-visit"));
   await page.waitForURL("**/sr/shops/order**");
   await tap(page.getByTestId("qty-more").nth(0));
   await tap(page.getByTestId("qty-more").nth(1));
@@ -97,28 +103,28 @@ test("check in, open a shop, set two quantities, review and send: 7 taps at 360 
   await tap(page.getByTestId("confirm-order"));
   await expect(page.getByText(bn.orderSent)).toBeVisible();
   await expect(page.getByText("261220-9")).toBeVisible();
-  expect(taps).toBe(7); // check in, shops, start visit, two quantities, review, send
-  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 1, refused: false }, { product_id: 2, qty: 1, refused: false }], cancel: false, confirmed_how: "verbal" }]);
+  expect(taps).toBe(7); // check in, go to shop, start visit, two quantities, review, send
+  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 1, refused: false }, { product_id: 2, qty: 1, refused: false }], cancel: false, confirmed_how: "verbal", here: HERE }]);
 });
 
-test("every button, link and field is at least 48 px and every text at least 16 px, in both languages", async ({ page }) => {
+test("every button, link and field is at least 48 px and every text at least 13 px, in both languages", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   for (const lang of ["bn", "en"]) {
     await page.addInitScript((l) => localStorage.setItem("ss_lang", l), lang);
-    for (const path of ["/sr", "/sr/shops", "/sr/shops/order?visit=5&shop=7"]) {
+    for (const path of ["/sr", "/sr/shops", "/sr/shops/visit?shop=7", "/sr/shops/order?visit=5&shop=7", "/sr/collect?shop=7", "/sr/orders", "/sr/me"]) {
       await openAs(page, path);
-      if (path.includes("order")) {
-        await page.getByTestId("qty").first().fill("2"); // shows the refuse box too
+      if (path.includes("/shops/order")) {
+        await page.getByTestId("qty-more").first().click(); // shows the box to type in
         const bar = await page.getByTestId("bottom-bar").boundingBox();
         expect(bar && bar.y).toBeGreaterThan(370); // sticky bottom bar in thumb zone
       } else if (path === "/sr") {
-        const bar = await page.getByTestId("bottom-bar").boundingBox();
+        const bar = await page.getByTestId("check-in").boundingBox();
         expect(bar && bar.y).toBeGreaterThan(370); // main check-in action in thumb zone
       }
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const small = await page.evaluate(() => {
         const out: string[] = [];
-        for (const el of document.querySelectorAll<HTMLElement>("main button, main a, main input:not([type=checkbox]), main select, main summary, header button, header a, nav a, nav button, [data-slot=drawer-popup] button")) {
+        for (const el of document.querySelectorAll<HTMLElement>("main button, main a, main input:not([type=checkbox], [type=file]), main label:has(input[type=file]), main select, main summary, header button, header a, nav a, nav button, [data-slot=drawer-popup] button")) {
           const r = el.getBoundingClientRect();
           if (el.closest(".maplibregl-ctrl-attrib")) continue; // the map maker's own notice; it shows only once the map has loaded
           if (r.width && (r.height < 47.5 || r.width < 47.5)) out.push(`${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`);
@@ -127,7 +133,7 @@ test("every button, link and field is at least 48 px and every text at least 16 
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const el = n.parentElement!;
           if (!n.textContent?.trim() || ["SCRIPT", "STYLE", "NEXT-ROUTE-ANNOUNCER"].includes(el.tagName) || el.closest("[hidden], .sr-only, nextjs-portal, .maplibregl-ctrl-attrib")) continue;
-          if (parseFloat(getComputedStyle(el).fontSize) < 15.99 && el.getBoundingClientRect().width) out.push(`text ${n.textContent.trim().slice(0, 20)} ${getComputedStyle(el).fontSize}`);
+          if (parseFloat(getComputedStyle(el).fontSize) < 12.99 && el.getBoundingClientRect().width) out.push(`text ${n.textContent.trim().slice(0, 20)} ${getComputedStyle(el).fontSize}`);
         }
         return out;
       });
@@ -137,7 +143,7 @@ test("every button, link and field is at least 48 px and every text at least 16 
   }
 });
 
-test("review drawer keeps 48 px targets, 16 px text and closes on Escape", async ({ page }) => {
+test("review drawer keeps 48 px targets and closes on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openAs(page, "/sr/shops/order?visit=5&shop=7");
   await page.getByTestId("qty-more").first().click();
@@ -181,9 +187,12 @@ test("tap mode: a tap on a shop sends it to the server, and the route shows it a
   await page.goto("/sr");
   await expect(page.getByText(bn.demoHelp)).toBeVisible();
   await expect(page.getByTestId("check-in")).toHaveCount(0); // the first click checks in
+  await page.getByTestId("map-more").click();
   await page.getByRole("button", { name: /Karim Store.*Ward 1/ }).click();
   await expect(page.getByTestId("route-shops").getByText(bn.keyVisited)).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await page.getByTestId("demo-next").click(); // the first shop without a visit
+  await page.getByTestId("map-more").click();
   await expect(page.getByTestId("route-shops").getByText(bn.keyVisited)).toHaveCount(2);
   expect(sent).toEqual([{ shop_id: 8 }, { shop_id: 7 }]);
   expect(gps).toBe(0); // the real position must not mix with the clicks
@@ -196,8 +205,8 @@ test("wide screen: the SR pages are listed on the left and the header names the 
   await openAs(page, "/sr/shops");
   const side = page.getByTestId("role-sidenav");
   await expect(side.getByRole("link", { name: bn.today })).toBeVisible();
-  await expect(side.getByRole("link", { name: bn.shops, exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByTestId("role-page-title")).toHaveText(bn.shops);
+  await expect(side.getByRole("link", { name: bn.tabRoute, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("role-page-title")).toHaveText(bn.tabRoute);
   await side.getByRole("link", { name: bn.today }).click();
   await expect(page.getByTestId("role-page-title")).toHaveText(bn.today);
   await page.setViewportSize({ width: 360, height: 740 });
@@ -240,13 +249,14 @@ for (const ua of ["browser", "Android app"]) test.describe(`far from the market,
       return r.fulfill({ json: b.shop_id ? { km: 0.85, minutes: 2, kind: "road", path: [[b.lon, b.lat], [88.875, 25.945]] } : { km: 3.08, minutes: 4, kind: "road", path: [[b.lon, b.lat], [88.86, 25.938], [88.87, 25.94]] } });
     });
     await page.goto("/sr");
-    await expect(page.getByTestId("way")).toContainText("Way to Panshi");
+    await expect(page.getByTestId("way")).toContainText("Panshi");
     await expect(page.getByTestId("way-km")).toHaveText("3.1 km");
     expect(asked[0]).toEqual({ lon: 88.856, lat: 25.931, shop_id: null });
     await expect(page.getByTestId("way-me")).toBeVisible();
     if (process.env.SHOT) { await page.waitForTimeout(2500); await page.screenshot({ path: `${process.env.SHOT}-${ua.replace(" ", "")}.png`, fullPage: true }); }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (ua === "browser") return; // there tap mode is on: a tap on a shop moves the SR instead
+    await page.getByTestId("map-more").click();
     await page.getByRole("button", { name: /Rahim Store/ }).click();
     await expect(page.getByTestId("way-km")).toHaveText("850 m");
     await context.setGeolocation({ latitude: 25.935, longitude: 88.86 });

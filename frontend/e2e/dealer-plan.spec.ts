@@ -26,11 +26,15 @@ test("the dealer changes the suggestion and saves it", async ({ page }) => {
   });
   await expect(page.getByTestId("plan-status")).toContainText("becomes the plan at 21:00");
   await expect(page.getByTestId("plan-of-1")).toContainText(en.whyPromiseToday);
+  await page.getByText("Market of Karim", { exact: true }).first().click();
   await expect(page.getByText("River Bazar has no starting point yet")).toBeVisible();
+  await page.getByTestId("stop-8").click();
   await page.getByTestId("off-8").click();
   await expect(page.getByTestId("plan-status")).toContainText(en.planChanged);
-  await page.getByTestId("add-8").selectOption({ label: "Jamal" });
-  await page.getByTestId("add-9").selectOption({ label: "Karim" });
+  await page.getByText(/^Shops on no list/).click();
+  await page.getByTestId("add-9").click(); // goes to the salesman whose list is open
+  await page.getByTestId("man-2").click();
+  await page.getByTestId("add-8").click();
   await fits(page);
   await page.getByTestId("plan-save").click();
   await expect(page.getByTestId("plan-status")).toContainText(en.planConfirmed);
@@ -64,7 +68,7 @@ test("the dues page takes a payment with a new day", async ({ page }) => {
   await row.getByTestId("pay-open").click();
   await row.getByTestId("pay-paid").fill("900");
   await row.getByTestId("pay-save").click();
-  await expect(row.getByText("The shop owes only ৳500")).toBeVisible();
+  await expect(row.getByText("The shop owes only ৳ 500")).toBeVisible();
   await row.getByTestId("pay-paid").fill("200");
   await row.getByTestId("pay-day").fill(day(3));
   await fits(page);
@@ -83,12 +87,13 @@ test("the salesman sees why a shop is on the list and takes the money", async ({
     if (!u.pathname.endsWith("/sr/routes")) return undefined;
     return { day: day(0), market: { id: 1, name: "Colony Bazar" }, routes: [{ id: 1, name: "R1", shops: [{ id: 7, name: "Rahim Store", owner_name: null, phone: null, seq: 1, visit_id: null, status: null, owed: 500, promised_day: day(0), reasons: [{ code: "promise_today" }] }] }] };
   });
-  const row = page.getByTestId("shop-row");
-  await expect(row).toContainText(en.whyPromiseToday);
-  await expect(row).toContainText("Owes ৳500");
-  await row.getByTestId("pay-open").click();
-  await row.getByTestId("pay-paid").fill("500");
+  await expect(page.getByTestId("shop-row")).toContainText("collect ৳ 500");
+  await page.getByTestId("open-shop").click();
+  await expect(page.getByText(en.whyPromiseToday)).toBeVisible();
+  await expect(page.getByTestId("pay-open")).toContainText("৳ 500");
+  await page.getByTestId("pay-open").click();
+  for (const k of ["5", "0", "0"]) await page.getByRole("button", { name: k, exact: true }).click();
   await fits(page);
-  await row.getByTestId("pay-save").click();
+  await page.getByTestId("pay-save").click();
   await expect.poll(() => sent).toEqual(["/api/field/sr/shops/7/payment"]);
 });

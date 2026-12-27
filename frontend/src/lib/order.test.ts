@@ -97,13 +97,13 @@ describe("stepQty", () => {
 
 describe("money and digits", () => {
   it("prints Bengali digits with lakh grouping and the taka sign in Bangla", () => {
-    expect(money(1234567, "bn")).toBe("৳১২,৩৪,৫৬৭");
-    expect(money(31.5, "bn")).toBe("৳৩১.৫");
-    expect(money(0, "bn")).toBe("৳০");
+    expect(money(1234567, "bn")).toBe("৳\u00a0১২,৩৪,৫৬৭");
+    expect(money(31.5, "bn")).toBe("৳\u00a0৩১.৫");
+    expect(money(0, "bn")).toBe("৳\u00a0০");
   });
   it("prints Latin digits in English", () => {
-    expect(money(1234567, "en")).toBe("৳12,34,567");
-    expect(money(10.5, "en")).toBe("৳10.5");
+    expect(money(1234567, "en")).toBe("৳\u00a012,34,567");
+    expect(money(10.5, "en")).toBe("৳\u00a010.5");
   });
   it("converts digits only in Bangla", () => {
     expect(digits("09:05", "bn")).toBe("০৯:০৫");

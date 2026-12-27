@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/Icon";
-import { STATUS_OF, useWide } from "@/components/OrderBoard";
+import { STATUS_OF } from "@/components/OrderBoard";
+import { useWide } from "@/lib/useWide";
 import { TracingBeam } from "@/components/fx/tracing-beam";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
 import { StatusPill } from "@/components/kit/status-pill";
@@ -337,6 +338,7 @@ function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => voi
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [short, setShort] = useState(false); // the server found too little stock
+  const [overOk, setOverOk] = useState(false); // the server found the credit limit
   const worth = order.lines.reduce((s, l) => s + (send[l.product_id] ?? l.qty) * l.unit_price, 0);
   const over = overLimit(order.credit_limit, order.shop_owed, 0, worth);
   async function answer(accept: boolean, later = false) {
@@ -346,12 +348,13 @@ function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => voi
     setProblem(null);
     const lines = order.lines.map((l) => ({ product_id: l.product_id, qty: send[l.product_id] ?? l.qty }));
     try {
-      await api(`/trade/dealer/orders/${order.id}/${accept ? "accept" : "reject"}`, { method: "POST", json: accept ? { lines, reason: reason.trim() || null, later } : { reason: reason.trim() } });
+      await api(`/trade/dealer/orders/${order.id}/${accept ? "accept" : "reject"}`, { method: "POST", json: accept ? { lines, reason: reason.trim() || null, later, limit_ok: over > 0 || overOk } : { reason: reason.trim() } });
       toast.success(t("ansDone", { no: order.order_no }));
       onSaved();
     } catch (e) {
       setProblem((e as Error).message);
       setShort(accept && e instanceof ApiError && e.status === 409);
+      setOverOk(e instanceof ApiError && e.status === 428);
       setBusy(null);
     }
   }
@@ -372,7 +375,7 @@ function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => voi
       <Field label={t("ansReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} data-testid="answer-reason" onChange={(e) => setReason(e.target.value)} /></Field>
       {problem && <ErrorBox error={problem} />}
       <div className="flex flex-wrap gap-2">
-        <Button size="lg" onClick={() => answer(true)} disabled={!!busy} loading={busy === "accept"} testId="answer-accept">{t("ansAccept")}</Button>
+        <Button size="lg" onClick={() => answer(true)} disabled={!!busy} loading={busy === "accept"} testId="answer-accept">{t(over > 0 || overOk ? "acceptOver" : "ansAccept")}</Button>
         {short && <Button size="lg" kind="secondary" onClick={() => answer(true, true)} disabled={!!busy} testId="answer-later">{t("ansLater")}</Button>}
         <Button size="lg" kind="danger" onClick={() => answer(false)} disabled={!!busy} loading={busy === "reject"} testId="answer-reject">{t("ansReject")}</Button>
       </div>
@@ -386,7 +389,7 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
   const { t, lang } = useLang();
   const wide = useWide();
   const today = dhakaToday();
-  const day = (at: string) => (at.includes("T") ? stamp(at) : readableDay(at, today, lang) || at);
+  const day = (at: string) => (at.includes("T") ? stamp(at, lang) : readableDay(at, today, lang) || at);
   return (
     <Drawer open={order != null} onOpenChange={(o) => { if (!o) onClose(); }} swipeDirection={wide ? "right" : "down"} showSwipeHandle>
       <DrawerContent data-testid="order-drawer" lang={lang}>
@@ -431,7 +434,7 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
                 <span>{t("totalsDelivered")}: <span className="font-mono text-ink">{money(order.delivered_total_value, lang)}</span></span>
               </div>
               {!!order.photos?.length && <PhotoRow base="/trade/dealer/photos" photos={order.photos} lang={lang} />}
-              {order.trips?.filter((x) => x.lon != null && x.lat != null).map((x) => <a key={x.at} className="inline-flex min-h-12 items-center text-base text-ink underline" target="_blank" rel="noreferrer" href={mapLink({ lon: x.lon!, lat: x.lat! })}>{t("pfPlace")} · {digits(stamp(x.at), lang)}</a>)}
+              {order.trips?.filter((x) => x.lon != null && x.lat != null).map((x) => <a key={x.at} className="inline-flex min-h-12 items-center text-base text-ink underline" target="_blank" rel="noreferrer" href={mapLink({ lon: x.lon!, lat: x.lat! })}>{t("pfPlace")} · {digits(stamp(x.at, lang), lang)}</a>)}
               {order.delivered_qty > 0 && <LinkButton href={`/dealer/invoice?order=${order.id}`} kind="secondary" size="lg">{t("invoices")}</LinkButton>}
               {order.status === "requested" && <AnswerForm key={order.id} order={order} onSaved={onSaved} />}
               {(order.status === "placed" || order.rest_open) && (

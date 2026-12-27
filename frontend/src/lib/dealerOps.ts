@@ -3,7 +3,7 @@ import { parseQty } from "./order";
 import type { Photo } from "./shop";
 
 // Dealer stock, returns, day closings and shop accounts. The server checks everything again.
-export type StockProduct = { id: number; name: string; case_size: number | null; store: number; with_salesmen: number; damaged: number; ordered: number; free: number; days_left: number | null; low: boolean };
+export type StockProduct = { id: number; name: string; case_size: number | null; picture?: string | null; store: number; with_salesmen: number; damaged: number; ordered: number; free: number; days_left: number | null; low: boolean };
 export type Stock = { tracked: boolean; products: StockProduct[]; salesmen: { id: number; name: string; stock: { product_id: number; name: string; qty: number }[] }[] };
 export const STOCK_KINDS = ["count", "receive", "issue", "take_back", "damage", "lost", "write_off"] as const;
 export type StockKind = (typeof STOCK_KINDS)[number];
@@ -43,7 +43,8 @@ export const canReverse = (e: Entry) => (e.kind === "payment" || e.kind === "old
 
 export type DealerToday = {
   day: string; orders: { waiting: number; today: number; late: number }; money: { owed: number; due: number; due_shops: number };
-  salesmen: { name: string; market: string | null; checked_in_at: string | null; ended: boolean; shops: number; visited: number }[];
-  stock: { tracked: boolean; low: string[] }; returns: number; closings: number; new_shops: number; messages?: number; receipts?: number;
+  salesmen: { id?: number; name: string; market: string | null; checked_in_at: string | null; ended: boolean; shops: number; visited: number }[];
+  stock: { tracked: boolean; low: string[] }; returns: number; closings: number; new_shops: number; messages?: number; receipts?: number; morning?: number;
   problems?: { salesman: string; phone: string | null; ts: string; what: "vehicle" | "road" | "accident" | "other"; note: string | null }[]; plan_saved: boolean; plan_auto_at: string;
+  asks?: import("./dealerApp").Ask[]; doubtful?: number; sales?: { today: number; week_ago: number; days: number[] };
 };

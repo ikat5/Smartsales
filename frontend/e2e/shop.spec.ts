@@ -66,7 +66,7 @@ test("a shop signs up with its position and a photo", async ({ page }) => {
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ shop_name: "Rahim Store", lon: 91.87, lat: 24.9, location_source: "gps", device: false });
   expect(photos).toBe(1);
-  await expect(page.getByRole("link", { name: en.buy, exact: true })).toHaveCount(1); // the menu only: no order button before approval
+  await expect(page.getByTestId("qty-more")).toHaveCount(0); // nothing to order before approval
   await fits(page);
 });
 
@@ -100,19 +100,20 @@ test("an approved shop orders again at today's price, and a retry keeps the same
       sent.push(r.request().postDataJSON());
       return sent.length === 1 ? undefined : { ...ORDER, status: "requested" };
     }
-    return p === "/shops/me/orders" ? [ORDER] : undefined;
+    return p === "/shops/me/orders" ? [ORDER] : p === "/shops/me/orders/9/track" ? { order: ORDER, salesman: null, before: null, live: null, way: null, shop: null } : undefined;
   });
   await page.route("**/api/shops/me/orders", (r) => (r.request().method() === "POST" && !sent.length ? (sent.push(r.request().postDataJSON()), r.abort()) : r.fallback()));
   await expect(page.getByTestId("order-status")).toHaveText(en.statusCancelled);
+  await page.getByTestId("shop-order").click();
+  await expect(page.getByTestId("track-title")).toHaveText(en.statusCancelled);
   await page.getByText(en.appHistory).click();
   await expect(page.getByTestId("order-history")).toContainText("Out of stock");
   await fits(page);
   await page.getByRole("link", { name: en.again }).click();
   await expect(page.getByText("No longer sold, left out: Old soap")).toBeVisible();
-  await expect(page.getByTestId("total")).toContainText("৳21");
-  await page.getByTestId("review-order").click();
+  await expect(page.getByTestId("total")).toContainText("৳ 21");
   await page.getByTestId("send-order").click();
-  await expect(page.getByTestId("bottom-bar").getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
   await page.getByTestId("send-order").click();
   await expect(page.getByText(/Order 261220-9 is sent/)).toBeVisible();
   expect(sent[0]).toEqual(sent[1]);
@@ -197,11 +198,12 @@ test("the dealer lowers a shop's order, and only with a reason", async ({ page }
   await page.addInitScript(() => localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 })));
   await page.goto("/dealer/orders");
   await page.getByTestId("order").click();
-  await page.getByTestId("send-qty-1").fill("1");
+  await page.getByTestId("answer-change").click();
+  await page.getByTestId("qty").fill("1");
   await page.getByTestId("answer-accept").click();
   await expect(page.getByText(en.ansNeedReason)).toBeVisible();
   await page.getByTestId("answer-reason").fill("One left");
   await page.getByTestId("answer-accept").click();
-  await expect(page.getByTestId("order-drawer")).toBeHidden();
-  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 1 }], reason: "One left", later: false });
+  await expect.poll(() => sent).not.toBeNull();
+  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 1 }], reason: "One left", later: false, limit_ok: false });
 });

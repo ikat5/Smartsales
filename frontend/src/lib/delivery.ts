@@ -46,6 +46,8 @@ export type DealerOrder = {
   shop_name: string | null;
   shop_owner: string | null;
   shop_phone: string | null;
+  shop_picture?: string | null;
+  taken_at?: string | null;
   route_id: number | null;
   route_name: string | null;
   market_name: string | null;

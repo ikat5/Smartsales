@@ -22,10 +22,10 @@ export function paidProblem(f: { amount: string; method: PayMethod; reference: s
 
 export type Arrival = { day: string; lines: { product_id: number; name: string; cartons: number; sent: number | null }[] };
 /** The dealer's count as lines; null while a box is empty. `differs` asks for a note. */
-export function countedLines(a: Arrival, typed: Record<number, string>): { lines: { product_id: number; qty: number }[]; differs: boolean } | null {
+export function countedLines(a: Arrival, typed: Record<number, string>, damaged: Record<number, string> = {}): { lines: { product_id: number; qty: number; damaged: number }[]; differs: boolean } | null {
   if (a.lines.some((l) => !(typed[l.product_id] ?? "").trim())) return null;
-  const lines = a.lines.map((l) => ({ product_id: l.product_id, qty: parseQty(typed[l.product_id]) }));
-  return { lines, differs: a.lines.some((l, i) => l.sent != null && l.sent !== lines[i].qty) };
+  const lines = a.lines.map((l) => ({ product_id: l.product_id, qty: parseQty(typed[l.product_id]), damaged: parseQty(damaged[l.product_id] ?? "") }));
+  return { lines, differs: a.lines.some((l, i) => (l.sent != null && l.sent !== lines[i].qty) || lines[i].damaged > 0) };
 }
 
 export type Refill = { needed: number; products: { product_id: number; name: string; qty: number; times: number; gap_days: number; since_days: number; state: "due" | "stopped" | "later" }[] };

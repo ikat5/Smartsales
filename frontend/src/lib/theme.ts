@@ -12,7 +12,7 @@ export function resolveTheme(stored: string | null, path: string, systemDark: bo
   return /^\/(sr|dealer|shop|join)(\/|$)/.test(path) ? "light" : "dark";
 }
 
-export const BOOT_SCRIPT = `(function(){try{var r=${resolveTheme.toString()};var t=r(localStorage.getItem(${JSON.stringify(THEME_KEY)}),location.pathname,matchMedia("(prefers-color-scheme: dark)").matches);var d=document.documentElement;d.classList.toggle("dark",t==="dark");d.style.colorScheme=t}catch(e){}})()`;
+export const BOOT_SCRIPT = `(function(){try{var r=${resolveTheme.toString()};var t=r(localStorage.getItem(${JSON.stringify(THEME_KEY)}),location.pathname,matchMedia("(prefers-color-scheme: dark)").matches);var d=document.documentElement;d.classList.toggle("dark",t==="dark");d.style.colorScheme=t;var a=/^\\/(sr|dealer|shop)(\\/|$)/.exec(location.pathname);if(a)d.dataset.app=a[1]}catch(e){}})()`;
 
 function readStored(): string | null {
   try {

@@ -1,22 +1,58 @@
 "use client";
 import { useState } from "react";
 import { DealerInbox } from "@/components/DealerInbox";
-import { OrderBoard, useWide } from "@/components/OrderBoard";
+import { OrderBoard } from "@/components/OrderBoard";
 import { OrderDrawer } from "@/components/OrderDrawer";
 import { useSession } from "@/components/Shell";
+import { AppPage } from "@/components/app/AppPage";
+import { Glyph } from "@/components/app/Glyph";
+import { PhotoRow } from "@/components/app/patterns";
 import { Figure } from "@/components/kit/figure";
 import { KpiTile } from "@/components/kit/kpi-tile";
 import { SegmentedControl } from "@/components/kit/segmented";
 import { Button, Card, Empty, ErrorBox, Loading, Page, Toggle } from "@/components/ui";
 import { totals } from "@/lib/board";
 import { areaOf, type Dealer } from "@/lib/dealers";
-import type { DealerOrdersResponse } from "@/lib/delivery";
-import { bdt } from "@/lib/format";
-import { useLang } from "@/lib/i18n";
+import { orderStatusKey, type DealerOrder, type DealerOrdersResponse } from "@/lib/delivery";
+import { bdt, stamp } from "@/lib/format";
+import { useLang, type Key } from "@/lib/i18n";
+import { dhakaToday, readableDay } from "@/lib/inbox";
+import { digits, money } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
+import { useWide } from "@/lib/useWide";
 import { BottomBar } from "../BottomBar";
 
+const LAST = 10; // closed orders on the phone list; the others are behind "all orders"
 type StatusFilter = "all" | "requested" | "placed" | "delivered" | "part_delivered";
+
+/** What needs the dealer first: orders to answer, then goods to bring. A tap opens the one order. */
+function PhoneOrders({ req, onAll }: { req: ReturnType<typeof useApi<DealerOrdersResponse>>; onAll: () => void }) {
+  const { t, lang } = useLang();
+  const [open, setOpen] = useState<number | null>(null);
+  const all = req.data?.orders ?? [], closed = (o: DealerOrder) => o.status === "delivered" || o.status === "cancelled" || (o.status === "part_delivered" && !o.rest_open);
+  const part = (title: Key, rows: DealerOrder[], tag?: boolean) => rows.length > 0 && (
+    <section><h2 className="ap-heading">{t(title)}</h2><ul>{rows.map((o) => {
+      const name = o.shop_name ?? o.shop_owner ?? `#${o.shop_id}`, ask = o.status === "requested";
+      return <li key={o.id}><PhotoRow testId="order" name={name} photo={{ name, path: o.shop_picture }} {...(ask ? { href: `/dealer/orders/answer?order=${o.id}` } : { onClick: () => setOpen(o.id) })}
+        fact={<>{digits(ask && o.taken_at ? stamp(o.taken_at, lang) : readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day, lang)}{o.salesman_name && `, ${o.salesman_name}`}{tag && <span className="block" data-testid={`order-status-${o.id}`}>{t(orderStatusKey(o.status))}</span>}</>}
+        right={<b className="ap-name shrink-0 tabular-nums">{money(o.ordered_total_value, lang)}</b>} /></li>;
+    })}</ul></section>
+  );
+  return (
+    <AppPage title={t("orders")} ready={!!req.data || !!req.error}>
+      {req.error ? <ErrorBox error={`${t("ordersLoadError")} ${req.error}`} onRetry={req.reload} /> : !req.data ? <Loading what={t("orders")} /> : (
+        <>
+          {!all.length && <Empty title={t("ordersEmpty")}>{t("ordersEmptyText")}</Empty>}
+          {part("ordAnswer", all.filter((o) => o.status === "requested"))}
+          {part("ordToBring", all.filter((o) => o.status !== "requested" && !closed(o)))}
+          {part("ordClosed", all.filter(closed).slice(0, LAST), true)}
+          <button type="button" className="ap-row" onClick={onAll} data-testid="orders-all"><Glyph name="receipt" /><span className="flex-1">{t("ordAll")}</span><Glyph name="right" size={18} /></button>
+          <OrderDrawer order={all.find((o) => o.id === open) ?? null} returnReasons={req.data.return_reasons} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); req.reload(); }} />
+        </>
+      )}
+    </AppPage>
+  );
+}
 
 export default function DealerPage() {
   const { t, lang } = useLang();
@@ -32,10 +68,13 @@ export default function DealerPage() {
   const wide = useWide();
   const [view, setView] = useState<"board" | "table" | null>(null);
   const shownView = view ?? (wide ? "board" : "table");
+  const [whole, setWhole] = useState(false); // on a phone: everything, with filters and printing
   const sums = totals(visibleOrders);
 
+  if (me.dealer_id && !wide && !whole) return <PhoneOrders req={ordersReq} onAll={() => setWhole(true)} />;
   return (
     <Page title={t("orders")} icon="box">
+      {!wide && <Button kind="secondary" size="lg" onClick={() => setWhole(false)} testId="orders-short">{t("goBack")}</Button>}
       {!me.dealer_id ? (
         <ErrorBox error={t("dealerNotLinked")} />
       ) : profile.error ? (

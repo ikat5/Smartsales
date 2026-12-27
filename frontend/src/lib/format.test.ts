@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deltaSentence, howOften, plural } from "./format";
+import { deltaSentence, howOften, plural, stamp } from "./format";
 
 describe("deltaSentence", () => {
   it("says more, in whole percent", () => expect(deltaSentence(112, 100)).toEqual({ text: "12% more than last week", dir: "up" }));
@@ -33,4 +33,10 @@ describe("howOften", () => {
   it("says at any time for 0, no limit", () => expect(howOften(0)).toBe("at any time"));
   it("says once a day for 1", () => expect(howOften(1)).toBe("once a day"));
   it("counts the days above 1", () => expect(howOften(7)).toBe("once every 7 days"));
+});
+
+it("writes the month in the language of the page", () => {
+  expect(stamp("2026-12-28T08:30:00", "bn")).toBe("28 ডিসেম্বর 2026, 08:30");
+  expect(stamp("2026-12-28T08:30:00")).toBe("28 Dec 2026, 08:30");
+  expect(stamp(null, "bn")).toBe("");
 });

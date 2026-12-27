@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { MorningGoods } from "@/components/MorningGoods";
 import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
 import { Button, Card, ErrorBox, Field, Loading, Notice, Page, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -42,6 +43,7 @@ export default function ClosingPage() {
   }
   return (
     <Page title={t("clTitle")}>
+      <MorningGoods onSaved={reload} />
       <p className="text-ink-2">{t("clIntro")}</p>
       {book.last && <Notice kind={book.last.accepted_at ? "success" : "info"}>{t(book.last.accepted_at ? "clAccepted" : "clWaiting")}</Notice>}
       <Card>

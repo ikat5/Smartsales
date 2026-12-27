@@ -1,7 +1,7 @@
 // The SR's own route map (GET /field/sr/route-map): planned line, walked line and numbered shops.
 import { fc, lineFeature } from "./supply";
 
-export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null; result?: "open" | "ordered" | "no_order" | null };
+export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null; result?: "open" | "ordered" | "no_order" | null; moved_from?: string | null; missed_days?: number; picture?: string | null };
 export type RouteMap = {
   demo: boolean; market: { name: string; lon?: number | null; lat?: number | null; fence: GeoJSON.Geometry | null } | null;
   shops: RouteShop[]; path: { ts: string; lon: number; lat: number; accuracy?: number | null; heading?: number | null; speed?: number | null }[];
@@ -20,7 +20,7 @@ export function shopState(s: RouteShop, next: RouteShop | null): "ordered" | "no
 }
 export const routeShops = (shops: RouteShop[]) => {
   const next = nextShop(shops);
-  return fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0, st: shopState(s, next) } })));
+  return fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0, m: s.moved_from ? 1 : 0, st: shopState(s, next) } })));
 };
 export const progress = (shops: RouteShop[]) => { const done = shops.filter((s) => s.visited).length; return { done, n: shops.length, left: shops.length - done, pct: percent(done, shops.length) }; };
 export const percent = (done: number, n: number) => (n ? Math.round((100 * done) / n) : 0);

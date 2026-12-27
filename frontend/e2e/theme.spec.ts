@@ -36,7 +36,7 @@ function collectRoutes(): Entry[] {
   add("/sr/shops/order", "sr");
   add("/sr/month", "sr");
   add("/shop/invoice?order=9", "shop");
-  for (const p of ["messages", "receipts", "report"]) add(`/dealer/${p}`, "dealer");
+  for (const p of ["messages", "receipts", "report", "morning", "tips"]) add(`/dealer/${p}`, "dealer");
   for (const p of ["overview", "prices", "receipts", "audit"]) add(`/company/trade/${p}`, "company_user");
   for (const p of ["setup", "weekly", "alerts", "about"]) add(`/company/${p}`, "company_user"); // Jump-to pages with no menu entry
 

@@ -34,20 +34,22 @@ test("a shop reports a payment, contradicts an entry and reads its invoice", asy
     if (p === "/shops/me/messages") return sent.length ? [{ id: 1, kind: "payment", at: T, shop: "Rahim Store", amount: 100, method: "bkash", reference: "TX1", note: null, status: "refused", answer: "Not in my bKash", order_no: null }] : [];
     return undefined;
   });
-  await expect(page.getByTestId("entry-open")).toContainText("300");
-  await page.getByText(en.msgPay).click();
+  await page.getByTestId("i-paid").click();
   await page.getByTestId("paid-amount").fill("100");
   await page.getByTestId("paid-send").click();
   await expect(page.getByText(en.msgNeedRef)).toBeVisible();
   expect(sent).toEqual([]);
   await page.getByTestId("paid-ref").fill("TX1");
   await page.getByTestId("paid-send").click();
+  await page.getByText("Your messages: 1").click();
   await expect(page.getByTestId("message")).toContainText("Not in my bKash");
+  await page.getByTestId("entry").click();
+  await expect(page.getByTestId("entry-open")).toContainText("300");
   await page.getByTestId("wrong").click();
   await page.getByTestId("wrong-note").fill("Only one box came");
   await fits(page);
   await page.getByTestId("wrong-send").click();
-  await expect(page.getByTestId("wrong")).toBeVisible();
+  await expect(page.getByTestId("entry-detail")).toBeHidden();
   expect(sent[0]).toMatchObject(["/shops/me/payments", { amount: 100, method: "bkash", reference: "TX1" }]);
   expect(sent[1]).toEqual(["/shops/me/disputes", { entry_kind: "order", entry_id: 9, note: "Only one box came" }]);
   await page.goto("/shop/invoice?order=9");
@@ -64,14 +66,15 @@ test("a shop sees a suggestion, the stock and its limit while it orders", async 
     if (p === "/shops/me/account") return { owed: 40, promised_day: null, unknown: 0, credit_limit: 100, entries: [] };
     return undefined;
   });
+  await page.goto("/shop");
   await expect(page.getByTestId("in-stock")).toHaveText(en.notInStock);
+  await page.goto("/shop/buy");
   await expect(page.getByTestId("refill")).toHaveCount(1);
   await expect(page.getByTestId("refill")).toContainText("Usually every 7 days; the last time 8 days ago (4 deliveries)");
   await page.getByTestId("refill-add").click();
   await expect(page.getByTestId("qty")).toHaveValue("12");
   await fits(page);
-  await page.getByTestId("review-order").click();
-  await expect(page.getByTestId("limit-over")).toContainText("৳60");
+  await expect(page.getByTestId("limit-over")).toContainText("৳ 60");
 });
 
 test("the dealer answers a payment and a complaint", async ({ page }) => {
@@ -111,7 +114,7 @@ test("the dealer counts goods and explains a difference", async ({ page }) => {
   await fits(page);
   await page.getByTestId("got-save").click();
   await expect(page.getByText(en.rcEmpty)).toBeVisible();
-  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 20 }], note: "Four broken" });
+  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 20, damaged: 0 }], note: "Four broken" });
 });
 
 test("the dealer sets a credit limit and closes a shop", async ({ page }) => {
@@ -147,7 +150,7 @@ test("the dealer gives the open shops of today to another salesman and reads the
   await expect(page.getByText("3 shops moved.")).toBeVisible();
   expect(sent).toEqual({ from_salesman: 1, to_salesman: 2 });
   await page.goto("/dealer/report");
-  await expect(page.getByTestId("report-sums")).toContainText("৳900");
+  await expect(page.getByTestId("report-sums")).toContainText("৳ 900");
   await expect(page.getByTestId("rpMen")).toContainText(en.rpSelf);
   await fits(page);
 });
@@ -164,13 +167,14 @@ test("a visit without an order says why and when to come back", async ({ page })
     if (p === "/field/sr/routes") return { day: day(0), market: { id: 1, name: "M1" }, routes: [{ id: 1, name: "R1", shops: [{ id: 7, name: "Rahim Store", owner_name: null, phone: null, seq: 1, visit_id: 5, status: null, owed: 0, promised_day: null, credit_limit: null, orders: [] }] }] };
     return undefined;
   });
-  await expect(page.getByTestId("product-row")).toContainText("40 pieces free");
-  await page.getByTestId("no-why").selectOption("no_money");
+  await expect(page.getByTestId("product-row")).toContainText("40");
+  await page.getByTestId("ask-why").click();
+  await page.getByTestId("answer-due").click();
   await page.getByTestId("no-back").fill(day(2));
   await fits(page);
   await page.getByTestId("no-order").click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject(["/field/sr/visits/5/end", { lines: [], cancel: false, outcome: "no_money", followup_day: day(2) }]);
+  expect(sent[0]).toMatchObject(["/field/sr/visits/5/end", { lines: [], cancel: false, outcome: "due", followup_day: day(2) }]);
 });
 
 test("the salesman reads targets against delivered goods", async ({ page }) => {
@@ -242,6 +246,129 @@ test("the Android app registers the phone, opens the tapped news and stops at si
   expect(sent).toEqual([]); // a browser has no such address
   await page.evaluate(() => { localStorage.setItem("ss_push", "phone-1"); dispatchEvent(new Event("ss_push")); });
   await expect.poll(() => sent).toEqual([["/news/device", { token: "phone-1", lang: "en" }]]);
+  await page.goto("/dealer/settings");
   await page.getByTestId("sign-out").click();
   await expect.poll(() => sent.at(-1)).toEqual(["/news/device/off", { token: "phone-1" }]);
+});
+
+test("the company approves a part of a dealer's order, sends it, and reads the missed shops", async ({ page }) => {
+  const sent: [string, unknown][] = [];
+  const o = { id: 4, dealer_id: 1, dealer: "Rahman", status: "asked", lines: [{ product_id: 1, name: "Soap", cartons: 5, price: 720 }], note: null, asked_at: T, decided_at: null as string | null, answer: null as string | null, challan_no: null as string | null, sent_day: null as string | null, total: 3600, approved_total: null as number | null };
+  await openAs(page, "company_user", "/company/trade/orders", (u, r) => {
+    const p = path(u);
+    if (r.request().method() === "POST") {
+      sent.push([p, r.request().postDataJSON()]);
+      if (p.endsWith("/decide")) Object.assign(o, { status: "approved", decided_at: T, approved_total: 2160, answer: "Three are left", lines: [{ ...o.lines[0], approved: 3 }] });
+      else Object.assign(o, { status: "sent", challan_no: "CH-261220-4", sent_day: "2026-12-20" });
+      return {};
+    }
+    if (p === "/trade/company-orders") return [o];
+    return p === "/trade/missed/report" ? { since: "2026-12-14", until: "2026-12-20", salesmen: [{ id: 1, name: "Kamal", dealer: "Rahman", planned: 10, visited: 8, missed: 2, moved: 1, moved_visited: 1, reasons: { no_time: 2 } }], waiting: [{ shop: "Rahim Store", salesman: "Kamal", dealer: "Rahman", missed_days: 3, from_day: "2026-12-18", status: "ask", to_day: null }] } : undefined;
+  });
+  await page.getByTestId("approve-qty").fill("3");
+  await page.getByTestId("order-approve").click();
+  await expect(page.getByText("Write why the dealer gets less")).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByTestId("order-answer").fill("Three are left");
+  await page.getByTestId("order-approve").click();
+  await page.getByTestId("order-send").click();
+  await expect(page.getByTestId("challan")).toContainText("CH-261220-4");
+  expect(sent).toEqual([["/trade/company-orders/4/decide", { lines: [{ product_id: 1, cartons: 3 }], answer: "Three are left" }], ["/trade/company-orders/4/send", { day: day(0) }]]);
+  await fits(page);
+  await page.goto("/company/trade/missed");
+  await expect(page.getByTestId("missed-table")).toContainText("Kamal");
+  await expect(page.getByTestId("missed-waiting")).toContainText("The dealer must decide");
+  await fits(page);
+});
+
+test("the dealer orders cartons, sees missed and doubtful visits, and sets a day off", async ({ page }) => {
+  const sent: [string, Record<string, unknown>][] = [];
+  await openAs(page, "dealer", "/dealer/buy", (u, r) => {
+    const p = path(u);
+    if (r.request().method() !== "GET") { sent.push([p, r.request().postDataJSON()]); return { id: 1, ok: true }; }
+    if (p === "/trade/dealer/buy") return { tracked: true, cover_days: 14, products: [{ id: 1, name: "Soap", category: null, case_size: 72, price: 720, picture: null, free: 10, days_left: 2, low: true, suggested: 5 }] };
+    if (p === "/trade/dealer/visits/doubtful") return [{ id: 3, visit_ts: T, shop: "Rahim Store", salesman: "Kamal", verdict: "check", verdict_why: "rough_gps", distance_m: 20, end_distance_m: 25, comment: null, has_order: false }];
+    return undefined;
+  });
+  await expect(page.getByTestId("suggested")).toContainText("5");
+  await page.getByTestId("qty-more").click();
+  await page.getByTestId("buy-review").click();
+  await fits(page);
+  await page.getByTestId("buy-send").click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject(["/trade/dealer/company-orders", { lines: [{ product_id: 1, cartons: 5 }] }]);
+  await page.goto("/dealer/visits");
+  await expect(page.getByRole("main")).toContainText("Rahim Store");
+  await fits(page);
+});
+
+test("the dealer gives morning goods, accepts a count that differs, and reads suggestions and the books", async ({ page }) => {
+  const sent: [string, Record<string, unknown>][] = [];
+  const line = { product_id: 1, name: "Soap", qty: 8, counted: 6 };
+  await openAs(page, "dealer", "/dealer/morning", (u, r) => {
+    const p = path(u);
+    if (r.request().method() !== "GET") { sent.push([p, r.request().postDataJSON()]); return { ok: true }; }
+    if (p === "/trade/dealer/stock") return { tracked: true, products: [1, 2].map((id) => ({ id, name: ["Soap", "Juice"][id - 1], case_size: 24, picture: null, store: 50, with_salesmen: 0, damaged: 0, ordered: 0, free: 50, days_left: 5, low: false })), salesmen: [] };
+    if (p === "/trade/dealer/morning") return { day: "2026-12-20", tracked: true, salesmen: [{ id: 1, name: "Kamal", shops: 2, lines: [{ product_id: 1, name: "Soap", need: 12, have: 2, suggested: 9, short: 1 }], given: [{ id: 7, salesman_id: 1, day: "2026-12-20", given_at: T, confirmed_at: T, note: "Two are missing", state: "differs", lines: [line] }] }, { id: 2, name: "Jamal", shops: 0, lines: [], given: [] }] };
+    if (p === "/trade/dealer/tips") return { late: [{ id: 1, name: "Rahim Store", phone: null, owed: 500, broken: 2, promises: 3, oldest_days: 40 }], out: [{ id: 2, name: "Hazi Store", phone: null, products: [{ product_id: 1, name: "Soap", qty: 12, gap_days: 7, since_days: 9 }] }] };
+    if (p === "/trade/dealer/books") return { accounts: [{ account: "receivable", debit: 500, credit: 100 }, { account: "sales", debit: 0, credit: 400 }], debit: 500, credit: 500, balanced: true, shops_owe: 400, unknown: 0 };
+    if (p === "/trade/dealer/period") return { sales: 400, collected: 100, credits: 0, orders: 1, cancelled: 0, failed: 0, products: [], shops: [], salesmen: [], money: [] };
+    return undefined;
+  });
+  await expect(page.getByTestId("given")).toContainText("6 of 8");
+  await page.getByTestId("count-accept").click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0][0]).toBe("/trade/dealer/morning/7/accept");
+  await fits(page);
+  await page.getByTestId("give-row").getByTestId("qty-more").click();
+  await page.getByText(en.moOther, { exact: true }).click();
+  await page.getByTestId("give-other").getByTestId("qty-more").click();
+  await page.getByTestId("give").click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject(["/trade/dealer/morning", { salesman_id: 1, lines: [{ product_id: 1, qty: 10 }, { product_id: 2, qty: 1 }] }]);
+  await page.goto("/dealer/tips");
+  await expect(page.getByTestId("tip-late")).toContainText("missed 2 of 3 payment days");
+  await expect(page.getByTestId("tip-out")).toContainText("Soap, usually every 7 days, last 9 days ago");
+  await fits(page);
+  await page.goto("/dealer/report");
+  await page.getByText(en.bkTitle, { exact: true }).click();
+  await expect(page.getByTestId("books")).toContainText("Both sides match");
+  await fits(page);
+});
+
+test("the salesman counts the morning goods and writes what is different", async ({ page }) => {
+  let sent: unknown = null;
+  await openAs(page, "sr", "/sr/closing", (u, r) => {
+    if (path(u) === "/field/sr/morning") return sent ? [] : [{ id: 7, salesman_id: 1, day: "2026-12-20", given_at: T, confirmed_at: null, note: null, state: "waits", lines: [{ product_id: 1, name: "Soap", qty: 8, counted: null }] }];
+    if (path(u) === "/field/sr/morning/7/confirm") { sent = r.request().postDataJSON(); return []; }
+    return undefined;
+  });
+  await page.getByTestId("morning-goods").getByTestId("qty-less").click();
+  await page.getByTestId("morning-ok").click();
+  await expect(page.getByText(en.moNeedNote)).toBeVisible();
+  expect(sent).toBeNull();
+  await page.getByTestId("morning-note").fill("One is broken");
+  await fits(page);
+  await page.getByTestId("morning-ok").click();
+  await expect(page.getByTestId("morning-goods")).toBeHidden();
+  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 7 }], note: "One is broken" });
+});
+
+test("the dealer notes damaged pieces with a photo when goods arrive", async ({ page }) => {
+  const sent: [string, unknown][] = [];
+  await openAs(page, "dealer", "/dealer/receipts", (u, r) => {
+    const p = path(u);
+    if (r.request().method() === "POST") { sent.push([p, p.endsWith("/photos") ? "photo" : r.request().postDataJSON()]); return { id: "1" }; }
+    return p === "/trade/dealer/receipts" && !sent.length ? [{ day: "2026-12-20", lines: [{ product_id: 1, name: "Soap", cartons: 2, sent: 24 }] }] : undefined;
+  });
+  await page.getByTestId("got-qty").fill("24");
+  await page.getByText(en.rcDamaged, { exact: true }).click();
+  await page.getByTestId("damaged-qty").fill("3");
+  await page.locator("input[type=file]").first().setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  await page.getByTestId("got-save").click();
+  await expect(page.getByText(en.rcNeedNote)).toBeVisible();
+  await page.getByTestId("got-note").fill("Wet boxes");
+  await page.getByTestId("got-save").click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent).toEqual([["/trade/dealer/receipts/2026-12-20", { lines: [{ product_id: 1, qty: 24, damaged: 3 }], note: "Wet boxes" }], ["/trade/dealer/receipts/2026-12-20/photos", "photo"]]);
 });

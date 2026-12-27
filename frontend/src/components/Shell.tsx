@@ -2,19 +2,23 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { session, type Me, stopPush } from "@/lib/api";
 import { setLang, useLang } from "@/lib/i18n";
 import { SPRING_PILL } from "@/lib/motion";
+import { followEdges } from "@/lib/phoneApp";
 import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem } from "@/lib/nav";
 import { RAIL_KEY, parseRail, railValue } from "@/lib/rail";
 import { initials } from "@/lib/supply";
 import { clearCache, useApi } from "@/lib/useApi";
 import { AlertBell } from "./AlertBell";
-import { Icon, type IconName } from "./Icon";
-import { NewsBell } from "./NewsBell";
+import { Icon } from "./Icon";
+import { NewsBell, usePushNews } from "./NewsBell";
+import { useWide } from "@/lib/useWide";
 import { ThemeToggle } from "./ThemeToggle";
-import { LangSwitch, TabBar } from "./kit/bottom-bar";
+import { LangSwitch } from "./kit/bottom-bar";
+import { AppCtx, type AppRole } from "./app/AppContext";
+import { Glyph, type GlyphName } from "./app/Glyph";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
 import { GateMark, Wordmark } from "./kit/gate-mark";
 import { JumpTo } from "./kit/jump-to";
@@ -38,7 +42,7 @@ function useGuard(role: Me["role"]) {
   return me;
 }
 
-function signOut() {
+export function signOut() {
   stopPush();
   session.clear();
   clearCache();
@@ -219,9 +223,10 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const TAB_ICON: Record<string, IconName> = {
-  "/sr": "clock", "/sr/shops": "building", "/sr/verify": "shield", "/sr/closing": "upload", "/dealer": "clock", "/dealer/orders": "box", "/dealer/plan": "users", "/dealer/dues": "database",
-  "/dealer/stock": "building", "/shop": "building", "/shop/buy": "plus", "/shop/orders": "box", "/shop/account": "database",
+const TAB_ICON: Record<string, GlyphName> = {
+  "/sr": "map", "/sr/shops": "route", "/sr/orders": "receipt", "/sr/closing": "box", "/sr/me": "me",
+  "/dealer": "home", "/dealer/orders": "receipt", "/dealer/live": "team", "/dealer/stock": "box", "/dealer/dues": "wallet",
+  "/shop": "shop", "/shop/orders": "receipt", "/shop/account": "book", "/shop/me": "me",
 };
 const ROLE_KEY = { sr: "roleSr", dealer: "roleDealer", shop: "roleShop", production: "roleDealer" } as const;
 
@@ -239,7 +244,7 @@ function RoleSideNav({ nav, active, sub }: { nav: NavItem[]; active?: string; su
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
               className={`flex min-h-12 items-center gap-3 rounded-xl px-3 ${on ? "bg-subtle font-semibold text-ink ring-1 ring-inset ring-hairline" : "text-ink-2 hover:text-ink"}`}>
-              {TAB_ICON[n.href] && <Icon name={TAB_ICON[n.href]} className="h-5 w-5" />} {n.label}
+              {TAB_ICON[n.href] && <Glyph name={TAB_ICON[n.href]} />} {n.label}
             </Link>
           );
         })}
@@ -248,53 +253,72 @@ function RoleSideNav({ nav, active, sub }: { nav: NavItem[]; active?: string; su
   );
 }
 
-/** Frame for production staff, dealers, SRs and shop owners. All but production (Bangla, phone first) get a bottom tab bar and 48 px controls;
- * on a wide screen the tabs become a list on the left and the header names the page. */
-export function RoleShell({ role, children }: { role: keyof typeof ROLE_KEY; children: React.ReactNode }) {
-  const me = useGuard(role);
-  const path = usePathname();
+/** The three phone apps: the page fills the screen above the bottom menu. On a wide screen the menu is on the left, with a bar on top. */
+function AppShell({ role, nav, active, children }: { role: AppRole; nav: NavItem[]; active?: NavItem; children: React.ReactNode }) {
   const { lang, t } = useLang();
-  if (!me) return null;
-  const translated = role !== "production"; // production works in English, like management
-  const nav = NAV[role].map((n) => (n.tr ? { ...n, label: t(n.tr) } : n));
-  const active = activeItem(nav, path);
+  const path = usePathname();
+  const wide = useWide();
+  usePushNews(role);
+  useLayoutEffect(() => { // on <html>, so that drawers and messages outside the page have the look too
+    document.documentElement.dataset.app = role;
+    const stop = followEdges();
+    return () => { stop(); delete document.documentElement.dataset.app; };
+  }, [role]);
+  const tab = nav.some((n) => n.href === path);
+  useLayoutEffect(() => { // inside a task there is no menu: one job, one way back
+    document.documentElement.style.setProperty("--menu", tab ? "64px" : "0px");
+    return () => { document.documentElement.style.removeProperty("--menu"); };
+  }, [tab]);
   return (
-    <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
-      <div className={`min-h-screen ${translated ? "lg:pl-60" : ""}`} lang={translated ? lang : undefined}>
-        {translated && <RoleSideNav nav={nav} active={active?.href} sub={t(ROLE_KEY[role])} />}
-        <header className={translated ? "sticky top-0 z-40 h-14 border-b border-hairline bg-surface print:hidden" : "sticky top-0 z-40 border-b border-hairline bg-surface/90 backdrop-blur-sm print:hidden"}>
-          {translated ? (
-            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-              <h2 className="hidden text-lg font-semibold text-ink lg:block" data-testid="role-page-title">{active?.label}</h2>
-              <Link href={nav[0].href} aria-label="Salesgate" className="flex min-h-12 min-w-12 items-center justify-center gap-2.5 lg:hidden">
-                <GateMark className="h-7 w-7 shrink-0" />
-                <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(ROLE_KEY[role])}</span></span>
-              </Link>
+    <AppCtx.Provider value={{ role, tab, wide }}>
+      <div className="min-h-dvh lg:pl-60" lang={lang}>
+        <RoleSideNav nav={nav} active={active?.href} sub={t(ROLE_KEY[role])} />
+        {wide && (
+          <header className="sticky top-0 z-40 h-14 border-b border-hairline bg-surface print:hidden">
+            <div className="flex h-14 items-center justify-between gap-2 px-6">
+              <h2 className="text-lg font-semibold text-ink" data-testid="role-page-title">{active?.label}</h2>
               <div className="flex items-center gap-2">
                 <NewsBell role={role} />
                 <LangSwitch value={lang} onChange={setLang} label={t("language")} />
                 <ThemeToggle size="lg" label={{ toLight: t("themeToLight"), toDark: t("themeToDark") }} />
-                <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-2 ring-1 ring-hairline active:bg-subtle" data-testid="sign-out">
-                  <Icon name="logout" />
-                </button>
+                <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-2 active:bg-subtle" data-testid="sign-out"><Icon name="logout" /></button>
               </div>
             </div>
-          ) : (
-            <>
-              <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-                <Link href={nav[0].href}><Brand sub={ROLE_LABEL[role]} /></Link>
-                <div className="flex items-center gap-2">
-                  <ThemeToggle />
-                  <UserMenu me={me} />
-                </div>
-              </div>
-              {nav.length > 1 && <NavRow items={nav} active={active} label="Main" id="role-nav-pill" className="mx-auto max-w-7xl sm:px-5" />}
-            </>
-          )}
-        </header>
-        <main className={translated ? "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0" : undefined}>{children}</main>
-        {translated && <div className="lg:hidden"><TabBar label={t("tabs")} tabs={nav.map((n) => ({ href: n.href, label: n.label, icon: TAB_ICON[n.href] }))} active={active?.href} /></div>}
+          </header>
+        )}
+        <main>{children}</main>
+        {tab && <nav aria-label={t("tabs")} className="ap-menu lg:hidden print:hidden"><div>
+          {nav.map((n) => <Link key={n.href} href={n.href} aria-current={n.href === active?.href ? "page" : undefined}><Glyph name={TAB_ICON[n.href]} size={26} />{n.label}</Link>)}
+        </div></nav>}
       </div>
+    </AppCtx.Provider>
+  );
+}
+
+export function RoleShell({ role, children }: { role: keyof typeof ROLE_KEY; children: React.ReactNode }) {
+  const me = useGuard(role);
+  const path = usePathname();
+  const { t } = useLang();
+  if (!me) return null;
+  const nav = NAV[role].map((n) => (n.tr ? { ...n, label: t(n.tr) } : n));
+  const active = activeItem(nav, path);
+  return (
+    <C.Provider value={{ me, company: undefined, readOnly: false, reloadCompany: () => {} }}>
+      {role !== "production" ? <AppShell role={role} nav={nav} active={active}>{children}</AppShell> : ( // production works in English, like management
+        <div className="min-h-screen">
+          <header className="sticky top-0 z-40 border-b border-hairline bg-surface/90 backdrop-blur-sm print:hidden">
+            <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+              <Link href={nav[0].href}><Brand sub={ROLE_LABEL[role]} /></Link>
+              <div className="flex items-center gap-2">
+                <ThemeToggle />
+                <UserMenu me={me} />
+              </div>
+            </div>
+            {nav.length > 1 && <NavRow items={nav} active={active} label="Main" id="role-nav-pill" className="mx-auto max-w-7xl sm:px-5" />}
+          </header>
+          <main>{children}</main>
+        </div>
+      )}
     </C.Provider>
   );
 }

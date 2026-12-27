@@ -8,7 +8,7 @@ import { useLang } from "@/lib/i18n";
 import { cartTotal, filterProducts, money, setQty, type Cart, type Product } from "@/lib/order";
 import { orderLines, type ShopOrder } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
-import { QtyStepper } from "../../../sr/shops/order/QtyStepper";
+import { Stepper } from "@/components/app/patterns";
 import { BottomBar } from "../../BottomBar";
 
 /** An order the shop gave the dealer by phone or in person. It is accepted at once. */
@@ -54,7 +54,7 @@ function PhoneOrder() {
           {filterProducts(products.data, q).map((p) => (
             <li key={p.id} className="space-y-2 py-3 text-base" data-testid="product-row">
               <div className="break-words font-medium text-ink">{p.name}</div><div className="text-ink-2">{t("perPiece", { price: money(p.price, lang) })}</div>
-              <QtyStepper product={p.name} qty={cart[p.id]?.qty ?? 0} onChange={(n) => { key.current = null; setCart(setQty(cart, p.id, Math.min(n, 10_000))); }} />
+              <Stepper product={p.name} qty={cart[p.id]?.qty ?? 0} onChange={(n) => { key.current = null; setCart(setQty(cart, p.id, Math.min(n, 10_000))); }} />
             </li>
           ))}
         </ul>

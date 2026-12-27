@@ -8,7 +8,7 @@ export type LiveState = "off" | "not_started" | "online" | "no_contact" | "finis
 export type LiveMan = {
   id: number; name: string; phone: string | null; market: string | null; state: LiveState; checked_in_at: string | null; ended_at: string | null;
   last_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; heading: number | null; speed: number | null; source_tag: string | null;
-  seen_at: string | null; waiting: number | null; refused: number | null; shops: number; done: number; next_shop: string | null;
+  seen_at: string | null; waiting: number | null; refused: number | null; shops: number; done: number; next_shop: string | null; sold?: number; collected?: number; doubtful?: number;
 };
 export type Live = { at: string; no_contact_min: number; salesmen: LiveMan[] };
 export type LiveDay = { salesman: LiveMan; map: RouteMap };

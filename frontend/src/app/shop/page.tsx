@@ -1,132 +1,76 @@
 "use client";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Suspense, useState } from "react";
-import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
-import { StatusPill } from "@/components/kit/status-pill";
-import { PlacePicker, ShopFields } from "@/components/ShopForm";
-import { AddPhoto, PhotoRow } from "@/components/ShopPhotos";
-import { Button, Card, ErrorBox, Field, LinkButton, Loading, Notice, Page, inputCls } from "@/components/ui";
-import { api } from "@/lib/api";
-import { stamp } from "@/lib/format";
+import { MyShop } from "@/components/MyShop";
+import { NewsBell } from "@/components/NewsBell";
+import { useSession } from "@/components/Shell";
+import { Glyph } from "@/components/app/Glyph";
+import { Foot, Photo, PhotoRow, Stepper, TotalBar } from "@/components/app/patterns";
+import { Empty, Loading, Notice } from "@/components/ui";
+import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
-import type { Account } from "@/lib/dealerOps";
-import { digits, money } from "@/lib/order";
-import { photoForm } from "@/lib/photo";
-import { APP_STATUS, eventKey, joinProblem, optionLabel, type MyShop, type ShopDetails, type ShopOrder, type Spot } from "@/lib/shop";
+import { cartTotal, digits, filterProducts, money, reviewLines, setQty } from "@/lib/order";
+import { orderStatusKey } from "@/lib/delivery";
+import type { MyShop as Mine, ShopOrder, ShopProduct } from "@/lib/shop";
+import { isOpenOrder, oftenFirst } from "@/lib/shopApp";
 import { useApi } from "@/lib/useApi";
+import { useCart } from "@/lib/useCart";
 import { LoadFailed } from "../sr/LoadFailed";
 
-function Correction({ shop, types, onSaved, onCancel }: { shop: MyShop; types: string[]; onSaved: () => void; onCancel: () => void }) {
+const MOST = 10_000; // pieces of one product in an order, as on the server
+
+function Home({ shop }: { shop: Mine }) {
   const { t, lang } = useLang();
-  const { shop_name, owner_name, phone, address, shop_type, lon, lat, accuracy_m, location_source } = shop;
-  const [f, setF] = useState<ShopDetails>({ shop_name, owner_name, phone, address, shop_type });
-  const [spot, setSpot] = useState<Spot>({ lon, lat, accuracy_m, location_source });
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  async function send() {
-    const wrong = joinProblem(f, spot);
-    if (wrong) return setProblem(t(wrong));
-    setBusy(true);
-    setProblem(null);
-    try {
-      await api("/shops/me", { method: "PUT", json: { ...f, ...spot, message: message.trim() || null } });
-      onSaved();
-    } catch (e) {
-      setProblem((e as Error).message);
-      setBusy(false);
-    }
-  }
+  const { me } = useSession();
+  const router = useRouter();
+  const products = useApi<ShopProduct[]>("/shops/me/products"), orders = useApi<ShopOrder[]>("/shops/me/orders");
+  const { cart, change } = useCart(me.user_id);
+  const [find, setFind] = useState("");
+  if (products.error) return <LoadFailed error={products.error} onRetry={products.reload} />;
+  if (!products.data || (!orders.data && !orders.error)) return <Loading what={t("tabShop")} />;
+  const { list, often } = oftenFirst(products.data, orders.data ?? []), shown = filterProducts(list, find);
+  const chosen = reviewLines(cart, products.data), last = orders.data?.find((o) => o.status !== "cancelled"), coming = orders.data?.find(isOpenOrder);
   return (
-    <Card title={t("correct")}>
-      <div className="space-y-4" data-testid="correction">
-        <ShopFields lang={lang} value={f} onChange={setF} types={types} />
-        <PlacePicker lang={lang} spot={spot} onChange={setSpot} address={f.address} onAddress={(a) => setF((v) => ({ ...v, address: a }))} />
-        <Field label={t("fMessage")}><input className={inputCls} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
-        {problem && <ErrorBox error={problem} />}
-        <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={send} loading={busy} testId="send-again">{t(busy ? "joinSending" : "sendAgain")}</Button>
-          <Button size="lg" kind="secondary" onClick={onCancel} disabled={busy}>{t("cancelForm")}</Button>
+    <div data-ready="1">
+      <div className="ap-head ap-head-round">
+        <div className="mx-auto max-w-[600px]">
+          <div className="flex min-h-12 items-center justify-between gap-3"><h1 className="ap-title min-w-0 truncate">{shop.shop_name}</h1><NewsBell role="shop" /></div>
+          <label className="ap-search"><Glyph name="search" size={22} /><input type="search" value={find} placeholder={t("whatNeed")} aria-label={t("findProduct")} onChange={(e) => setFind(e.target.value)} data-testid="product-search" /></label>
         </div>
       </div>
-    </Card>
+      <div className="ap-screen space-y-5">
+        {coming && !find && <PhotoRow testId="coming" href={`/shop/orders/track?order=${coming.id}`} lead={<span className="ap-quick"><Glyph name="truck" /></span>} name={t(orderStatusKey(coming.status))}
+          fact={digits(`${readableDay(coming.delivery_day, dhakaToday(), lang) || coming.delivery_day}, ${money(coming.total, lang)}`, lang)} right={<Glyph name="right" size={18} />} />}
+        {last && !find && (
+          <Link href={`/shop/buy?again=${last.id}`} className="ap-again" data-testid="again"><span className="min-w-0"><b className="ap-name block">{t("againTitle")}</b><span className="block">{digits(t("nProducts", { n: last.lines.length }), lang)}, {money(last.total, lang)}</span></span>
+            <span className="flex shrink-0 -space-x-5">{last.lines.slice(0, 2).map((l) => <Photo key={l.product_id} name={l.name} path={products.data!.find((p) => p.id === l.product_id)?.picture} size={68} />)}</span></Link>)}
+        {!products.data.length ? <Empty title={t("catalogEmpty")}>{t("catalogEmptyText")}</Empty> : (
+          <section>
+            <h2 className="ap-heading mb-3">{t(find ? "searchFound" : often ? "oftenTitle" : "allGoods")}</h2>
+            {!shown.length && <Notice>{t("nothingFound")}</Notice>}
+            <ul className="grid grid-cols-2 gap-x-3.5 gap-y-5">
+              {shown.map((p) => (
+                <li key={p.id} data-testid="product-row" className="min-w-0">
+                  <div className="ap-goods"><Photo name={p.name} path={p.picture} size={128} /><span><Stepper dark product={p.name} qty={cart[p.id]?.qty ?? 0} onChange={(n) => change(setQty(cart, p.id, Math.min(n, MOST)))} /></span></div>
+                  <div className="mt-2 flex items-start justify-between gap-2"><span className="ap-name min-w-0 break-words">{p.name}</span><b className="ap-name shrink-0">{money(p.price, lang)}</b></div>
+                  {p.mrp != null && <span className="ap-detail block">{t("mrpIs", { price: money(p.mrp, lang) })}</span>}
+                  {p.case_size != null && <span className="ap-detail block">{digits(t("caseOf", { n: p.case_size }), lang)}</span>}
+                  {p.in_stock === false && <span className="ap-detail block font-semibold !text-problem-700" data-testid="in-stock">{t("notInStock")}</span>}
+                </li>))}
+            </ul>
+          </section>)}
+        {chosen.length > 0 && <><div className="h-16" aria-hidden /><Foot><TotalBar count={digits(t("nProducts", { n: chosen.length }), lang)} total={money(cartTotal(cart, products.data), lang)} action={t("reviewWord")} onClick={() => router.push("/shop/buy")} testId="review-order" /></Foot></>}
+      </div>
+    </div>
   );
 }
 
-function MyShopPage() {
-  const { t, lang } = useLang();
-  const q = useSearchParams();
-  const shop = useApi<MyShop>("/shops/me");
-  const site = useApi<{ shop_types: string[]; max_photos: number }>("/shops/join");
-  const open = !!shop.data?.can_order;
-  const account = useApi<Account>(open ? "/shops/me/account" : null);
-  const orders = useApi<ShopOrder[]>(open ? "/shops/me/orders" : null);
-  const [editing, setEditing] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  if (shop.error) return <LoadFailed error={shop.error} onRetry={shop.reload} />;
-  if (!shop.data) return <Loading what={t("myShop")} />;
-  const d = shop.data, s = APP_STATUS[d.status];
-  const reason = [...d.timeline].reverse().find((e) => e.reason && (e.kind === "rejected" || e.kind === "revisit"))?.reason;
-  async function photo(run: Promise<unknown>) {
-    setProblem(null);
-    await run.catch((e: Error) => setProblem(e.message));
-    shop.reload();
-  }
-  return (
-    <Page title={d.shop_name}>
-      {q.get("photos") === "lost" && d.editable && <Notice kind="warn">{t("photosFailed")}</Notice>}
-      {account.data && (
-        <Card title={t(account.data.owed < 0 ? "accAdvance" : "accOwes")}>
-          <div className="text-2xl font-semibold tabular-nums text-ink" data-testid="owed">{money(Math.abs(account.data.owed), lang)}</div>
-          {account.data.promised_day && <p className="mt-1 text-ink-2">{t("paysOn", { day: digits(readableDay(account.data.promised_day, dhakaToday(), lang) || account.data.promised_day, lang) })}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <LinkButton href="/shop/account" kind="secondary" size="lg">{t("tabAccount")}</LinkButton>
-            {!!orders.data?.length && <LinkButton href="/shop/orders" kind="secondary" size="lg">{digits(t("homeWaiting", { n: orders.data.filter((o) => o.status === "requested" || o.status === "placed" || o.rest_open).length }), lang)}</LinkButton>}
-          </div>
-        </Card>
-      )}
-      <Card>
-        <StatusPill status={s.status} label={t(s.label)} testId="shop-status" />
-        <p className="mt-3 text-ink">{t(s.text, { day: d.due_day ? readableDay(d.due_day, dhakaToday(), lang) || digits(d.due_day, lang) : "–" })}</p>
-        {d.status === "rejected" && reason && <p className="mt-3 rounded-xl bg-problem-50 p-3 text-ink" data-testid="reject-reason">{reason}</p>}
-        {d.editable && !editing && <div className="mt-4"><Button size="lg" kind={d.status === "rejected" ? "primary" : "secondary"} onClick={() => setEditing(true)} testId="correct">{t("correct")}</Button></div>}
-      </Card>
-      {editing && d.editable && site.data && <Correction shop={d} types={site.data.shop_types} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); shop.reload(); }} />}
-      {editing && site.error && <LoadFailed error={site.error} onRetry={site.reload} />}
-      <Card title={t("photos")}>
-        <div className="space-y-4">
-          <PhotoRow base="/shops/me/photos" photos={d.photos} lang={lang} onRemove={d.editable ? (id) => void photo(api(`/shops/me/photos/${id}`, { method: "DELETE" })) : undefined} />
-          {d.editable && <AddPhoto lang={lang} disabled={d.photos.length >= (site.data?.max_photos ?? 0)} onAdd={(b) => photo(api("/shops/me/photos", { method: "POST", body: photoForm("photo", [b]) }))} />}
-          {problem && <ErrorBox error={problem} />}
-        </div>
-      </Card>
-      <Card>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2" data-testid="shop-details">
-          {([["fOwner", d.owner_name], ["fMobile", digits(d.phone, lang)], ["fType", optionLabel(lang, "type", d.shop_type)], ["address", d.address], ["area", d.area], ["roleDealer", d.dealer]] as const).map(([k, v]) => (
-            <div key={k} className="contents"><dt className="text-ink-2">{t(k)}</dt><dd className="min-w-0 break-words text-ink">{v ?? "–"}</dd></div>
-          ))}
-        </dl>
-      </Card>
-      <Card title={t("appHistory")}>
-        <ol className="space-y-3" data-testid="shop-timeline">
-          {d.timeline.map((e, i) => {
-            const k = eventKey(e.kind);
-            return (
-              <li key={i}>
-                <div className="font-medium text-ink">{k ? t(k) : e.kind}</div>
-                <time className="text-ink-2">{digits(stamp(e.ts), lang)}</time>
-                {e.reason && <p className="break-words text-ink-2">{e.reason}</p>}
-              </li>
-            );
-          })}
-        </ol>
-      </Card>
-      {d.can_order && <BottomBar><BarAction><LinkButton href="/shop/buy" size="lg">{t("buy")}</LinkButton></BarAction></BottomBar>}
-    </Page>
-  );
-}
-
+/** Goods to order. A shop that is not approved yet sees the state of its request here. */
 export default function ShopPage() {
-  return <Suspense fallback={<Loading />}><MyShopPage /></Suspense>;
+  const { t } = useLang();
+  const shop = useApi<Mine>("/shops/me"); // asked anew: the approval may be newer than the sign-in on this phone
+  if (shop.error) return <LoadFailed error={shop.error} onRetry={shop.reload} />;
+  if (!shop.data) return <Loading what={t("tabShop")} />;
+  return shop.data.can_order ? <Home shop={shop.data} /> : <Suspense fallback={<Loading />}><MyShop /></Suspense>;
 }

@@ -2,10 +2,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { MapLegend } from "@/components/kit/map-legend";
-import { StatusPill } from "@/components/kit/status-pill";
-import { drawDay, hereAt, hereLayers } from "@/components/dayLayers";
+import { drawDay, hereAt, hereLayers, walkedColor } from "@/components/dayLayers";
 import { MapView, fitTo, setLayer } from "@/components/MapView";
-import { Button, Card, ErrorBox, Notice } from "@/components/ui";
+import { Button, ErrorBox, Notice } from "@/components/ui";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
+import { Glyph } from "@/components/app/Glyph";
+import { StopDot } from "@/components/app/patterns";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
@@ -21,11 +23,16 @@ import { useLivePosition } from "@/lib/useLocation";
 
 const OFF_M = 50; // farther from the road than this: ask for a new way
 
-/** Where the SR is now, the road way to the market or the next shop, today's shops and the way walked. In click mode a tap moves the SR there. */
-export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; working: boolean; reload: () => void; onMoved: () => void }) {
+/** `shop` is the shop the way goes to; null on the way to the market. `way` says how far it is. */
+export type Goal = { name: string; shop: RouteMap["shops"][number] | null; way: React.ReactNode };
+
+/** The map fills the top of the page: where the SR is now, the road way to the market or the next shop, today's shops and the way walked. `top` floats on it,
+ * `sheet` lies below it. Everything else about the map is behind one button. In click mode a tap moves the SR there. */
+export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: RouteMap; working: boolean; reload: () => void; onMoved: () => void; top: React.ReactNode; sheet: (goal: Goal | null) => React.ReactNode }) {
   const { t, lang } = useLang();
   const [map, setMap] = useState<MLMap | null>(null);
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const next = nextShop(d.shops);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -46,8 +53,8 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
   const [headUp, setHeadUp] = useState(false); // the map turns with the salesman
   const [follow, setFollow] = useState<"all" | "me" | null>("all"); // null: the SR moved the map by hand
   const theme = useTheme(), mark = markFor(theme), chrome = useMemo(() => mapChrome(theme), [theme]);
-  const walked = theme === "dark" ? mark.live : "#1d4ed8"; // the walked path needs its own blue in light, a lighter one on navy
-  const wayColor = mark.dealer;
+  const walked = walkedColor(theme === "dark", mark.live);
+  const wayColor = mark.visited;
 
   async function send(path: "step" | "reset", json: object) {
     if (busy) return;
@@ -136,54 +143,55 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
   };
   const done = progress(d.shops);
   const near = ahead && ahead.off < OFF_M ? ahead.share : 1; // on the road the distance shrinks without asking the road server
-  const choose = (id: number) => { setChosen(id); setFollow("all"); };
   const placeName = goal && (goal.key === "start" ? d.market?.name : goal.name);
 
+  const choose = (id: number) => { setChosen(id); setFollow("all"); setMore(false); };
   if (!d.market) return null;
+  const wayText = goal && (
+    <>
+      {shown ? <><strong className="text-ink" data-testid="way-km">{distanceText(shown.km * near, t, lang)}</strong>, {shown.minutes == null ? t("wayStraight") : digits(t("wayMin", { min: String(Math.ceil(shown.minutes * near)) }), lang)}</> : me ? `${t("loading")}…` : t("wayFinding")}
+      {!tapped && live && Date.now() - live.ts > 120_000 && <span className="block" data-testid="way-old">{digits(t("wayOld", { m: String(minutesSince(new Date(live.ts).toISOString(), Date.now())) }), lang)}</span>}
+      {!tapped && live && live.accuracy > 100 && <span className="block">{digits(t("wayRough", { m: String(Math.round(live.accuracy)) }), lang)}</span>}
+    </>
+  );
   return (
-    <Card title={t("myRoute")}>
-      {d.demo && <Notice>{t("demoHelp")}</Notice>}
-      {problem && <div className="mt-3"><ErrorBox error={problem} /></div>}
-      {!!done.n && <p className="mt-3 text-ink" data-testid="progress">{digits(t("wayDone", done), lang)}</p>}
-      {goal && placeName && (
-        <div className="mt-3" data-testid="way">
-          <p className="font-semibold text-ink">{t("wayTo", { place: placeName })}</p>
-          {shown ? (
-            <p className="text-ink-2"><strong className="font-display text-xl text-ink" data-testid="way-km">{distanceText(shown.km * near, t, lang)}</strong> · {shown.minutes == null ? t("wayStraight") : digits(t("wayMin", { min: String(Math.ceil(shown.minutes * near)) }), lang)}</p>
-          ) : <p className="text-ink-2">{me ? `${t("loading")}…` : t("wayFinding")}</p>}
-          {!tapped && live && Date.now() - live.ts > 120_000 && <p className="text-ink-2" data-testid="way-old">{digits(t("wayOld", { m: String(minutesSince(new Date(live.ts).toISOString(), Date.now())) }), lang)}</p>}
-          {!tapped && live && live.accuracy > 100 && <p className="text-ink-2">{digits(t("wayRough", { m: String(Math.round(live.accuracy)) }), lang)}</p>}
+    <div className="lg:mx-auto lg:max-w-[760px]">
+      <div className="ap-map relative">
+        <MapView onReady={(m) => { setMap(m); m.on("click", (e) => click.current(e)); m.on("dragstart", () => setFollow(null)); m.on("movestart", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setFollow(null); }); }} className={`h-[52dvh] min-h-[320px] ${d.demo ? "[&_canvas]:!cursor-pointer" : ""}`} label={t("myRoute")} />
+        <div className="ap-top"><div>{top}</div></div>
+        <div className="ap-mapkeys">
+          {me && <button type="button" className="ap-round" aria-pressed={follow === "me"} aria-label={t(follow === null ? "wayResume" : "wayMe")} data-testid="way-me" onClick={() => setFollow("me")}><Glyph name="go" /></button>}
+          <button type="button" className="ap-round" aria-label={t("mapMore")} data-testid="map-more" onClick={() => setMore(true)}><Glyph name="more" /></button>
         </div>
-      )}
-      <div className="mt-3">
-        <MapView onReady={(m) => { setMap(m); m.on("click", (e) => click.current(e)); m.on("dragstart", () => setFollow(null)); m.on("movestart", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setFollow(null); }); }} className={`h-[60dvh] min-h-[380px] ${d.demo ? "[&_canvas]:!cursor-pointer" : ""}`} label={t("myRoute")} />
-        {me && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button kind={follow === "me" ? "primary" : "secondary"} testId="way-me" onClick={() => setFollow("me")}>{t(follow === null ? "wayResume" : "wayMe")}</Button>
-            {goal && <Button kind="secondary" testId="way-all" onClick={() => { fittedTo.current = ""; map?.setBearing(0); setFollow("all"); }}>{t("wayAll")}</Button>}
-            {d.shops.length > 1 && <Button kind="secondary" testId="way-route" onClick={wholeRoute}>{t("wayRoute")}</Button>}
-            <Button kind="secondary" testId="way-up" onClick={() => { setHeadUp(!headUp); setFollow("me"); }}>{t(headUp ? "wayNorth" : "wayHeading")}</Button>
-          </div>
-        )}
-        <MapLegend title={t("mapKey")} items={[{ color: mark.visited, label: t("keyVisited") }, { color: mark.depot, label: t("keyNoOrder") }, { color: mark.pending, label: t("keyPending") }, { color: mark.dealer, label: t("keyNext") }, { color: mark.visited, label: t("keyDone") }, { color: walked, label: t("keyHere") }, { color: wayColor, label: t("keyWay") }, { color: walked, label: t("keyWalked") }, { color: mark.depot, label: t("keyStart") }, { color: mark.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: mark.depot, label: t("keyFence"), dashed: true }] : [])]} />
       </div>
-      {d.demo && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {next && <Button loading={busy} testId="demo-next" onClick={() => send("step", { shop_id: next.id })}>{t("demoNext", { shop: next.name })}</Button>}
-          <Button kind="secondary" disabled={busy || !d.path.length} testId="demo-reset" onClick={() => send("reset", {})}>{t("demoReset")}</Button>
-        </div>
-      )}
-      <ol className="mt-3 divide-y divide-hairline" data-testid="route-shops">
-        {d.shops.map((s, i) => {
-          const label = <><span className="font-medium text-ink">{digits(String(i + 1), lang)}. {s.name}</span>{s.area && <span className="text-sm text-ink-2"> {s.area}</span>}</>;
-          return (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
-              {d.demo ? <button type="button" disabled={busy} className="min-h-11 flex-1 text-left hover:underline" onClick={() => send("step", { shop_id: s.id })}>{label}</button> : <button type="button" aria-pressed={goal?.key === String(s.id)} className="min-h-12 flex-1 text-left hover:underline aria-pressed:font-semibold" onClick={() => choose(s.id)}>{label}</button>}
-              {s.visited && <StatusPill status="good" label={t("keyVisited")} />}
-            </li>
-          );
-        })}
-      </ol>
-    </Card>
+      <div className="ap-sheet pb-[calc(88px+env(safe-area-inset-bottom))]" data-testid="today-sheet">
+        <div className="ap-grab" />
+        {d.demo && <div className="mb-3"><Notice>{t("demoHelp")}</Notice></div>}
+        {problem && <div className="mb-3"><ErrorBox error={problem} /></div>}
+        {sheet(goal && placeName ? { name: placeName, shop: d.shops.find((s) => String(s.id) === goal.key) ?? null, way: wayText } : null)}
+        {d.demo && next && <div className="mt-3"><Button size="lg" kind="secondary" loading={busy} testId="demo-next" onClick={() => send("step", { shop_id: next.id })}>{t("demoNext", { shop: next.name })}</Button></div>}
+      </div>
+      <Drawer open={more} onOpenChange={setMore} showSwipeHandle>
+        <DrawerContent lang={lang}>
+          <DrawerHeader><DrawerTitle>{t("myRoute")}</DrawerTitle></DrawerHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+            {!!done.n && <p className="ap-text" data-testid="progress">{digits(t("wayDone", done), lang)}</p>}
+            {me && goal && <button type="button" className="ap-row" data-testid="way-all" onClick={() => { fittedTo.current = ""; map?.setBearing(0); setFollow("all"); setMore(false); }}><Glyph name="route" />{t("wayAll")}</button>}
+            {d.shops.length > 1 && <button type="button" className="ap-row" data-testid="way-route" onClick={() => { wholeRoute(); setMore(false); }}><Glyph name="map" />{t("wayRoute")}</button>}
+            {me && <button type="button" className="ap-row" data-testid="way-up" onClick={() => { setHeadUp(!headUp); setFollow("me"); setMore(false); }}><Glyph name="go" />{t(headUp ? "wayNorth" : "wayHeading")}</button>}
+            {d.demo && <button type="button" className="ap-row" disabled={busy || !d.path.length} data-testid="demo-reset" onClick={() => send("reset", {})}><Glyph name="undo" />{t("demoReset")}</button>}
+            <ol className="mt-3" data-testid="route-shops">
+              {d.shops.map((s, i) => (
+                <li key={s.id}><button type="button" className="ap-row" disabled={busy} aria-pressed={goal?.key === String(s.id)} onClick={() => (d.demo ? send("step", { shop_id: s.id }) : choose(s.id))}>
+                  <StopDot n={i + 1} state={s.visited ? "done" : s.id === next?.id ? "now" : s.moved_from ? "moved" : "left"} />
+                  <span className="min-w-0 flex-1 break-words">{s.name}{s.area && <span className="ap-detail block">{s.area}</span>}</span>{s.visited && <span className="ap-detail">{t("keyVisited")}</span>}
+                </button></li>
+              ))}
+            </ol>
+            <MapLegend title={t("mapKey")} items={[{ color: mark.visited, label: t("keyVisited") }, { color: mark.depot, label: t("keyNoOrder") }, { color: mark.pending, label: t("keyPending") }, { color: mark.dealer, label: t("keyNext") }, { color: mark.visited, label: t("keyDone") }, { color: walked, label: t("keyHere") }, { color: wayColor, label: t("keyWay") }, { color: walked, label: t("keyWalked") }, { color: mark.depot, label: t("keyStart") }, { color: mark.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: mark.depot, label: t("keyFence"), dashed: true }] : [])]} />
+          </div>
+        </DrawerContent>
+      </Drawer>
+    </div>
   );
 }

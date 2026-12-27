@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { Card, ErrorBox, Field, Loading, Page, inputCls } from "@/components/ui";
+import { Card, Details, ErrorBox, Field, Loading, Notice, Page, Table, inputCls } from "@/components/ui";
 import { payKey, type PayMethod } from "@/lib/delivery";
 import { useLang, type Key } from "@/lib/i18n";
 import { dhakaToday, isDay } from "@/lib/inbox";
+import type { Books } from "@/lib/morning";
 import { digits, money } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
 
@@ -17,6 +18,7 @@ export default function DealerReportPage() {
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
   const { data: d, error, reload } = useApi<Report>(`/trade/dealer/period?date_from=${from}&date_to=${to}`);
+  const books = useApi<Books>("/trade/dealer/books").data; // an extra below the report; the report works without it
   const box = `${inputCls} !min-h-12 !text-base`, n = (v: number) => digits(String(v), lang);
   const lists: [Key, Row[]][] = d ? [["rpProducts", d.products], ["rpShops", d.shops], ["rpMen", d.salesmen]] : [];
   return (
@@ -35,6 +37,14 @@ export default function DealerReportPage() {
             </dl>
             {d.money.length > 0 && <p className="mt-3 text-base text-ink-2">{d.money.map((m) => `${t(payKey(m.method))} ${money(m.amount, lang)}`).join(" · ")}</p>}
           </Card>
+          {books && books.accounts.length > 0 && (
+            <Details summary={t("bkTitle")}><div className="space-y-2" data-testid="books">
+              <p className="text-ink-2">{t("bkText")}</p>
+              <Table head={[t("bkAccount"), t("bkDebit"), t("bkCredit")]} align={["left", "right", "right"]} rows={books.accounts.map((a) => [t(`bk_${a.account}` as Key), money(a.debit, lang), money(a.credit, lang)])} foot={[t("totalWord"), money(books.debit, lang), money(books.credit, lang)]} />
+              <Notice kind={books.balanced ? "success" : "warn"}>{t(books.balanced ? "bkOk" : "bkWrong", { amount: money(books.shops_owe, lang) })}</Notice>
+              {books.unknown > 0 && <p className="text-ink-2">{digits(t("accUnknown", { n: books.unknown }), lang)}</p>}
+            </div></Details>
+          )}
           {lists.map(([k, rows]) => (
             <Card key={k} title={t(k)}>
               {!rows.length ? <p className="text-base text-ink-2">{t("rpNone")}</p> : (

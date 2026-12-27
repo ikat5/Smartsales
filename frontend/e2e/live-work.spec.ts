@@ -34,7 +34,7 @@ test("a server that wakes up: the page waits, says so, and shows the work withou
   });
   await page.goto("/sr");
   await expect(page.getByTestId("waking")).toHaveText(en.waking);
-  await expect(page.getByTestId("check-in-state")).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByTestId("day-pill")).toBeVisible({ timeout: 12_000 });
   expect(tries).toBe(3);
 });
 
@@ -44,6 +44,7 @@ test.describe("inside the Android app", () => {
     let checkIns = 0;
     await as(page, "sr", (p) => { if (p.endsWith("/check-in")) checkIns++; return p === "/field/sr/today" ? TODAY : p === "/field/sr/route-map" ? DAY : p === "/field/sr/directions" ? { km: 1, minutes: 3, kind: "road", path: [[START.lon, START.lat], [START.lon, 24.91]] } : undefined; });
     await page.goto("/sr");
+    await page.getByTestId("map-more").click();
     await expect(page.getByTestId("progress")).toHaveText("2 of 3 shops done (67%), 1 left.");
     await expect(page.getByTestId("interrupted")).toHaveCount(0);
     await page.goto("/sr?resumed=1");
@@ -54,7 +55,7 @@ test.describe("inside the Android app", () => {
     await page.getByTestId("interrupted-go").click();
     await expect(page.getByTestId("interrupted")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId("progress")).toBeVisible();
+    await expect(page.getByTestId("day-pill")).toContainText("2 of 3");
     await expect(page.getByTestId("interrupted")).toHaveCount(0);
     expect(checkIns).toBe(0);
   });
@@ -72,7 +73,7 @@ test("the marker moves along the road: the distance shrinks without a new questi
   await expect(page.getByTestId("way-km")).toHaveText("550 m");
   expect(asked).toBe(1);
   await page.getByTestId("way-me").click();
-  await expect(page.getByTestId("way-me")).toHaveText(en.wayMe);
+  await expect(page.getByTestId("way-me")).toHaveAccessibleName(en.wayMe);
   await page.getByTestId("map").scrollIntoViewIfNeeded();
   await page.waitForTimeout(600); // the map eases to the salesman
   const box = (await page.getByTestId("map").boundingBox())!;
@@ -80,8 +81,10 @@ test("the marker moves along the road: the distance shrinks without a new questi
   await page.mouse.down();
   await page.mouse.move(box.x + 60, box.y + box.height - 140, { steps: 6 });
   await page.mouse.up();
-  await expect(page.getByTestId("way-me")).toHaveText(en.wayResume);
+  await expect(page.getByTestId("way-me")).toHaveAccessibleName(en.wayResume);
+  await page.getByTestId("map-more").click();
   await page.getByTestId("way-up").click();
+  await page.getByTestId("map-more").click();
   await expect(page.getByTestId("way-up")).toHaveText(en.wayNorth);
   await page.getByTestId("way-route").click();
   await fits(page);
@@ -101,10 +104,10 @@ test("the dealer sees who works and who has no contact, opens the day and notes 
   await page.goto("/dealer/live");
   await expect(page.getByTestId("live-man")).toHaveCount(3);
   await expect(page.getByTestId("live-state")).toHaveText([en.liveOnline, en.liveNoContact, en.liveOff]);
-  const row = page.getByTestId("live-man").nth(1);
+  await page.getByTestId("live-open").nth(1).click();
+  const row = page.getByTestId("live-one");
   await expect(row).toContainText("has not synchronized for 28 minutes. It may be off or without internet");
   await expect(row).toContainText("4 items still wait");
-  await row.getByTestId("live-open").click();
   await expect(page.getByTestId("live-all")).toBeVisible();
   await row.getByTestId("incident-other").click();
   await expect(row.getByRole("alert")).toBeVisible();

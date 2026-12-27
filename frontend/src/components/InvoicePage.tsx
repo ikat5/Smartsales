@@ -27,7 +27,7 @@ function View({ root, back }: { root: string; back: string }) {
         <Card key={v.number} className="break-inside-avoid">
           <article className="space-y-4 text-base" data-testid="invoice" aria-label={`${t("invoice")} ${v.number}`}>
             <header className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="font-mono text-lg font-semibold text-ink">{t("invoice")} {v.number}</h2><time className="text-ink-2">{digits(stamp(v.at), lang)}</time></div>
+              <div><h2 className="font-mono text-lg font-semibold text-ink">{t("invoice")} {v.number}</h2><time className="text-ink-2">{digits(stamp(v.at, lang), lang)}</time></div>
               <div className="text-ink-2">{t("invOrder", { no: o.order_no })}</div>
             </header>
             <dl className="grid gap-3 sm:grid-cols-2">

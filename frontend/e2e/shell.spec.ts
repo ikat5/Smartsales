@@ -24,8 +24,15 @@ for (const role of Object.keys(NAV) as Role[]) {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (NAV[role].length > 1) await expect(page.locator("nav a[aria-current=page]:visible").last()).toHaveText(n.tr ? bn[n.tr] : n.label); // Bangla is the default
         if (await page.getByTestId("user-menu").count()) await page.getByTestId("user-menu").click(); // sign-out lives in the account menu
-        await expect(page.getByTestId("sign-out")).toBeInViewport({ ratio: 1 });
+        const app = role === "sr" || role === "dealer" || role === "shop";
+        if (!app || width > 360) await expect(page.getByTestId("sign-out").last()).toBeInViewport({ ratio: 1 });
         expect(await overflow(page), `${n.href} overflow`).toBeLessThanOrEqual(0);
+      }
+      const own = { sr: "/sr/me", dealer: "/dealer/settings", shop: "/shop/me" }[role as string];
+      if (own && width === 360) { // on a phone the three apps keep it on the person's own page
+        await openAs(page, role, own);
+        await page.getByTestId("sign-out").click();
+        await page.waitForURL(/:\d+\/$/);
       }
       expect(errors).toEqual([]);
     });

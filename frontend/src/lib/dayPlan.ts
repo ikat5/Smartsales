@@ -5,9 +5,11 @@ import { digits } from "./order";
 export type Reason = { code: string; days?: number };
 export type PlanShop = {
   id: number; name: string; phone: string | null; market_id: number; market: string; owed: number; promised_day: string | null; reasons: Reason[]; visited: boolean;
+  picture?: string | null; lon?: number | null; lat?: number | null; moved_from?: string | null; missed_days?: number; added_min?: number | null;
 };
 export type PlanMarket = { id: number; name: string; closed_days: number[]; haat_days: number[]; ready: boolean };
 export type DayPlan = {
+  asks?: import("./dealerApp").Ask[];
   day: string; status: "suggested" | "auto" | "confirmed"; auto_at: string; markets: PlanMarket[];
   salesmen: { id: number; name: string; checked_in: boolean; market_id: number | null; shops: PlanShop[] }[]; rest: PlanShop[];
 };

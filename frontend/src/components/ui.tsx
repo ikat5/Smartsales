@@ -10,12 +10,16 @@ import type { Status } from "@/lib/status";
 import { KpiTile, type Delta } from "./kit/kpi-tile";
 import { SegmentedControl } from "./kit/segmented";
 import { Skeleton } from "./kit/skeleton";
+import { useApp } from "./app/AppContext";
+import { AppPage } from "./app/AppPage";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./kit/collapsible";
 
 /**
  * Page frame. `back` adds a link to the dashboard; `summary` is the plain-language answer shown first ("In short").
  */
 export function Page({ title, intro, children, ready = true, back, summary, action }: { title: string; intro?: React.ReactNode; children: React.ReactNode; ready?: boolean; back?: { href: string; label: string }; summary?: React.ReactNode; icon?: IconName; action?: React.ReactNode }) {
+  const app = useApp();
+  if (app && !app.wide) return <AppPage title={title} intro={intro} ready={ready} back={back?.href} action={action}>{children}</AppPage>;
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6" data-ready={ready ? "1" : undefined}>
       {back && (
@@ -62,12 +66,12 @@ const KIND = {
 const SIZE = { md: "min-h-11 px-4 py-2 text-sm sm:min-h-10", lg: "min-h-12 px-5 py-2.5 text-base" };
 
 export function LinkButton({ href, children, kind = "primary", size = "md" }: { href: string; children: React.ReactNode; kind?: "primary" | "secondary"; size?: "md" | "lg" }) {
-  return <Link href={href} className={`${BTN} ${KIND[kind]} ${SIZE[size]}`}>{children}</Link>;
+  return <Link href={href} data-kind={kind} data-size={size} className={`${BTN} ${KIND[kind]} ${SIZE[size]}`}>{children}</Link>;
 }
 
 export function Card({ title, aside, children, className = "" }: { title?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-hairline bg-surface p-4 shadow-card sm:p-5 ${className}`}>
+    <section data-card className={`min-w-0 rounded-2xl border border-hairline bg-surface p-4 shadow-card sm:p-5 ${className}`}>
       {(title || aside) && (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           {title && <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">{title}</h2>}
@@ -123,7 +127,7 @@ export function Select<T extends string | number>({ value, onChange, options, la
 /** `loading` keeps the label and blocks a second press while the request runs. */
 export function Button({ children, onClick, kind = "primary", disabled, type = "button", testId, size = "md", loading }: { children: React.ReactNode; onClick?: () => void; kind?: "primary" | "secondary" | "danger"; disabled?: boolean; type?: "button" | "submit"; testId?: string; size?: "md" | "lg"; loading?: boolean }) {
   return (
-    <button data-testid={testId} type={type} onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined} className={`${BTN} ${KIND[kind]} ${SIZE[size]}`}>
+    <button data-testid={testId} type={type} onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined} data-kind={kind} data-size={size} className={`${BTN} ${KIND[kind]} ${SIZE[size]}`}>
       {children}
     </button>
   );

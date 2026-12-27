@@ -1,19 +1,25 @@
 "use client";
 import type { Map as MLMap } from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { drawDay, hereAt, hereLayers } from "@/components/dayLayers";
+import { drawDay, hereAt, hereLayers, walkedColor } from "@/components/dayLayers";
+import { AppPage } from "@/components/app/AppPage";
+import { Glyph } from "@/components/app/Glyph";
+import { MenuRow } from "@/components/app/MeParts";
+import { Btn, PersonRing, PhotoRow, StopDot } from "@/components/app/patterns";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
 import { MapLegend } from "@/components/kit/map-legend";
 import { StatusPill } from "@/components/kit/status-pill";
 import { MapView, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { TagBadge } from "@/components/Tag";
-import { Button, Card, Empty, ErrorBox, Field, LinkButton, Loading, Notice, Page, inputCls } from "@/components/ui";
+import { Button, Details, Empty, ErrorBox, Field, Loading, Notice, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { LIVE_STATE, livePoints, minutesSince, type Live, type LiveDay, type LiveMan } from "@/lib/live";
 import { mapChrome } from "@/lib/mapTheme";
-import { digits } from "@/lib/order";
-import { percent } from "@/lib/routeMap";
+import { ringTone } from "@/lib/appLook";
+import { digits, money } from "@/lib/order";
 import { fc, markFor } from "@/lib/supply";
 import { useTheme } from "@/lib/theme";
 import { hhmm } from "@/lib/tracking";
@@ -49,14 +55,16 @@ function Incident({ man }: { man: LiveMan }) {
   );
 }
 
-export default function DealerLivePage() {
+function Team() {
   const { t, lang } = useLang();
+  const params = useSearchParams();
   const live = useApi<Live>("/trade/dealer/live");
-  const [chosen, setChosen] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number | null>(() => Number(params.get("man")) || null);
+  const [dayOpen, setDayOpen] = useState(false);
   const day = useApi<LiveDay>(chosen ? `/trade/dealer/live/${chosen}` : null);
   const [map, setMap] = useState<MLMap | null>(null);
   const theme = useTheme(), mark = markFor(theme), chrome = useMemo(() => mapChrome(theme), [theme]);
-  const walked = theme === "dark" ? mark.live : "#1d4ed8";
+  const walked = walkedColor(theme === "dark", mark.live);
   const more = live.reload, moreDay = day.reload;
   useEffect(() => {
     const id = setInterval(() => { if (document.visibilityState === "visible") { more(); moreDay(); } }, EVERY_MS);
@@ -68,7 +76,7 @@ export default function DealerLivePage() {
     if (!map || !men) return;
     drawDay(map, chosen && d ? d.map : { demo: false, market: null, shops: [], path: [] }, { mark, chrome, walked });
     setLayer(map, "live-men", chosen ? fc([]) : livePoints(men), [
-      { id: "live-men-c", type: "circle", paint: { "circle-radius": 10, "circle-color": ["case", ["==", ["get", "old"], 1], mark.other, walked], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 3 } },
+      { id: "live-men-c", type: "circle", paint: { "circle-radius": 15, "circle-color": ["case", ["==", ["get", "old"], 1], mark.other, walked], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 3 } },
       nameLayer("live-men-t", 1.3),
     ]);
     const m = chosen && d ? d.salesman : null, place = m?.lon != null && m.lat != null ? { lon: m.lon, lat: m.lat } : null;
@@ -82,58 +90,56 @@ export default function DealerLivePage() {
   const open = useRef<(id: number) => void>(() => {});
   open.current = (id) => setChosen(id);
 
-  const page = (body: React.ReactNode) => <Page title={t("liveTitle")} intro={t("liveIntro")} back={{ href: "/dealer", label: t("today") }}>{body}</Page>;
-  if (live.error && !live.data) return page(<ErrorBox error={live.error} onRetry={live.reload} />);
-  if (!live.data || !men) return page(<Loading what={t("liveTitle")} />);
-  if (!men.length) return page(<Empty title={t("liveNobody")} />);
+  if (live.error && !live.data) return <AppPage title={t("liveTitle")}><ErrorBox error={live.error} onRetry={live.reload} /></AppPage>;
+  if (!live.data || !men) return <AppPage title={t("liveTitle")} ready={false}><Loading what={t("liveTitle")} /></AppPage>;
+  if (!men.length) return <AppPage title={t("liveTitle")}><Empty title={t("liveNobody")} /></AppPage>;
   const n = (k: Parameters<typeof t>[0], v: Record<string, string | number>) => digits(t(k, v), lang);
-  const at = live.data.at;
-  return page(
-    <>
-      {live.error && <ErrorBox error={live.error} onRetry={live.reload} />}
-      {day.error && <ErrorBox error={day.error} onRetry={day.reload} />}
-      <Card>
+  const at = live.data.at, man = men.find((m) => m.id === chosen) ?? null, working = men.filter((m) => m.state === "online" || m.state === "no_contact").length;
+  const state = (m: LiveMan) => <StatusPill status={LIVE_STATE[m.state].status} label={t(LIVE_STATE[m.state].label)} testId="live-state" />;
+  const doing = (m: LiveMan) => (m.next_shop && (m.state === "online" || m.state === "no_contact") ? t("goingTo", { shop: m.next_shop }) : m.market ?? "");
+  const stats: [string, string][] = man ? [[n("nOfN", { n: man.done, all: man.shops }), t("shopsWord")], ...(man.sold === undefined ? [] : [[money(man.sold, lang), t("orders")] as [string, string]]), ...(man.collected === undefined ? [] : [[money(man.collected, lang), t("collectedWord")] as [string, string]])] : [];
+  return (
+    <div data-ready="1" className="lg:mx-auto lg:max-w-[760px]">
+      <div className="ap-map relative">
         <MapView onReady={(m) => { setMap(m); m.on("click", "live-men-c", (e) => open.current(Number(e.features?.[0]?.properties.id))); }} className="h-[50dvh] min-h-[320px]" label={t("liveTitle")} />
-        {chosen && <div className="mt-2"><Button kind="secondary" size="lg" onClick={() => setChosen(null)} testId="live-all">{t("liveAll")}</Button></div>}
+        <div className="ap-top"><div className="ap-float flex min-h-14 items-center gap-1 px-2">
+          {man ? <button type="button" className="ap-round" aria-label={t("liveAll")} onClick={() => setChosen(null)} data-testid="live-all"><Glyph name="back" /></button> : <span className="w-3" />}
+          <h1 className="ap-name min-w-0 flex-1 truncate">{n("teamWorking", { n: working, all: men.length })}</h1>
+        </div></div>
+      </div>
+      <div className="ap-sheet"><div className="ap-screen !p-0 space-y-4" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
+        {live.error && <ErrorBox error={live.error} onRetry={live.reload} />}
+        {day.error && <ErrorBox error={day.error} onRetry={day.reload} />}
+        {!man ? <ul>{men.map((m) => (
+          <li key={m.id} data-testid="live-man"><PhotoRow testId="live-open" name={m.name} onClick={() => setChosen(m.id)} lead={<PersonRing name={m.name} done={m.done} all={m.shops} tone={m.market ? ringTone(m.done, m.shops, m.state === "no_contact", m.state !== "not_started") : undefined} />}
+            fact={m.shops > 0 ? n("dayOf", { done: m.done, n: m.shops }) : undefined} right={state(m)} /></li>))}</ul> : (
+          <div data-testid="live-one" className="space-y-4">
+            <PhotoRow name={<span className="ap-heading">{man.name}</span>} fact={doing(man)} lead={<PersonRing name={man.name} done={man.done} all={man.shops} />} right={man.phone && <a className="ap-round bg-[var(--c-soft)] text-[var(--c-text,var(--c))]" aria-label={t("liveCall")} href={`tel:${man.phone}`}><Glyph name="phone" /></a>} />
+            {man.shops > 0 && <dl className="ap-stats">{stats.map(([value, label]) => <div key={label} className="flex flex-col-reverse justify-end"><dt className="ap-detail">{label}</dt><dd className="ap-heading break-words">{value}</dd></div>)}</dl>}
+            {!!man.doubtful && <PhotoRow href="/dealer/visits" testId="live-doubtful" lead={<span className="text-watch-700"><Glyph name="warn" /></span>} name={n(man.doubtful === 1 ? "visitCheck" : "visitsCheck", { n: man.doubtful })} right={<Glyph name="right" size={18} />} />}
+            {man.state === "no_contact" && <Notice kind="warn">{man.seen_at ? n("liveSilent", { m: minutesSince(man.seen_at, at) }) : t("liveNever")}</Notice>}
+            {!!man.waiting && <p className="ap-text">{n("liveWaiting", { n: man.waiting })}</p>}
+            {!!man.refused && <p className="ap-text">{n("liveRefused", { n: man.refused })}</p>}
+            {man.market && <Btn onClick={() => setDayOpen(true)} disabled={!d} testId="live-day">{t("seeDay")}</Btn>}
+            <Details summary={t("tdMore")}><div className="space-y-3">
+              <div>{state(man)}</div>
+              {man.seen_at && <p className="ap-detail">{n("liveSeen", { time: hhmm(man.seen_at), m: minutesSince(man.seen_at, at) })}</p>}
+              {man.last_at && <p className="ap-detail">{n("livePlace", { time: hhmm(man.last_at), m: Math.round(man.accuracy ?? 0) })} {man.source_tag && man.source_tag !== "real" && <TagBadge tag={man.source_tag} />}</p>}
+            </div></Details>
+            {man.state === "no_contact" && <><Incident man={man} /><MenuRow icon="team" label={t("liveHandOver")} href="/dealer/plan" /><MenuRow icon="box" label={t("liveStock")} href="/dealer/stock" /><p className="ap-detail">{t("liveStockHelp")}</p></>}
+          </div>)}
         <MapLegend title={t("mapKey")} items={[{ color: walked, label: t("liveKeyNow") }, { color: mark.other, label: t("liveKeyOld") }, ...(chosen ? [{ color: mark.visited, label: t("keyVisited") }, { color: mark.depot, label: t("keyNoOrder") }, { color: mark.pending, label: t("keyPending") }, { color: mark.dealer, label: t("keyNext") }, { color: walked, label: t("keyWalked") }, { color: mark.chain, label: t("keyPlan"), dashed: true }] : [])]} />
-      </Card>
-      <ul className="space-y-3">
-        {men.map((m) => {
-          const s = LIVE_STATE[m.state], ago = m.seen_at ? minutesSince(m.seen_at, at) : null;
-          return (
-            <li key={m.id} data-testid="live-man">
-              <Card>
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-display text-lg font-semibold text-ink">{m.name}{m.market && <span className="font-normal text-ink-2"> · {m.market}</span>}</h2>
-                    <StatusPill status={s.status} label={t(s.label)} testId="live-state" />
-                  </div>
-                  {m.shops > 0 && <p className="text-ink">{n("wayDone", { done: m.done, n: m.shops, left: m.shops - m.done, pct: percent(m.done, m.shops) })}{m.next_shop && m.state !== "finished" && ` ${t("intNext", { shop: m.next_shop })}`}</p>}
-                  {m.state === "no_contact" && <Notice kind="warn">{ago == null ? t("liveNever") : n("liveSilent", { m: ago })}</Notice>}
-                  {m.seen_at && <p className="text-ink-2">{n("liveSeen", { time: hhmm(m.seen_at), m: ago ?? 0 })}</p>}
-                  {m.last_at && <p className="text-ink-2">{n("livePlace", { time: hhmm(m.last_at), m: Math.round(m.accuracy ?? 0) })} {m.source_tag && m.source_tag !== "real" && <TagBadge tag={m.source_tag} />}</p>}
-                  {!!m.waiting && <p className="text-ink">{n("liveWaiting", { n: m.waiting })}</p>}
-                  {!!m.refused && <p className="text-ink">{n("liveRefused", { n: m.refused })}</p>}
-                  <div className="flex flex-wrap gap-2">
-                    {m.market && <Button size="lg" kind={chosen === m.id ? "primary" : "secondary"} onClick={() => setChosen(m.id)} testId="live-open">{t("liveOpen")}</Button>}
-                    {m.phone && <a className="inline-flex min-h-12 items-center rounded-xl border border-hairline px-4 font-medium text-ink" href={`tel:${m.phone}`}>{t("liveCall")}</a>}
-                  </div>
-                  {m.state === "no_contact" && (
-                    <>
-                      <Incident man={m} />
-                      <div className="flex flex-wrap gap-2">
-                        <LinkButton href="/dealer/plan" kind="secondary" size="lg">{t("liveHandOver")}</LinkButton>
-                        <LinkButton href="/dealer/stock" kind="secondary" size="lg">{t("liveStock")}</LinkButton>
-                      </div>
-                      <p className="text-sm text-ink-2">{t("liveStockHelp")}</p>
-                    </>
-                  )}
-                </div>
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
-    </>,
+      </div></div>
+      <Drawer open={dayOpen && !!d} onOpenChange={setDayOpen} showSwipeHandle>
+        <DrawerContent lang={lang}><DrawerHeader><DrawerTitle className="ap-heading">{man && t("dayOfMan", { name: man.name })}</DrawerTitle></DrawerHeader>
+          <ol className="min-h-0 overflow-y-auto px-5 pb-6" data-testid="live-stops">{d?.map.shops.map((s, i) => <li key={s.id} className="ap-row"><StopDot n={i + 1} state={s.visited ? "done" : s.moved_from ? "moved" : "left"} /><span className="min-w-0 flex-1 break-words">{s.name}</span>{s.visited && <span className="ap-detail">{t("keyVisited")}</span>}</li>)}</ol>
+        </DrawerContent>
+      </Drawer>
+    </div>
   );
+}
+
+/** Where the own salesmen are during work, on the whole map; a tap opens one of them. */
+export default function DealerLivePage() {
+  return <Suspense><Team /></Suspense>;
 }

@@ -46,6 +46,8 @@ test("order, delivery and payment without internet: a restart of the page keeps 
   await expect(page.getByTestId("shop-row")).toHaveCount(2);
   await expect(page.getByTestId("outbox")).toContainText(en.offNow);
   await page.getByTestId("open-shop").nth(1).click();
+  await page.getByTestId("start-visit").click();
+  await page.getByTestId("qty-more").click();
   await page.getByTestId("qty").fill("3");
   await page.getByTestId("submit-order").click();
   await page.getByTestId("confirm-order").click();
@@ -54,10 +56,13 @@ test("order, delivery and payment without internet: a restart of the page keeps 
   await page.getByTestId("collected-amount-31").fill("100");
   await page.getByTestId("submit-delivery-31").click();
   await page.waitForURL("**/sr/shops");
+  await page.getByTestId("open-shop").first().click();
   await page.getByTestId("pay-open").click();
-  await page.getByTestId("pay-paid").fill("200");
+  for (const k of ["2", "00"]) await page.getByRole("button", { name: k, exact: true }).click();
   await page.getByTestId("pay-save").click();
+  await page.waitForURL("**/sr/shops/visit?shop=7"); // the app goes back to the shop by itself, from the phone
   await expect(page.getByTestId("outbox")).toContainText("3 saved on this phone");
+  await page.goto("/sr/shops");
   await expect(page.getByTestId("shop-waiting")).toHaveCount(2);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/offline.png` });
   await page.unroute("**/api/**");
@@ -82,8 +87,9 @@ test("what the server refuses stays on the phone with its reason until the sales
   await context.setOffline(true);
   const cut = (r: Route) => r.abort("internetdisconnected"); // the faked API would answer without internet too
   await page.route("**/payment", cut);
+  await page.getByTestId("open-shop").first().click();
   await page.getByTestId("pay-open").click();
-  await page.getByTestId("pay-paid").fill("200");
+  for (const k of ["2", "00"]) await page.getByRole("button", { name: k, exact: true }).click();
   await page.getByTestId("pay-save").click();
   await expect(page.getByTestId("outbox")).toContainText("1 saved on this phone");
   await page.unroute("**/payment", cut);
@@ -103,6 +109,8 @@ test("saved work comes back when the browser lost its quick copy (a dead battery
   await page.getByTestId("collected-amount-31").fill("100");
   await page.getByTestId("submit-delivery-31").click();
   await expect(page.getByTestId("sync-state")).toContainText("1 saved on this phone");
+  await page.waitForURL("**/sr/shops");
+  await expect(page.getByTestId("shop-row").first()).toBeVisible();
   await page.evaluate(() => localStorage.removeItem("ss_outbox"));
   await page.goto("/sr/shops");
   await expect(page.getByTestId("sync-state")).toContainText("1 saved on this phone");

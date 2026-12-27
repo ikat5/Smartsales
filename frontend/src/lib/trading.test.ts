@@ -13,7 +13,8 @@ it("needs an amount, and a transaction number unless it was cash", () => {
 it("wants every product counted and sees a difference", () => {
   const a: Arrival = { day: "2026-12-28", lines: [{ product_id: 1, name: "A", cartons: 2, sent: 24 }, { product_id: 2, name: "B", cartons: 1, sent: null }] };
   expect(countedLines(a, { 1: "24" })).toBeNull();
-  expect(countedLines(a, { 1: "24", 2: "5" })).toEqual({ lines: [{ product_id: 1, qty: 24 }, { product_id: 2, qty: 5 }], differs: false });
+  expect(countedLines(a, { 1: "24", 2: "5" })).toEqual({ lines: [{ product_id: 1, qty: 24, damaged: 0 }, { product_id: 2, qty: 5, damaged: 0 }], differs: false });
+  expect(countedLines(a, { 1: "24", 2: "5" }, { 1: "২" })).toMatchObject({ lines: [{ damaged: 2 }, { damaged: 0 }], differs: true });
   expect(countedLines(a, { 1: "0", 2: "0" })?.differs).toBe(true);
 });
 

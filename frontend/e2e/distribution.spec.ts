@@ -61,7 +61,7 @@ test("every new page fits 360 px in both languages", async ({ page }) => {
   for (const lang of ["bn", "en"]) {
     for (const [role, path, seen] of [
       ["dealer", "/dealer", "waiting"], ["dealer", "/dealer/stock", "stock-row"], ["dealer", "/dealer/account", "shop-row"], ["dealer", "/dealer/account?shop=7", "entry"], ["dealer", "/dealer/account/order?shop=7", "product-row"],
-      ["dealer", "/dealer/closings", "closing"], ["dealer", "/dealer/returns", "decide"], ["sr", "/sr/closing", "book-cash"], ["sr", "/sr/deliver?order=1", "delivery-form-1"], ["shop", "/shop/account", "entry"], ["shop", "/shop", "owed"], ["sr", "/sr/verify/new", "register-send"],
+      ["dealer", "/dealer/closings", "closing"], ["dealer", "/dealer/returns", "decide"], ["sr", "/sr/closing", "book-cash"], ["sr", "/sr/deliver?order=1", "delivery-form-1"], ["shop", "/shop/account", "entry"], ["shop", "/shop", "product-row"], ["sr", "/sr/verify/new", "register-send"],
     ] as const) {
       await open(page, role, path, [], {}, lang);
       await expect(page.getByTestId(seen).first()).toBeVisible();
@@ -74,7 +74,7 @@ test("every new page fits 360 px in both languages", async ({ page }) => {
 test("today shows only what waits, each line with its page", async ({ page }) => {
   await open(page, "dealer", "/dealer");
   await expect(page.getByTestId("waiting")).toHaveCount(7); // no new shops, so no line for them
-  await expect(page.getByTestId("waiting").filter({ hasText: en.tdDue })).toContainText("3 shops, ৳8,200");
+  await expect(page.getByTestId("waiting").filter({ hasText: en.tdDue })).toContainText("3 shops, ৳ 8,200");
   await expect(page.getByTestId("plan-state")).toHaveText(en.tdPlanOpen);
   await page.getByTestId("waiting").filter({ hasText: en.tdReturns }).click();
   await expect(page).toHaveURL(/\/dealer\/returns$/);
@@ -99,7 +99,7 @@ test("an order nobody confirmed warns the dealer; too little stock offers goods 
   await open(page, "dealer", "/dealer/orders", sent, { "/trade/dealer/orders": { orders: [{ ...ORDER, status: "requested" }], return_reasons: [] }, "/trade/dealers/1": { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [] } });
   await page.route("**/orders/1/accept", (r) => { sent.push({ path: "accept", body: r.request().postDataJSON() }); return r.fulfill(sent.length === 1 ? { status: 409, json: { detail: "Not enough free stock: Lux" } } : { json: ORDER }); });
   await page.getByTestId("order").first().click();
-  await expect(page.getByTestId("origin")).toContainText(en.agreedNone);
+  await expect(page.getByTestId("not-agreed")).toHaveText(en.agreedNone);
   await page.getByTestId("answer-accept").click();
   await page.getByTestId("answer-later").click();
   await expect.poll(() => sent.map((s) => s.body.later)).toEqual([false, true]);
@@ -131,7 +131,7 @@ test("a failed delivery keeps the reason", async ({ page }) => {
 test("the salesman counts everything, and explains a difference", async ({ page }) => {
   const sent: Sent[] = [];
   await open(page, "sr", "/sr/closing", sent, {}, "bn");
-  await expect(page.getByTestId("book-cash")).toHaveText("৳১,৫০০");
+  await expect(page.getByTestId("book-cash")).toHaveText("৳ ১,৫০০");
   const send = page.getByTestId("closing-send"), alert = (text: string) => page.getByRole("alert").filter({ hasText: text });
   await send.click();
   await expect(alert(bn.clNeedCount)).toBeVisible();
@@ -168,8 +168,12 @@ test("the dealer accepts a hand-over, decides a return and takes a wrong payment
 test("the shop cancels an order that waits, after one more question", async ({ page }) => {
   const sent: Sent[] = [];
   const order = { id: 9, order_no: "270303-9", order_day: "2027-03-03", delivery_day: "2027-03-04", status: "requested", dealer: null, dealer_phone: null, own: true, total: 100, source_tag: "real", lines: [], events: [] };
-  await open(page, "shop", "/shop/orders", sent, { "/shops/me/orders": [order, { ...order, id: 8, status: "placed" }] });
-  await expect(page.getByTestId("cancel-order")).toHaveCount(1);
+  const track = (o: object) => ({ order: o, salesman: null, before: null, live: null, way: null, shop: null }), placed = { ...order, id: 8, status: "placed" };
+  await open(page, "shop", "/shop/orders/track?order=8", sent, { "/shops/me/orders/8/track": track(placed) });
+  await expect(page.getByTestId("track-steps")).toBeVisible();
+  await expect(page.getByTestId("cancel-order")).toHaveCount(0); // the dealer accepted it
+  await open(page, "shop", "/shop/orders", sent, { "/shops/me/orders": [order, placed], "/shops/me/orders/9/track": track(order) });
+  await page.getByTestId("shop-order").first().click();
   await page.getByTestId("cancel-order").click();
   expect(sent).toEqual([]);
   await page.getByTestId("cancel-yes").click();
@@ -178,7 +182,7 @@ test("the shop cancels an order that waits, after one more question", async ({ p
 
 test("a problem on the way goes to the dealer", async ({ page }) => {
   const sent: Sent[] = [];
-  await open(page, "sr", "/sr", sent, { "/field/sr/today": { name: "Kamal", market: "Colony Bazar", attendance: null }, "/field/sr/route-map": { demo: false, market: { name: "Colony Bazar", fence: null }, shops: [], path: [] } });
+  await open(page, "sr", "/sr/me", sent, { "/field/sr/today": { name: "Kamal", market: "Colony Bazar", attendance: null }, "/field/sr/route-map": { demo: false, market: { name: "Colony Bazar", fence: null }, shops: [], path: [] } });
   await page.getByText(en.probTitle).click();
   await page.getByTestId("problem-note").fill("Flat tyre");
   await page.getByTestId("problem-send").click();

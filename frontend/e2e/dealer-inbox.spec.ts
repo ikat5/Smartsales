@@ -38,6 +38,7 @@ async function openInbox(page: Page, asked: string[] = []) {
     localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 }));
   });
   await page.goto("/dealer/orders");
+  if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByTestId("orders-all").click(); // phones open the short list first
 }
 
 test("dealer sees each order once, as a card with a status word, in Bangla, at 360 px", async ({ page }) => {
@@ -53,7 +54,7 @@ test("dealer sees each order once, as a card with a status word, in Bangla, at 3
   await expect(page.getByTestId("dealer-bar")).toBeVisible();
   await expect(tabs).toBeVisible();
   await expect(tabs).toContainText("অর্ডার");
-  await expect(tabs).toContainText("বাকি");
+  await expect(tabs).toContainText("টাকা");
   await expect(tabs).toContainText("মজুত");
   // sticky print bar sits cleanly above the shared bottom tab bar without overlap
   const [barBox, tabBox] = await Promise.all([page.getByTestId("dealer-bar").boundingBox(), tabs.boundingBox()]);
@@ -125,6 +126,6 @@ test("dealer map shows route legend in words at 360 px", async ({ page }) => {
   await expect(page.getByTestId("dealer-map-legend")).toContainText("R9");
   await expect(page.getByTestId("dealer-map-legend")).toContainText("সড়ক পথ");
   await expect(page.getByTestId("route-badge-9")).toHaveText("সড়ক পথ");
-  await expect(page.getByRole("navigation", { name: "প্রধান মেনু" })).toBeVisible();
+  await expect(page.getByTestId("back")).toBeVisible(); // a page inside a task has the way back instead of the menu
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

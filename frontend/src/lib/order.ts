@@ -2,7 +2,7 @@ import type { Reason } from "./dayPlan";
 import { translate, type Key, type Lang } from "./i18n";
 
 // Orders are in pieces. The server decides every price and time; the phone sends only product, pieces and "refused".
-export type Product = { id: number; name: string; price: number; case_size: number | null; free?: number | null };
+export type Product = { id: number; name: string; price: number; case_size: number | null; free?: number | null; category?: string | null; picture?: string | null };
 export type Cart = Record<number, { qty: number; refused: boolean }>;
 export type ShopStatus = "open" | "ordered" | "no_order" | null;
 /** An order that is not finished; the salesman brings it and does not write it a second time. */
@@ -11,15 +11,19 @@ export type Due = { phone: string | null; reasons: Reason[]; owed: number | null
 /** What the shop still gets, in money: after a part delivery that is less than the order. */
 export const toDeliver = (o: Pick<OpenOrder, "total" | "left_total">) => o.left_total ?? o.total;
 
+/** Place, picture, and where a stop came from: `moved_from` is the day it was missed, `only_jobs` what is left to do there. */
+export type StopFacts = { no: number; lon: number | null; lat: number | null; address: string | null; picture: string | null; moved_from: string | null; missed_days: number; only_jobs: string[] | null; visit_ts: string | null; verdict: string | null; result: string | null };
+
 export type Plan = {
   market: { id: number; name: string } | null;
-  routes: { id: number; name: string; shops: ({ id: number; name: string | null; owner_name: string | null; seq: number; visit_id: number | null; status: ShopStatus } & Partial<Due>)[] }[];
+  routes: { id: number; name: string; shops: ({ id: number; name: string | null; owner_name: string | null; seq: number; visit_id: number | null; status: ShopStatus } & Partial<Due> & Partial<StopFacts>)[] }[];
 };
 export type OrderReply = {
   visit_id: number;
   minutes: number | null;
   failed: number;
   failed_today: number;
+  verdict?: string | null;
   order: { id: number; order_no: string; status: "requested" | "cancelled"; delivery_day: string; total: number; lines: number } | null;
 };
 
@@ -33,8 +37,8 @@ export const digits = (text: string, lang: Lang): string => (lang === "bn" ? tex
 
 const taka = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }); // lakh grouping; 10.5 stays 10.5
 
-/** `৳` and lakh grouping, in the digits of `lang`. */
-export const money = (v: number, lang: Lang): string => digits("৳" + taka.format(v), lang);
+/** `৳`, a space that never breaks, and lakh grouping, in the digits of `lang`. */
+export const money = (v: number, lang: Lang): string => digits("৳\u00a0" + taka.format(v), lang);
 
 /** Whole pieces only; Bengali digits count; anything else (empty, a minus, a decimal point, letters) is 0 so a typo never becomes a big order. */
 export const parseQty = (text: string): number => (/^\s*\d+\s*$/.test(toLatin(text)) ? Math.min(Number(toLatin(text)), MAX_QTY) : 0);
@@ -73,7 +77,7 @@ export const toPayload = (cart: Cart, cancel = false) => ({
   cancel,
 });
 
-export const filterProducts = (products: Product[], q: string) => {
+export const filterProducts = <P extends Product>(products: P[], q: string): P[] => {
   const s = q.trim().toLowerCase();
   return s ? products.filter((p) => p.name.toLowerCase().includes(s)) : products;
 };

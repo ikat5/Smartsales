@@ -1,34 +1,36 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
-import { StatusPill } from "@/components/kit/status-pill";
 import { PingStatus } from "@/components/PingStatus";
-import { SrRouteMap } from "@/components/SrRouteMap";
-import { Button, Card, Empty, ErrorBox, LinkButton, Loading, Notice, Page } from "@/components/ui";
+import { SrRouteMap, type Goal } from "@/components/SrRouteMap";
+import { useOutbox } from "@/components/Outbox";
+import { Glyph } from "@/components/app/Glyph";
+import { Btn, MovedTag, Photo } from "@/components/app/patterns";
+import { Empty, ErrorBox, Loading, Notice, Page } from "@/components/ui";
 import { api } from "@/lib/api";
+import { longDay } from "@/lib/appLook";
 import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
 import { translate, useLang } from "@/lib/i18n";
+import { dhakaToday } from "@/lib/inbox";
 import type { GeoProblem } from "@/lib/location";
-import { digits } from "@/lib/order";
+import { digits, money, type Plan } from "@/lib/order";
 import { inPhoneApp } from "@/lib/phoneApp";
-import type { RouteMap } from "@/lib/routeMap";
+import { progress, type RouteMap } from "@/lib/routeMap";
+import { readyOrders, stopsOf } from "@/lib/srDay";
+import { initials } from "@/lib/supply";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
+import type { SrToday } from "./DayState";
 import { Interrupted } from "./Interrupted";
 import { LoadFailed } from "./LoadFailed";
-import { Problem } from "./Problem";
 
-type Today = {
-  name: string | null;
-  market: string | null;
-  attendance: { status: "on_time" | "late"; checked_in_at: string; distance_m: number } | null;
-  ended_at?: string | null;
-};
-
+/** The map and one next step: check in, go to the next shop, or finish the day. */
 export default function SrPage() {
   const { t, lang } = useLang();
-  const today = useApi<Today>("/field/sr/today");
+  const today = useApi<SrToday>("/field/sr/today");
   const route = useApi<RouteMap>("/field/sr/route-map");
+  const plan = useApi<Plan>("/field/sr/routes");
+  const waiting = useOutbox().length;
   const phoneApp = inPhoneApp(); // the Android app checks in and sends the position itself
   const demo = !!route.data?.demo && !phoneApp; // the clicks give the position, so the GPS must not
   const [busy, setBusy] = useState(false);
@@ -59,46 +61,55 @@ export default function SrPage() {
 
   if (today.error) return <LoadFailed error={`${t("loadError")} ${today.error}`} onRetry={today.reload} />;
   if (!today.data) return <Loading what={t("today")} />;
-  const d = today.data;
-  const at = d.attendance;
-  // Bangladesh time, whatever the phone's zone; Bengali digits are static text (DESIGN.md 3.1)
-  const time = at ? digits(new Date(at.checked_in_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }), lang) : "";
-  return (
-    <Page title={d.name ? `${t("today")}: ${d.name}` : t("today")} icon="route">
-      {!d.market ? (
-        <Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty>
-      ) : (
-        <>
-          {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
-          {problem && <ErrorBox error={problem} />}
-          {working && route.data && <Interrupted route={route.data} />}
-          {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={today.reload} />}
-          <Card>
-            <h2 className="font-display text-xl font-semibold text-ink">{t("todayMarket", { market: d.market })}</h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <StatusPill
-                status={at && at.status === "on_time" ? "good" : "watch"}
-                label={at ? t(at.status === "late" ? "checkedInLate" : "checkedInOnTime") : t("notCheckedIn")}
-                testId="check-in-state"
-              />
-              {at && <time className="font-mono tabular-nums text-ink-2" data-testid="check-in-time">{time}</time>}
-              {at && d.ended_at ? <StatusPill status="good" label={t("workEnded")} testId="work-ended" /> : at && route.data && !demo && !phoneApp && <PingStatus />}
-            </div>
-            <p className="mt-3">{at ? t("nextShops") : t(phoneApp ? "nextStartWork" : "nextCheckIn", { market: d.market })}</p>
-          </Card>
-          <Problem />
-          <LinkButton href="/sr/month" kind="secondary" size="lg">{t("moTitle")}</LinkButton>
-          {(at || (route.data && !demo && !phoneApp)) && <BottomBar>
-            <BarAction>
-              {at ? (
-                <LinkButton href="/sr/shops" size="lg">{t("goShops")}</LinkButton>
-              ) : (
-                <Button size="lg" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Button>
-              )}
-            </BarAction>
-          </BottomBar>}
-        </>
-      )}
-    </Page>
+  const d = today.data, at = d.attendance;
+  if (!d.market) return <Page title={d.name ? `${t("today")}: ${d.name}` : t("today")}><Empty title={t("todayEmpty")}>{t("todayEmptyText")}</Empty></Page>;
+  if (route.error) return <LoadFailed error={route.error} onRetry={route.reload} />;
+  if (!route.data) return <Loading what={t("myRoute")} />;
+  const p = progress(route.data.shops);
+
+  const top = (
+    <Link href="/sr/me" className="ap-float flex min-h-[56px] items-center gap-3 px-2 py-2 pr-4" data-testid="day-pill">
+      <span className="ap-dot !h-10 !w-10 !rounded-full" data-tone="done">{initials(d.name ?? "") || <Glyph name="me" size={20} />}</span>
+      <span className="min-w-0 flex-1"><h1 className="ap-name truncate">{p.n ? digits(t("dayOf", { done: p.done, n: p.n }), lang) : d.name ?? t("today")}</h1><span className="ap-detail block truncate">{digits(longDay(dhakaToday(), lang), lang)}</span></span>
+      <span className={waiting ? "text-watch-700" : "text-good-700"}><Glyph name={waiting ? "mobile" : "cloudOk"} /></span>
+    </Link>
   );
+
+  const sheet = (goal: Goal | null) => {
+    const stop = goal?.shop ? stopsOf(plan.data).find((s) => s.id === goal.shop!.id) : undefined;
+    const orders = stop ? readyOrders(stop).length : 0, owed = stop?.owed ?? 0;
+    const place = goal && (
+      <div className="flex items-center gap-4" data-testid="way">
+        <Photo name={goal.name} path={goal.shop?.picture} size={82} />
+        <div className="min-w-0"><MovedTag days={goal.shop?.missed_days ?? 0} /><h2 className="ap-heading break-words">{goal.name}</h2><div className="ap-detail">{goal.way}</div></div>
+      </div>
+    );
+    return (
+      <div className="space-y-4">
+        {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}><span data-testid="check-in-reply">{digits(checkInMessage(reply, lang), lang)}</span></Notice>}
+        {problem && <ErrorBox error={problem} />}
+        {working && <Interrupted route={route.data!} />}
+        {d.ended_at ? (
+          <><div data-testid="work-ended"><h2 className="ap-heading">{t("workEnded")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/day-end" testId="finish-day">{t("finishDay")}</Btn></>
+        ) : !at ? (
+          <>{place}{!demo && (phoneApp ? <p className="ap-text">{t("nextStartWork", { market: d.market! })}</p> : <><p className="ap-detail">{t("nextCheckIn", { market: d.market! })}</p><Btn onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("checkIn")}</Btn></>)}</>
+        ) : goal?.shop ? (
+          <>
+            {place}
+            {(orders > 0 || owed > 0) && (
+              <div className="grid grid-cols-2 gap-3">
+                {orders > 0 && <span className="flex items-center gap-3 text-ink"><Glyph name="truck" size={26} /><span><span className="ap-detail block">{t("jobsDeliver")}</span><b className="ap-name block">{digits(t("nOrders", { n: orders }), lang)}</b></span></span>}
+                {owed > 0 && <span className="flex items-center gap-3 text-ink"><Glyph name="cash" size={26} /><span><span className="ap-detail block">{t("jobsCollect")}</span><b className="ap-name block">{money(owed, lang)}</b></span></span>}
+              </div>
+            )}
+            <Btn icon="go" href={`/sr/shops/visit?shop=${goal.shop.id}`} testId="go-shop">{t("goShop")}</Btn>
+          </>
+        ) : p.n > 0 ? (
+          <><div><h2 className="ap-heading">{t("allDone")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/day-end" testId="finish-day">{t("finishDay")}</Btn></>
+        ) : place}
+        {working && !demo && !phoneApp && <PingStatus />}
+      </div>
+    );
+  };
+  return <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={() => { today.reload(); plan.reload(); }} top={top} sheet={sheet} />;
 }

@@ -25,7 +25,7 @@ function History() {
       {data.map((m) => (
         <li key={m.id} className="py-2">
           <div className="flex justify-between gap-2 text-ink"><span className="min-w-0 break-words">{m.product}</span><span className="tabular-nums">{digits(t("qtyPieces", { n: m.qty }), lang)}</span></div>
-          <div className="break-words text-ink-2">{[t(stockKey(m.kind)), m.salesman, m.order_no, m.note, digits(stamp(m.at), lang)].filter(Boolean).join(" · ")}</div>
+          <div className="break-words text-ink-2">{[t(stockKey(m.kind)), m.salesman, m.order_no, m.note, digits(stamp(m.at, lang), lang)].filter(Boolean).join(" · ")}</div>
         </li>
       ))}
     </ul>

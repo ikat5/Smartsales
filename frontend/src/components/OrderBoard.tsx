@@ -1,6 +1,5 @@
 "use client";
 import { LayoutGroup, MotionConfig, motion } from "motion/react";
-import { useSyncExternalStore } from "react";
 import { StatusPill } from "@/components/kit/status-pill";
 import { BOARD_ORDER, groupOrders } from "@/lib/board";
 import { orderStatusKey, type DealerOrder, type OrderStatus } from "@/lib/delivery";
@@ -13,20 +12,6 @@ import type { Status } from "@/lib/status";
 
 // Awaiting delivery needs the dealer, so it is "watch"; a cancelled order is a problem. The word always shows.
 export const STATUS_OF: Record<OrderStatus, Status> = { requested: "watch", placed: "watch", delivered: "good", part_delivered: "watch", cancelled: "problem" };
-
-const WIDE = "(min-width: 1024px)";
-/** True at 1024 px and up; false on the server. */
-export function useWide(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(WIDE);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
-}
 
 const shopOf = (o: DealerOrder) => o.shop_name ?? o.shop_owner ?? `#${o.shop_id}`;
 

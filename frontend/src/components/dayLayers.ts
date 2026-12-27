@@ -5,6 +5,10 @@ import { routeLine, routeShops, startPoint, visitedLine, type RouteMap } from "@
 import { fc, type MarkPalette } from "@/lib/supply";
 import { pathLine } from "@/lib/tracking";
 
+export const MOVED = "#FFC42E"; // the yellow of a stop from an earlier day (app.css --sun-500)
+/** The walked path has its own blue: darker on the light map. */
+export const walkedColor = (dark: boolean, live: string) => (dark ? live : "#1d4ed8");
+
 type Colors = { mark: MarkPalette; chrome: ReturnType<typeof mapChrome>; walked: string };
 
 /** One salesman's day: market, planned road, visited road, walked way and numbered shops. The salesman and the dealer see the same map. */
@@ -18,7 +22,7 @@ export function drawDay(map: MLMap, d: RouteMap, { mark, chrome, walked }: Color
   const st = ["get", "st"];
   setLayer(map, "sr-shops", routeShops(d.shops), [
     { id: "sr-shops-r", type: "circle", filter: ["==", st, "next"], paint: { "circle-radius": 17, "circle-color": mark.dealer, "circle-opacity": 0.35 } },
-    { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["match", st, "ordered", mark.visited, "open", mark.live, "no_order", mark.depot, mark.pending], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } },
+    { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["match", st, "ordered", mark.visited, "open", mark.live, "no_order", mark.depot, ["case", ["==", ["get", "m"], 1], MOVED, mark.pending]], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } },
     { id: "sr-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": chrome.markerStroke } },
     nameLayer("sr-shops-t", 1.3),
   ]);

@@ -11,9 +11,12 @@ export function shortDate(iso: string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export function stamp(iso?: string | null) {
+/** Day and time. In Bangla with the Bangla month; `digits` changes the numbers. */
+export function stamp(iso?: string | null, lang: "en" | "bn" = "en") {
   if (!iso) return "";
-  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const d = new Date(iso);
+  if (lang === "bn") return `${d.getDate()} ${d.toLocaleDateString("bn-BD", { month: "long" })} ${d.getFullYear()}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export const minutesToClock = (min: number) => {

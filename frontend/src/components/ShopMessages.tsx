@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { StatusPill } from "@/components/kit/status-pill";
-import { Button, Card, Details, ErrorBox, Field, Select, inputCls } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, Select, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Entry } from "@/lib/dealerOps";
 import { PAY_METHODS, parseAmount, payKey, type PayMethod } from "@/lib/delivery";
@@ -23,7 +23,7 @@ export function MessageRow({ m, shop = false }: { m: Message; shop?: boolean }) 
         <span className="min-w-0 break-words font-medium text-ink">{shop && `${m.shop} · `}{t(`msg_${m.kind}`, { amount: money(m.amount ?? 0, lang) })}</span>
         <StatusPill status={m.status === "open" ? "watch" : m.status === "accepted" ? "good" : "problem"} label={t(`msg_${m.status}`)} />
       </div>
-      <div className="break-words text-ink-2">{[digits(stamp(m.at), lang), m.method && t(payKey(m.method)), m.reference, ...(about || []), m.note].filter(Boolean).join(" · ")}</div>
+      <div className="break-words text-ink-2">{[digits(stamp(m.at, lang), lang), m.method && t(payKey(m.method)), m.reference, ...(about || []), m.note].filter(Boolean).join(" · ")}</div>
       {m.answer && <div className="break-words text-ink">{m.answer}</div>}
     </div>
   );
@@ -55,17 +55,15 @@ export function PaidForm({ onSaved }: { onSaved: () => void }) {
     }
   }
   return (
-    <Details summary={t("msgPay")}>
-      <div className="space-y-3" data-testid="paid-form">
-        <p className="text-base text-ink-2">{t("msgPayHelp")}</p>
-        <Field label={t("payPaid")}><input className={`${box} tabular-nums`} inputMode="decimal" value={f.amount} data-testid="paid-amount" onChange={(e) => set({ amount: e.target.value })} /></Field>
-        <Select label={t("payMethod")} value={f.method} onChange={(method) => set({ method })} testId="paid-method" options={PAY_METHODS.map((m) => ({ value: m, label: t(payKey(m)) }))} />
-        {f.method !== "cash" && <Field label={t("msgRef")}><input className={box} maxLength={64} autoCapitalize="characters" value={f.reference} data-testid="paid-ref" onChange={(e) => set({ reference: e.target.value })} /></Field>}
-        <Field label={t("payNote")}><input className={box} maxLength={500} value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
-        {problem && <ErrorBox error={problem} />}
-        <Button size="lg" onClick={send} loading={busy} testId="paid-send">{t("msgSend")}</Button>
-      </div>
-    </Details>
+    <div className="space-y-3" data-testid="paid-form">
+      <p className="text-base text-ink-2">{t("msgPayHelp")}</p>
+      <Field label={t("payPaid")}><input className={`${box} tabular-nums`} inputMode="decimal" value={f.amount} data-testid="paid-amount" onChange={(e) => set({ amount: e.target.value })} /></Field>
+      <Select label={t("payMethod")} value={f.method} onChange={(method) => set({ method })} testId="paid-method" options={PAY_METHODS.map((m) => ({ value: m, label: t(payKey(m)) }))} />
+      {f.method !== "cash" && <Field label={t("msgRef")}><input className={box} maxLength={64} autoCapitalize="characters" value={f.reference} data-testid="paid-ref" onChange={(e) => set({ reference: e.target.value })} /></Field>}
+      <Field label={t("payNote")}><input className={box} maxLength={500} value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+      {problem && <ErrorBox error={problem} />}
+      <Button size="lg" onClick={send} loading={busy} testId="paid-send">{t("msgSend")}</Button>
+    </div>
   );
 }
 

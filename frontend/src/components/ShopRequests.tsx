@@ -105,7 +105,7 @@ function Detail({ id, lang, company, onDone }: { id: number; lang: Lang; company
       )}
       {d.visits.map((v) => (
         <section key={v.id} className="space-y-3 rounded-xl border border-hairline p-4" data-testid="visit">
-          <h3 className="font-semibold text-ink">{t("reqVisitBy", { name: v.salesman ?? "–" })}, {digits(stamp(v.visited_at), lang)}</h3>
+          <h3 className="font-semibold text-ink">{t("reqVisitBy", { name: v.salesman ?? "–" })}, {digits(stamp(v.visited_at, lang), lang)}</h3>
           <StatusPill status={v.distance_m > FAR_M ? "problem" : "good"} label={digits(t("reqFar", { m: Math.round(v.distance_m) }), lang)} />
           <ul>{Object.entries(v.checklist).map(([k, ok]) => <li key={k} className={ok ? "text-ink" : "font-semibold text-problem-700"}>{optionLabel(lang, "check", k)}: {t(ok ? "answerYes" : "answerNo")}</li>)}</ul>
           {v.note && <p className="break-words text-ink">{v.note}</p>}
@@ -116,7 +116,7 @@ function Detail({ id, lang, company, onDone }: { id: number; lang: Lang; company
       <section>
         <h3 className="font-semibold text-ink">{t("appHistory")}</h3>
         <ol className="mt-2 space-y-2">
-          {d.events.map((e, i) => { const k = eventKey(e.kind); return <li key={i} className="text-ink-2"><span className="text-ink">{k ? t(k) : e.kind}</span>, {digits(stamp(e.ts), lang)}{e.reason && <span className="block break-words">{e.reason}</span>}</li>; })}
+          {d.events.map((e, i) => { const k = eventKey(e.kind); return <li key={i} className="text-ink-2"><span className="text-ink">{k ? t(k) : e.kind}</span>, {digits(stamp(e.ts, lang), lang)}{e.reason && <span className="block break-words">{e.reason}</span>}</li>; })}
         </ol>
       </section>
     </div>

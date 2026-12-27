@@ -1,7 +1,7 @@
 // The salesman's pages without internet (scope /sr). Pages: the network first, the kept page when there is none. Build files never
 // change under their name, so the kept one is used. Answers of the API are not kept here: src/lib/outbox.ts does that per user.
-const KEEP = "sr-v1";
-const PAGES = ["/sr", "/sr/shops", "/sr/shops/order", "/sr/deliver", "/sr/closing", "/sr/verify"];
+const KEEP = "sr-v2";
+const PAGES = ["/sr", "/sr/shops", "/sr/shops/visit", "/sr/shops/order", "/sr/collect", "/sr/orders", "/sr/day-end", "/sr/me", "/sr/deliver", "/sr/closing", "/sr/verify"];
 
 async function keepPage(cache, path, res) {
   const html = await res.clone().text();

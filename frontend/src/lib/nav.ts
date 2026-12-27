@@ -41,9 +41,9 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
   ],
   production: [{ href: "/production", label: "Production" }],
   // the dealer's other pages (returns, closings, shop accounts, new shops, cash, map) open from Today
-  dealer: [{ href: "/dealer", label: "Today", tr: "today", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/plan", label: "Plan", tr: "tabPlan" }, { href: "/dealer/dues", label: "Dues", tr: "dues" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }],
-  sr: [{ href: "/sr", label: "Today", tr: "today", exact: true }, { href: "/sr/shops", label: "Shops", tr: "shops" }, { href: "/sr/closing", label: "Hand over", tr: "tabClosing" }, { href: "/sr/verify", label: "New shops", tr: "tabVerify" }],
-  shop: [{ href: "/shop", label: "My shop", tr: "tabHome", exact: true }, { href: "/shop/buy", label: "Order", tr: "buy" }, { href: "/shop/orders", label: "Orders", tr: "orders" }, { href: "/shop/account", label: "Account", tr: "tabAccount" }],
+  dealer: [{ href: "/dealer", label: "Home", tr: "homeTab", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/live", label: "Team", tr: "tabTeam" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }, { href: "/dealer/dues", label: "Money", tr: "tabMoney" }],
+  sr: [{ href: "/sr", label: "Today", tr: "today", exact: true }, { href: "/sr/shops", label: "Route", tr: "tabRoute" }, { href: "/sr/orders", label: "Orders", tr: "orders" }, { href: "/sr/closing", label: "Goods", tr: "tabGoods" }, { href: "/sr/me", label: "Me", tr: "tabMe" }],
+  shop: [{ href: "/shop", label: "Shop", tr: "tabShop", exact: true }, { href: "/shop/orders", label: "Orders", tr: "orders" }, { href: "/shop/account", label: "Account", tr: "tabAccount" }, { href: "/shop/me", label: "Me", tr: "tabMe" }],
 };
 
 const HOME: Record<Role, string> = { admin: "/admin", company_user: "/company", production: "/production", dealer: "/dealer", sr: "/sr", shop: "/shop" };
@@ -81,6 +81,8 @@ const JUMP_EXTRA: JumpTarget[] = [
   { href: "/company/trade/overview", label: "Dealers at a glance", group: "Trade", keywords: "monitoring overdue receivables late waiting low" },
   { href: "/company/trade/prices", label: "Products and prices", group: "Trade", keywords: "change discontinue stop" },
   { href: "/company/trade/receipts", label: "Goods received", group: "Trade", keywords: "difference missing broken lifting" },
+  { href: "/company/trade/orders", label: "Orders from dealers", group: "Trade", keywords: "approve challan send buy cartons" },
+  { href: "/company/trade/missed", label: "Missed shops", group: "Trade", keywords: "route visit salesman moved waiting" },
   { href: "/company/trade/audit", label: "Who did what", group: "Trade", keywords: "audit history log" },
   { href: "/company/trade/lifting", label: "Lifting", group: "Trade", keywords: "delivery stock primary sales" },
   { href: "/company/factory/targets", label: "SR targets", group: "Factory", keywords: "monthly salesman goal" },

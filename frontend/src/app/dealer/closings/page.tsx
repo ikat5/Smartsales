@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { MenuRow } from "@/components/app/MeParts";
 import { StatusPill } from "@/components/kit/status-pill";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Page, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -43,14 +44,15 @@ export default function ClosingsPage() {
   const n = (v: number) => digits(String(v), lang);
   return (
     <Page title={t("tdClosings")} back={{ href: "/dealer", label: t("today") }}>
+      <MenuRow icon="box" label={t("moGoods")} href="/dealer/morning" testId="to-morning" />
       {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what={t("tdClosings")} /> : !data.length ? <Empty title={t("clEmpty")}>{t("clEmptyText")}</Empty> : data.map((c) => (
-        <Card key={c.id} title={c.salesman} aside={digits(stamp(c.submitted_at), lang)}>
+        <Card key={c.id} title={c.salesman} aside={digits(stamp(c.submitted_at, lang), lang)}>
           <div className="space-y-1 text-base text-ink" data-testid="closing">
             <StatusPill status={matches(c) ? "good" : "problem"} label={t(matches(c) ? "clMatches" : "clDiffers")} />
             <p>{t("clCashLine", { counted: money(c.cash_counted, lang), book: money(c.cash_expected, lang) })}</p>
             {c.stock.map((l) => <p key={l.product_id} className={l.counted === l.expected ? "text-ink-2" : "font-semibold"}>{t("clGoodsLine", { product: l.name, counted: n(l.counted), book: n(l.expected) })}</p>)}
             {c.note && <p className="break-words">{c.note}</p>}
-            {c.accepted_at && <p className="text-ink-2">{t("clDone")} {digits(stamp(c.accepted_at), lang)}{c.dealer_note && ` · ${c.dealer_note}`}</p>}
+            {c.accepted_at && <p className="text-ink-2">{t("clDone")} {digits(stamp(c.accepted_at, lang), lang)}{c.dealer_note && ` · ${c.dealer_note}`}</p>}
           </div>
           {!c.accepted_at && <Accept id={c.id} onDone={reload} />}
         </Card>

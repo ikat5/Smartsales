@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { SyncLine } from "@/components/app/patterns";
 import { Button, Notice } from "@/components/ui";
 import { translate, useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
@@ -24,7 +25,6 @@ export function Outbox() {
   const items = useOutbox();
   const [online, setOnline] = useState(true);
   const [asked, setAsked] = useState<string | null>(null);
-  const [sent, setSent] = useState<number | null>(null);
   const waiting = items.filter((i) => !i.error), refused = items.filter((i) => i.error);
   const any = waiting.length > 0;
   useEffect(() => {
@@ -38,7 +38,6 @@ export function Outbox() {
         if (n) toast.success(digits(translate(lang, "offSent", { n }), lang));
         await tellWaiting();
       }
-      setSent(lastSent());
       if (!dead) id = setTimeout(go, any ? retryMs() : 300_000);
     };
     const shown = () => { if (document.visibilityState === "visible") void go(); };
@@ -49,7 +48,7 @@ export function Outbox() {
     document.addEventListener("visibilitychange", shown);
     return () => { dead = true; window.removeEventListener("online", go); window.removeEventListener("offline", go); document.removeEventListener("visibilitychange", shown); clearTimeout(id); };
   }, [any, lang]); // not `t`: it is new on every render, and flush() itself causes one
-  if (online && !items.length) return sent ? <p className="mx-auto max-w-7xl px-4 pt-3 text-sm text-ink-2 sm:px-6" data-testid="sync-state">{digits(t("syncDone", { time: hhmm(sent) }), lang)}</p> : null;
+  if (online && !items.length) return null; // all is sent: the page "Me" says when
   const busy = online && isSending();
   return (
     <div className="mx-auto max-w-7xl space-y-2 px-4 pt-3 sm:px-6" data-testid="outbox">
@@ -70,6 +69,21 @@ export function Outbox() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** For the page "Me": what waits, or when everything was sent. The details stand on top of every page while something waits. */
+export function SyncState() {
+  const { t, lang } = useLang();
+  const items = useOutbox();
+  const [sent, setSent] = useState<number | null>(null);
+  useEffect(() => setSent(lastSent()), [items]);
+  const refused = items.filter((i) => i.error).length;
+  return (
+    <div className="space-y-1">
+      <SyncLine waiting={items.length - refused} refused={refused} onFix={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
+      {!items.length && sent && <p className="ap-detail px-4">{digits(t("syncDone", { time: hhmm(sent) }), lang)}</p>}
     </div>
   );
 }
