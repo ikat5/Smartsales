@@ -7,5 +7,6 @@ NEXT: the owner answers the questions in DECISIONS.md. First the deployment (mig
   - Server: 1299 tests pass. 31 fail in the same way on the commit before this work, because the local test database lacks the reference data (places, weather, shops from maps) and the demo company.
   - Website: 642 unit tests, types, lint and build pass. Browser tests with a faked server: all pass, 15 are skipped by their own rules. `live.spec.ts` and `live-erp.spec.ts` were not run, because they need a login and the live database. With 4 workers on the 8 GB laptop two map tests ran out of time; at the project's own setting they pass.
   - Android: compiles, 5 unit tests pass, lint has no errors.
+- **App 1.4** (version code 5) is built on expo.dev: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/1917d475-a90a-492c-a662-81bbd3e73562
 - **Pictures:** `screens/shots/` (Bangla, light), `before/` (nine pages of the old design). Other variants: `scripts/screens.sh`.
 - **Found and fixed by the checks:** text in the app colour was too dark in the dark look; the switch was 32 px high; "Give goods" stayed busy when the list did not change; Bangla dates had English months; the title of the plan was cut off; one offline test raced with the app's own page change.
