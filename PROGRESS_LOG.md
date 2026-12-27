@@ -701,3 +701,5 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** migration `0015` (two columns, two tables), tested up, down and up, and on the Neon test branch. The live database is at `0014`.
 - **Checks:** 18 new API and unit tests, 24 new Vitest tests (607 in total), 5 new browser tests; the browser tests of the salesman, shop and dealer pages pass with a faked server. Android unit tests and lint pass. Browser tests found and fixed two faults before release: a loop that kept the page busy, and saved work that came back only with internet.
 - **Not done:** not on the live site yet. Not tried on a real phone: offline pages in the app, restart during work, the moving marker outdoors.
+- **App 1.3 (version code 4)** is built on expo.dev. The first build failed, because `google-services.json` is in `.gitignore`; `.easignore` now sends only the folder `mobile/`, without the signing files.
+- **Test database:** one test of `test_field_markets_api.py` fails on the Neon test branch (409), because a test run that was cut off left its phone number there; it passes on a clean database.
