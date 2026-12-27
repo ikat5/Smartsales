@@ -703,3 +703,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Not done:** not on the live site yet. Not tried on a real phone: offline pages in the app, restart during work, the moving marker outdoors.
 - **App 1.3 (version code 4)** is built on expo.dev. The first build failed, because `google-services.json` is in `.gitignore`; `.easignore` now sends only the folder `mobile/`, without the signing files.
 - **Test database:** one test of `test_field_markets_api.py` fails on the Neon test branch (409), because a test run that was cut off left its phone number there; it passes on a clean database.
+
+
+## 2026-12-28 · New design of the three Android apps, missed shops, company orders, morning goods (ikat5 session)
+- **Request:** follow `MASTER_PROMPT.md`: the design in `design/screens/` and the missing functions of its section 4, then test, then build the app on expo.dev.
+- **Done:** see `docs/salesgate/PROGRESS.md`; every step with its evidence is in `docs/salesgate/features.json`, decisions and where each function moved in `docs/salesgate/DECISIONS.md`.
+- **Database:** migrations `0016`, `0017`, `0018` (new tables and nullable columns only), only on a local test database. The live database does not have them.
+- **Checks:** 1299 server tests, 642 unit tests, browser tests with a faked server, Android build, unit tests and lint. 31 server tests need reference data that the local database lacks; they fail in the same way on the commit before.
+- **Not done:** not deployed, not pushed. Nothing was tried on a real phone. The claim of a shop by SMS and the credit limit of dealers wait for the owner. The demo seeder does not fill the new tables.

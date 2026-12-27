@@ -1,0 +1,440 @@
+[
+ {
+  "id": "A1",
+  "title": "Colours, type, shapes and one money and date formatter",
+  "apps": "all",
+  "depends_on": [],
+  "acceptance": [
+   "appLook.test.ts fails on a colour or size written in a screen",
+   "one formatter for money and dates with tests"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/src/lib/appLook.test.ts, order.test.ts",
+  "notes": ""
+ },
+ {
+  "id": "A2",
+  "title": "The nine patterns with a test page",
+  "apps": "all",
+  "depends_on": [
+   "A1"
+  ],
+  "acceptance": [
+   "page /patterns shows them all",
+   "compared with 00-design-patterns"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/src/app/patterns, e2e/app.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "A3",
+  "title": "Salesman app in the new design",
+  "apps": "salesman",
+  "depends_on": [
+   "A2"
+  ],
+  "acceptance": [
+   "screens 01 to 07 compared at 360×800",
+   "every button 48 px, every text 13 px",
+   "nothing disappeared"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/field-sr.spec.ts, offline.spec.ts; scripts/screens.sh",
+  "notes": "Compared at 360×800 in Bangla and English, light and dark. Not tried: large system text, a real phone."
+ },
+ {
+  "id": "A4",
+  "title": "Dealer app in the new design",
+  "apps": "dealer",
+  "depends_on": [
+   "A2"
+  ],
+  "acceptance": [
+   "screens 08 to 12 compared at 360×800",
+   "nothing disappeared"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/dealer-inbox.spec.ts, dealer-plan.spec.ts, live-work.spec.ts; scripts/screens.sh",
+  "notes": "Compared at 360×800 in Bangla and English, light and dark. Not tried: large system text, a real phone."
+ },
+ {
+  "id": "A5",
+  "title": "Shop owner app in the new design",
+  "apps": "shop",
+  "depends_on": [
+   "A2"
+  ],
+  "acceptance": [
+   "screens 13 to 16 compared at 360×800",
+   "starts in Bangla"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/shop.spec.ts, trading.spec.ts; scripts/screens.sh",
+  "notes": "Compared at 360×800 in Bangla and English, light and dark. Not tried: large system text, a real phone."
+ },
+ {
+  "id": "B1",
+  "title": "Daily route with stops, jobs and results",
+  "apps": "salesman, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "one route per day",
+   "each stop has jobs and a result"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_day_plan_api.py, test_missed_rules.py, test_missed_api.py",
+  "notes": ""
+ },
+ {
+  "id": "B2",
+  "title": "Visits proved by position",
+  "apps": "salesman, dealer",
+  "depends_on": [
+   "B1"
+  ],
+  "acceptance": [
+   "seven rules, first match wins",
+   "dealer decides doubtful visits, both results kept"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_verdict.py; the app reports fake positions (Bridge.mocked)",
+  "notes": ""
+ },
+ {
+  "id": "B3",
+  "title": "Result of a visit",
+  "apps": "salesman",
+  "depends_on": [
+   "B2"
+  ],
+  "acceptance": [
+   "eight reasons, four need a comment"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_verdict.py, e2e/field-sr.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "B4",
+  "title": "End of the day",
+  "apps": "salesman",
+  "depends_on": [
+   "B1"
+  ],
+  "acceptance": [
+   "one reason per missed shop",
+   "closed at 22:00 without a reason"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_missed_rules.py, test_missed_api.py",
+  "notes": ""
+ },
+ {
+  "id": "B5",
+  "title": "Missed shops move to the next route",
+  "apps": "all",
+  "depends_on": [
+   "B4"
+  ],
+  "acceptance": [
+   "the 12 tests of section 5"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_missed_rules.py, test_missed_api.py",
+  "notes": ""
+ },
+ {
+  "id": "B6",
+  "title": "The dealer's next route",
+  "apps": "dealer",
+  "depends_on": [
+   "B5"
+  ],
+  "acceptance": [
+   "switch, minutes, answer needed, drag, move, remove with a reason"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/dealer-plan.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "B7",
+  "title": "Team map",
+  "apps": "dealer",
+  "depends_on": [],
+  "acceptance": [
+   "positions only while working",
+   "notification on the phone"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/live-work.spec.ts, mobile TrackService.kt",
+  "notes": ""
+ },
+ {
+  "id": "C1",
+  "title": "One stock ledger",
+  "apps": "all",
+  "depends_on": [],
+  "acceptance": [
+   "only added to",
+   "never below zero, also with two at once"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_distribution_flow.py",
+  "notes": ""
+ },
+ {
+  "id": "C2",
+  "title": "One order engine",
+  "apps": "all",
+  "depends_on": [
+   "C1"
+  ],
+  "acceptance": [
+   "price kept",
+   "accept reserves, reject releases"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_distribution_flow.py, test_shops_api.py",
+  "notes": ""
+ },
+ {
+  "id": "C3",
+  "title": "Salesman adds a shop",
+  "apps": "salesman, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "warning for the same shop",
+   "dealer approves",
+   "owner claims by SMS"
+  ],
+  "passes": false,
+  "blocked": "Claim by SMS code needs an SMS provider and key from the owner (question 5). The rest works.",
+  "evidence": "backend/tests/test_shops_api.py",
+  "notes": "Everything except the blocked part works and is tested."
+ },
+ {
+  "id": "C4",
+  "title": "Salesman takes an order",
+  "apps": "salesman",
+  "depends_on": [
+   "A3",
+   "C2"
+  ],
+  "acceptance": [
+   "usual goods first"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "e2e/field-sr.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "C5",
+  "title": "Dealer answers orders",
+  "apps": "dealer",
+  "depends_on": [
+   "A4",
+   "C2"
+  ],
+  "acceptance": [
+   "accept what is in stock"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_distribution_flow.py, e2e/dealer-inbox.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "C6",
+  "title": "Dealer buys from the company",
+  "apps": "dealer, website",
+  "depends_on": [
+   "C1"
+  ],
+  "acceptance": [
+   "approve all, part or none",
+   "numbered challan",
+   "damaged goods with a photo"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_company_orders.py, test_morning.py, e2e/trading.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "C7",
+  "title": "Morning and evening hand-over",
+  "apps": "dealer, salesman",
+  "depends_on": [
+   "C1"
+  ],
+  "acceptance": [
+   "both confirm",
+   "a difference needs a reason and the dealer"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_morning.py, test_distribution_flow.py, e2e/trading.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "C8",
+  "title": "Shop owner: order, again, follow, return",
+  "apps": "shop",
+  "depends_on": [
+   "A5",
+   "C2"
+  ],
+  "acceptance": [
+   "position only while the shop is next"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_shop_track.py, e2e/shop.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "D1",
+  "title": "Credit limits with approval above them",
+  "apps": "dealer",
+  "depends_on": [
+   "C2"
+  ],
+  "acceptance": [
+   "shop: a recorded yes above the limit",
+   "dealer: limit with the company"
+  ],
+  "passes": false,
+  "blocked": "The limit of a dealer with the company needs records of dealers' payments (question 4). The limit of shops works.",
+  "evidence": "backend/tests/test_morning.py",
+  "notes": "Everything except the blocked part works and is tested."
+ },
+ {
+  "id": "D2",
+  "title": "Balanced double entries",
+  "apps": "dealer",
+  "depends_on": [],
+  "acceptance": [
+   "both sides equal",
+   "equal to what shops owe"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_morning.py",
+  "notes": ""
+ },
+ {
+  "id": "D3",
+  "title": "Payments over several bills, parts, advance",
+  "apps": "dealer, salesman",
+  "depends_on": [],
+  "acceptance": [
+   "oldest bill first"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_distribution_flow.py",
+  "notes": ""
+ },
+ {
+  "id": "D4",
+  "title": "Returns become credit; opposite entries",
+  "apps": "dealer",
+  "depends_on": [],
+  "acceptance": [
+   "reversal needs a reason"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_distribution_flow.py",
+  "notes": ""
+ },
+ {
+  "id": "D5",
+  "title": "Shop owner reports a payment",
+  "apps": "shop",
+  "depends_on": [],
+  "acceptance": [
+   "a transaction number only once"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_plan_rest_api.py",
+  "notes": ""
+ },
+ {
+  "id": "E1",
+  "title": "Suggested company order",
+  "apps": "dealer",
+  "depends_on": [
+   "C6"
+  ],
+  "acceptance": [
+   "reason in one line",
+   "nothing by itself"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_company_orders.py",
+  "notes": ""
+ },
+ {
+  "id": "E2",
+  "title": "Suggested morning goods",
+  "apps": "dealer",
+  "depends_on": [
+   "C7"
+  ],
+  "acceptance": [
+   "from accepted orders of today's route"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_morning.py",
+  "notes": ""
+ },
+ {
+  "id": "E3",
+  "title": "Shops likely to pay late",
+  "apps": "dealer",
+  "depends_on": [
+   "D3"
+  ],
+  "acceptance": [
+   "a sign is needed and shown"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_morning.py",
+  "notes": ""
+ },
+ {
+  "id": "E4",
+  "title": "Shops likely to run out",
+  "apps": "dealer",
+  "depends_on": [],
+  "acceptance": [
+   "leaves out what is ordered"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_morning.py",
+  "notes": ""
+ }
+]

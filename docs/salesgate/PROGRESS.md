@@ -1,0 +1,11 @@
+NEXT: the owner answers the questions in DECISIONS.md. First the deployment (migrations 0016 to 0018, then the push), because the app shows the live website; then a test of app 1.4 on a real phone, and of all screens with large system text.
+
+## 2026-12-28
+- **Built:** the look of the three apps (A1 to A5), routes, visits and missed shops (B1 to B7), company orders with challan and damaged goods (C6), morning goods (C7), following a delivery (C8), a recorded yes above a shop's credit limit (D1), balanced books (D2), four suggestions (E1 to E4). C1, C2, C4, C5 and D3 to D5 worked before; their tests pass.
+- **Blocked by a question:** claim of a shop by SMS (C3), credit limit of a dealer with the company (D1).
+- **Checks:**
+  - Server: 1299 tests pass. 31 fail in the same way on the commit before this work, because the local test database lacks the reference data (places, weather, shops from maps) and the demo company.
+  - Website: 642 unit tests, types, lint and build pass. Browser tests with a faked server: all pass, 15 are skipped by their own rules. `live.spec.ts` and `live-erp.spec.ts` were not run, because they need a login and the live database. With 4 workers on the 8 GB laptop two map tests ran out of time; at the project's own setting they pass.
+  - Android: compiles, 5 unit tests pass, lint has no errors.
+- **Pictures:** `screens/shots/` (Bangla, light), `before/` (nine pages of the old design). Other variants: `scripts/screens.sh`.
+- **Found and fixed by the checks:** text in the app colour was too dark in the dark look; the switch was 32 px high; "Give goods" stayed busy when the list did not change; Bangla dates had English months; the title of the plan was cut off; one offline test raced with the app's own page change.
