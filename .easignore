@@ -1,0 +1,17 @@
+# What goes to expo.dev for the app build. This file replaces .gitignore there, so only the app's folder is let through:
+# nothing else of this repo (keys, data, client files) may be uploaded. google-services.json is needed there and is not in git.
+/*
+!/mobile
+.env*
+node_modules
+.gradle
+build
+.cxx
+.kotlin
+local.properties
+*.jks
+*.keystore
+*firebase-key*
+credentials.json
+.expo
+*.apk
