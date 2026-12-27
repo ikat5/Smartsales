@@ -686,3 +686,18 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Built:** app 1.2 (version code 3) finished on expo.dev. `google-services.json` stays on the build machine and is in `.gitignore`, because this repo is public; a new machine needs its own copy from the Firebase console.
 - **Go-live order:** migrations `0010` to `0014` (additive) on the live database first, then the code.
 - **Not done:** no push message has reached a real phone yet.
+
+
+## 2026-12-27 · Three faults found on a real phone (ikat5 session, FIX-010)
+- **Request:** fix the error while the server wakes up, the lost push registration, and the full amount shown for an order that came in part.
+- **Done:** a page that reads data waits up to 90 seconds for the sleeping server, says so, and shows the copy on the phone meanwhile. The push address is sent again the same way. The salesman's list shows the amount still to deliver (`left_total`). A fault inside our own server now answers with JSON, so the pages can tell it from a sleeping server.
+- **Checks:** 82 backend tests of the order, delivery and fault files, 588 Vitest tests, lint and types.
+- **Database:** no change.
+
+
+## 2026-12-27 · Offline work that survives, places from the map, live position (ikat5 session)
+- **Request:** build the owner's guide for offline-first field work, choosing places on the map and live navigation; clear the old tickets and make new ones. Plan: `docs/plan/FIELD_OFFLINE_MAP_PLAN.md`, tickets: `docs/backlog/TICKETS.md`.
+- **Done:** waiting work is on the phone's disk (IndexedDB) before the page says "saved", and comes back after a killed app; it waits longer after each failed try; the salesman sees what is sent, waiting or refused; an interrupted day shows what is done and left; the place of a shop is picked by tap, drag, search or GPS, confirmed, and suggests the address from our own boundaries; the salesman's marker glides, turns only on a real move and can be followed; the distance shrinks along the road without asking the road server; no line is drawn across a gap in the positions; the dealer's page "Salesmen now" with last contact, progress and a note about a phone problem; positions are removed after 90 days and looking at them is recorded. Android 1.3: speed and direction, a sign after an interruption, a message after a phone restart.
+- **Database:** migration `0015` (two columns, two tables), tested up, down and up, and on the Neon test branch. The live database is at `0014`.
+- **Checks:** 18 new API and unit tests, 24 new Vitest tests (607 in total), 5 new browser tests; the browser tests of the salesman, shop and dealer pages pass with a faked server. Android unit tests and lint pass. Browser tests found and fixed two faults before release: a loop that kept the page busy, and saved work that came back only with internet.
+- **Not done:** not on the live site yet. Not tried on a real phone: offline pages in the app, restart during work, the moving marker outdoors.
