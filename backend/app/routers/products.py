@@ -89,7 +89,7 @@ def update_product(pid: int, body: ProductIn, c: CompanyCtx = Depends(writable_c
             before = prices.current(conn, c.id)
             n = conn.execute(text("""update products set sku=:sku, name=:name, category=:category, pack_type=:pack_type,
                                      mrp=:mrp, ptr=:ptr, cogs=:cogs, case_size=:case_size, weight_g=:weight_g,
-                                     attrs=cast(:attrs as jsonb), source_tag=:source_tag
+                                     attrs=(case when attrs ? 'picture' then jsonb_build_object('picture', attrs->'picture') else '{}'::jsonb end) || cast(:attrs as jsonb), source_tag=:source_tag
                                      where company_id = :cid and id = :id"""), {**_params(body, c.id), "id": pid}).rowcount
             if not n:
                 raise HTTPException(404, "Product not found.")

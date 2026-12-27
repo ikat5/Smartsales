@@ -14,6 +14,7 @@ from app.field.checkin import BD, distance_m
 from app.field.proof import Proof, end_proof, start_proof
 from app.field.visit_alerts import alert_on_end
 from app.trade import prices as price_list
+from app.pictures import PRODUCT, SHOP
 from app.trade import missed_store, stock
 from app.trade.dues import balances
 
@@ -98,13 +99,13 @@ def day_plan(conn, cid, sid, day) -> dict:
     t0, t1 = _day_bounds(day)
     rows = conn.execute(text("""
         select r.id route_id, r.name route, s.id, s.name, s.owner_name, s.phone, s.credit_limit, rs.seq, v.id visit_id, coalesce(z.reasons, '[]'::jsonb) reasons,
-               z.moved_from, coalesce(z.missed_days, 0) missed_days, z.only_jobs, z.result, st_x(s.geom) lon, st_y(s.geom) lat, v.outcome, v.verdict, v.left_at,
+               z.moved_from, coalesce(z.missed_days, 0) missed_days, z.only_jobs, z.result, st_x(s.geom) lon, st_y(s.geom) lat, v.outcome, v.verdict, v.left_at, v.visit_ts, s.attrs->>'address' address, """ + SHOP + """ picture,
                case when v.id is null then null when v.left_at is null then 'open'
                     when v.productive then 'ordered' else 'no_order' end status
         from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id
         join shops s on s.id = rs.shop_id
         left join sr_day_shops z on z.salesman_id = :sr and z.day = :day and z.shop_id = s.id
-        left join lateral (select id, left_at, productive, outcome, coalesce(decision, verdict) verdict from visits v
+        left join lateral (select id, left_at, visit_ts, productive, outcome, coalesce(decision, verdict) verdict from visits v
                            where v.company_id = :c and v.salesman_id = :sr and v.shop_id = s.id and v.arrive_point is not null
                              and v.visit_ts >= :t0 and v.visit_ts < :t1 order by v.visit_ts desc limit 1) v on true
         where r.company_id = :c and (s.closed is null or v.id is not null) and """ + on_list("sr", "day", "m") + " order by z.pos nulls last, r.market_id <> :m, r.id, rs.seq"),
@@ -122,7 +123,7 @@ def day_plan(conn, cid, sid, day) -> dict:
     for r in rows:
         route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})
         route["shops"].append({k: r[k] for k in ("id", "name", "owner_name", "phone", "seq", "visit_id", "status", "reasons", "moved_from", "missed_days", "only_jobs", "result", "lon", "lat",
-                                                "outcome", "verdict", "left_at")}
+                                                "outcome", "verdict", "left_at", "visit_ts", "address", "picture")}
                               | {k: (owes.get(r["id"]) or {}).get(k) for k in ("owed", "promised_day")}
                               | {"credit_limit": None if r["credit_limit"] is None else float(r["credit_limit"])}
                               | {"orders": waiting.get(r["id"], [])})
@@ -132,7 +133,7 @@ def day_plan(conn, cid, sid, day) -> dict:
 def priced_products(conn, cid, day: date, dealer_id: int | None = None) -> list[dict]:
     """What a salesman can write down today. `free`: pieces no accepted order waits for, or null when the dealer keeps no stock here."""
     free = stock.free_now(conn, cid, dealer_id)
-    rows = conn.execute(text(f"""select * from (select p.id, p.name, {price_list.PRICE_ON} price, p.case_size from products p
+    rows = conn.execute(text(f"""select * from (select p.id, p.name, p.category, {PRODUCT} picture, {price_list.PRICE_ON} price, p.case_size from products p
         where p.company_id = :c and (p.discontinued_on is null or p.discontinued_on > :day)) x where price is not null order by name"""), {"c": cid, "day": day}).mappings().all()
     return [{**r, "price": float(r["price"]), "free": None if free is None else free.get(r["id"], 0)} for r in rows]
 

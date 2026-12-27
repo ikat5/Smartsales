@@ -15,6 +15,7 @@ from app.field import orders
 from app.field.attendance import check_in_sr, on_list, today_market
 from app.field.breach_api import sync_breach
 from app.field.sr_day import sr_with_plan
+from app.pictures import SHOP
 from app.road_lines import shop_lines
 from app.security import CompanyCtx, company_for, writable_company
 from app.trade.supply import stored_chain
@@ -93,7 +94,7 @@ def _day_rows(conn, cid, sid: int, day: date) -> tuple:
     shops = conn.execute(text("""select r.id route_id, s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
             (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at,
             (select case when v.left_at is null then 'open' when v.productive then 'ordered' else 'no_order' end from visits v where v.company_id = :c
-             and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi order by v.visit_ts desc limit 1) result, z0.moved_from, coalesce(z0.missed_days, 0) missed_days
+             and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi order by v.visit_ts desc limit 1) result, z0.moved_from, coalesce(z0.missed_days, 0) missed_days, """ + SHOP + """ picture
         from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
         left join admin_units u on u.id = s.union_or_ward_id left join sr_day_shops z0 on z0.salesman_id = :s and z0.day = :d and z0.shop_id = s.id
         where r.company_id = :c and s.geom is not null and """ + on_list("s", "d", "m") + " order by z0.pos nulls last, r.market_id <> :m, r.id, rs.seq"), p | dict(m=m["id"])).mappings().all()

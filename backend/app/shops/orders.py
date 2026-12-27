@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.field.orders import Line, _lock, delivery_day, order_no, order_total, split_lines
+from app.pictures import PRODUCT
 from app.shops.rules import accepted_quantities
 from app.trade import prices, stock
 
@@ -19,7 +20,7 @@ def add_order_event(conn, cid, order_id: int, status: str, at: datetime, actor, 
 def catalog(conn, cid, day: date, dealer_id: int | None = None) -> list[dict]:
     """Products on sale with the trade price of the day. `in_stock` is null when the dealer keeps no stock here; the dealer's answer decides."""
     free = stock.free_now(conn, cid, dealer_id)
-    rows = conn.execute(text(f"""select * from (select p.id, p.name, p.category, p.case_size, {prices.PRICE_ON} price, p.mrp, p.source_tag from products p
+    rows = conn.execute(text(f"""select * from (select p.id, p.name, p.category, {PRODUCT} picture, p.case_size, {prices.PRICE_ON} price, p.mrp, p.source_tag from products p
         where p.company_id = :c and (p.discontinued_on is null or p.discontinued_on > :day)) x where price > 0 order by category nulls last, name"""),
                         {"c": cid, "day": day}).mappings()
     return [{**r, "price": float(r["price"]), "mrp": None if r["mrp"] is None else float(r["mrp"]), "in_stock": None if free is None else free.get(r["id"], 0) > 0} for r in rows]

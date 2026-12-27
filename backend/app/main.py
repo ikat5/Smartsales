@@ -14,7 +14,7 @@ from app import jobs, push
 from app.config import CONFIG_DIR
 from app.db import get_engine
 from app import news
-from app.routers import (admin, alerts, auth, company, costs, engines, factory, field, geo, products, reports, shops, trade, uploads)
+from app.routers import (admin, alerts, auth, company, costs, engines, factory, field, geo, pictures, products, reports, shops, trade, uploads)
 
 
 @asynccontextmanager
@@ -37,7 +37,7 @@ def crashed(_: Request, __: Exception) -> JSONResponse:
 
 for r in (auth.router, company.router, products.router, costs.router, costs.admin, uploads.router, engines.router,
           engines.bench, geo.router, admin.router, factory.router, trade.router, field.router, reports.router,
-          alerts.router, shops.router, news.router):
+          alerts.router, shops.router, news.router, pictures.router):
     app.include_router(r)
 
 if os.environ.get("API_JOB_KINDS"):  # small host: this process also runs these jobs (see app.jobs)
