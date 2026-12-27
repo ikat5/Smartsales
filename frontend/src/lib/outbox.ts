@@ -1,9 +1,10 @@
 import { ApiError, api, session } from "./api";
+import { hasJournal, loadJournal, saveJournal } from "./journal";
 
 // Work of a salesman without internet. It waits on this phone and is sent, in order, when the internet is back. Every item
 // carries its own key, so an item whose answer got lost is not booked twice. Nothing is dropped in silence: what the server
 // refuses stays here with the server's words until the salesman removes it.
-export type Item = { id: string; user: string; path: string; json: Record<string, unknown>; at: number; shop?: number; label: string; error?: string };
+export type Item = { id: string; user: string; path: string; json: Record<string, unknown>; at: number; shop?: number; label: string; error?: string; faults?: number };
 export const QUEUED = Symbol("queued");
 const KEY = "ss_outbox", CHANGED = "ss-outbox";
 const NO_SERVER = [502, 503, 504]; // the server sleeps or restarts
@@ -14,26 +15,51 @@ export const isOffline = (e: unknown) => !(e instanceof ApiError) ? e instanceof
 const all = (): Item[] => {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "[]") as Item[]; } catch { return []; }
 };
-function write(items: Item[]) {
+let last: Promise<void> = Promise.resolve(); // writes to the disk go one after the other
+/** Resolves when the list is safely on the phone's disk. */
+function write(items: Item[]): Promise<void> {
   localStorage.setItem(KEY, JSON.stringify(items)); // a full phone throws here, and the form then shows the error
   window.dispatchEvent(new Event(CHANGED));
+  if (hasJournal()) last = last.catch(() => undefined).then(() => saveJournal(items));
+  return last;
+}
+const later = (p: Promise<void>) => void p.catch(() => undefined); // the item was sent or marked: the copy catches up with the next write
+let ready: Promise<void> | null = null;
+/** Once per start of the page: work that only the disk still knows comes back. Its key keeps a second sending harmless. */
+export function restore(): Promise<void> {
+  ready ??= (async () => {
+    if (!hasJournal()) return;
+    const kept = await loadJournal().catch(() => [] as Item[]), known = new Set(all().map((i) => i.id));
+    const lost = kept.filter((i) => !known.has(i.id));
+    if (lost.length) later(write([...all(), ...lost].sort((a, b) => a.at - b.at)));
+  })();
+  return ready;
 }
 const mine = (i: Item) => i.user === session.me()?.user_id;
 
 export const pending = (): Item[] => (typeof window === "undefined" ? [] : all().filter(mine));
-export const removeItem = (id: string) => write(all().filter((i) => i.id !== id));
+export const removeItem = (id: string) => later(write(all().filter((i) => i.id !== id)));
 export function onOutbox(f: () => void) {
   window.addEventListener(CHANGED, f);
   return () => window.removeEventListener(CHANGED, f);
 }
 
-export function queue(path: string, json: Record<string, unknown>, about: { label: string; shop?: number; at?: number }) {
-  write([...all(), { id: crypto.randomUUID(), user: session.me()?.user_id ?? "", path, json, at: about.at ?? Date.now(), label: about.label, shop: about.shop }]);
+/** Keeps the work on this phone. Fails, and keeps nothing, when the phone cannot store it: the page must then not say "saved". */
+export async function queue(path: string, json: Record<string, unknown>, about: { label: string; shop?: number; at?: number }): Promise<void> {
+  await restore();
+  const id = crypto.randomUUID();
+  try {
+    await write([...all(), { id, user: session.me()?.user_id ?? "", path, json, at: about.at ?? Date.now(), label: about.label, shop: about.shop }]);
+  } catch (e) {
+    removeItem(id);
+    throw e;
+  }
 }
 
 /** Send now. A salesman's work that finds no internet waits on the phone instead: then the answer is QUEUED. */
 export async function send<T>(path: string, json: Record<string, unknown>, about: { label: string; shop?: number }): Promise<T | typeof QUEUED> {
   const field = path.startsWith("/field/sr/");
+  if (field) await restore();
   // an older item goes first: a payment must not overtake the delivery it belongs to
   if (!field || !pending().some((i) => !i.error)) {
     try {
@@ -42,15 +68,28 @@ export async function send<T>(path: string, json: Record<string, unknown>, about
       if (!field || !isOffline(e)) throw e;
     }
   }
-  queue(path, json, about);
+  await queue(path, json, about);
   void flush();
   return QUEUED;
 }
 
+const SENT = "ss_sent", FAULTS = 5;
+let misses = 0;
+/** The time until the next try by itself: 15 s, then twice as long after each try without an answer, at most 5 minutes. */
+export const retryMs = (n = misses) => Math.min(300_000, 15_000 * 2 ** n);
+export const isSending = () => running !== null && pending().some((i) => !i.error);
+/** When this phone last had nothing left to send, in ms; null when never. */
+export const lastSent = () => Number((typeof window !== "undefined" && localStorage.getItem(`${SENT}:${session.me()?.user_id}`)) || 0) || null;
+
 let running: Promise<number> | null = null;
 /** Send what waits, oldest first; returns how many were sent. Stops at the first one that finds no internet. */
 export function flush(): Promise<number> {
-  running ??= run().finally(() => { running = null; });
+  running ??= restore().then(() => { window.dispatchEvent(new Event(CHANGED)); return run(); }).then((n) => {
+    const left = pending();
+    misses = n || !left.some((i) => !i.error) ? 0 : misses + 1;
+    if (!left.length && navigator.onLine !== false) localStorage.setItem(`${SENT}:${session.me()?.user_id}`, String(Date.now()));
+    return n;
+  }).finally(() => { running = null; window.dispatchEvent(new Event(CHANGED)); });
   return running;
 }
 async function run() {
@@ -62,8 +101,12 @@ async function run() {
       removeItem(item.id);
       sent++;
     } catch (e) {
-      if (isOffline(e) || (e instanceof ApiError && (e.status === 401 || e.status === 429 || e.status >= 500))) return sent;
-      write(all().map((i) => (i.id === item.id ? { ...i, error: (e as Error).message } : i)));
+      const status = e instanceof ApiError ? e.status : 0;
+      if (isOffline(e) || status === 401 || status === 429) return sent;
+      const faults = (item.faults ?? 0) + 1; // a fault inside our server: after some tries it must not hold up the work behind it
+      const wait = status >= 500 && faults < FAULTS;
+      later(write(all().map((i) => (i.id === item.id ? { ...i, faults, ...(wait ? {} : { error: (e as Error).message }) } : i))));
+      if (wait) return sent;
     }
   }
   return sent;
@@ -71,7 +114,7 @@ async function run() {
 
 /** Another try for an item the server refused. */
 export function again(id: string) {
-  write(all().map((i) => (i.id === id ? { ...i, error: undefined } : i)));
+  later(write(all().map((i) => (i.id === id ? { ...i, error: undefined, faults: 0 } : i))));
   return flush();
 }
 
@@ -94,3 +137,15 @@ export function readCopy<T>(path: string, now = new Date()): { at: number; data:
   return day(new Date(c.at)) === day(now) ? c : null;
 }
 export const clearCopies = () => Object.keys(localStorage).filter((k) => k.startsWith(COPY)).forEach((k) => localStorage.removeItem(k));
+
+let told = "";
+/** Tells the server how much work still waits here, so the dealer knows that numbers may be incomplete. Only when it changed, or every 5 minutes. */
+export async function tellWaiting(now = Date.now()): Promise<void> {
+  const me = session.me();
+  if (me?.role !== "sr") return;
+  const refused = pending().filter((i) => i.error).length, json = { waiting: pending().length - refused, refused };
+  const news = `${me.user_id} ${json.waiting} ${refused} ${Math.floor(now / 300_000)}`;
+  if (news === told) return;
+  told = news;
+  await api("/field/sr/phone", { method: "POST", json }).catch(() => { told = ""; });
+}

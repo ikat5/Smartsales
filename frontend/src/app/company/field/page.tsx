@@ -8,6 +8,7 @@ import { useSession } from "@/components/Shell";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
+import { areaText, findPlace } from "@/lib/place";
 import { EMPTY_MARKET, hhmm, marketBody, startPoint, type MarketForm } from "@/lib/field";
 import type { Place } from "@/lib/places";
 import { markFor } from "@/lib/supply";
@@ -27,6 +28,7 @@ function NewMarket({ onDone }: { onDone: () => void }) {
   useEffect(() => { // the start dot follows the search, a map click and typed numbers alike
     if (map) setLayer(map, "start", startPoint(f), [{ id: "start-dot", type: "circle", paint: { "circle-radius": 8, "circle-color": mark.factory, "circle-stroke-color": "#fff", "circle-stroke-width": 2 } }]);
   }, [map, f, mark]);
+  const [where, setWhere] = useState(""); // the area of the clicked point
   const [added, setAdded] = useState(0); // a new number empties the search box after a save
   const onPick = (p: Place) => {
     setF((x) => ({ ...x, name: !x.name.trim() || x.name === suggested ? p.name : x.name, lat: String(p.lat), lon: String(p.lon) }));
@@ -35,7 +37,11 @@ function NewMarket({ onDone }: { onDone: () => void }) {
   };
   const onMap = (m: MLMap) => {
     setMap(m);
-    m.on("click", (e: MapMouseEvent) => setF((p) => ({ ...p, lat: e.lngLat.lat.toFixed(6), lon: e.lngLat.lng.toFixed(6) })));
+    m.on("click", (e: MapMouseEvent) => {
+      setF((p) => ({ ...p, lat: e.lngLat.lat.toFixed(6), lon: e.lngLat.lng.toFixed(6) }));
+      setWhere("");
+      void findPlace({ lon: e.lngLat.lng, lat: e.lngLat.lat }).then((p) => setWhere(p.known ? `${p.near ? `${p.near.name}, ${p.near.m} m away · ` : ""}${areaText(p)}` : "Outside the area we have boundaries for."), () => setWhere("The area could not be looked up."));
+    });
   };
   return (
     <Card title="Add a market" aside="The starting point is where SRs check in each morning">
@@ -66,7 +72,7 @@ function NewMarket({ onDone }: { onDone: () => void }) {
         <Field label="Start radius (m)" hint="Empty = company default"><input className={inputCls} inputMode="numeric" value={f.radius} onChange={set("radius")} /></Field>
         <Field label="Work starts"><input className={inputCls} type="time" value={f.start} onChange={set("start")} /></Field>
         <Field label="Work ends"><input className={inputCls} type="time" value={f.end} onChange={set("end")} /></Field>
-        <div className="sm:col-span-2 lg:col-span-3"><MapView onReady={onMap} className="h-[260px]" center={[91.87, 24.9]} zoom={9} /></div>
+        <div className="sm:col-span-2 lg:col-span-3"><MapView onReady={onMap} className="h-[260px]" center={[91.87, 24.9]} zoom={9} />{where && <p role="status" className="mt-1 text-sm text-ink-2" data-testid="market-area">{where}</p>}</div>
         <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-3">
           <Button type="submit" disabled={busy} testId="market-add">{busy ? "Saving…" : "Add market"}</Button>
           {msg && <span className="text-sm text-rose-700" role="alert">{msg}</span>}

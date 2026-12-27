@@ -71,6 +71,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private var joining = false // the sign-up page of a new shop is open, nobody is signed in yet
     private var photoAsked: ValueCallback<Array<Uri>>? = null
     private var cameraFile: Uri? = null
+    private var interrupted = false // the work was cut off by a dead phone or a killed app; the page tells it once
     private var pushToken: String? = null // where Firebase finds this phone
     private val role get() = store.me?.let { JSONObject(it).optString("role") }
     private val home get() = HOME[role] ?: "/sr"
@@ -95,11 +96,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<Button>(R.id.toggle).setOnClickListener { if (store.work == Work.IDLE) startWork() else stopWork() }
         findViewById<Button>(R.id.page_retry).setOnClickListener { if (joining) showJoin() else openPages() }
         store.prefs.registerOnSharedPreferenceChangeListener(this)
+        interrupted = cutOff()
         if (store.token == null) showLogin() else showWork()
     }
 
+    private fun cutOff() = store.token != null && store.work == Work.ON && !TrackService.running
+
     override fun onResume() {
         super.onResume()
+        if (cutOff() && !interrupted && web.url != null) web.evaluateJavascript("dispatchEvent(new Event('ss_resumed'))", null)
         if (store.token != null && store.work != Work.IDLE && !TrackService.running) track() // the system or the phone's maker ended it
         render()
     }
@@ -360,7 +365,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     /** Hands the sign-in of the app to the website, then opens the first page of the role. */
     private fun openPages() {
         val token = store.token ?: return
-        val news = newsKind()?.let { "?news=$it" } ?: ""
+        val news = newsKind()?.let { "?news=$it" } ?: if (interrupted && role == "sr") "?resumed=1" else ""
+        interrupted = false
         intent.removeExtra("news") // opened once
         val js = "localStorage.setItem('ss_token',${JSONObject.quote(token)});localStorage.setItem('ss_me',${JSONObject.quote(store.me)});location.replace('$home$news')"
         web.loadDataWithBaseURL(BuildConfig.SERVER + home, "<script>$js</script>", "text/html", "utf-8", null)

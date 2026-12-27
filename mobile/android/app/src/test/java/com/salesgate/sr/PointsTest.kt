@@ -32,6 +32,13 @@ class PointsTest {
         assertEquals("""{"ts":"1970-01-01T00:00:01Z","lat":24.900000,"lon":91.870000,"accuracy":8.0}""", pt(1).json())
     }
 
+    @Test fun `speed and direction are kept when the phone knows them, and points of version 1_2 still load`() {
+        val p = Point(1000, 24.9, 91.87, 8f, 1.44f, 271.6f)
+        file.writeText("500 24.9 91.87 8.0\n" + p.line() + "\n")
+        assertEquals(listOf(Point(500, 24.9, 91.87, 8f), p), Points(file).first(10))
+        assertEquals("""{"ts":"1970-01-01T00:00:01Z","lat":24.900000,"lon":91.870000,"accuracy":8.0,"speed":1.4,"heading":272}""", p.json())
+    }
+
     @Test fun `keeps moves and the regular sign of life, not jitter or rough positions`() {
         assertTrue(keep(10f, null, 0, 60_000))
         assertTrue(keep(10f, 20f, 15_000, 60_000))

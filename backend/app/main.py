@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 
 import anyio.to_thread
 import yaml
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app import jobs, push
@@ -14,7 +15,6 @@ from app.config import CONFIG_DIR
 from app.db import get_engine
 from app import news
 from app.routers import (admin, alerts, auth, company, costs, engines, factory, field, geo, products, reports, shops, trade, uploads)
-
 
 
 @asynccontextmanager
@@ -27,6 +27,14 @@ async def lifespan(_):
 
 app = FastAPI(title="Sylhet SmartSales API", version="0.4.0", lifespan=lifespan)
 app.middleware("http")(push.after_change)
+
+
+@app.exception_handler(Exception)
+def crashed(_: Request, __: Exception) -> JSONResponse:
+    """In JSON, so the pages can tell a fault in here from a server that is still waking up (then the website answers, in plain text)."""
+    return JSONResponse({"detail": "Something went wrong on the server. Try again; if it stays, tell the company."}, 500)
+
+
 for r in (auth.router, company.router, products.router, costs.router, costs.admin, uploads.router, engines.router,
           engines.bench, geo.router, admin.router, factory.router, trade.router, field.router, reports.router,
           alerts.router, shops.router, news.router):

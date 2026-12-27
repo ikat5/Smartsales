@@ -29,6 +29,8 @@ class PingIn(BaseModel):
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
     accuracy: float | None = Field(None, ge=0, le=100_000)  # metres, as the browser reports it
+    speed: float | None = Field(None, ge=0, le=150)  # metres a second, and the direction of travel; empty while the phone does not know
+    heading: float | None = Field(None, ge=0, le=360)
 
 
 class PointIn(PingIn):
@@ -40,12 +42,34 @@ class PointsIn(BaseModel):
     points: list[PointIn] = Field(max_length=200)
 
 
+class PhoneIn(BaseModel):
+    """Work that is still only on the phone."""
+    waiting: int = Field(ge=0, le=100_000)
+    refused: int = Field(0, ge=0, le=100_000)
+
+
 class EndIn(BaseModel):
     ts: AwareDatetime | None = None  # when Stop was tapped; the phone may have been offline. Default: now
 
 
 def _span(day: date) -> dict:
     return dict(lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
+
+
+def seen(conn, c: CompanyCtx, at: datetime, waiting: int | None = None, refused: int | None = None) -> None:
+    """The phone reached us. Numbers that are not given stay as they were."""
+    conn.execute(text("""insert into sr_phones (salesman_id, company_id, seen_at, waiting, refused, source_tag) values (:s, :c, :at, :w, :r, :t)
+        on conflict (salesman_id) do update set seen_at = greatest(sr_phones.seen_at, excluded.seen_at),
+        waiting = coalesce(excluded.waiting, sr_phones.waiting), refused = coalesce(excluded.refused, sr_phones.refused)"""),
+                 dict(s=c.principal.salesman_id, c=c.id, at=at, w=waiting, r=refused, t="simulated" if c.is_demo else "real"))
+
+
+def looked(conn, c: CompanyCtx, salesman_id: int, day: date, at: datetime) -> None:
+    """Write down that this user opened the positions of this salesman; once an hour, as the pages refresh by themselves."""
+    conn.execute(text("""insert into location_views (company_id, user_id, salesman_id, day, at, source_tag) select :c, :u, :s, :d, :at, :t
+        where not exists (select 1 from location_views v where v.company_id = :c and v.salesman_id = :s and v.user_id = :u and v.day = :d
+          and v.at > cast(:at as timestamptz) - interval '1 hour')"""),
+                 dict(c=c.id, u=c.principal.user_id, s=salesman_id, d=day, at=at, t="simulated" if c.is_demo else "real"))
 
 
 HOURS_SQL = """select m.work_start, m.work_end from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
@@ -64,9 +88,10 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
         if why:
             return reply | dict(stored=False, reason=why)
         tag = "simulated" if c.is_demo else "real"
-        conn.execute(text("""insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, source_tag)
-                             values (:c, :s, :ts, st_setsrid(st_makepoint(:lon, :lat), 4326), :acc, :tag)"""),
-                     dict(c=c.id, s=sid, ts=at, lon=body.lon, lat=body.lat, acc=body.accuracy, tag=tag))
+        conn.execute(text("""insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, speed_mps, heading_deg, source_tag)
+                             values (:c, :s, :ts, st_setsrid(st_makepoint(:lon, :lat), 4326), :acc, :v, :hd, :tag)"""),
+                     dict(c=c.id, s=sid, ts=at, lon=body.lon, lat=body.lat, acc=body.accuracy, v=body.speed, hd=body.heading, tag=tag))
+        seen(conn, c, at)
         try:  # C5: an alerting bug must never lose the location point, so it runs in a savepoint
             with conn.begin_nested():
                 sync_breach(conn, c.id, sid, day, at, tag)
@@ -86,16 +111,16 @@ def _store_day(conn, c: CompanyCtx, day: date, points: list[PointIn], at: dateti
     if keep:
         # one statement: a batch sent again after a lost reply adds nothing, as its times are already there
         new = conn.execute(text("""
-            with x as (select distinct on (ts) * from unnest(cast(:ts as timestamptz[]), cast(:lon as float8[]), cast(:lat as float8[]), cast(:acc as float8[]))
-                       as x(ts, lon, lat, acc)),
-            ins as (insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, source_tag)
-                select :c, :s, x.ts, st_setsrid(st_makepoint(x.lon, x.lat), 4326), x.acc, :tag from x where not exists
+            with x as (select distinct on (ts) * from unnest(cast(:ts as timestamptz[]), cast(:lon as float8[]), cast(:lat as float8[]), cast(:acc as float8[]),
+                       cast(:v as float8[]), cast(:hd as float8[])) as x(ts, lon, lat, acc, v, hd)),
+            ins as (insert into location_pings (company_id, salesman_id, ts, point, accuracy_m, speed_mps, heading_deg, source_tag)
+                select :c, :s, x.ts, st_setsrid(st_makepoint(x.lon, x.lat), 4326), x.acc, x.v, x.hd, :tag from x where not exists
                 (select 1 from location_pings p where p.company_id = :c and p.salesman_id = :s and p.ts = x.ts) returning ts, point)
             select ins.ts, coalesce(st_covers(k.fence, ins.point), true) inside from ins
             left join sr_assignments g on g.company_id = :c and g.salesman_id = :s and g.day = :day
             left join markets k on k.id = g.market_id and k.company_id = :c order by ins.ts"""),
                            dict(c=c.id, s=sid, day=day, tag=tag, ts=[p.ts for p in keep], lon=[p.lon for p in keep],
-                                lat=[p.lat for p in keep], acc=[p.accuracy for p in keep])).all()
+                                lat=[p.lat for p in keep], acc=[p.accuracy for p in keep], v=[p.speed for p in keep], hd=[p.heading for p in keep])).all()
         turns = [ts for i, (ts, inside) in enumerate(new) if i in (0, len(new) - 1) or inside != new[i - 1].inside]
         try:  # as in sr_ping: an alerting bug must never lose the points
             with conn.begin_nested():
@@ -120,9 +145,18 @@ def sr_pings(body: PointsIn, c: CompanyCtx = Depends(company_for("sr")), at: dat
     with get_engine().begin() as conn:
         conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"breach:{c.id}:{c.principal.salesman_id}"})
         done = {d: _store_day(conn, c, d, points, at) for d, points in days.items()}
+        seen(conn, c, at)
     why = done[today(at)][1]
     return dict(interval_s=get_erp_config()["ping_interval_s"].value, stored=sum(n for n, _ in done.values()), reason=why,
                 stop=why in ("not_checked_in", "after_work_end", "work_ended"))
+
+
+@router.post("/sr/phone")
+def sr_phone(body: PhoneIn, c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
+    """The page tells how much work still waits on the phone, so the dealer knows that numbers may be incomplete."""
+    with get_engine().begin() as conn:
+        seen(conn, c, at, body.waiting, body.refused)
+    return {"seen_at": at}
 
 
 @router.post("/sr/end-day")
@@ -183,10 +217,11 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
     """One SR's day: the path by server receive time, visited shops in order, planned shops visited or missed."""
     day = today(at)
     p = dict(cid=c.id, sid=salesman_id, **_span(day))
-    with get_engine().connect() as conn:
+    with get_engine().begin() as conn:
         sr = conn.execute(text("select id, name, phone from salesmen where id = :sid and company_id = :cid"), p).mappings().first()
         if sr is None:
             raise HTTPException(404, "No such salesman in your company.")
+        looked(conn, c, salesman_id, day, at)
         m = today_market(conn, c.id, salesman_id, day)
         path = [dict(r) for r in conn.execute(text(PINGS_SQL), p).mappings()]
         visits = [dict(r) for r in conn.execute(text(VISITS_SQL), p).mappings()]
@@ -266,12 +301,13 @@ def day_routes(c: CompanyCtx = Depends(company_for("company_user")), day: date =
 def day_route_of(salesman_id: int, day: date, c: CompanyCtx = Depends(company_for("company_user")), at: datetime = Depends(now)):
     """One salesman's day: supplying dealer, assigned shops with their visit status, the planned route and the recorded one."""
     p, cfg = dict(cid=c.id, sid=salesman_id, day=day, **_span(day)), {k: v.value for k, v in get_erp_config().items()}
-    with get_engine().connect() as conn:
+    with get_engine().begin() as conn:
         def rows(sql, **more):
             return [dict(r) for r in conn.execute(text(sql), p | more).mappings()]
         sr = next(iter(rows("select id, ext_id, name, phone, source_tag from salesmen where id = :sid and company_id = :cid")), None)
         if sr is None:
             raise HTTPException(404, "No such salesman in your company.")
+        looked(conn, c, salesman_id, day, at)
         market = next(iter(rows(DAY_MARKET_SQL)), None)
         plan = rows(DAY_PLAN_SQL, mid=market["id"]) if market else []
         visits, pings = rows(DAY_VISITS_SQL), rows(PINGS_SQL)

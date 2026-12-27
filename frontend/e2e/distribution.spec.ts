@@ -32,7 +32,7 @@ type Sent = { path: string; body: Record<string, unknown> };
 const answer = (sent: Sent[], over: Record<string, unknown> = {}): Answer => (url, r) => {
   const p = url.pathname.replace("/api", "");
   if (r.request().method() === "POST") {
-    sent.push({ path: p, body: r.request().postDataJSON() });
+    if (p !== "/field/sr/phone") sent.push({ path: p, body: r.request().postDataJSON() }); // that one only tells how much waits
     return over[`POST ${p}`] ?? { owed: 0, ok: true };
   }
   return over[p] ?? {
@@ -183,5 +183,5 @@ test("a problem on the way goes to the dealer", async ({ page }) => {
   await page.getByTestId("problem-note").fill("Flat tyre");
   await page.getByTestId("problem-send").click();
   await expect(page.getByText(en.probSent)).toBeVisible();
-  expect(sent).toEqual([{ path: "/field/sr/problem", body: { what: "vehicle", note: "Flat tyre" } }]);
+  expect(sent).toEqual([{ path: "/field/sr/problem", body: { what: "vehicle", note: "Flat tyre", client_key: expect.any(String) } }]);
 });

@@ -1,4 +1,5 @@
 // Location pings (SR page) and the live map (management): the rules, kept apart from React so they can be tested.
+import { walked } from "./moving";
 import type { Status } from "./status";
 export const DEFAULT_INTERVAL_S = 60;
 
@@ -49,8 +50,7 @@ export function srPoints(srs: LiveSr[], sel: number | null): GeoJSON.FeatureColl
 
 /** The day's path as one line (needs two points) plus its points. */
 export function pathLine(path: { lon: number; lat: number }[]): GeoJSON.FeatureCollection {
-  const c = path.map((p) => [p.lon, p.lat]);
-  return { type: "FeatureCollection", features: c.length < 2 ? [] : [{ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} }] };
+  return { type: "FeatureCollection", features: walked(path).map((c) => ({ type: "Feature", geometry: { type: "LineString", coordinates: c }, properties: {} })) };
 }
 
 /** HH:MM in Bangladesh time, whatever the viewer's zone. */

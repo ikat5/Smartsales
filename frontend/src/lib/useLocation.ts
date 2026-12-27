@@ -9,12 +9,15 @@ const pauseWatch = (n: 1 | -1) => { asking += n; window.dispatchEvent(new Event(
 const askBrowser = (ok: () => void, fail: (code: number) => void) =>
   navigator.geolocation.getCurrentPosition(ok, (e) => fail(e.code), { maximumAge: 60_000, timeout: 10_000 });
 
+type Position = { lon: number; lat: number; accuracy: number; heading: number | null; speed: number | null };
+const position = ({ coords: c }: GeolocationPosition): Position => ({ lon: c.longitude, lat: c.latitude, accuracy: c.accuracy, heading: Number.isFinite(c.heading) ? c.heading : null, speed: Number.isFinite(c.speed) ? c.speed : null });
+
 /** Current fix for a check-in. Rejects with the name of the problem; a refusal also blocks the page at once. */
-export function getPosition(): Promise<{ lon: number; lat: number; accuracy: number }> {
+export function getPosition(): Promise<Position> {
   pauseWatch(1);
-  return new Promise<{ lon: number; lat: number; accuracy: number }>((resolve, reject) =>
+  return new Promise<Position>((resolve, reject) =>
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lon: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy }),
+      (p) => resolve(position(p)),
       (e) => {
         if (e.code === 1) window.dispatchEvent(new Event(DENIED));
         reject(geoProblem(e.code) satisfies GeoProblem);
@@ -63,7 +66,7 @@ export function useLocationPermission() {
 
 /** The position while the page is open, for the map only: nothing is sent or stored from here. Null until the first fix. */
 export function useLivePosition() {
-  const [at, setAt] = useState<{ lon: number; lat: number; accuracy: number } | null>(null);
+  const [at, setAt] = useState<(Position & { ts: number }) | null>(null);
   useEffect(() => {
     if (!("geolocation" in navigator)) return;
     let id: number | null = null;
@@ -71,7 +74,7 @@ export function useLivePosition() {
       if (asking && id != null) { navigator.geolocation.clearWatch(id); id = null; }
       if (asking || id != null) return;
       id = navigator.geolocation.watchPosition(
-        (p) => setAt({ lon: p.coords.longitude, lat: p.coords.latitude, accuracy: p.coords.accuracy }),
+        (p) => setAt({ ...position(p), ts: p.timestamp }),
         (e) => { if (e.code === 1) window.dispatchEvent(new Event(DENIED)); }, // no fix yet: the watch goes on
         { enableHighAccuracy: true, maximumAge: 5_000 },
       );

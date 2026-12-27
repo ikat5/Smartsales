@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button, Details, ErrorBox, Field, Select, inputCls } from "@/components/ui";
 import { useLang } from "@/lib/i18n";
@@ -12,6 +12,7 @@ export function Problem() {
   const { t } = useLang();
   const [what, setWhat] = useState<(typeof WHAT)[number]>("vehicle");
   const [note, setNote] = useState("");
+  const key = useRef(crypto.randomUUID()); // one report, however often it is sent
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function report() {
@@ -19,9 +20,10 @@ export function Problem() {
     setBusy(true);
     setProblem(null);
     try {
-      const r = await send("/field/sr/problem", { what, note: note.trim() || null }, { label: t("probTitle") });
+      const r = await send("/field/sr/problem", { what, note: note.trim() || null, client_key: key.current }, { label: t("probTitle") });
       toast.success(t(r === QUEUED ? "offSaved" : "probSent"));
       setNote("");
+      key.current = crypto.randomUUID();
     } catch (e) {
       setProblem((e as Error).message);
     }

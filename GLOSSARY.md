@@ -59,3 +59,9 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Goods received** | The dealer's count of a lifting, compared with what the company sent. | `lifting_receipts` |
 | **Price day** | The first day of a new trade price. An order keeps the price of its own day. | `product_prices.from_day` |
 | **Refill suggestion** | What a shop may need again, from the usual gap between its deliveries. Never an order. | `app/trade/refill.py` |
+| **Last contact** | The last time a salesman's phone reached the server, by a position or by its report of waiting work. | `sr_phones.seen_at` |
+| **No contact** | A salesman at work whose phone has not reached the server for `no_contact_min` minutes. It does not say why: the phone can be off or without internet. | `app/field/tracking.py`, `contact` |
+| **Phone incident** | What the dealer heard about a phone without contact: phone, network or something else. | alert `phone_incident` |
+| **Interrupted work** | A working day that was cut off by a dead phone or a killed app. The same day goes on; no second one starts. | `frontend/src/lib/workSession.ts` |
+| **Place info** | The area of a point from our boundaries and the nearest known bazar or village within `place_near_m`. It suggests an address and never replaces typed text. | `app/geo_place.py` |
+| **View of a position** | A record that a user opened a salesman's positions; at most one an hour for the same person and day. | `location_views` |

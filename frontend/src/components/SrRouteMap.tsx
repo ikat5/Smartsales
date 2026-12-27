@@ -1,20 +1,25 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import { MapLegend } from "@/components/kit/map-legend";
 import { StatusPill } from "@/components/kit/status-pill";
-import { MapView, arrowLayer, fitTo, nameLayer, setLayer } from "@/components/MapView";
+import { drawDay, hereAt, hereLayers } from "@/components/dayLayers";
+import { MapView, fitTo, setLayer } from "@/components/MapView";
 import { Button, Card, ErrorBox, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
-import { herePoint, nextShop, routeLine, startPoint, routeShops, visitedLine, type RouteMap } from "@/lib/routeMap";
-import { betterWay, distanceText, inView, needWay, roadLine, target, type Way } from "@/lib/wayTo";
+import { minutesSince } from "@/lib/live";
+import { course, glide, rest, type Course } from "@/lib/moving";
+import { nextShop, progress, startPoint, type RouteMap } from "@/lib/routeMap";
+import { betterWay, distanceText, inView, metres, needWay, roadLine, target, type Way } from "@/lib/wayTo";
 import { fc, lineFeature, markFor } from "@/lib/supply";
-import { fencePoints, pathLine } from "@/lib/tracking";
+import { fencePoints } from "@/lib/tracking";
 import { mapChrome } from "@/lib/mapTheme";
 import { useTheme } from "@/lib/theme";
 import { useLivePosition } from "@/lib/useLocation";
+
+const OFF_M = 50; // farther from the road than this: ask for a new way
 
 /** Where the SR is now, the road way to the market or the next shop, today's shops and the way walked. In click mode a tap moves the SR there. */
 export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; working: boolean; reload: () => void; onMoved: () => void }) {
@@ -28,10 +33,17 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
   const tapped = d.demo ? d.path.at(-1) : undefined; // in click mode the last tap is where the SR stands
   const [lon, lat] = tapped ? [tapped.lon, tapped.lat] : live ? [live.lon, live.lat] : [null, null];
   const me = useMemo(() => (lon == null || lat == null ? null : { lon, lat }), [lon, lat]);
+  const track = useRef<Course | null>(null);
+  if (me) track.current = course(track.current, tapped ? { ...me, accuracy: 0 } : { ...live!, ...me });
+  const deg = track.current?.deg ?? null;
   const goal = target(d, working, chosen), key = goal?.key;
   const [way, setWay] = useState<Way | null>(null);
   const asked = useRef<{ key: string; lon: number; lat: number; at: number; road: boolean } | null>(null);
   const shown = way && way.key === key ? way : null; // never the way to another place
+  const ahead = useMemo(() => (me && shown?.kind === "road" ? rest(shown.path, me) : null), [me, shown]);
+  const offRoad = useRef<number | null>(null);
+  offRoad.current = ahead?.off ?? null;
+  const [headUp, setHeadUp] = useState(false); // the map turns with the salesman
   const [follow, setFollow] = useState<"all" | "me" | null>("all"); // null: the SR moved the map by hand
   const theme = useTheme(), mark = markFor(theme), chrome = useMemo(() => mapChrome(theme), [theme]);
   const walked = theme === "dark" ? mark.live : "#1d4ed8"; // the walked path needs its own blue in light, a lighter one on navy
@@ -52,7 +64,7 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
     }
   }
   const ask = useCallback(async () => {
-    if (!me || !key || document.visibilityState !== "visible" || !needWay(asked.current, { ...me, key }, Date.now())) return;
+    if (!me || !key || document.visibilityState !== "visible" || !needWay(asked.current, { ...me, key }, Date.now(), offRoad.current)) return;
     const mine = { ...me, key, at: Date.now(), road: false };
     asked.current = mine;
     try {
@@ -75,38 +87,40 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
     void send("step", hit ? { shop_id: Number(hit.properties.id) } : { lon: e.lngLat.lng, lat: e.lngLat.lat });
   };
 
-  useEffect(() => {
+  useEffect(() => { if (map) drawDay(map, d, { mark, chrome, walked }); }, [map, d, mark, chrome, walked]);
+  const drawn = useRef<{ lon: number; lat: number } | null>(null), turned = useRef<number | null>(null);
+  turned.current = deg;
+  useEffect(() => { // after the layers above, so the marker is on top and the way is under the shops
     if (!map) return;
-    setLayer(map, "sr-fence", fc(d.market?.fence ? [{ type: "Feature", geometry: d.market.fence, properties: {} }] : []), [{ id: "sr-fence-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "sr-plan", routeLine(d), [{ id: "sr-plan-l", type: "line", paint: { "line-color": mark.chain, "line-width": 2.5, "line-dasharray": [2, 1.5] } }]);
-    setLayer(map, "sr-path", visitedLine(d), [{ id: "sr-path-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.visited, "line-width": 4 } }, arrowLayer("sr-path-a", mark.visited)]);
-    setLayer(map, "sr-walk", pathLine(d.path), [{ id: "sr-walk-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": walked, "line-width": 4 } }, arrowLayer("sr-walk-a", walked)]);
-    setLayer(map, "sr-start", startPoint(d.market), [{ id: "sr-start-c", type: "circle", paint: { "circle-radius": 9, "circle-color": mark.depot, "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } }, nameLayer("sr-start-t", 1.3)]);
-    setLayer(map, "sr-shops", routeShops(d.shops), [
-      { id: "sr-shops-c", type: "circle", paint: { "circle-radius": 11, "circle-color": ["case", ["==", ["get", "v"], 1], mark.visited, mark.pending], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 2 } },
-      { id: "sr-shops-n", type: "symbol", layout: { "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "text-allow-overlap": true }, paint: { "text-color": chrome.markerStroke } },
-      nameLayer("sr-shops-t", 1.3),
-    ]);
-  }, [map, d, mark, chrome, walked]);
-  useEffect(() => { // after the layers above, so the dot is on top and the way is under the shops
-    if (!map) return;
-    setLayer(map, "sr-way", fc(roadLine(shown).length ? [lineFeature(roadLine(shown))] : []), [{ id: "sr-way-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": wayColor, "line-width": 6, "line-opacity": 0.85 } }]);
+    const line = ahead && ahead.off < OFF_M ? ahead.path : roadLine(shown);
+    setLayer(map, "sr-way", fc(line.length > 1 ? [lineFeature(line)] : []), [{ id: "sr-way-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": wayColor, "line-width": 6, "line-opacity": 0.85 } }]);
     map.moveLayer("sr-way-l", "sr-path-l");
-    setLayer(map, "sr-here", me ? herePoint([{ ts: "", ...me }]) : herePoint(d.path), [
-      { id: "sr-here-r", type: "circle", paint: { "circle-radius": 20, "circle-color": walked, "circle-opacity": 0.25 } },
-      { id: "sr-here-c", type: "circle", paint: { "circle-radius": 8, "circle-color": walked, "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 3 } },
-    ]);
-  }, [map, d, me, shown, chrome, walked, wayColor]);
+    setLayer(map, "sr-here", hereAt(drawn.current ?? me ?? d.path.at(-1) ?? null, turned.current), hereLayers("sr-here", walked, chrome.markerStroke));
+  }, [map, d, me, ahead, shown, chrome, walked, wayColor]);
+  useEffect(() => { // the marker glides to the new position; a long jump (a gap in the signal) is not played as a move
+    if (!map || !me) return;
+    const from = drawn.current, still = !from || metres(from, me) > 300 || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let id = 0;
+    const t0 = performance.now();
+    const step = () => {
+      const k = still ? 1 : Math.min(1, (performance.now() - t0) / 900);
+      drawn.current = glide(from ?? me, me, k);
+      (map.getSource("sr-here") as GeoJSONSource | undefined)?.setData(hereAt(drawn.current, deg));
+      if (k < 1) id = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(id);
+  }, [map, me, deg]);
 
   const goalLon = goal?.lon, goalLat = goal?.lat, fittedTo = useRef("");
   useEffect(() => { // the camera, as in a ride app: the whole way until the SR moves the map or asks for their own place
     if (!map || !me || !follow) return;
-    if (follow === "me") return void map.easeTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 16) });
+    if (follow === "me") return void map.easeTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), 16), bearing: headUp && deg != null ? deg : 0 });
     const view = map.getBounds(), now = `${key} ${!!shown}`;
     if (fittedTo.current === now && inView(me, [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()])) return;
     fittedTo.current = now;
     fitTo(map, [[me.lon, me.lat], ...(goalLon == null || goalLat == null ? [] : [[goalLon, goalLat] as [number, number]]), ...((shown?.path ?? []) as [number, number][])], 70, 16); // 70: clear of the zoom buttons
-  }, [map, me, follow, key, shown, goalLon, goalLat]);
+  }, [map, me, follow, key, shown, goalLon, goalLat, headUp, deg]);
   const fitted = useRef(false);
   useEffect(() => { // until the phone has found its position: the market
     if (!map || fitted.current || fittedTo.current) return;
@@ -114,6 +128,14 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
     fitTo(map, [...d.shops.map((s) => [s.lon, s.lat] as [number, number]), ...startPoint(d.market).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number]), ...fencePoints(d.market?.fence), ...d.path.map((p) => [p.lon, p.lat] as [number, number])], 40, 16); // one salesman on foot: street level
   }, [map, d]);
 
+  const wholeRoute = () => {
+    if (!map) return;
+    setFollow(null);
+    map.setBearing(0);
+    fitTo(map, [...d.shops.map((s) => [s.lon, s.lat] as [number, number]), ...((d.plan_paths ?? []).flat() as [number, number][]), ...(me ? [[me.lon, me.lat] as [number, number]] : [])], 50, 16);
+  };
+  const done = progress(d.shops);
+  const near = ahead && ahead.off < OFF_M ? ahead.share : 1; // on the road the distance shrinks without asking the road server
   const choose = (id: number) => { setChosen(id); setFollow("all"); };
   const placeName = goal && (goal.key === "start" ? d.market?.name : goal.name);
 
@@ -122,24 +144,28 @@ export function SrRouteMap({ d, working, reload, onMoved }: { d: RouteMap; worki
     <Card title={t("myRoute")}>
       {d.demo && <Notice>{t("demoHelp")}</Notice>}
       {problem && <div className="mt-3"><ErrorBox error={problem} /></div>}
+      {!!done.n && <p className="mt-3 text-ink" data-testid="progress">{digits(t("wayDone", done), lang)}</p>}
       {goal && placeName && (
         <div className="mt-3" data-testid="way">
           <p className="font-semibold text-ink">{t("wayTo", { place: placeName })}</p>
           {shown ? (
-            <p className="text-ink-2"><strong className="font-display text-xl text-ink" data-testid="way-km">{distanceText(shown.km, t, lang)}</strong> · {shown.minutes == null ? t("wayStraight") : digits(t("wayMin", { min: String(shown.minutes) }), lang)}</p>
+            <p className="text-ink-2"><strong className="font-display text-xl text-ink" data-testid="way-km">{distanceText(shown.km * near, t, lang)}</strong> · {shown.minutes == null ? t("wayStraight") : digits(t("wayMin", { min: String(Math.ceil(shown.minutes * near)) }), lang)}</p>
           ) : <p className="text-ink-2">{me ? `${t("loading")}…` : t("wayFinding")}</p>}
+          {!tapped && live && Date.now() - live.ts > 120_000 && <p className="text-ink-2" data-testid="way-old">{digits(t("wayOld", { m: String(minutesSince(new Date(live.ts).toISOString(), Date.now())) }), lang)}</p>}
           {!tapped && live && live.accuracy > 100 && <p className="text-ink-2">{digits(t("wayRough", { m: String(Math.round(live.accuracy)) }), lang)}</p>}
         </div>
       )}
       <div className="mt-3">
-        <MapView onReady={(m) => { setMap(m); m.on("click", (e) => click.current(e)); m.on("movestart", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setFollow(null); }); }} className={`h-[60dvh] min-h-[380px] ${d.demo ? "[&_canvas]:!cursor-pointer" : ""}`} label={t("myRoute")} />
+        <MapView onReady={(m) => { setMap(m); m.on("click", (e) => click.current(e)); m.on("dragstart", () => setFollow(null)); m.on("movestart", (e) => { if ((e as { originalEvent?: Event }).originalEvent) setFollow(null); }); }} className={`h-[60dvh] min-h-[380px] ${d.demo ? "[&_canvas]:!cursor-pointer" : ""}`} label={t("myRoute")} />
         {me && (
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button kind="secondary" testId="way-me" onClick={() => setFollow("me")}>{t("wayMe")}</Button>
-            {goal && <Button kind="secondary" testId="way-all" onClick={() => { fittedTo.current = ""; setFollow("all"); }}>{t("wayAll")}</Button>}
+            <Button kind={follow === "me" ? "primary" : "secondary"} testId="way-me" onClick={() => setFollow("me")}>{t(follow === null ? "wayResume" : "wayMe")}</Button>
+            {goal && <Button kind="secondary" testId="way-all" onClick={() => { fittedTo.current = ""; map?.setBearing(0); setFollow("all"); }}>{t("wayAll")}</Button>}
+            {d.shops.length > 1 && <Button kind="secondary" testId="way-route" onClick={wholeRoute}>{t("wayRoute")}</Button>}
+            <Button kind="secondary" testId="way-up" onClick={() => { setHeadUp(!headUp); setFollow("me"); }}>{t(headUp ? "wayNorth" : "wayHeading")}</Button>
           </div>
         )}
-        <MapLegend title={t("mapKey")} items={[{ color: mark.visited, label: t("keyVisited") }, { color: mark.pending, label: t("keyPending") }, { color: mark.visited, label: t("keyDone") }, { color: walked, label: t("keyHere") }, { color: wayColor, label: t("keyWay") }, { color: walked, label: t("keyWalked") }, { color: mark.depot, label: t("keyStart") }, { color: mark.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: mark.depot, label: t("keyFence"), dashed: true }] : [])]} />
+        <MapLegend title={t("mapKey")} items={[{ color: mark.visited, label: t("keyVisited") }, { color: mark.depot, label: t("keyNoOrder") }, { color: mark.pending, label: t("keyPending") }, { color: mark.dealer, label: t("keyNext") }, { color: mark.visited, label: t("keyDone") }, { color: walked, label: t("keyHere") }, { color: wayColor, label: t("keyWay") }, { color: walked, label: t("keyWalked") }, { color: mark.depot, label: t("keyStart") }, { color: mark.chain, label: t("keyPlan"), dashed: true }, ...(d.market?.fence ? [{ color: mark.depot, label: t("keyFence"), dashed: true }] : [])]} />
       </div>
       {d.demo && (
         <div className="mt-3 flex flex-wrap gap-2">

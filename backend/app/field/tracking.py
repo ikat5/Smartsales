@@ -18,6 +18,17 @@ def drop_reason(at: datetime, checked_in: bool, work_start: time, work_end: time
     return None
 
 
+def contact(market: bool, checked_in: bool, ended: bool, seen_at: datetime | None, at: datetime, limit_min: float) -> str:
+    """What the dealer may be told about a salesman now. `no_contact` says only that: the phone can be off, without internet, or in a tunnel."""
+    if not market:
+        return "off"
+    if not checked_in:
+        return "not_started"
+    if ended:
+        return "finished"
+    return "online" if seen_at is not None and at - seen_at <= timedelta(minutes=limit_min) else "no_contact"
+
+
 FUTURE_S, BEFORE_S, MAX_AGE_H = 60, 60, 24
 
 

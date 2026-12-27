@@ -14,6 +14,7 @@ import { inPhoneApp } from "@/lib/phoneApp";
 import type { RouteMap } from "@/lib/routeMap";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
+import { Interrupted } from "./Interrupted";
 import { LoadFailed } from "./LoadFailed";
 import { Problem } from "./Problem";
 
@@ -70,6 +71,7 @@ export default function SrPage() {
         <>
           {reply && <Notice kind={reply.result === "too_far" || reply.status === "late" ? "warn" : "info"}>{digits(checkInMessage(reply, lang), lang)}</Notice>}
           {problem && <ErrorBox error={problem} />}
+          {working && route.data && <Interrupted route={route.data} />}
           {route.error ? <ErrorBox error={route.error} onRetry={route.reload} /> : route.data && <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={today.reload} />}
           <Card>
             <h2 className="font-display text-xl font-semibold text-ink">{t("todayMarket", { market: d.market })}</h2>

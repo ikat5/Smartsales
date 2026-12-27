@@ -1,10 +1,10 @@
 // The SR's own route map (GET /field/sr/route-map): planned line, walked line and numbered shops.
 import { fc, lineFeature } from "./supply";
 
-export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null };
+export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null; result?: "open" | "ordered" | "no_order" | null };
 export type RouteMap = {
   demo: boolean; market: { name: string; lon?: number | null; lat?: number | null; fence: GeoJSON.Geometry | null } | null;
-  shops: RouteShop[]; path: { ts: string; lon: number; lat: number }[];
+  shops: RouteShop[]; path: { ts: string; lon: number; lat: number; accuracy?: number | null; heading?: number | null; speed?: number | null }[];
   plan_paths?: number[][][]; visit_path?: number[][]; // along real roads; empty when no road is known
 };
 
@@ -14,8 +14,16 @@ export const lines = (paths: number[][][]) => fc(paths.filter((p) => p.length > 
 /** The planned route: the server's road lines, never a straight one. */
 export const routeLine = (d: Pick<RouteMap, "plan_paths">) => lines(d.plan_paths ?? []);
 
-export const routeShops = (shops: RouteShop[]) =>
-  fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0 } })));
+/** `st`: ordered, no_order, open (the salesman is inside), next (the first one left) or left. The state comes from the visits, never from the position. */
+export function shopState(s: RouteShop, next: RouteShop | null): "ordered" | "no_order" | "open" | "next" | "left" {
+  return s.visited ? s.result ?? "ordered" : s.id === next?.id ? "next" : "left";
+}
+export const routeShops = (shops: RouteShop[]) => {
+  const next = nextShop(shops);
+  return fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0, st: shopState(s, next) } })));
+};
+export const progress = (shops: RouteShop[]) => { const done = shops.filter((s) => s.visited).length; return { done, n: shops.length, left: shops.length - done, pct: percent(done, shops.length) }; };
+export const percent = (done: number, n: number) => (n ? Math.round((100 * done) / n) : 0);
 
 /** The road through the visited shops in the order of their visits. */
 export const visitedLine = ({ visit_path }: Pick<RouteMap, "visit_path">) => lines([visit_path ?? []]);

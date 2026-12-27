@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Field, inputCls } from "@/components/ui";
+import { translate, type Key, type Lang } from "@/lib/i18n";
 import { parsePlaces, searchUrl, type Place } from "@/lib/places";
 
 const WAIT_MS = 400; // search when the typing stops
 
 /** Type an address, pick one of the places found on the map. */
-export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
+export function PlaceSearch({ onPick, lang = "en" }: { onPick: (p: Place) => void; lang?: Lang }) {
+  const t = (k: Key) => translate(lang, k);
   const [text, setText] = useState("");
   const [term, setTerm] = useState(""); // what to search; empty after a pick, so the picked name is not searched again
   const [places, setPlaces] = useState<Place[] | null>(null);
@@ -16,7 +18,7 @@ export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
   useEffect(() => {
     if (!url) return;
     const stop = new AbortController();
-    const t = setTimeout(async () => {
+    const id = setTimeout(async () => {
       try {
         const r = await fetch(url, { signal: stop.signal, referrerPolicy: "no-referrer" });
         if (!r.ok) throw new Error(String(r.status));
@@ -25,7 +27,7 @@ export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
         if (!stop.signal.aborted) setFailed(true);
       }
     }, WAIT_MS);
-    return () => { clearTimeout(t); stop.abort(); };
+    return () => { clearTimeout(id); stop.abort(); };
   }, [url]);
 
   const type = (v: string) => { setText(v); setTerm(v); setPlaces(null); setFailed(false); };
@@ -34,9 +36,9 @@ export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
   return (
     <div className="relative" onKeyDown={(e) => e.key === "Escape" && type("")}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setTerm("")}>
-      <Field label="Search address or place" hint="Type a bazar, road or landmark, then pick it from the list">
+      <Field label={t("psLabel")} hint={t("psHint")}>
         <input
-          className={inputCls} type="search" autoComplete="off" placeholder="e.g. Zindabazar, Sylhet" maxLength={120} value={text} data-testid="place-search"
+          className={inputCls} type="search" autoComplete="off" placeholder={t("psExample")} maxLength={120} value={text} data-testid="place-search"
           onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
@@ -47,9 +49,9 @@ export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
       </Field>
       {url && (
         <div className="absolute inset-x-0 top-[3.75rem] z-20 max-h-72 overflow-y-auto rounded-md border border-hairline bg-surface shadow-lg">
-          {failed ? <p role="alert" className="px-3 py-2 text-sm text-problem-700">The address search is not answering. Click the map to set the point.</p>
-            : !places ? <p role="status" className="px-3 py-2 text-sm text-ink-3">Searching…</p>
-            : places.length === 0 ? <p role="status" className="px-3 py-2 text-sm text-ink-2">No place found. Try a nearby bazar or road, or click the map.</p>
+          {failed ? <p role="alert" className="px-3 py-2 text-sm text-problem-700">{t("psFailed")}</p>
+            : !places ? <p role="status" className="px-3 py-2 text-sm text-ink-3">{t("psBusy")}</p>
+            : places.length === 0 ? <p role="status" className="px-3 py-2 text-sm text-ink-2">{t("psNone")}</p>
             : (
               <ul data-testid="place-list">
                 {places.map((p) => (

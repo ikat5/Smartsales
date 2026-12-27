@@ -1,6 +1,6 @@
 # Implementation plan (AUD-006)
 
-Order after the audit. One ticket is one branch and one pull request. Status is in `docs/backlog/TICKETS.md`.
+Order after the audit. One ticket is one branch and one pull request. Status is in `docs/backlog/archive/TICKETS-2026-12.md`.
 
 ## Now: the Shop Owner flow
 

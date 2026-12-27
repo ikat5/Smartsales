@@ -10,7 +10,7 @@ import { useLang, type Key } from "@/lib/i18n";
 import { digits, money } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
 
-const MORE: [string, Key][] = [["/dealer/account", "accounts"], ["/dealer/returns", "returns"], ["/dealer/closings", "tdClosings"], ["/dealer/shops", "shopRequests"], ["/dealer/messages", "msgTitle"], ["/dealer/receipts", "rcTitle"], ["/dealer/report", "rpTitle"], ["/dealer/cash", "cashBook"], ["/dealer/map", "map"]];
+const MORE: [string, Key][] = [["/dealer/live", "liveTitle"], ["/dealer/account", "accounts"], ["/dealer/returns", "returns"], ["/dealer/closings", "tdClosings"], ["/dealer/shops", "shopRequests"], ["/dealer/messages", "msgTitle"], ["/dealer/receipts", "rcTitle"], ["/dealer/report", "rpTitle"], ["/dealer/cash", "cashBook"], ["/dealer/map", "map"]];
 
 /** The dealer's first page: what waits for an answer, each line a link to the page that settles it. */
 export default function DealerTodayPage() {

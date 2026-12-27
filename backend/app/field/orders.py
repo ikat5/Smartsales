@@ -110,10 +110,12 @@ def day_plan(conn, cid, sid, day) -> dict:
     owes = balances(conn, cid, market["dealer_id"], [r["id"] for r in rows]) if market["dealer_id"] else {}
     waiting: dict[int, list[dict]] = {}  # orders on their way: the salesman brings them, and does not write them twice
     for o in conn.execute(text("""select o.id, o.shop_id, o.order_no, o.status, o.rest_open, o.channel, o.delivery_day,
-            (select coalesce(sum(l.qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) total
+            (select coalesce(sum(l.qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) total,
+            (select coalesce(sum((l.qty - coalesce((select sum((y->>'delivered')::int + (y->>'returned')::int) from delivery_trips t, jsonb_array_elements(t.lines) y
+                where t.order_id = o.id and (y->>'product_id')::int = l.product_id), 0)) * l.unit_price), 0) from order_lines l where l.order_id = o.id) left_total
             from orders o where o.company_id = :c and o.shop_id = any(:ids) and (o.status in ('requested', 'placed') or o.rest_open) order by o.id"""),
                           {"c": cid, "ids": [r["id"] for r in rows]}).mappings():
-        waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"])})
+        waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"]), "left_total": float(o["left_total"])})
     routes: dict[int, dict] = {}
     for r in rows:
         route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})

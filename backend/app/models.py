@@ -711,6 +711,8 @@ class LocationPing(Base):
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # the server's receive time, never the client's
     point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
     accuracy_m: Mapped[float | None] = mapped_column(Float)
+    speed_mps: Mapped[float | None] = mapped_column(Float)  # metres a second, from the phone
+    heading_deg: Mapped[float | None] = mapped_column(Float)  # direction of travel, 0 = north
     source_tag: Mapped[str] = _tag()
 
 
@@ -1017,4 +1019,29 @@ class PushDevice(Base):
     token: Mapped[str] = mapped_column(String(512), unique=True)  # Firebase's address of the app on this phone
     lang: Mapped[str] = mapped_column(String(2))
     pushed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
+
+
+class SrPhone(Base):
+    """What a salesman's phone last told. No contact does not mean that the phone is off: only `seen_at` is known."""
+    __tablename__ = "sr_phones"
+    __table_args__ = (Index("ix_sr_phones_company", "company_id"),)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    waiting: Mapped[int | None] = mapped_column(Integer)  # work kept on the phone at that time; empty: never told
+    refused: Mapped[int | None] = mapped_column(Integer)
+    source_tag: Mapped[str] = _tag()
+
+
+class LocationView(Base):
+    """Who opened the positions of a salesman, at most one row an hour for the same person and day."""
+    __tablename__ = "location_views"
+    __table_args__ = (Index("ix_location_views_company_salesman_at", "company_id", "salesman_id", "at"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    user_id: Mapped[uuid.UUID | None] = _entered_by()
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     source_tag: Mapped[str] = _tag()

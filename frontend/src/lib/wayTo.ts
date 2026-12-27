@@ -19,10 +19,11 @@ export function target(d: Pick<RouteMap, "market" | "shops">, working: boolean, 
 export const metres = (a: Place, b: Place) =>
   Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180), a.lat - b.lat) * 111_195;
 
-/** Ask at once for another place; else after 50 m or without a road way so far, and at most every 20 s, because the road server is shared. */
-export function needWay(last: (Place & { key: string; at: number; road: boolean }) | null, now: Place & { key: string }, nowMs: number): boolean {
+/** Ask at once for another place; else without a road way so far or 50 m off the road, and at most every 20 s, because the road server is
+ *  shared. `off` is the distance from the road in metres; without it the distance from the last question counts. */
+export function needWay(last: (Place & { key: string; at: number; road: boolean }) | null, now: Place & { key: string }, nowMs: number, off?: number | null): boolean {
   if (!last || last.key !== now.key) return true;
-  return nowMs - last.at >= 20_000 && (!last.road || metres(last, now) >= 50);
+  return nowMs - last.at >= 20_000 && (!last.road || (off ?? metres(last, now)) >= 50);
 }
 
 /** The way to keep: an answer without roads never replaces a road way to the same place. */

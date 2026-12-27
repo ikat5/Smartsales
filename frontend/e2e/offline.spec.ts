@@ -16,7 +16,7 @@ async function open(page: Page, sent: Sent[], refuse = "") {
     const p = new URL(r.request().url()).pathname.replace("/api", "");
     if (r.request().method() === "POST") {
       if (refuse && p.includes(refuse)) return r.fulfill({ status: 422, json: { detail: "The shop owes only 5" } });
-      sent.push({ path: p, body: r.request().postDataJSON(), ago: Number(r.request().headers()["x-ago-seconds"]) });
+      if (p !== "/field/sr/phone") sent.push({ path: p, body: r.request().postDataJSON(), ago: Number(r.request().headers()["x-ago-seconds"]) });
       return r.fulfill({ json: { saved: "now", owed: 0 } });
     }
     return r.fulfill({ json: ({ "/field/sr/routes": PLAN, "/field/sr/products": [{ id: 1, name: "Biscuit", price: 10, case_size: 12 }], "/field/sr/orders/31": ORDER,
@@ -64,7 +64,8 @@ test("order, delivery and payment without internet: a restart of the page keeps 
   const back: Sent[] = [];
   await page.route("**/api/**", (r) => {
     if (r.request().method() !== "POST") return r.fulfill({ json: PLAN });
-    back.push({ path: new URL(r.request().url()).pathname.replace("/api", ""), body: r.request().postDataJSON(), ago: Number(r.request().headers()["x-ago-seconds"]) });
+    const path = new URL(r.request().url()).pathname.replace("/api", "");
+    if (path !== "/field/sr/phone") back.push({ path, body: r.request().postDataJSON(), ago: Number(r.request().headers()["x-ago-seconds"]) });
     return r.fulfill({ json: {} });
   });
   await context.setOffline(false);
@@ -92,4 +93,17 @@ test("what the server refuses stays on the phone with its reason until the sales
   await expect(page.getByTestId("refused")).toHaveCount(1); // asked once more first
   await page.getByTestId("refused-remove").click();
   await expect(page.getByTestId("refused")).toHaveCount(0);
+});
+
+test("saved work comes back when the browser lost its quick copy (a dead battery)", async ({ page, context }) => {
+  await open(page, []);
+  await context.setOffline(true);
+  await page.route("**/api/**", (r) => r.abort("internetdisconnected"));
+  await page.goto("/sr/deliver?order=31");
+  await page.getByTestId("collected-amount-31").fill("100");
+  await page.getByTestId("submit-delivery-31").click();
+  await expect(page.getByTestId("sync-state")).toContainText("1 saved on this phone");
+  await page.evaluate(() => localStorage.removeItem("ss_outbox"));
+  await page.goto("/sr/shops");
+  await expect(page.getByTestId("sync-state")).toContainText("1 saved on this phone");
 });

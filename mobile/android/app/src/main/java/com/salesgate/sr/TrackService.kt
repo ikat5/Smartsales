@@ -52,6 +52,21 @@ open class Fixes(private val got: (Location) -> Unit) : LocationListener {
     @Deprecated("Called by Android 9 and older") override fun onStatusChanged(p: String?, s: Int, b: Bundle?) {}
 }
 
+private const val NOTE = 1
+private const val CHANNEL = "track"
+
+private fun Context.note(text: Int = R.string.on): Notification {
+    val app = applicationContext as App
+    getSystemService(NotificationManager::class.java)
+        .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
+    return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(getString(R.string.app_name))
+        .setContentText(if (text == R.string.on) statusText(app.store, app.points.size) else getString(text)).setOngoing(text == R.string.on)
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
+}
+
+/** Tracking could not go on by itself: a message that opens the app. */
+fun Context.askToOpen() = getSystemService(NotificationManager::class.java).notify(NOTE + 1, note(R.string.restart))
+
 /** Runs from Start work to Stop work, also with the screen off: collects positions and sends them; what cannot be sent waits. */
 class TrackService : Service() {
     private val store get() = (application as App).store
@@ -79,7 +94,7 @@ class TrackService : Service() {
             }
         } catch (e: RuntimeException) { // Android refused: permission taken away, or a restart in the background
             Log.w(TAG, "tracking could not start", e)
-            getSystemService(NotificationManager::class.java).notify(NOTE + 1, note(R.string.restart))
+            askToOpen()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -98,7 +113,8 @@ class TrackService : Service() {
         if (store.work != Work.ON || !keep(l.accuracy, last?.distanceTo(l), sinceMs, intervalMs)) return
         last = l
         val ageMs = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
-        points.add(Point(store.serverNow() - ageMs, l.latitude, l.longitude, l.accuracy))
+        points.add(Point(store.serverNow() - ageMs, l.latitude, l.longitude, l.accuracy,
+            if (l.hasSpeed()) l.speed else null, if (l.hasBearing()) l.bearing else null))
     }
 
     @Synchronized private fun sendSoon(delayMs: Long) {
@@ -173,18 +189,8 @@ class TrackService : Service() {
         super.onDestroy()
     }
 
-    private fun note(text: Int = R.string.on): Notification {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(getString(R.string.app_name))
-            .setContentText(if (text == R.string.on) statusText(store, points.size) else getString(text)).setOngoing(text == R.string.on)
-            .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
-    }
-
     companion object {
         private const val TAG = "Salesgate"
-        private const val NOTE = 1
-        private const val CHANNEL = "track"
         @Volatile var running = false
             private set
     }

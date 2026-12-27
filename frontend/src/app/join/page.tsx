@@ -71,7 +71,7 @@ export default function JoinPage() {
                 </Field>
               </div>
             </Card>
-            <Card><PlacePicker lang={lang} spot={spot} onChange={setSpot} /></Card>
+            <Card><PlacePicker lang={lang} spot={spot} onChange={setSpot} address={f.address} onAddress={(address) => setF((v) => ({ ...v, address }))} /></Card>
             <Card title={t("photos")}>
               <p className="mb-3 text-ink-2">{digits(t("photosHelp", { n: site.data.max_photos }), lang)}</p>
               <PhotoPicker lang={lang} photos={photos} onChange={setPhotos} max={site.data.max_photos} />

@@ -5,17 +5,19 @@ import java.time.Instant
 import java.util.Locale
 
 /** One position, with its time on the server's clock (epoch milliseconds). */
-data class Point(val ts: Long, val lat: Double, val lon: Double, val accuracy: Float) {
-    fun line() = "$ts $lat $lon $accuracy"
-    fun json() = String.format(Locale.ROOT, """{"ts":"%s","lat":%.6f,"lon":%.6f,"accuracy":%.1f}""", Instant.ofEpochMilli(ts), lat, lon, accuracy)
+data class Point(val ts: Long, val lat: Double, val lon: Double, val accuracy: Float, val speed: Float? = null, val heading: Float? = null) {
+    fun line() = "$ts $lat $lon $accuracy ${speed ?: "-"} ${heading ?: "-"}"
+    fun json() = String.format(Locale.ROOT, """{"ts":"%s","lat":%.6f,"lon":%.6f,"accuracy":%.1f""", Instant.ofEpochMilli(ts), lat, lon, accuracy) +
+        (speed?.let { String.format(Locale.ROOT, ""","speed":%.1f""", it.coerceIn(0f, 150f)) } ?: "") + (heading?.let { String.format(Locale.ROOT, ""","heading":%.0f""", it.coerceIn(0f, 360f)) } ?: "") + "}"
 
     companion object {
-        /** A line cut off by a dead battery is skipped, not fatal. */
+        /** A line cut off by a dead battery is skipped, not fatal. Version 1.2 and older wrote only the first four values. */
         fun parse(line: String): Point? {
             val p = line.split(" ")
-            return if (p.size != 4) null else Point(
+            return if (p.size != 4 && p.size != 6) null else Point(
                 p[0].toLongOrNull() ?: return null, p[1].toDoubleOrNull() ?: return null,
-                p[2].toDoubleOrNull() ?: return null, p[3].toFloatOrNull() ?: return null)
+                p[2].toDoubleOrNull() ?: return null, p[3].toFloatOrNull() ?: return null,
+                p.getOrNull(4)?.toFloatOrNull(), p.getOrNull(5)?.toFloatOrNull())
         }
     }
 }

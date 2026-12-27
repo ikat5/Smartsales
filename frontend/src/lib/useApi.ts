@@ -22,16 +22,17 @@ export function useApi<T>(path: string | null) {
     if (!path) return;
     let live = true;
     setLoading(true);
-    api<T>(path)
+    const kept = () => readCopy<T>(path); // the salesman goes on with the copy on the phone
+    const show = (old: { at: number; data: T } | null) => { if (live && old) { setGot({ path, data: old.data, copyOf: old.at }); setError(null); } return !!old; };
+    api<T>(path, { onWait: () => show(kept()) })
       .then((d) => {
         cache.set(path, d);
         keepCopy(path, d);
         if (live) { setGot({ path, data: d }); setError(null); }
       })
       .catch((e: Error) => {
-        const old = isOffline(e) ? readCopy<T>(path) : null; // the salesman goes on with the copy on the phone
-        if (!live) return;
-        if (old) { setGot({ path, data: old.data, copyOf: old.at }); setError(null); } else setError({ path, message: e.message, status: e instanceof ApiError ? e.status : 0 });
+        if (!live || (isOffline(e) && show(kept()))) return;
+        setError({ path, message: e.message, status: e instanceof ApiError ? e.status : 0 });
       })
       .finally(() => live && setLoading(false));
     return () => {

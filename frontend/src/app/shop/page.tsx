@@ -42,7 +42,7 @@ function Correction({ shop, types, onSaved, onCancel }: { shop: MyShop; types: s
     <Card title={t("correct")}>
       <div className="space-y-4" data-testid="correction">
         <ShopFields lang={lang} value={f} onChange={setF} types={types} />
-        <PlacePicker lang={lang} spot={spot} onChange={setSpot} />
+        <PlacePicker lang={lang} spot={spot} onChange={setSpot} address={f.address} onAddress={(a) => setF((v) => ({ ...v, address: a }))} />
         <Field label={t("fMessage")}><input className={inputCls} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
         {problem && <ErrorBox error={problem} />}
         <div className="flex flex-wrap gap-2">

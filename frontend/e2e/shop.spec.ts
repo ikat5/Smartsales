@@ -28,6 +28,7 @@ test("a shop signs up with its position and a photo", async ({ page }) => {
   await page.route("**/api/**", (r) => {
     const p = new URL(r.request().url()).pathname.replace("/api", ""), post = r.request().method() === "POST";
     if (p === "/shops/join" && post) { sent.push(r.request().postDataJSON()); return r.fulfill({ status: 201, json: { access_token: "t", role: "shop" } }); }
+    if (p === "/geo/place") return r.fulfill({ json: { known: true, area: "Ward 3", upazila: null, city: "Sylhet", district: "Sylhet", division: null, near: { name: "Zindabazar", kind: "bazar", m: 80 }, address: "Zindabazar, Ward 3, Sylhet" } });
     if (p === "/shops/me/photos" && post) { photos++; return r.fulfill({ status: 201, json: { id: "a", type: "image/jpeg" } }); }
     return r.fulfill({ json: p === "/shops/join" ? JOIN : p === "/auth/me" ? { user_id: "u", email: null, role: "shop", company_id: "c", company_slug: "c" } : p === "/shops/me" ? MINE : [] });
   });
@@ -42,8 +43,21 @@ test("a shop signs up with its position and a photo", async ({ page }) => {
   await page.getByLabel(en.fPassword).fill("a-long-password");
   await page.getByTestId("join-send").click();
   await expect(page.getByRole("alert").filter({ hasText: en.placeMissing })).toBeVisible();
+  await page.route("https://photon.komoot.io/**", (r) => r.fulfill({ json: { features: [{ geometry: { coordinates: [91.868, 24.899] }, properties: { name: "Zindabazar", city: "Sylhet", countrycode: "BD" } }] } }));
+  await page.getByTestId("place-search").fill("Zinda");
+  await page.getByTestId("place-list").getByRole("button").first().click();
+  await expect(page.getByTestId("place-point")).toContainText("24.89900");
+  await page.getByTestId("place-cancel").click();
+  await expect(page.getByTestId("place-state")).toHaveText(en.placeMissing);
   await page.getByTestId("use-gps").click();
   await expect(page.getByTestId("place-state")).toContainText("Location taken");
+  await expect(page.getByTestId("place-area")).toContainText("Ward 3, Sylhet");
+  await page.getByTestId("join-send").click();
+  await expect(page.getByRole("alert").filter({ hasText: en.placeMissing })).toBeVisible(); // it counts after the confirmation only
+  await page.getByTestId("place-ok").click();
+  await expect(page.getByLabel(en.fAddress)).toHaveValue("12 Main Road"); // typed text stays
+  await page.getByTestId("place-address").click();
+  await expect(page.getByLabel(en.fAddress)).toHaveValue("Zindabazar, Ward 3, Sylhet");
   await page.getByTestId("photo-input").setInputFiles(FILE);
   await expect(page.getByTestId("photos").locator("img")).toHaveCount(1);
   await fits(page);

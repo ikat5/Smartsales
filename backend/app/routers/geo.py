@@ -10,16 +10,19 @@ import re
 from functools import lru_cache
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy import text
 
 from app.config import DERIVED_DIR
 from app.db import get_engine
+from app.geo_place import describe
+from app.ratelimit import Limit
 from app.security import Principal, current_user
 from engines.data import REF_FP
 
 router = APIRouter(prefix="/geo", tags=["geo"])
+PLACES = Limit(3000, 3600)  # lookups an hour on the whole site: the sign-up page asks without a sign-in
 Level = Literal["division", "district", "upazila", "city_corporation", "union_or_ward"]
 LEVEL_SQL = {"division": "level = 'division'", "district": "level = 'district'", "upazila": "level = 'upazila'",
              "city_corporation": "level = 'city_corporation'",  # wards belong to it, not to an upazila
@@ -70,3 +73,15 @@ def units(level: Level = "district", geometry: bool = True, _: Principal = Depen
     """GeoJSON FeatureCollection of one level; `geometry=false` gives names, parents and centroids only."""
     return Response(_payload(level, geometry), media_type="application/json",
                     headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/place")
+def place(response: Response, lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90)):
+    """The area and the nearest known place of a point, to fill a form. Public: a new shop has no account yet. The point is not stored."""
+    if PLACES.full("site"):
+        raise HTTPException(429, "Too many place lookups at the moment. Write the address by hand.")
+    PLACES.add("site")
+    with get_engine().connect() as c:
+        out = describe(c, lon, lat)
+    response.headers["Cache-Control"] = "private, max-age=86400"  # boundaries change once in years
+    return out

@@ -18,6 +18,7 @@ KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, al
     "failed_push": "Failed push",              # count (products the SR could not sell that day)
     "high_wastage": "High wastage",            # pct
     "problem_report": "Problem on the way",    # what (vehicle|road|accident|other), note
+    "phone_incident": "Phone or network problem",  # what (phone|network|other), note
     "shop_request": "New shop request",        # shop
 }
 

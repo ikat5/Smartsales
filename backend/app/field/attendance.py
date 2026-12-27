@@ -1,5 +1,5 @@
 """SR check-in at the market's starting point (C2): today's market, one attendance row per SR per day, the alert."""
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -85,6 +85,9 @@ def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: 
                                     on conflict do nothing"""),
                             dict(sid=salesman_id, day=day, cid=company_id, at=at, status=r.status, lon=lon, lat=lat,
                                  d=r.distance_m, tag=tag)).rowcount
+    if inserted:  # once a day for each salesman; simulated days of the demo stay
+        conn.execute(text("delete from location_pings where company_id = :c and salesman_id = :s and ts < :old and source_tag <> 'simulated'"),
+                     dict(c=company_id, s=salesman_id, old=at - timedelta(days=int(cfg["ping_keep_days"].value))))
     if inserted:  # a parallel request that lost the race writes no second alert
         late = r.status == "late"
         write_alert(conn, company_id, "late_arrival" if late else "on_time_arrival", ts=at, source_tag=tag,

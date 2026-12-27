@@ -54,6 +54,7 @@ class OfflineVisitIn(EndIn):
 class ProblemIn(BaseModel):
     what: Literal["vehicle", "road", "accident", "other"]
     note: str | None = Field(None, max_length=500)
+    client_key: str | None = Field(None, min_length=8, max_length=64)  # the same report sent again counts once
 
 
 class ReturnIn(returned.ReturnIn):
@@ -128,9 +129,14 @@ def sr_problem(body: ProblemIn, c: CompanyCtx = SR, at: datetime = Depends(happe
     if body.what == "other" and not (body.note or "").strip():
         raise HTTPException(422, "Write what happened.")
     with get_engine().begin() as conn:
+        if body.client_key:
+            conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"problem:{c.id}:{body.client_key}"})
+            if conn.execute(text("select 1 from alerts where company_id = :c and salesman_id = :s and kind = 'problem_report' and detail->>'key' = :k"),
+                            {"c": c.id, "s": c.principal.salesman_id, "k": body.client_key}).first():
+                return {"ok": True}
         market = orders.today_market(conn, c.id, c.principal.salesman_id, today(at))
         write_alert(conn, c.id, "problem_report", ts=at, source_tag=_tag(c), salesman_id=c.principal.salesman_id, market_id=market and market["id"],
-                    detail={"what": body.what, "note": (body.note or "").strip()})
+                    detail={"what": body.what, "note": (body.note or "").strip()} | ({"key": body.client_key} if body.client_key else {}))
     return {"ok": True}
 
 

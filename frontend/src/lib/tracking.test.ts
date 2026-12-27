@@ -41,7 +41,7 @@ describe("map data", () => {
   });
   it("makes a line from two points and none from fewer", () => {
     expect(pathLine([{ lon: 1, lat: 2 }]).features).toEqual([]);
-    expect(pathLine([{ lon: 1, lat: 2 }, { lon: 3, lat: 4 }]).features[0].geometry).toEqual({ type: "LineString", coordinates: [[1, 2], [3, 4]] });
+    expect(pathLine([{ lon: 1, lat: 2 }, { lon: 1.001, lat: 2 }, { lon: 3, lat: 4 }]).features.map((f) => f.geometry)).toEqual([{ type: "LineString", coordinates: [[1, 2], [1.001, 2]] }]); // no line across a gap
   });
 });
 

@@ -64,23 +64,16 @@ def set_demo(body: DemoIn, c: CompanyCtx = Depends(writable_company)):
 
 @router.get("/sr/route-map")
 def route_map(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now)):
+    return day_map(c.id, c.principal.salesman_id, today(at))
+
+
+def day_map(cid, sid: int, day: date) -> dict:
     """Today's market, its shops in route order with their visit status, and the points stored today."""
-    day, sid = today(at), c.principal.salesman_id
-    p = _today(c.id, sid, day)
-    with get_engine().connect() as conn:
-        m = today_market(conn, c.id, sid, day)
-        out = dict(demo=demo_on(conn, c.id), market=None, shops=[], path=[])
-        if m is None:
-            return out
-        fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m and company_id = :c"), p | dict(m=m["id"])).scalar()
-        shops = conn.execute(text("""select r.id route_id, s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
-                (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at
-            from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
-            left join admin_units u on u.id = s.union_or_ward_id
-            where r.company_id = :c and s.geom is not null and """ + on_list("s", "d", "m") + " order by r.market_id <> :m, r.id, rs.seq"), p | dict(m=m["id"])).mappings().all()
-        path = conn.execute(text("""select ts, st_x(point) lon, st_y(point) lat from location_pings where company_id = :c and salesman_id = :s
-            and ts between :lo and :hi order by ts, id"""), p).mappings().all()
-    stored, routes = stored_chain(c.id)[0], {}
+    with get_engine().connect() as conn:  # given back before the road server is asked, which can take seconds
+        out, m, fence, shops, path = _day_rows(conn, cid, sid, day)
+    if m is None:
+        return out
+    stored, routes = stored_chain(cid)[0], {}
     for s in shops:
         routes.setdefault(s["route_id"], []).append((s["id"], s["lon"], s["lat"]))
     done = sorted((s for s in shops if s["visited_at"]), key=lambda s: s["visited_at"])
@@ -88,6 +81,25 @@ def route_map(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now)
     return out | dict(market=dict(name=m["name"], lon=m["lon"], lat=m["lat"], fence=fence and json.loads(fence)), path=[dict(x) for x in path],
                       shops=[{k: v for k, v in x.items() if k != "route_id"} | dict(visited=x["visited_at"] is not None) for x in shops],
                       plan_paths=lines[1:], visit_path=lines[0])  # the roads between the shops, in route order
+
+
+def _day_rows(conn, cid, sid: int, day: date) -> tuple:
+    p = _today(cid, sid, day)
+    m = today_market(conn, cid, sid, day)
+    out = dict(demo=demo_on(conn, cid), market=None, shops=[], path=[])
+    if m is None:
+        return out, None, None, [], []
+    fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m and company_id = :c"), p | dict(m=m["id"])).scalar()
+    shops = conn.execute(text("""select r.id route_id, s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area,
+            (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at,
+            (select case when v.left_at is null then 'open' when v.productive then 'ordered' else 'no_order' end from visits v where v.company_id = :c
+             and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi order by v.visit_ts desc limit 1) result
+        from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
+        left join admin_units u on u.id = s.union_or_ward_id
+        where r.company_id = :c and s.geom is not null and """ + on_list("s", "d", "m") + " order by r.market_id <> :m, r.id, rs.seq"), p | dict(m=m["id"])).mappings().all()
+    path = conn.execute(text("""select ts, st_x(point) lon, st_y(point) lat, accuracy_m accuracy, heading_deg heading, speed_mps speed from location_pings
+        where company_id = :c and salesman_id = :s and ts between :lo and :hi order by ts, id"""), p).mappings().all()
+    return out, m, fence, shops, path
 
 
 @router.post("/sr/demo/step")

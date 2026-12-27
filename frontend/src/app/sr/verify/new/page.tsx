@@ -10,6 +10,7 @@ import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
 import { digits } from "@/lib/order";
 import { photoForm } from "@/lib/photo";
+import { findPlace } from "@/lib/place";
 import { joinProblem, optionLabel, type ShopDetails, type Spot } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
@@ -28,6 +29,19 @@ export default function NewShopPage() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  async function fromHere() {
+    setFinding(true);
+    setProblem(null);
+    try {
+      const { address } = await findPlace(await getPosition());
+      if (address) setF((v) => ({ ...v, address }));
+      else setProblem(t("placeOutside"));
+    } catch (e) {
+      setProblem(typeof e === "string" ? translate(lang, e as GeoProblem) : t("placeNoArea"));
+    }
+    setFinding(false);
+  }
   if (site.error) return <LoadFailed error={site.error} onRetry={site.reload} />;
   if (!site.data) return <Loading what={t("regTitle")} />;
   const { checklist, shop_types } = site.data;
@@ -53,7 +67,9 @@ export default function NewShopPage() {
   return (
     <Page title={t("regTitle")} back={{ href: "/sr/verify", label: t("verifyTab") }}>
       <p className="text-ink-2">{t("regText")}</p>
-      <Card><ShopFields lang={lang} value={f} onChange={setF} types={shop_types} phone /></Card>
+      <Card><ShopFields lang={lang} value={f} onChange={setF} types={shop_types} phone />
+        <div className="mt-4"><Button kind="secondary" size="lg" onClick={fromHere} loading={finding} testId="address-here">{t("placeFill")}</Button></div>
+      </Card>
       <Card>
         <div className="space-y-5">
           {checklist.map((k) => (

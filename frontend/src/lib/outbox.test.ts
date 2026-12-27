@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { again, clearCopies, flush, keepCopy, pending, QUEUED, readCopy, removeItem, send } from "./outbox";
+import { again, clearCopies, flush, isSending, keepCopy, lastSent, pending, queue, QUEUED, readCopy, removeItem, restore, retryMs, send, tellWaiting, type Item } from "./outbox";
+
+const disk = vi.hoisted(() => ({ on: false, full: false, items: [] as unknown[] }));
+vi.mock("./journal", () => ({
+  hasJournal: () => disk.on,
+  loadJournal: async () => disk.items,
+  saveJournal: async (items: unknown[]) => { if (disk.full) throw new Error("The phone is full"); disk.items = items; },
+}));
 
 const store = new Map<string, string>();
 const calls: { path: string; ago: string | null }[] = [];
@@ -8,6 +15,7 @@ let answer: (path: string) => Response = () => Response.json({ ok: true });
 beforeEach(() => {
   store.clear();
   calls.length = 0;
+  Object.assign(disk, { on: false, full: false, items: [] });
   const ls = new Proxy({ getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
     { ownKeys: () => [...store.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
   vi.stubGlobal("localStorage", ls);
@@ -84,4 +92,59 @@ it("reads a copy of the same day only, and only of the field pages", () => {
   expect(readCopy("/company")).toBeNull();
   clearCopies();
   expect(readCopy("/field/sr/routes")).toBeNull();
+});
+
+it("does not let a fault of the server hold up the work behind it for ever", async () => {
+  offline();
+  await pay(1); await pay(2); await flush();
+  answer = (p) => (p.includes("/1/") ? Response.json({ detail: "Fault" }, { status: 500 }) : Response.json({}));
+  for (let i = 0; i < 4; i++) expect(await flush()).toBe(0);
+  expect(await flush()).toBe(1); // the fifth try marks it and goes on
+  expect(pending().map((i) => [i.label, i.error])).toEqual([["pay 1", "Fault"]]);
+});
+
+it("waits longer after each try without an answer, and starts again after a success", async () => {
+  expect([0, 1, 2, 10].map((n) => retryMs(n))).toEqual([15_000, 30_000, 60_000, 300_000]);
+  offline();
+  await pay(1); await flush(); await flush();
+  expect(retryMs()).toBeGreaterThan(15_000);
+  online();
+  expect(isSending()).toBe(false);
+  const going = flush();
+  expect(isSending()).toBe(true);
+  await going;
+  expect([retryMs(), isSending(), lastSent() !== null]).toEqual([15_000, false, true]);
+});
+
+it("says 'saved' only when the disk has it", async () => {
+  Object.assign(disk, { on: true, full: true });
+  offline();
+  await expect(queue("/field/sr/x", {}, { label: "x" })).rejects.toThrow("full");
+  expect(pending()).toEqual([]);
+  disk.full = false;
+  await queue("/field/sr/x", {}, { label: "x" });
+  expect((disk.items as Item[]).map((i) => i.label)).toEqual(["x"]);
+});
+
+it("brings back work that only the disk still knows, in its order", async () => {
+  vi.resetModules(); // a new start of the page
+  const fresh = await import("./outbox");
+  const item = (id: string, at: number) => ({ id, user: "u1", path: "/field/sr/x", json: {}, at, label: id });
+  Object.assign(disk, { on: true, items: [item("old", 1), item("both", 3)] });
+  store.set("ss_outbox", JSON.stringify([item("both", 3), item("new", 4)]));
+  await fresh.restore();
+  expect(fresh.pending().map((i) => i.id)).toEqual(["old", "both", "new"]);
+  await restore();
+});
+
+it("tells the server how much waits, once per change", async () => {
+  online();
+  await tellWaiting(0); await tellWaiting(1);
+  offline(); await pay(1); await flush(); online();
+  calls.length = 0;
+  await tellWaiting(2); await tellWaiting(300_001);
+  expect(calls.map((c) => c.path)).toEqual(["/field/sr/phone", "/field/sr/phone"]);
+  store.set("ss_me", JSON.stringify({ user_id: "d", role: "dealer" }));
+  await tellWaiting(900_000);
+  expect(calls).toHaveLength(2);
 });

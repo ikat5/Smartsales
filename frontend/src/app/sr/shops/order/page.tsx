@@ -45,7 +45,7 @@ function Order() {
   async function keep(json: Record<string, unknown>) {
     const now = Date.now(), from = started || opened.current;
     const spot = started ? { lon: Number(q.get("lon")), lat: Number(q.get("lat")) } : await getPosition();
-    queue("/field/sr/offline-visit", { ...json, client_key: key.current, shop_id: shopId, visit_id: visit || null, lon: spot.lon, lat: spot.lat, lasted_s: Math.min(86_400, Math.round((now - from) / 1000)) },
+    await queue("/field/sr/offline-visit", { ...json, client_key: key.current, shop_id: shopId, visit_id: visit || null, lon: spot.lon, lat: spot.lat, lasted_s: Math.min(86_400, Math.round((now - from) / 1000)) },
       { label: t("offVisit", { shop: shop?.name ?? shop?.owner_name ?? "" }), shop: shopId, at: now });
     setKept(true);
   }

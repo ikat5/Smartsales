@@ -120,12 +120,13 @@ test("every button, link and field is at least 48 px and every text at least 16 
         const out: string[] = [];
         for (const el of document.querySelectorAll<HTMLElement>("main button, main a, main input:not([type=checkbox]), main select, main summary, header button, header a, nav a, nav button, [data-slot=drawer-popup] button")) {
           const r = el.getBoundingClientRect();
+          if (el.closest(".maplibregl-ctrl-attrib")) continue; // the map maker's own notice; it shows only once the map has loaded
           if (r.width && (r.height < 47.5 || r.width < 47.5)) out.push(`${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(r.width)}x${Math.round(r.height)}`);
         }
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           const el = n.parentElement!;
-          if (!n.textContent?.trim() || ["SCRIPT", "STYLE", "NEXT-ROUTE-ANNOUNCER"].includes(el.tagName) || el.closest("[hidden], .sr-only, nextjs-portal")) continue;
+          if (!n.textContent?.trim() || ["SCRIPT", "STYLE", "NEXT-ROUTE-ANNOUNCER"].includes(el.tagName) || el.closest("[hidden], .sr-only, nextjs-portal, .maplibregl-ctrl-attrib")) continue;
           if (parseFloat(getComputedStyle(el).fontSize) < 15.99 && el.getBoundingClientRect().width) out.push(`text ${n.textContent.trim().slice(0, 20)} ${getComputedStyle(el).fontSize}`);
         }
         return out;

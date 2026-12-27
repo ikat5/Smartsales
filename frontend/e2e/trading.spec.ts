@@ -156,8 +156,8 @@ test("a visit without an order says why and when to come back", async ({ page })
   const sent: [string, Record<string, unknown> | null][] = [];
   await openAs(page, "sr", "/sr/shops/order?visit=5&shop=7", (u, r) => {
     const p = path(u);
-    if (r.request().method() === "POST" && p.startsWith("/field")) {
-      sent.push([p, p.endsWith("photos") ? null : r.request().postDataJSON()]);
+    if (r.request().method() === "POST" && p.startsWith("/field") && p !== "/field/sr/phone") {
+      if (p !== "/field/sr/phone") sent.push([p, p.endsWith("photos") ? null : r.request().postDataJSON()]);
       return p.endsWith("/end") ? { visit_id: 5, minutes: 3, failed: 0, failed_today: 0, order: null } : { id: "a", type: "image/jpeg", order_id: 9 };
     }
     if (p === "/field/sr/products") return [{ id: 1, name: "Soap", price: 10.5, case_size: 12, free: 40 }];
@@ -215,7 +215,7 @@ test("a delivery of the salesman sends the place and a photo", async ({ page }) 
   const sent: [string, Record<string, unknown> | null][] = [];
   await openAs(page, "sr", "/sr/deliver?order=9", (u, r) => {
     const p = path(u);
-    if (r.request().method() === "POST" && p.startsWith("/field")) { sent.push([p, p.endsWith("photos") ? null : r.request().postDataJSON()]); return { id: "a", type: "image/jpeg" }; }
+    if (r.request().method() === "POST" && p.startsWith("/field") && p !== "/field/sr/phone") { sent.push([p, p.endsWith("photos") ? null : r.request().postDataJSON()]); return { id: "a", type: "image/jpeg" }; }
     return p === "/field/sr/orders/9" ? { id: 9, order_no: "261220-9", shop: "Rahim Store", status: "placed", rest_open: false, return_reasons: [], lines: [{ product_id: 1, sku: "S", product_name: "Soap", qty: 2, left: 2, unit_price: 10.5, delivered_qty: null }] } : undefined;
   });
   await page.getByText(en.pfTitle).click();
