@@ -11,12 +11,13 @@ from sqlalchemy import text
 from app.clock import DHAKA
 from app.db import get_engine
 from app.erp_config import get_erp_config
+from app.pictures import SHOP
 from app.trade.day_plan import PlanMarket, PlanShop, Rules, build
 from app.trade import missed_store
 from app.trade.change_log import log_change
 from app.trade.dues import DUES, PROMISE
 
-SHOPS_SQL = f"""select distinct on (s.id) s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.tier, st_x(s.geom) lon, st_y(s.geom) lat, rs.seq,
+SHOPS_SQL = f"""select distinct on (s.id) s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.tier, {SHOP} picture, st_x(s.geom) lon, st_y(s.geom) lat, rs.seq,
         r.id route_id, r.market_id, k.name market, coalesce(u.owed, 0) owed, {PROMISE} promised_day,
         exists (select 1 from orders o where o.company_id = :c and o.shop_id = s.id and (o.status = 'placed' or o.rest_open) and o.delivery_day = :day) arriving,
         (select max(v.visit_ts) from visits v where v.company_id = :c and v.shop_id = s.id and v.visit_ts < :start) last_visit,
@@ -71,7 +72,7 @@ def _load(conn, cid, dealer_id: int, day: date) -> tuple[list[dict], list[dict],
 
 
 def _suggest(shops: list[dict], markets: list[dict], men: list[dict], day: date):
-    return build([PlanShop(**{k: v for k, v in s.items() if k not in ("name", "phone", "market")}) for s in shops],
+    return build([PlanShop(**{k: v for k, v in s.items() if k not in ("name", "phone", "picture", "market")}) for s in shops],
                  [PlanMarket(m["id"], tuple(m["closed_days"]), tuple(m["haat_days"]), m["ready"]) for m in markets],
                  {m["id"]: set(m["usual"]) for m in men}, day, _rules())
 
@@ -136,7 +137,7 @@ def view(conn, cid, dealer_id: int, day: date) -> dict:
                 extra[r["shop_id"]] = {k: r[k] for k in ("moved_from", "missed_days", "added_min", "only_jobs", "result")}
     seen = set(conn.execute(text("select distinct shop_id from visits where company_id = :c and visit_ts >= :a and visit_ts < :b"),
                             {"c": cid, "a": _start(day), "b": _start(day + timedelta(days=1))}).scalars())
-    by = {s["id"]: {k: s[k] for k in ("id", "name", "phone", "market_id", "market", "owed", "promised_day")}
+    by = {s["id"]: {k: s[k] for k in ("id", "name", "phone", "picture", "lon", "lat", "market_id", "market", "owed", "promised_day")}
           | {"reasons": why[s["id"]], "visited": s["id"] in seen, "arriving": s["arriving"]} | extra.get(s["id"], {}) for s in shops}
     on = {i for _, ids in lists.values() for i in ids}
     return {"day": day, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day),

@@ -7,6 +7,8 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from app.pictures import PRODUCT
+
 HOLDS = ("dealer", "sr", "damaged")  # places whose stock can never go below zero
 # kind entered by the dealer: (from, to, needs a salesman)
 MOVES = {"receive": ("company", "dealer", False), "issue": ("dealer", "sr", True), "take_back": ("sr", "dealer", True),
@@ -101,19 +103,24 @@ def enter(conn, cid, dealer_id: int, kind: str, lines: dict[int, int], salesman_
     move(conn, cid, dealer_id, kind, src, dst, lines, salesman_id=salesman_id, **p)
 
 
+def sold_pieces(conn, cid, dealer_id: int, at: datetime) -> dict[int, int]:
+    """Pieces delivered to shops in the last SALES_DAYS days."""
+    return dict(conn.execute(text("""select product_id, sum(qty)::int from stock_moves where company_id = :c and dealer_id = :d and kind = 'deliver'
+        and dst = 'shop' and at >= :since group by product_id"""), {"c": cid, "d": dealer_id, "since": at - timedelta(days=SALES_DAYS)}).all())
+
+
 def view(conn, cid, dealer_id: int, at: datetime) -> dict:
     """Every product with a price or a stock. `free` = store and salesmen, less what accepted orders wait for."""
     have, wait = on_hand(conn, cid, dealer_id), reserved(conn, cid, dealer_id)
-    sold = dict(conn.execute(text("""select product_id, sum(qty)::int from stock_moves where company_id = :c and dealer_id = :d and kind = 'deliver'
-        and dst = 'shop' and at >= :since group by product_id"""), {"c": cid, "d": dealer_id, "since": at - timedelta(days=SALES_DAYS)}).all())
+    sold = sold_pieces(conn, cid, dealer_id, at)
     out = []
-    for r in conn.execute(text("""select id, name, case_size, ptr from products where company_id = :c and (ptr > 0 or id = any(:ids)) order by name, id"""),
+    for r in conn.execute(text(f"""select p.id, p.name, p.case_size, {PRODUCT} picture from products p where p.company_id = :c and (p.ptr > 0 or p.id = any(:ids)) order by p.name, p.id"""),
                           {"c": cid, "ids": list({p for p, _, _ in have} | set(wait))}).mappings():
         i = r["id"]
         store, men = have.get((i, "dealer", None), 0), sum(q for (p, place, _), q in have.items() if p == i and place == "sr")
         free = store + men - wait.get(i, 0)
         left = days_left(store + men, sold.get(i, 0))
-        out.append({"id": i, "name": r["name"], "case_size": r["case_size"], "store": store, "with_salesmen": men,
+        out.append({"id": i, "name": r["name"], "picture": r["picture"], "case_size": r["case_size"], "store": store, "with_salesmen": men,
                     "damaged": have.get((i, "damaged", None), 0), "ordered": wait.get(i, 0), "free": free, "days_left": left,
                     "low": free < 0 or (left is not None and left < 3)})
     men = conn.execute(text("select id, coalesce(name, ext_id) as name from salesmen where company_id = :c and dealer_id = :d order by name, id"),

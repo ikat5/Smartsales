@@ -24,7 +24,11 @@ DEALER = Depends(company_for("dealer"))
 MEN_SQL = """select m.id, coalesce(m.name, m.ext_id) as name, m.phone, k.id market_id, k.name market, t.checked_in_at,
       (select max(g.ts) from alerts g where g.company_id = :c and g.salesman_id = m.id and g.day = :day and g.kind = 'work_ended' and g.detail->>'resumed_at' is null) ended_at,
       p.ts last_at, st_x(p.point) lon, st_y(p.point) lat, p.accuracy_m accuracy, p.heading_deg heading, p.speed_mps speed, p.source_tag,
-      greatest(f.seen_at, p.ts) seen_at, f.waiting, f.refused
+      greatest(f.seen_at, p.ts) seen_at, f.waiting, f.refused,
+      (select coalesce(sum(l.qty * l.unit_price), 0)::float from orders o join order_lines l on l.order_id = o.id where o.company_id = :c and o.salesman_id = m.id and o.order_day = :day and o.status <> 'cancelled') sold,
+      ((select coalesce(sum(x.paid), 0) from shop_ledger x where x.company_id = :c and x.salesman_id = m.id and x.at between :lo and :hi)
+        + (select coalesce(sum(t.amount_collected), 0) from delivery_trips t where t.company_id = :c and t.salesman_id = m.id and t.at between :lo and :hi))::float collected,
+      (select count(*) from visits v where v.company_id = :c and v.salesman_id = m.id and v.verdict <> 'verified' and v.decision is null and v.visit_ts between :lo and :hi) doubtful
     from salesmen m left join sr_assignments a on a.salesman_id = m.id and a.day = :day
     left join markets k on k.id = a.market_id and k.company_id = m.company_id
     left join attendance t on t.salesman_id = m.id and t.day = :day left join sr_phones f on f.salesman_id = m.id
@@ -44,8 +48,12 @@ class IncidentIn(BaseModel):
     note: str = Field("", max_length=500)
 
 
+def day_params(cid, day: date) -> dict:
+    return dict(c=cid, day=day, lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
+
+
 def _params(c: CompanyCtx, day: date, one: int | None = None) -> dict:
-    return dict(c=c.id, d=c.principal.dealer_id, day=day, one=one, lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
+    return day_params(c.id, day) | dict(d=c.principal.dealer_id, one=one)
 
 
 def _men(conn, c: CompanyCtx, at: datetime, one: int | None = None) -> list[dict]:

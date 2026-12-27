@@ -6,6 +6,8 @@ from decimal import Decimal
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from app.pictures import PRODUCT
+
 # the price of product p on day :day
 PRICE_ON = """coalesce((select x.old_ptr from product_prices x where x.product_id = p.id and x.applied_at is not null and x.from_day > :day order by x.from_day limit 1),
     (select x.ptr from product_prices x where x.product_id = p.id and x.applied_at is null and x.from_day <= :day order by x.from_day desc limit 1), p.ptr)"""
@@ -76,7 +78,7 @@ def discontinue(conn, cid, product_id: int, day: date | None) -> None:
 def listing(conn, cid, day: date) -> list[dict]:
     """Every product with the price of today and its changes, the newest first."""
     rows = [dict(r) | {"price": r["price"] and float(r["price"]), "mrp": r["mrp"] and float(r["mrp"]), "changes": []} for r in conn.execute(text(
-        f"select p.id, p.sku, p.name, p.mrp, p.discontinued_on, p.source_tag, {PRICE_ON} price from products p where p.company_id = :c order by p.name, p.id"),
+        f"select p.id, p.sku, p.name, p.mrp, p.discontinued_on, p.source_tag, {PRODUCT} picture, {PRICE_ON} price from products p where p.company_id = :c order by p.name, p.id"),
         {"c": cid, "day": day}).mappings()]
     by = {r["id"]: r for r in rows}
     for x in conn.execute(text("""select id, product_id, from_day, ptr, old_ptr, applied_at from product_prices where company_id = :c order by from_day desc"""), {"c": cid}).mappings():

@@ -2,13 +2,13 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from app.clock import now, today
 from app.db import get_engine
 from app.security import CompanyCtx, company, writable_company
-from app.trade import period, prices, receipts
+from app.trade import period, photos, prices, receipts
 
 router = APIRouter(tags=["trade"])
 READER, WRITER = Depends(company), Depends(writable_company)
@@ -50,6 +50,13 @@ def set_sale(product_id: int, body: SaleIn, c: CompanyCtx = WRITER, day: date = 
     with get_engine().begin() as conn:
         prices.discontinue(conn, c.id, product_id, None if body.on_sale else day)
         return prices.listing(conn, c.id, day)
+
+
+@router.get("/receipts/photos/{photo_id}")
+def receipt_photo(photo_id: int, c: CompanyCtx = READER):
+    with get_engine().connect() as conn:
+        data, kind = photos.load(conn, c.id, photo_id)
+    return Response(data, media_type=kind, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/receipts")

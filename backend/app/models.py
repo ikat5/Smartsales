@@ -1073,6 +1073,49 @@ class LiftingReceipt(Base):
     source_tag: Mapped[str] = _tag()
 
 
+class CompanyOrder(Base):
+    """A dealer's order to the company. Sending it writes liftings of `sent_day`; the dealer then counts them (LiftingReceipt)."""
+    __tablename__ = "company_orders"
+    __table_args__ = (UniqueConstraint("dealer_id", "client_key", name="uq_company_orders_key"), Index("ix_company_orders_company_dealer", "company_id", "dealer_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(12))  # asked | approved | rejected | sent | cancelled
+    lines: Mapped[list] = mapped_column(JSONB)  # [{product_id, cartons, price, approved}], the price of one carton on the day of the order
+    note: Mapped[str | None] = mapped_column(String(500))
+    client_key: Mapped[str] = mapped_column(String(64))
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    asked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_company_orders_asked_by"))
+    answer: Mapped[str | None] = mapped_column(String(500))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_company_orders_decided_by"))
+    challan_no: Mapped[str | None] = mapped_column(String(32))
+    sent_day: Mapped[date | None] = mapped_column(Date)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_company_orders_sent_by"))
+    source_tag: Mapped[str] = _tag()
+
+
+class Handover(Base):
+    """Goods the dealer gave a salesman in the morning, with the salesman's count. The evening is SrClosing."""
+    __tablename__ = "handovers"
+    __table_args__ = (UniqueConstraint("dealer_id", "client_key", name="uq_handovers_key"), Index("ix_handovers_company_dealer_day", "company_id", "dealer_id", "day"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    lines: Mapped[list] = mapped_column(JSONB)  # [{product_id, qty, counted}], counted is null until the salesman counted
+    client_key: Mapped[str] = mapped_column(String(64))
+    given_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    given_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_handovers_given_by"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(500))  # why the count differs
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    settled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_handovers_settled_by"))
+    source_tag: Mapped[str] = _tag()
+
+
 class ShopMessage(Base):
     """A shop says that it paid, or that an entry of its account is wrong. Only the dealer's answer changes the ledger."""
     __tablename__ = "shop_messages"
@@ -1108,6 +1151,7 @@ class RecordPhoto(Base):
     company_id: Mapped[uuid.UUID] = _cid()
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
     return_id: Mapped[int | None] = mapped_column(ForeignKey("returns.id", ondelete="CASCADE"))
+    receipt_id: Mapped[int | None] = mapped_column(ForeignKey("lifting_receipts.id", ondelete="CASCADE", name="fk_record_photos_receipt_id"))  # damaged goods from the company
     type: Mapped[str] = mapped_column(String(32))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     entered_by: Mapped[uuid.UUID | None] = _entered_by()

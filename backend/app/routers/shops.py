@@ -24,7 +24,7 @@ from app.security import (
     issue_token,
     normalize_phone,
 )
-from app.shops import orders, store
+from app.shops import orders, store, track
 from app.shops.rules import DECISIONS, EDITABLE, MAX_PHOTOS
 from app.trade import dues, invoices, messages, photos, refill, returned
 
@@ -234,6 +234,16 @@ def cancel_order(order_id: int, c: CompanyCtx = Depends(open_shop), at: datetime
     with get_engine().begin() as conn:
         orders.cancel(conn, c.id, c.principal.shop_id, order_id, at, c.principal.user_id)
         return orders.shop_orders(conn, c.id, c.principal.shop_id, order_id)[0]
+
+
+@router.get("/me/orders/{order_id}/track")
+def follow_order(order_id: int, c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    """The steps of one order, who brings it today, and the position of the salesman while this shop is the next stop."""
+    with get_engine().begin() as conn:
+        found = orders.shop_orders(conn, c.id, c.principal.shop_id, order_id)
+        if not found:
+            raise HTTPException(404, "Order not found.")
+        return track.track(conn, c, found[0], at, today(at))
 
 
 @router.get("/me/account")

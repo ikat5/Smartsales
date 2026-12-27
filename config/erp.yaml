@@ -104,3 +104,7 @@ visit_clock_min:
   {value: 5, unit: min, source: "Our assumption: a phone clock may differ this much from the server", as_of: 2026-12-28, tag: estimated}
 visit_max_kmh:
   {value: 150, unit: km/h, source: "Our assumption: nobody travels faster than this between two shops, so the position is false", as_of: 2026-12-28, tag: estimated}
+buy_cover_days:
+  {value: 14, unit: days, source: "Our assumption: a suggested company order fills the store for two weeks at the pace of the last 14 days", as_of: 2026-12-28, tag: estimated}
+late_pay_days:
+  {value: 30, unit: days, source: "Our assumption: a bill open longer than this is a sign of a late payment", as_of: 2026-12-28, tag: estimated}

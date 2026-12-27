@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.field.orders import Line, _lock, delivery_day, order_no, order_total, split_lines
 from app.pictures import PRODUCT
 from app.shops.rules import accepted_quantities
-from app.trade import prices, stock
+from app.trade import dues, prices, stock
 
 
 def add_order_event(conn, cid, order_id: int, status: str, at: datetime, actor, role: str, tag: str, reason=None, detail=None) -> None:
@@ -105,8 +105,8 @@ def shop_orders(conn, cid, shop_id: int, order_id: int | None = None) -> list[di
 
 
 def answer(conn, cid, order: dict, accept: bool, wanted: dict[int, int] | None, reason: str | None, at: datetime, user_id, role: str,
-           later: bool = False) -> None:
-    """The dealer's answer to a requested order. `order` is its locked row."""
+           later: bool = False, limit_ok: bool = False) -> None:
+    """The dealer's answer to a requested order. `order` is its locked row. `limit_ok`: yes, although the shop goes over its credit limit."""
     if order["status"] != "requested":
         raise HTTPException(409, "This order is already answered.")
     oid, detail = order["id"], {}
@@ -121,6 +121,12 @@ def answer(conn, cid, order: dict, accept: bool, wanted: dict[int, int] | None, 
         cut = {p: q for p, q in new.items() if q != old[p]}
         if cut and not reason:
             raise HTTPException(422, "Write why you send less. The shop sees it.")
+        price = dict(conn.execute(text("select product_id, unit_price from order_lines where order_id = :o"), {"o": oid}).all())
+        over = dues.over_limit(conn, cid, order["dealer_id"], order["shop_id"], sum(q * price[p] for p, q in new.items())) if order["dealer_id"] else 0
+        if over and not limit_ok:
+            raise HTTPException(428, f"This order takes the shop ৳{over:,.2f} over its credit limit. Approve that, or send less.")
+        if over:
+            detail["over_limit"] = float(over)
         if later:
             detail["later"] = True
         else:

@@ -21,6 +21,20 @@ PROMISE = """(select max(g.promised_day) from shop_ledger g where g.company_id =
              and g.closed_at is null and g.promised_day is not null)"""  # at most one is open
 
 
+# every delivery and ledger entry of one shop, or of every shop of the dealer when :s is null
+ROWS_SQL = """
+        select 'delivery' kind, o.id, o.shop_id, v.delivered_at at, (v.delivered_at at time zone 'Asia/Dhaka')::date as day, o.order_no,
+               (select coalesce(sum(l.delivered_qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) debit, v.amount_collected credit,
+               null method, null note, null reverses_id, false reversed, null salesman
+        from deliveries v join orders o on o.id = v.order_id left join routes r on r.id = o.route_id left join markets k on k.id = r.market_id
+        where v.company_id = :c and (cast(:s as bigint) is null or o.shop_id = :s) and coalesce(o.dealer_id, k.dealer_id) = :d
+        union all select case when g.reverses_id is not null then 'reversal' when g.method in ('return', 'adjust') then g.method when g.paid <> 0 then 'payment' else 'older_due' end,
+               g.id, g.shop_id, coalesce(g.at, g.day::timestamp at time zone 'Asia/Dhaka'), g.day, null, g.due_added, g.paid, g.method, g.note, g.reverses_id,
+               exists (select 1 from shop_ledger z where z.reverses_id = g.id), coalesce(m.name, m.ext_id)
+        from shop_ledger g left join salesmen m on m.id = g.salesman_id
+        where g.company_id = :c and (cast(:s as bigint) is null or g.shop_id = :s) and g.dealer_id = :d and (g.paid <> 0 or g.due_added <> 0) order by at, kind, id"""
+
+
 Method = Literal["cash", "bkash", "nagad", "rocket", "bank"]
 
 
@@ -46,6 +60,16 @@ def balances(conn, cid, dealer_id: int, shop_ids: list[int] | None = None) -> di
 
 def _owed(conn, cid, dealer_id: int, shop_id: int) -> Decimal:
     return conn.execute(text(f"select u.owed from {DUES} u where u.shop_id = :s"), {"c": cid, "d": dealer_id, "s": shop_id}).scalar() or Decimal(0)
+
+
+def over_limit(conn, cid, dealer_id: int, shop_id: int, adds) -> Decimal:
+    """By how much `adds` takes the shop over its limit; accepted goods that are still to come count. 0 without a limit."""
+    limit = conn.execute(text("select credit_limit from shops where id = :s"), {"s": shop_id}).scalar()
+    if limit is None:
+        return Decimal(0)
+    coming = conn.execute(text("""select coalesce(sum((l.qty - coalesce(l.delivered_qty, 0)) * l.unit_price), 0) from orders o join order_lines l on l.order_id = o.id
+        where o.company_id = :c and o.shop_id = :s and o.dealer_id = :d and (o.status = 'placed' or o.rest_open)"""), {"c": cid, "s": shop_id, "d": dealer_id}).scalar()
+    return max(_owed(conn, cid, dealer_id, shop_id) + coming + adds - limit, Decimal(0))
 
 
 def close_if_paid(conn, cid, dealer_id: int, shop_id: int, at: datetime) -> None:
@@ -133,18 +157,7 @@ def still_open(rows: list[dict]) -> dict[tuple[str, int], Decimal]:
 
 def account(conn, cid, dealer_id: int, shop_id: int) -> dict:
     """The shop's page in the khata: every delivery and entry, oldest first in the sums and newest first on the page."""
-    rows = [dict(r) for r in conn.execute(text("""
-        select 'delivery' kind, o.id, v.delivered_at at, (v.delivered_at at time zone 'Asia/Dhaka')::date as day, o.order_no,
-               (select coalesce(sum(l.delivered_qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) debit, v.amount_collected credit,
-               null method, null note, null reverses_id, false reversed, null salesman
-        from deliveries v join orders o on o.id = v.order_id left join routes r on r.id = o.route_id left join markets k on k.id = r.market_id
-        where v.company_id = :c and o.shop_id = :s and coalesce(o.dealer_id, k.dealer_id) = :d
-        union all select case when g.reverses_id is not null then 'reversal' when g.method in ('return', 'adjust') then g.method when g.paid <> 0 then 'payment' else 'older_due' end,
-               g.id, coalesce(g.at, g.day::timestamp at time zone 'Asia/Dhaka'), g.day, null, g.due_added, g.paid, g.method, g.note, g.reverses_id,
-               exists (select 1 from shop_ledger z where z.reverses_id = g.id), coalesce(m.name, m.ext_id)
-        from shop_ledger g left join salesmen m on m.id = g.salesman_id
-        where g.company_id = :c and g.shop_id = :s and g.dealer_id = :d and (g.paid <> 0 or g.due_added <> 0) order by at, kind, id"""),
-                                          {"c": cid, "s": shop_id, "d": dealer_id}).mappings()]
+    rows = [dict(r) for r in conn.execute(text(ROWS_SQL), {"c": cid, "s": shop_id, "d": dealer_id}).mappings()]
     total = Decimal(0)
     unpaid = still_open(rows)
     for r in rows:

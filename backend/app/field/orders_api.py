@@ -14,7 +14,7 @@ from app.field import orders
 from app.field.proof import Proof
 from app.field.sr_day import sr_with_plan
 from app.security import CompanyCtx, company_for
-from app.trade import closing, dues, invoices, period, photos, refill, returned
+from app.trade import closing, dues, handover, invoices, period, photos, refill, returned
 from app.trade.delivering import DeliverIn, FailedIn, deliver, fail, open_lines, open_order
 from app.trade.delivery import allowed_return_reasons
 
@@ -262,6 +262,21 @@ def _dealer(conn, c: CompanyCtx, at: datetime) -> int:
 def sr_closing(c: CompanyCtx = SR, at: datetime = Depends(now)):
     with get_engine().connect() as conn:
         return closing.mine(conn, c.id, c.principal.salesman_id, _dealer(conn, c, at), at)
+
+
+@router.get("/morning")
+def sr_morning(c: CompanyCtx = SR, at: datetime = Depends(now)):
+    """Goods the dealer gave that the salesman has not counted yet."""
+    with get_engine().connect() as conn:
+        return handover.waiting(conn, c.id, _dealer(conn, c, at), c.principal.salesman_id)
+
+
+@router.post("/morning/{handover_id}/confirm")
+def sr_confirm_goods(handover_id: int, body: handover.CountedIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        did = _dealer(conn, c, at)
+        handover.confirm(conn, c.id, did, c.principal.salesman_id, handover_id, body, at)
+        return handover.waiting(conn, c.id, did, c.principal.salesman_id)
 
 
 @router.post("/closing")

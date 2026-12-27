@@ -12,11 +12,13 @@ from app.report_frame import ReportQuery, fetch, report_defaults, report_query, 
 from app.security import CompanyCtx, assert_own_dealer, company, company_for, create_user, writable_company
 from app.trade import cash_api, dealers, inbox_api, sales
 from app.trade.company_api import router as company_router
+from app.trade.company_orders_api import router as company_orders_router
 from app.trade.day_plan_api import router as day_plan_router
 from app.trade.dealer_map_router import router as dealer_map_router
 from app.trade.delivery_router import router as delivery_router
 from app.trade.live_api import router as live_router
 from app.trade.missed_api import router as missed_router
+from app.trade.morning_api import router as morning_router
 from app.trade.ops_api import router as ops_router
 from app.trade.liftings_api import router as liftings_router
 from app.trade.reports_router import reports_router
@@ -31,6 +33,8 @@ router.include_router(day_plan_router)  # the dealer's daily plan, and what shop
 router.include_router(missed_router)  # missed shops, doubtful visits, days off
 router.include_router(live_router)  # the own salesmen now, on the map
 router.include_router(ops_router)  # stock, returns, day closings, shop accounts
+router.include_router(morning_router)  # morning goods, balanced books, suggestions
+router.include_router(company_orders_router)  # the dealer buys from the company
 router.include_router(company_router)  # prices, receipts, all dealers, who did what
 router.include_router(dealer_map_router)  # B7: dealer supply map
 router.include_router(reports_router)  # B6

@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.clock import now
 from app.db import get_engine
+from app.pictures import PRODUCT, SHOP
 from app.security import CompanyCtx, assert_own_dealer, company_for
 from app.shops.orders import answer
 from app.trade import invoices, photos
@@ -36,6 +37,7 @@ class AcceptIn(BaseModel):
     lines: list[AcceptLineIn] = Field(default_factory=list, max_length=500)  # only the products with a smaller quantity
     reason: str | None = Field(default=None, max_length=500)
     later: bool = False  # accept although the stock is not here yet
+    limit_ok: bool = False  # accept although the shop goes over its credit limit
 
 
 class RejectIn(BaseModel):
@@ -43,10 +45,11 @@ class RejectIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
-_ORDER_HEADER_SQL = """
+_ORDER_HEADER_SQL = f"""
     select o.id, o.order_no, o.order_day, o.delivery_day, o.status, o.dealer_id, o.salesman_id,
            sm.name as salesman_name, o.shop_id, s.name as shop_name, s.owner_name as shop_owner,
-           s.phone as shop_phone, s.credit_limit, o.route_id, r.name as route_name, m.name as market_name,
+           s.phone as shop_phone, {SHOP} shop_picture, s.credit_limit,
+           (select min(e.ts) from order_events e where e.order_id = o.id) taken_at, o.route_id, r.name as route_name, m.name as market_name,
            m.dealer_id as market_dealer_id, o.source_tag, o.channel, o.confirmed_how, o.rest_open,
            d.delivered_at, d.amount_collected, d.entered_by as delivery_entered_by,
            d.source_tag as delivery_source_tag
@@ -69,7 +72,7 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
         return []
     oids = [h["id"] for h in headers]
     line_rows = conn.execute(
-        text("""select ol.order_id, ol.product_id, p.sku, p.name as product_name, ol.qty, ol.unit_price, ol.delivered_qty
+        text(f"""select ol.order_id, ol.product_id, p.sku, p.name as product_name, {PRODUCT} picture, ol.qty, ol.unit_price, ol.delivered_qty
                 from order_lines ol
                 join products p on p.id = ol.product_id and p.company_id = ol.company_id
                 where ol.company_id = :cid and ol.order_id = any(:oids)
@@ -93,6 +96,7 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
                 "product_id": row["product_id"],
                 "sku": row["sku"],
                 "product_name": row["product_name"],
+                "picture": row["picture"],
                 "qty": int(row["qty"]),
                 "unit_price": float(row["unit_price"]),
                 "delivered_qty": None if row["delivered_qty"] is None else int(row["delivered_qty"]),
@@ -159,6 +163,8 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
                 "shop_name": h["shop_name"],
                 "shop_owner": h["shop_owner"],
                 "shop_phone": h["shop_phone"],
+                "shop_picture": h["shop_picture"],
+                "taken_at": h["taken_at"],
                 "route_id": h["route_id"],
                 "route_name": h["route_name"],
                 "market_name": h["market_name"],
@@ -250,23 +256,23 @@ def get_dealer_order(order_id: int, c: CompanyCtx = DEALER_OR_MGMT):
     return {**order, "return_reasons": list(allowed_return_reasons())}
 
 
-def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: dict[int, int] | None, reason: str | None, later: bool = False):
+def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: dict[int, int] | None, reason: str | None, later: bool = False, limit_ok: bool = False):
     with get_engine().begin() as conn:
-        row = conn.execute(text("""select o.id, o.status, o.source_tag, o.dealer_id, m.dealer_id market_dealer_id from orders o
+        row = conn.execute(text("""select o.id, o.status, o.source_tag, o.dealer_id, o.shop_id, m.dealer_id market_dealer_id from orders o
                                    left join routes r on r.id = o.route_id left join markets m on m.id = r.market_id
                                    where o.id = :o and o.company_id = :c for update of o"""), {"o": order_id, "c": c.id}).mappings().first()
         if row is None or (c.principal.role == "dealer"
                            and not _dealer_owns_order(row["dealer_id"], row["market_dealer_id"], c.principal.dealer_id)):
             raise HTTPException(404, "Order not found.")
         answer(conn, c.id, dict(row) | {"dealer_id": row["dealer_id"] or row["market_dealer_id"]}, accept, wanted, reason, at, c.principal.user_id,
-               c.principal.role, later)
+               c.principal.role, later, limit_ok)
         return _fetch_one_order(conn, c, order_id)
 
 
 @router.post("/orders/{order_id}/accept")
 def accept_order(order_id: int, body: AcceptIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
     """Accept a shop's own order, whole or with smaller quantities. It then joins the delivery list."""
-    return _answer(order_id, c, at, True, {x.product_id: x.qty for x in body.lines}, body.reason or None, body.later)
+    return _answer(order_id, c, at, True, {x.product_id: x.qty for x in body.lines}, body.reason or None, body.later, body.limit_ok)
 
 
 @router.post("/orders/{order_id}/reject")

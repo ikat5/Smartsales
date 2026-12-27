@@ -86,7 +86,7 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
               count(*) filter (where (status = 'placed' or rest_open) and delivery_day < :day) late from (
             select o.status, o.rest_open, o.delivery_day from orders o left join routes r on r.id = o.route_id left join markets k on k.id = r.market_id
             where o.company_id = :c and coalesce(o.dealer_id, k.dealer_id) = :d and (o.status in ('requested', 'placed') or o.rest_open)) x"""), p).mappings().one()
-        men = conn.execute(text("""select coalesce(m.name, m.ext_id) as name, k.name market, t.checked_in_at,
+        men = conn.execute(text("""select m.id, coalesce(m.name, m.ext_id) as name, k.name market, t.checked_in_at,
               exists (select 1 from alerts g where g.salesman_id = m.id and g.day = :day and g.kind = 'work_ended' and g.detail->>'resumed_at' is null) ended,
               (select count(*) from sr_day_shops z where z.salesman_id = m.id and z.day = :day) shops,
               (select count(distinct v.shop_id) from visits v where v.company_id = :c and v.salesman_id = m.id
@@ -103,6 +103,8 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
             (select count(*) from sr_closings where company_id = :c and dealer_id = :d and accepted_at is null) closings,
             (select count(*) from shop_applications where company_id = :c and dealer_id = :d and status in ('pending', 'visited')) shops,
             (select count(*) from shop_messages where company_id = :c and dealer_id = :d and status = 'open') messages,
+            (select count(*) from handovers h where h.company_id = :c and h.dealer_id = :d and h.confirmed_at is not null and h.settled_at is null
+               and exists (select 1 from jsonb_array_elements(h.lines) x where x->>'qty' <> x->>'counted')) morning,
             (select confirmed_by is not null from dealer_day_plans where dealer_id = :d and day = :next) planned"""), p).mappings().one()
         doubts = conn.execute(text("""select count(*) from visits v join salesmen m on m.id = v.salesman_id where v.company_id = :c and m.dealer_id = :d and v.verdict <> 'verified'
             and v.decision is null and v.visit_ts > :since"""), p | {"since": at - timedelta(days=14)}).scalar()
@@ -116,7 +118,7 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
     return {"day": day, "orders": dict(o), "salesmen": [dict(m) for m in men], "problems": [dict(x) for x in problems],
             "money": {"owed": round(sum(r["owed"] for r in owing), 2), "due": round(sum(r["owed"] for r in due), 2), "due_shops": len(due)},
             "stock": {"tracked": goods["tracked"], "low": [x["name"] for x in goods["products"] if x["low"]] if goods["tracked"] else []},
-            "returns": n["returns"], "closings": n["closings"], "new_shops": n["shops"], "messages": n["messages"], "receipts": arrived, "plan_saved": bool(n["planned"]),
+            "returns": n["returns"], "closings": n["closings"], "new_shops": n["shops"], "messages": n["messages"], "morning": n["morning"], "receipts": arrived, "plan_saved": bool(n["planned"]),
             "asks": missed, "doubtful": doubts, "sales": {"today": float(sold["today"]), "week_ago": float(sold["week_ago"]), "days": [float(x["amount"]) for x in by_day]},
             "plan_auto_at": day_plan_store.auto_at(day + timedelta(days=1))}
 
@@ -225,6 +227,16 @@ def receive_goods(day: date, body: receipts.ReceiveIn, c: CompanyCtx = WRITER, a
     with get_engine().begin() as conn:
         receipts.receive(conn, c.id, c.principal.dealer_id, day, body, at, c.principal.user_id, "real")
         return receipts.waiting(conn, c.id, c.principal.dealer_id, today(at))
+
+
+@router.post("/receipts/{day}/photos", status_code=201)
+def receipt_photo(day: date, photo: UploadFile = File(...), c: CompanyCtx = WRITER, at: datetime = Depends(now)):
+    """A photo of damaged goods, after the count of that day is saved."""
+    with get_engine().begin() as conn:
+        i = conn.execute(text("select id from lifting_receipts where day = :day and company_id = :c and dealer_id = :d"), {"day": day, "c": c.id, "d": c.principal.dealer_id}).scalar()
+        if i is None:
+            raise HTTPException(404, "Save the count of this day first.")
+        return photos.add(conn, c.id, photo, at, c.principal.user_id, "real", receipt_id=i)
 
 
 # ---------- what shops say about money ----------

@@ -120,13 +120,13 @@ def day_plan(conn, cid, sid, day) -> dict:
                           {"c": cid, "ids": [r["id"] for r in rows]}).mappings():
         waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"]), "left_total": float(o["left_total"])})
     routes: dict[int, dict] = {}
-    for r in rows:
+    for n, r in enumerate(rows, 1):
         route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})
         route["shops"].append({k: r[k] for k in ("id", "name", "owner_name", "phone", "seq", "visit_id", "status", "reasons", "moved_from", "missed_days", "only_jobs", "result", "lon", "lat",
                                                 "outcome", "verdict", "left_at", "visit_ts", "address", "picture")}
                               | {k: (owes.get(r["id"]) or {}).get(k) for k in ("owed", "promised_day")}
                               | {"credit_limit": None if r["credit_limit"] is None else float(r["credit_limit"])}
-                              | {"orders": waiting.get(r["id"], [])})
+                              | {"orders": waiting.get(r["id"], []), "no": n})
     return {"day": day, "market": {"id": market["id"], "name": market["name"]}, "routes": list(routes.values())}
 
 
