@@ -113,7 +113,8 @@ def _insert(c, table, company, made):
             row[col.name] = company
             continue
         serial = col.primary_key and isinstance(col.type, Integer) and len(table.primary_key.columns) == 1 and not col.foreign_keys
-        if col.nullable or serial or col.default is not None or col.server_default is not None:
+        needed = (table.name, col.name) == ("users", "email")  # nullable, but a user without email and phone is refused
+        if (col.nullable and not needed) or serial or col.default is not None or col.server_default is not None:
             continue
         if col.foreign_keys:
             ref = next(iter(col.foreign_keys)).column

@@ -42,7 +42,8 @@ describe("words", () => {
     for (const s of Object.values(APP_STATUS)) expect([en[s.label], en[s.text]].every(Boolean)).toBe(true);
     expect(en[eventKey("submitted")!]).toBe("Request sent");
     expect(eventKey("unknown")).toBeNull();
-    expect(en[orderEventKey("placed")]).toBe("Accepted by the dealer");
+    expect(en[orderEventKey("placed")!]).toBe("Accepted by the dealer");
+    expect([orderEventKey("failed"), orderEventKey("later-version")]).toEqual(["timelineFailed", null]);
     expect([isOpen({ status: "visited" }), isOpen({ status: "rejected" })]).toEqual([true, false]);
   });
   it("names config values, also one added later, and links to the map with latitude first", () => {

@@ -40,9 +40,10 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
     { href: "/company/upload", label: "Data", group: "Data", icon: "upload" },
   ],
   production: [{ href: "/production", label: "Production" }],
-  dealer: [{ href: "/dealer", label: "Orders", tr: "orders" }, { href: "/dealer/shops", label: "New shops", tr: "shopRequests" }, { href: "/dealer/cash", label: "Cash book", tr: "cashBook" }, { href: "/dealer/map", label: "Map", tr: "map" }],
-  sr: [{ href: "/sr", label: "Today", tr: "today" }, { href: "/sr/shops", label: "Shops", tr: "shops" }, { href: "/sr/verify", label: "New shops", tr: "verifyTab" }],
-  shop: [{ href: "/shop", label: "My shop", tr: "myShop", exact: true }, { href: "/shop/buy", label: "Order", tr: "buy" }, { href: "/shop/orders", label: "Orders", tr: "orders" }],
+  // the dealer's other pages (returns, closings, shop accounts, new shops, cash, map) open from Today
+  dealer: [{ href: "/dealer", label: "Today", tr: "today", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/plan", label: "Plan", tr: "tabPlan" }, { href: "/dealer/dues", label: "Dues", tr: "dues" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }],
+  sr: [{ href: "/sr", label: "Today", tr: "today", exact: true }, { href: "/sr/shops", label: "Shops", tr: "shops" }, { href: "/sr/closing", label: "Hand over", tr: "tabClosing" }, { href: "/sr/verify", label: "New shops", tr: "tabVerify" }],
+  shop: [{ href: "/shop", label: "My shop", tr: "tabHome", exact: true }, { href: "/shop/buy", label: "Order", tr: "buy" }, { href: "/shop/orders", label: "Orders", tr: "orders" }, { href: "/shop/account", label: "Account", tr: "tabAccount" }],
 };
 
 const HOME: Record<Role, string> = { admin: "/admin", company_user: "/company", production: "/production", dealer: "/dealer", sr: "/sr", shop: "/shop" };
@@ -77,6 +78,10 @@ export type JumpTarget = { href: string; label: string; group: string; keywords:
 const JUMP_EXTRA: JumpTarget[] = [
   { href: "/company/trade/cash", label: "Cash book", group: "Trade", keywords: "cash money payment collection dealer" },
   { href: "/company/trade/dealers", label: "Dealers", group: "Trade", keywords: "distributor mobile" },
+  { href: "/company/trade/overview", label: "Dealers at a glance", group: "Trade", keywords: "monitoring overdue receivables late waiting low" },
+  { href: "/company/trade/prices", label: "Products and prices", group: "Trade", keywords: "change discontinue stop" },
+  { href: "/company/trade/receipts", label: "Goods received", group: "Trade", keywords: "difference missing broken lifting" },
+  { href: "/company/trade/audit", label: "Who did what", group: "Trade", keywords: "audit history log" },
   { href: "/company/trade/lifting", label: "Lifting", group: "Trade", keywords: "delivery stock primary sales" },
   { href: "/company/factory/targets", label: "SR targets", group: "Factory", keywords: "monthly salesman goal" },
   { href: "/company/alerts", label: "Alerts", group: "Field", keywords: "late arrival notification" },

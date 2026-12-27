@@ -9,9 +9,12 @@ from sqlalchemy import text
 
 from app.alerts import write_alert
 from app.erp_config import get_erp_config
-from app.field.attendance import today_market
+from app.field.attendance import on_list, today_market
 from app.field.checkin import BD, distance_m
 from app.field.visit_alerts import alert_on_end
+from app.trade import prices as price_list
+from app.trade import stock
+from app.trade.dues import balances
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +39,7 @@ def split_lines(lines: list[Line], cancel: bool = False) -> tuple[list[Line], li
 
 
 def order_status(kept: list[Line]) -> str:
-    return "placed" if kept else "cancelled"
+    return "requested" if kept else "cancelled"  # the dealer answers it, as an order from the shop's own phone
 
 
 def delivery_day(order_day: date) -> date:
@@ -68,56 +71,71 @@ def _day_bounds(day: date) -> tuple[datetime, datetime]:
 def _market_or_409(conn, cid, sid, day):
     m = today_market(conn, cid, sid, day)
     if m is None:
-        raise HTTPException(409, "No market is assigned to you today. Ask your manager to assign one.")
+        raise HTTPException(409, "No market is assigned to you today. Ask your dealer or manager to assign one.")
     return m
 
 
-def _shop_on_market(conn, cid, market_id, shop_id):
-    """The shop's route in today's market and its position, or 403: an SR works only the market assigned to them today."""
+def _shop_on_market(conn, cid, market_id, shop_id, sid, day):
+    """The shop's route and position, or 403: an SR works only in the market of today and at the shops on their list of today."""
     row = conn.execute(text("""select rs.route_id, st_x(s.geom) lon, st_y(s.geom) lat from route_shops rs
                                join routes r on r.id = rs.route_id and r.company_id = rs.company_id
                                join shops s on s.id = rs.shop_id
-                               where rs.company_id = :c and r.market_id = :m and rs.shop_id = :s order by rs.route_id limit 1"""),
-                       dict(c=cid, m=market_id, s=shop_id)).mappings().first()
+                               where rs.company_id = :c and rs.shop_id = :s and (r.market_id = :m or exists (select 1 from sr_day_shops z
+                                 where z.salesman_id = :sr and z.day = :day and z.shop_id = rs.shop_id and z.route_id = rs.route_id))
+                               order by r.market_id <> :m, rs.route_id limit 1"""),
+                       dict(c=cid, m=market_id, s=shop_id, sr=sid, day=day)).mappings().first()
     if row is None:
         raise HTTPException(403, "This shop is not on your market today.")
     return row
 
 
 def day_plan(conn, cid, sid, day) -> dict:
-    """Today's market, its routes and shops in route order, each with this SR's visit status today."""
+    """Today's market and the shops of today's list in route order, each with this SR's visit status, why it is on the list and what it owes."""
     market = today_market(conn, cid, sid, day)
     if market is None:
         return {"day": day, "market": None, "routes": []}
     t0, t1 = _day_bounds(day)
     rows = conn.execute(text("""
-        select r.id route_id, r.name route, s.id, s.name, s.owner_name, rs.seq, v.id visit_id,
+        select r.id route_id, r.name route, s.id, s.name, s.owner_name, s.phone, s.credit_limit, rs.seq, v.id visit_id, coalesce(z.reasons, '[]'::jsonb) reasons,
                case when v.id is null then null when v.left_at is null then 'open'
                     when v.productive then 'ordered' else 'no_order' end status
         from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id
         join shops s on s.id = rs.shop_id
+        left join sr_day_shops z on z.salesman_id = :sr and z.day = :day and z.shop_id = s.id
         left join lateral (select id, left_at, productive from visits v
                            where v.company_id = :c and v.salesman_id = :sr and v.shop_id = s.id and v.arrive_point is not null
                              and v.visit_ts >= :t0 and v.visit_ts < :t1 order by v.visit_ts desc limit 1) v on true
-        where r.company_id = :c and r.market_id = :m order by r.id, rs.seq"""),
-                        dict(c=cid, sr=sid, m=market["id"], t0=t0, t1=t1)).mappings().all()
+        where r.company_id = :c and (s.closed is null or v.id is not null) and """ + on_list("sr", "day", "m") + " order by r.market_id <> :m, r.id, rs.seq"),
+                        dict(c=cid, sr=sid, m=market["id"], t0=t0, t1=t1, day=day)).mappings().all()
+    owes = balances(conn, cid, market["dealer_id"], [r["id"] for r in rows]) if market["dealer_id"] else {}
+    waiting: dict[int, list[dict]] = {}  # orders on their way: the salesman brings them, and does not write them twice
+    for o in conn.execute(text("""select o.id, o.shop_id, o.order_no, o.status, o.rest_open, o.channel, o.delivery_day,
+            (select coalesce(sum(l.qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) total
+            from orders o where o.company_id = :c and o.shop_id = any(:ids) and (o.status in ('requested', 'placed') or o.rest_open) order by o.id"""),
+                          {"c": cid, "ids": [r["id"] for r in rows]}).mappings():
+        waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"])})
     routes: dict[int, dict] = {}
     for r in rows:
         route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})
-        route["shops"].append({k: r[k] for k in ("id", "name", "owner_name", "seq", "visit_id", "status")})
+        route["shops"].append({k: r[k] for k in ("id", "name", "owner_name", "phone", "seq", "visit_id", "status", "reasons")}
+                              | {k: (owes.get(r["id"]) or {}).get(k) for k in ("owed", "promised_day")}
+                              | {"credit_limit": None if r["credit_limit"] is None else float(r["credit_limit"])}
+                              | {"orders": waiting.get(r["id"], [])})
     return {"day": day, "market": {"id": market["id"], "name": market["name"]}, "routes": list(routes.values())}
 
 
-def priced_products(conn, cid) -> list[dict]:
-    rows = conn.execute(text("select id, name, ptr price, case_size from products where company_id = :c and ptr is not null "
-                             "order by name"), {"c": cid}).mappings().all()
-    return [{**r, "price": float(r["price"])} for r in rows]
+def priced_products(conn, cid, day: date, dealer_id: int | None = None) -> list[dict]:
+    """What a salesman can write down today. `free`: pieces no accepted order waits for, or null when the dealer keeps no stock here."""
+    free = stock.free_now(conn, cid, dealer_id)
+    rows = conn.execute(text(f"""select * from (select p.id, p.name, {price_list.PRICE_ON} price, p.case_size from products p
+        where p.company_id = :c and (p.discontinued_on is null or p.discontinued_on > :day)) x where price is not null order by name"""), {"c": cid, "day": day}).mappings().all()
+    return [{**r, "price": float(r["price"]), "free": None if free is None else free.get(r["id"], 0)} for r in rows]
 
 
 def open_visit(conn, cid, sid, shop_id: int, lon: float, lat: float, at: datetime, day: date, tag: str) -> dict:
     """Start timing a shop visit. Opening the shop again while the visit is open returns that visit."""
     market = _market_or_409(conn, cid, sid, day)
-    shop = _shop_on_market(conn, cid, market["id"], shop_id)
+    shop = _shop_on_market(conn, cid, market["id"], shop_id, sid, day)
     _lock(conn, f"visit:{sid}:{shop_id}")
     t0, t1 = _day_bounds(day)
     # arrive_point is set only by the app, so a visit that came from an upload is never taken over
@@ -147,7 +165,8 @@ def _bump_failed_push_alert(conn, cid, sid, market_id, at: datetime, day: date, 
     return n
 
 
-def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at: datetime, day: date, tag: str) -> dict:
+def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at: datetime, day: date, tag: str, user_id=None,
+              confirmed_how: str | None = None, deliver_on: date | None = None, outcome: str | None = None, followup_day: date | None = None) -> dict:
     """Stop the clock on a visit; turn the lines into an order (kept) and failed pushes (refused)."""
     v = conn.execute(text("select id, shop_id, visit_ts, left_at from visits where id = :v and company_id = :c and salesman_id = :sr"),
                      dict(v=visit_id, c=cid, sr=sid)).mappings().first()
@@ -158,16 +177,25 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
     if v["visit_ts"].astimezone(BD).date() != day:
         raise HTTPException(409, "This visit is from an earlier day and can no longer take an order.")
     market = _market_or_409(conn, cid, sid, day)
-    shop = _shop_on_market(conn, cid, market["id"], v["shop_id"])
+    shop = _shop_on_market(conn, cid, market["id"], v["shop_id"], sid, day)
     try:
         kept, refused = split_lines(lines, cancel)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    prices = {r["id"]: r["ptr"] for r in conn.execute(text("select id, ptr from products where company_id = :c and id = any(:ids)"),
-                                                      dict(c=cid, ids=[x.product_id for x in lines])).mappings()}
+    if outcome and kept:
+        raise HTTPException(422, "A visit with an order needs no reason.")
+    if followup_day and not day < followup_day <= day + timedelta(days=60):
+        raise HTTPException(422, "The day to come back must be after this visit, within 60 days.")
+    ids = [x.product_id for x in lines]
+    prices = price_list.on_day(conn, cid, day, ids)
     unknown = sorted({x.product_id for x in lines} - prices.keys())
     if unknown:
         raise HTTPException(422, f"Unknown product {unknown}: pick products from the list.")
+    if kept and conn.execute(text("select 1 from shops where id = :s and closed is not null"), {"s": v["shop_id"]}).scalar():
+        raise HTTPException(409, "This shop is marked as closed. The dealer must open it again before it can order.")
+    gone = conn.execute(text("select name from products where id = any(:i) and discontinued_on <= :d order by name"), {"i": [x.product_id for x in kept], "d": day}).scalars().all()
+    if gone:
+        raise HTTPException(422, f"{', '.join(gone)}: no longer sold. Take it off the order.")
     unpriced = [x.product_id for x in kept if prices[x.product_id] is None]
     if unpriced:
         raise HTTPException(422, f"Product {unpriced} has no price yet. Ask your manager to add it.")
@@ -182,9 +210,12 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
         status = order_status(kept)
         no = order_no(day, oid)
         conn.execute(text("""insert into orders (id, company_id, order_no, salesman_id, shop_id, route_id, dealer_id, order_day, delivery_day,
-                             status, visit_id, source_tag) values (:id, :c, :no, :sr, :shop, :route, :dealer, :day, :dd, :st, :v, :tag)"""),
+                             status, visit_id, channel, created_by, confirmed_how, source_tag)
+                             values (:id, :c, :no, :sr, :shop, :route, :dealer, :day, :dd, :st, :v, 'salesman', :u, :how, :tag)"""),
                      dict(id=oid, c=cid, no=no, sr=sid, shop=v["shop_id"], route=shop["route_id"], dealer=dealer, day=day,
-                          dd=delivery_day(day), st=status, v=visit_id, tag=tag))
+                          dd=deliver_on or delivery_day(day), st=status, v=visit_id, u=user_id, how=confirmed_how if kept else None, tag=tag))
+        conn.execute(text("""insert into order_events (company_id, order_id, ts, status, actor_id, actor_role, source_tag)
+                             values (:c, :o, :at, :st, :u, 'sr', :tag)"""), dict(c=cid, o=oid, at=at, st=status, u=user_id, tag=tag))
         for x in kept:
             conn.execute(text("insert into order_lines (order_id, product_id, company_id, qty, unit_price, source_tag) "
                               "values (:o, :p, :c, :q, :pr, :tag)"), dict(o=oid, p=x.product_id, c=cid, q=x.qty, pr=prices[x.product_id], tag=tag))
@@ -192,10 +223,10 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
             conn.execute(text("""insert into failed_pushes (company_id, day, salesman_id, shop_id, product_id, qty, order_id, visit_id, source_tag)
                                  values (:c, :day, :sr, :shop, :p, :q, :o, :v, :tag)"""),
                          dict(c=cid, day=day, sr=sid, shop=v["shop_id"], p=x.product_id, q=x.qty, o=oid, v=visit_id, tag=tag))
-        order = {"id": oid, "order_no": no, "status": status, "delivery_day": delivery_day(day),
+        order = {"id": oid, "order_no": no, "status": status, "delivery_day": deliver_on or delivery_day(day),
                  "total": order_total([(x.qty, prices[x.product_id]) for x in kept]), "lines": len(kept)}
-    conn.execute(text("update visits set order_id = :o, productive = :p, lines = :n where id = :v"),
-                 dict(o=order and order["id"], p=bool(kept), n=len(kept), v=visit_id))
+    conn.execute(text("update visits set order_id = :o, productive = :p, lines = :n, outcome = :why, followup_day = :f where id = :v"),
+                 dict(o=order and order["id"], p=bool(kept), n=len(kept), v=visit_id, why=outcome, f=followup_day))
     try:
         with conn.begin_nested():  # an alerting bug must never lose the SR's order
             alert_on_end(conn, cid, sid, visit_id, market["id"], tag)
@@ -206,14 +237,24 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
             "failed_today": failed_today}
 
 
-def add_return(conn, cid, sid, user_id, shop_id: int, product_id: int, qty: int, reason: str, note: str | None, day: date, tag: str) -> dict:
-    if reason not in get_erp_config()["return_reasons"].value:
-        raise HTTPException(422, f"Reason '{reason}' is not on the list: {', '.join(get_erp_config()['return_reasons'].value)}.")
-    market = _market_or_409(conn, cid, sid, day)
-    _shop_on_market(conn, cid, market["id"], shop_id)
-    if not conn.execute(text("select 1 from products where id = :p and company_id = :c"), dict(p=product_id, c=cid)).scalar():
-        raise HTTPException(422, "Unknown product: pick a product from the list.")
-    rid = conn.execute(text("""insert into returns (company_id, day, shop_id, product_id, qty, reason, note, entered_by, entered_role, source_tag)
-                               values (:c, :day, :shop, :p, :q, :r, :n, :u, 'sr', :tag) returning id"""),
-                       dict(c=cid, day=day, shop=shop_id, p=product_id, q=qty, r=reason, n=note or None, u=user_id, tag=tag)).scalar()
-    return {"id": rid}
+def offline_visit(conn, cid, sid, key: str, shop_id: int, visit_id: int | None, spot: tuple[float, float], lines: list[Line], cancel: bool,
+                  started: datetime, ended: datetime, received: date, tag: str, user_id, confirmed_how: str | None,
+                  outcome: str | None = None, followup_day: date | None = None) -> dict:
+    """A visit made without internet, or one that lost the internet before its end. The same key, or a visit that already ended, changes nothing."""
+    _lock(conn, f"offline:{cid}:{key}")
+    if conn.execute(text("select 1 from visits where company_id = :c and client_key = :k"), {"c": cid, "k": key}).scalar():
+        return {"saved": "before"}
+    day = started.astimezone(BD).date()
+    if visit_id is None:
+        visit_id = open_visit(conn, cid, sid, shop_id, *spot, started, day, tag)["id"]
+    v = conn.execute(text("select visit_ts, left_at from visits where id = :v and company_id = :c and salesman_id = :s for update"),
+                     {"v": visit_id, "c": cid, "s": sid}).first()
+    if v is None:
+        raise HTTPException(404, "Visit not found.")
+    if v.left_at is not None:
+        return {"saved": "before"}
+    day = v.visit_ts.astimezone(BD).date()
+    end_visit(conn, cid, sid, visit_id, lines, cancel, max(v.visit_ts, min(ended, _day_bounds(day)[1] - timedelta(seconds=1))), day, tag, user_id,
+              confirmed_how, delivery_day(received), outcome, followup_day)
+    conn.execute(text("update visits set client_key = :k where id = :v"), {"k": key, "v": visit_id})
+    return {"saved": "now"}

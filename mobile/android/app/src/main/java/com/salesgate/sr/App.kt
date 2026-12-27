@@ -1,6 +1,8 @@
 package com.salesgate.sr
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
 import java.io.File
@@ -20,6 +22,8 @@ class App : Application() {
         super.onCreate()
         store = Store(getSharedPreferences("app", Context.MODE_PRIVATE))
         points = Points(File(filesDir, "points.txt"))
+        getSystemService(NotificationManager::class.java).createNotificationChannel( // the server names it "news" too
+            NotificationChannel("news", getString(R.string.news_channel), NotificationManager.IMPORTANCE_HIGH))
     }
 }
 

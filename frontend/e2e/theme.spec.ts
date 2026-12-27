@@ -34,6 +34,10 @@ function collectRoutes(): Entry[] {
   add("/admin/companies/c", "admin");
   add("/company/trade/reports/daily-trade", "company_user");
   add("/sr/shops/order", "sr");
+  add("/sr/month", "sr");
+  add("/shop/invoice?order=9", "shop");
+  for (const p of ["messages", "receipts", "report"]) add(`/dealer/${p}`, "dealer");
+  for (const p of ["overview", "prices", "receipts", "audit"]) add(`/company/trade/${p}`, "company_user");
   for (const p of ["setup", "weekly", "alerts", "about"]) add(`/company/${p}`, "company_user"); // Jump-to pages with no menu entry
 
   const filter = (process.env.THEME_ROUTES ?? "")
@@ -47,7 +51,7 @@ function collectRoutes(): Entry[] {
   );
 }
 
-const slugFor = (path: string) => (path === "/" ? "home" : path.slice(1).replaceAll("/", "_"));
+const slugFor = (path: string) => (path === "/" ? "home" : path.slice(1).replaceAll("/", "_").replace(/\?.*/, ""));
 
 for (const { path, role } of collectRoutes()) {
   for (const theme of THEMES) {
@@ -214,7 +218,7 @@ if (process.env.DEMO_SHOTS === "1") {
   const SR = { salesman_id: 7, name: "Hasan", phone: "01711000001", market: "Colony Bazar", assigned: true, checked_in: true, outside_fence: false, last_ping_at: new Date().toISOString(), lon: 91.87, lat: 24.9, accuracy: 10, source_tag: "simulated" };
   const DESKTOP: { name: string; role: Role; path: string; answer: (p: string) => unknown }[] = [
     { name: "dashboard", role: "company_user", path: "/company", answer: (p) => p.startsWith("/trade/reports") ? rep([{ day: TODAY, lifted: 12, sales: 184000, cash_in: 121000 }]) : p.startsWith("/field/reports") ? rep([{ assigned: 8, present: 7, late: 1 }]) : p === "/factory/production" ? { day: TODAY, exists: true, output_kg: 4200, wastage_pct: 8, high_wastage: false, threshold_pct: 15, source_tag: "simulated", recent_days: [] } : undefined },
-    { name: "dealer", role: "dealer", path: "/dealer", answer: (p) => p.endsWith("/trade/dealer/orders") ? { orders: [order(1, "placed", "Rahim Store"), order(2, "delivered", "Karim Store"), order(3, "cancelled", "Jamal Store")], return_reasons: [] } : p.endsWith("/trade/dealers/1") ? { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [], source_tag: "simulated" } : p.endsWith("/trade/inbox") ? { day: TODAY, count: 0, total: 0, markets: [] } : undefined },
+    { name: "dealer", role: "dealer", path: "/dealer/orders", answer: (p) => p.endsWith("/trade/dealer/orders") ? { orders: [order(1, "placed", "Rahim Store"), order(2, "delivered", "Karim Store"), order(3, "cancelled", "Jamal Store")], return_reasons: [] } : p.endsWith("/trade/dealers/1") ? { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [], source_tag: "simulated" } : p.endsWith("/trade/inbox") ? { day: TODAY, count: 0, total: 0, markets: [] } : undefined },
     { name: "field", role: "company_user", path: "/company/field/live", answer: (p) => p === "/field/live" ? { day: TODAY, demo: false, srs: [SR] } : undefined },
   ];
   for (const theme of THEMES) {

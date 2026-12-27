@@ -4,6 +4,8 @@ from decimal import ROUND_HALF_UP, Decimal
 import pandas as pd
 from sqlalchemy import text
 
+from app.trade import prices as price_list
+
 CENT = Decimal("0.01")
 
 
@@ -45,7 +47,7 @@ def check_lifting(df, rep, conn, company_id):
 
 def day_lines(conn, cid, dealer_id: int, day) -> list[dict]:
     """Every product of the company with what this dealer lifted on the day (null when nothing)."""
-    q = text("""select p.id product_id, p.sku, p.name, p.case_size, p.ptr, l.cartons, l.amount
+    q = text(f"""select p.id product_id, p.sku, p.name, p.case_size, {price_list.PRICE_ON} ptr, l.cartons, l.amount
                 from products p left join (select product_id, sum(cartons) cartons, sum(amount) amount from liftings
                     where company_id = :cid and dealer_id = :d and day = :day group by product_id) l on l.product_id = p.id
                 where p.company_id = :cid order by p.name, p.sku""")
@@ -54,8 +56,8 @@ def day_lines(conn, cid, dealer_id: int, day) -> list[dict]:
 
 def save_day(conn, cid, dealer_id: int, day, lines: list[dict]) -> None:
     """The dealer lifted exactly these lines on the day (earlier lines of that day are replaced). Source tag `real`."""
-    prices = {r.id: r for r in conn.execute(text("select id, case_size, ptr from products where company_id = :cid"),
-                                            {"cid": cid})}
+    prices = {r.id: r for r in conn.execute(text(f"select p.id, p.case_size, {price_list.PRICE_ON} ptr from products p where p.company_id = :c"),
+                                            {"c": cid, "day": day})}
     rows = []
     for i, ln in enumerate(lines, 1):
         p = prices.get(ln["product_id"])

@@ -1,25 +1,29 @@
+import type { Reason } from "./dayPlan";
 import { translate, type Key, type Lang } from "./i18n";
 
 // Orders are in pieces. The server decides every price and time; the phone sends only product, pieces and "refused".
-export type Product = { id: number; name: string; price: number; case_size: number | null };
+export type Product = { id: number; name: string; price: number; case_size: number | null; free?: number | null };
 export type Cart = Record<number, { qty: number; refused: boolean }>;
 export type ShopStatus = "open" | "ordered" | "no_order" | null;
+/** An order that is not finished; the salesman brings it and does not write it a second time. */
+export type OpenOrder = { id: number; order_no: string; status: "requested" | "placed" | "part_delivered"; rest_open: boolean; channel: string; delivery_day: string; total: number };
+export type Due = { phone: string | null; reasons: Reason[]; owed: number | null; promised_day: string | null; orders: OpenOrder[]; credit_limit?: number | null };
 export type Plan = {
   market: { id: number; name: string } | null;
-  routes: { id: number; name: string; shops: { id: number; name: string | null; owner_name: string | null; seq: number; visit_id: number | null; status: ShopStatus }[] }[];
+  routes: { id: number; name: string; shops: ({ id: number; name: string | null; owner_name: string | null; seq: number; visit_id: number | null; status: ShopStatus } & Partial<Due>)[] }[];
 };
 export type OrderReply = {
   visit_id: number;
   minutes: number | null;
   failed: number;
   failed_today: number;
-  order: { id: number; order_no: string; status: "placed" | "cancelled"; delivery_day: string; total: number; lines: number } | null;
+  order: { id: number; order_no: string; status: "requested" | "cancelled"; delivery_day: string; total: number; lines: number } | null;
 };
 
 const MAX_QTY = 100_000; // same limit as the API
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
-const toLatin = (text: string) => text.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+export const toLatin = (text: string) => text.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
 
 /** Digits as the language prints them: Bengali digits in Bangla, as they are in English. Static text only (DESIGN.md 3.1). */
 export const digits = (text: string, lang: Lang): string => (lang === "bn" ? text.replace(/\d/g, (d) => BN_DIGITS[Number(d)]) : text);
@@ -95,7 +99,7 @@ export function orderMessage(r: OrderReply, lang: Lang): string {
   const total = money(o?.total ?? 0, lang);
   const main = !o
     ? translate(lang, "noOrderDone")
-    : translate(lang, o.status === "placed" ? "orderPlaced" : "orderCancelled", { no: o.order_no, day: o.delivery_day, total });
+    : translate(lang, o.status !== "cancelled" ? "orderPlaced" : "orderCancelled", { no: o.order_no, day: o.delivery_day, total });
   const time = r.minutes == null ? "" : " " + translate(lang, "visitTime", { minutes: r.minutes });
   const failed = r.failed ? " " + translate(lang, "failedToday", { count: r.failed_today }) : "";
   return main + time + failed;

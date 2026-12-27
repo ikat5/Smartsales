@@ -1,121 +1,91 @@
 "use client";
-import { useState } from "react";
-import { DealerInbox } from "@/components/DealerInbox";
-import { OrderBoard, useWide } from "@/components/OrderBoard";
-import { OrderDrawer } from "@/components/OrderDrawer";
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useSession } from "@/components/Shell";
-import { Figure } from "@/components/kit/figure";
-import { KpiTile } from "@/components/kit/kpi-tile";
-import { SegmentedControl } from "@/components/kit/segmented";
-import { Button, Card, Empty, ErrorBox, Loading, Page, Toggle } from "@/components/ui";
-import { totals } from "@/lib/board";
-import { areaOf, type Dealer } from "@/lib/dealers";
-import type { DealerOrdersResponse } from "@/lib/delivery";
-import { bdt } from "@/lib/format";
-import { useLang } from "@/lib/i18n";
+import { StatusPill } from "@/components/kit/status-pill";
+import { Card, ErrorBox, LinkButton, Loading, Page } from "@/components/ui";
+import { clock } from "@/lib/alerts";
+import type { DealerToday } from "@/lib/dealerOps";
+import { useLang, type Key } from "@/lib/i18n";
+import { digits, money } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
-import { BottomBar } from "./BottomBar";
 
-type StatusFilter = "all" | "requested" | "placed" | "delivered" | "part_delivered";
+const MORE: [string, Key][] = [["/dealer/account", "accounts"], ["/dealer/returns", "returns"], ["/dealer/closings", "tdClosings"], ["/dealer/shops", "shopRequests"], ["/dealer/messages", "msgTitle"], ["/dealer/receipts", "rcTitle"], ["/dealer/report", "rpTitle"], ["/dealer/cash", "cashBook"], ["/dealer/map", "map"]];
 
-export default function DealerPage() {
+/** The dealer's first page: what waits for an answer, each line a link to the page that settles it. */
+export default function DealerTodayPage() {
   const { t, lang } = useLang();
   const { me } = useSession();
-  const profile = useApi<Dealer>(me.dealer_id ? `/trade/dealers/${me.dealer_id}` : null);
-  const ordersReq = useApi<DealerOrdersResponse>(me.dealer_id ? "/trade/dealer/orders" : null);
-  const [filter, setFilter] = useState<StatusFilter>("all");
-  const [activeOrderId, setActiveOrderId] = useState<number | null>(null);
-
-  const allOrders = ordersReq.data?.orders ?? [];
-  const returnReasons = ordersReq.data?.return_reasons ?? [];
-  const visibleOrders = filter === "all" ? allOrders : allOrders.filter((o) => o.status === filter);
-  const wide = useWide();
-  const [view, setView] = useState<"board" | "table" | null>(null);
-  const shownView = view ?? (wide ? "board" : "table");
-  const sums = totals(visibleOrders);
-
+  const { data: d, error, reload } = useApi<DealerToday>(me.dealer_id ? "/trade/dealer/today" : null);
+  if (!me.dealer_id) return <Page title={t("today")}><ErrorBox error={t("dealerNotLinked")} /></Page>;
+  if (error) return <Page title={t("today")}><ErrorBox error={error} onRetry={reload} /></Page>;
+  if (!d) return <Loading what={t("today")} />;
+  const n = (v: number) => digits(String(v), lang);
+  const waiting: [string, Key, string, boolean][] = ([
+    ["/dealer/orders", "tdAnswer", d.orders.waiting && n(d.orders.waiting), true],
+    ["/dealer/orders", "tdLate", d.orders.late && n(d.orders.late), true],
+    ["/dealer/orders", "tdToday", d.orders.today && n(d.orders.today), false],
+    ["/dealer/dues", "tdDue", d.money.due_shops && digits(t("tdDueText", { n: d.money.due_shops, amount: money(d.money.due, lang) }), lang), false],
+    ["/dealer/messages", "tdMessages", d.messages && n(d.messages), true],
+    ["/dealer/receipts", "tdReceipts", d.receipts && n(d.receipts), true],
+    ["/dealer/returns", "tdReturns", d.returns && n(d.returns), true],
+    ["/dealer/closings", "tdClosings", d.closings && n(d.closings), true],
+    ["/dealer/shops", "shopRequests", d.new_shops && n(d.new_shops), false],
+    ["/dealer/stock", "tdLow", d.stock.low.length && d.stock.low.slice(0, 3).join(", ") + (d.stock.low.length > 3 ? ` +${n(d.stock.low.length - 3)}` : ""), true],
+  ] as [string, Key, string | 0, boolean][]).filter((x): x is [string, Key, string, boolean] => !!x[2]);
   return (
-    <Page title={t("orders")} icon="box">
-      {!me.dealer_id ? (
-        <ErrorBox error={t("dealerNotLinked")} />
-      ) : profile.error ? (
-        <ErrorBox error={profile.error} onRetry={profile.reload} />
-      ) : !profile.data ? (
-        <Loading what={t("loading")} />
-      ) : (
-        <Card title={profile.data.name} aside={profile.data.code} className="print:hidden">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base" data-testid="dealer-profile">
-            <dt className="text-slate-600">{t("area")}</dt>
-            <dd>{areaOf(profile.data)}</dd>
-            <dt className="text-slate-600">{t("phone")}</dt>
-            <dd>{profile.data.phone ?? "–"}</dd>
-            <dt className="text-slate-600">{t("address")}</dt>
-            <dd>{profile.data.address ?? "–"}</dd>
-          </dl>
+    <Page title={t("today")}>
+      {!!d.problems?.length && (
+        <Card title={t("tdProblems")}>
+          <ul className="divide-y divide-hairline">
+            {d.problems.map((p) => (
+              <li key={p.ts + p.salesman} className="py-3 text-base" data-testid="problem">
+                <div className="font-medium text-ink">{p.salesman} · {t(`prob_${p.what}`)} · {digits(clock(p.ts), lang)}</div>
+                {p.note && <p className="break-words text-ink">{p.note}</p>}
+                {p.phone && <a className="inline-flex min-h-12 items-center underline" href={`tel:${p.phone}`}>{t("call")}</a>}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
-
-      {me.dealer_id && (
-        <DealerInbox dealerName={profile.data?.name}>
-          {({ ids, count, total, print }) => (
-            <>
-      {(
-        ordersReq.error ? (
-          <div className="print:hidden"><ErrorBox error={`${t("ordersLoadError")} ${ordersReq.error}`} onRetry={ordersReq.reload} /></div>
-        ) : !ordersReq.data ? (
-          <div className="print:hidden"><Loading what={t("orders")} /></div>
-        ) : !allOrders.length ? (
-          <Empty title={t("ordersEmpty")}>{t("ordersEmptyText")}</Empty>
-        ) : (
-          <div className="space-y-4 print:hidden">
-            <Toggle<StatusFilter>
-              value={filter}
-              onChange={setFilter}
-              testId="order-status-filter"
-              options={[
-                { value: "all", label: t("filterAll") },
-                { value: "requested", label: t("statusRequested") },
-                { value: "placed", label: t("statusPlaced") },
-                { value: "delivered", label: t("statusDelivered") },
-                { value: "part_delivered", label: t("statusPartDelivered") },
-              ]}
-            />
-            <div className="grid gap-3 sm:grid-cols-3" data-testid="dealer-totals">
-              <KpiTile label={t("totalsOrdered")} value={<Figure value={sums.ordered} unit="bdt" lang={lang} />} />
-              <KpiTile label={t("totalsDelivered")} value={<Figure value={sums.delivered} unit="bdt" lang={lang} />} />
-              <KpiTile label={t("totalsCollected")} value={<Figure value={sums.collected} unit="bdt" lang={lang} />} />
-            </div>
-            <SegmentedControl<"board" | "table">
-              value={shownView}
-              onChange={setView}
-              testId="order-view"
-              options={[{ value: "board", label: t("viewBoard") }, { value: "table", label: t("viewTable") }]}
-            />
-            {!visibleOrders.length ? (
-              <Empty title={t("ordersEmpty")}>{t("ordersEmptyText")}</Empty>
-            ) : (
-              <OrderBoard orders={visibleOrders} view={shownView} lang={lang} onOpen={(o) => setActiveOrderId(o.id)} />
-            )}
-          </div>
-        )
-      )}
-              <OrderDrawer
-                order={allOrders.find((o) => o.id === activeOrderId) ?? null}
-                returnReasons={returnReasons}
-                onClose={() => setActiveOrderId(null)}
-                onSaved={() => { setActiveOrderId(null); ordersReq.reload(); }}
-                onPrint={activeOrderId != null && ids.has(activeOrderId) ? () => print(activeOrderId) : undefined}
-              />
-              {count > 0 && (
-                <BottomBar>
-                  <span className="min-w-0 truncate text-base font-semibold tabular-nums text-ink">{bdt(total)}</span>
-                  <Button size="lg" onClick={() => print(null)} testId="print-all">{t("printDayOrders", { count })}</Button>
-                </BottomBar>
-              )}
-            </>
-          )}
-        </DealerInbox>
-      )}
+      <Card title={t("tdWaiting")}>
+        {!waiting.length ? <p className="text-base text-ink-2">{t("tdNothing")}</p> : (
+          <ul className="divide-y divide-hairline">
+            {waiting.map(([href, key, value, urgent]) => (
+              <li key={key}>
+                <Link href={href} className="flex min-h-14 items-center justify-between gap-3 py-2 text-base active:bg-subtle" data-testid="waiting">
+                  <span className="min-w-0 break-words text-ink">{t(key)}</span>
+                  <span className="flex min-w-0 items-center gap-2"><span className={`break-words text-right tabular-nums ${urgent ? "font-semibold text-ink" : "text-ink-2"}`}>{value}</span><Icon name="arrow" className="h-5 w-5 shrink-0 text-ink-3" /></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card title={t("tdPlan")}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StatusPill status={d.plan_saved ? "good" : "watch"} label={t(d.plan_saved ? "tdPlanSaved" : "tdPlanOpen")} testId="plan-state" />
+          <LinkButton href="/dealer/plan" kind="secondary" size="lg">{t("dayPlan")}</LinkButton>
+        </div>
+      </Card>
+      <Card title={t("tdMen")}>
+        {!d.salesmen.length ? <p className="text-base text-ink-2">{t("planNoMenText")}</p> : (
+          <ul className="divide-y divide-hairline">
+            {d.salesmen.map((m) => (
+              <li key={m.name} className="flex flex-wrap items-center justify-between gap-2 py-3 text-base" data-testid="man">
+                <div className="min-w-0"><div className="break-words font-medium text-ink">{m.name}</div>
+                  <div className="text-ink-2">{m.market ? `${m.market} · ${digits(t("tdMenShops", { done: m.visited, all: m.shops }), lang)}` : t("tdMenOff")}</div></div>
+                {m.market && <StatusPill status={m.checked_in_at ? "good" : "watch"} label={t(m.ended ? "tdMenEnded" : m.checked_in_at ? "tdMenWorking" : "tdMenNot")} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card title={t("tdMore")}>
+        <nav aria-label={t("tdMore")} className="grid gap-2 sm:grid-cols-2">
+          {MORE.map(([href, key]) => <LinkButton key={href} href={href} kind="secondary" size="lg">{t(key)}</LinkButton>)}
+        </nav>
+      </Card>
     </Page>
   );
 }

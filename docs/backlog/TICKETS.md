@@ -55,35 +55,36 @@ Use exactly these status values:
 
 | Metric | Count |
 |---|---:|
-| Total tickets | 105 |
+| Total tickets | 117 |
 | Done | 0 |
-| In progress | 0 |
+| In progress | 5 |
 | Blocked | 0 |
-| In review | 28 |
-| Not started | 77 |
+| In review | 56 |
+| Not started | 56 |
 
 ## Epic summary
 
-| Epic | Tickets | Initial status |
+| Epic | Tickets | Status |
 |---|---:|---|
-| Phase 0 — Existing-system audit | 6 | IN_REVIEW |
-| Foundation and architecture | 5 | 2 IN_REVIEW |
-| Design system and experience | 10 | 1 IN_REVIEW |
-| Identity, roles and tenant security | 5 | 3 IN_REVIEW |
-| Shop onboarding and verification | 9 | IN_REVIEW |
-| Catalog and shop ordering | 7 | 6 IN_REVIEW |
-| Dealer operations | 6 | NOT_STARTED |
-| Inventory and stock ledger | 7 | NOT_STARTED |
-| Route optimization and planning | 6 | NOT_STARTED |
-| Salesman field operations | 6 | NOT_STARTED |
-| GPS tracking and geofencing | 5 | NOT_STARTED |
-| Offline-first mobile | 5 | NOT_STARTED |
-| Factory and distribution | 4 | NOT_STARTED |
-| Finance and collections | 5 | NOT_STARTED |
-| Forecast, hotspots and targets | 5 | NOT_STARTED |
-| Analytics and recommendations | 5 | NOT_STARTED |
-| Notifications | 3 | NOT_STARTED |
-| Security, quality and release | 6 | 1 IN_REVIEW |
+| Phase 0 — Existing-system audit | 6 | 6 IN_REVIEW |
+| Foundation and architecture | 5 | 2 IN_REVIEW, 3 NOT_STARTED |
+| Design system and experience | 10 | 1 IN_REVIEW, 9 NOT_STARTED |
+| Identity, roles and tenant security | 5 | 3 IN_REVIEW, 2 NOT_STARTED |
+| Shop onboarding and verification | 9 | 9 IN_REVIEW |
+| Catalog and shop ordering | 7 | 7 IN_REVIEW |
+| Dealer operations | 6 | 4 IN_REVIEW, 2 NOT_STARTED |
+| Inventory and stock ledger | 7 | 7 IN_REVIEW |
+| Route optimization and planning | 6 | 6 NOT_STARTED |
+| Salesman field operations | 6 | 3 IN_REVIEW, 3 NOT_STARTED |
+| GPS tracking and geofencing | 5 | 5 NOT_STARTED |
+| Offline-first mobile | 5 | 5 IN_REVIEW |
+| Factory and distribution | 4 | 4 NOT_STARTED |
+| Finance and collections | 5 | 5 IN_REVIEW |
+| Forecast, hotspots and targets | 5 | 1 IN_REVIEW, 4 NOT_STARTED |
+| Analytics and recommendations | 5 | 5 NOT_STARTED |
+| Notifications | 3 | 3 IN_REVIEW |
+| Security, quality and release | 6 | 1 IN_REVIEW, 5 NOT_STARTED |
+| Field operations and trade: real cases (2026-12-27) | 12 | 12 IN_REVIEW |
 
 ## Detailed ticket backlog
 
@@ -587,28 +588,28 @@ Use exactly these status values:
 
 #### ORD-007 — Implement invoice linkage for delivered quantities
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Generate or link invoice records using actual delivery and approved financial rules.
 - **Acceptance criteria:**
   - Ordered quantity is not treated as delivered sale; invoice calculations are reproducible and tested.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No invoices.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** One invoice for each delivery, numbered, computed from delivered quantities and the price of the order; shop, dealer and salesman can open and print it. ADR 0006.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Dealer operations
 
 #### DEAL-001 — Build Dealer dashboard with live operational KPIs
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Connect shop, verification, salesman, order, inventory, route and collection metrics to real data.
 - **Acceptance criteria:**
   - KPI definitions are documented; filters respect dealer scope and date range.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Totals of orders, delivery and collection. No dashboard. Proof: `frontend/src/app/dealer/page.tsx`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Page Today: waiting, late and today's orders, money owed, salesmen, problems on the way, low stock, returns, hand-overs. `GET /trade/dealer/today`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `distribution.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### DEAL-002 — Implement salesman invitation and profile management
@@ -637,124 +638,124 @@ Use exactly these status values:
 
 #### DEAL-004 — Implement dealer order processing and dispatch preparation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Prepare accepted orders for picking/dispatch and handle shortages.
 - **Acceptance criteria:**
   - Dispatch preparation is distinct from order acceptance and delivery; inventory reservation rules are explicit.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No picking or dispatch step.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Accepting reserves stock; loading a salesman and delivering are separate steps. `delivering.py`, `stock.py`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### DEAL-005 — Implement dealer collections and reports
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show receivables, collection history, daily summaries and salesman collections.
 - **Acceptance criteria:**
   - Financial data is scoped, reconciled and sourced from transaction records.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Cash book and collected amount per order. No receivables. Proof: `backend/app/trade/cash.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Dues page, shop statement, payments by method, hand-over of the day's money. `dues.py`, `closing.py`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### DEAL-006 — Implement dealer operational reports
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Provide sales, shop coverage, salesman, order and stock reports with filters/export if supported.
 - **Acceptance criteria:**
   - Reports reconcile to source records and enforce dealer-level access.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Reports exist for the company, not for the dealer. Proof: `backend/app/trade/reports_router.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Report over any period: goods, money, credits, orders, products, shops and who delivered. **Not built:** export to a file.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Inventory and stock ledger
 
 #### INV-001 — Audit and define inventory locations and ledger model
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Map factory, company warehouse, dealer, salesman and any shop stock locations to existing schema.
 - **Acceptance criteria:**
   - Approved stock-flow model defines source/destination, transaction types, batch/lot needs and ownership.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Company stock and uploaded shop stock. No dealer or salesman stock. Proof: `backend/app/factory/stock_ledger.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Places company, dealer, salesman, shop, damaged, lost and count; see ADR 0004.
+- **Test/evidence:** 2026-12-27: ADR 0004. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-002 — Implement immutable inventory movement ledger
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Record every receipt, transfer, allocation, delivery, return, damage and adjustment.
 - **Acceptance criteria:**
   - No stock quantity can change without a ledger movement; movements are transactional and auditable.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Company balance is computed from movements. There is no single movement table. Proof: `backend/app/factory/stock_ledger.py`, `backend/tests/test_factory_stock_ledger.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Table `stock_moves`; a balance is the sum of its moves and no balance is stored. For dealer stock. The factory keeps its own ledger.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-003 — Implement warehouse receiving and dealer transfers
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Receive factory finished goods and transfer stock to dealers.
 - **Acceptance criteria:**
   - Source stock cannot go negative unless explicitly allowed; partial receipt and discrepancy handling are tested.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Lifting records what a dealer takes. No receipt step. Proof: `backend/app/trade/liftings.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** The dealer counts each lifting of the company; a difference needs a note and the company sees it. **Not built:** a dispatch document of the factory warehouse.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-004 — Implement dealer stock and salesman allocation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Receive dealer stock, allocate to salesman and reconcile balances.
 - **Acceptance criteria:**
   - Transfers have source/destination, reference, actor and status; duplicate processing is prevented.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No dealer stock.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Load to and return from a salesman, with a key against doubles.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-005 — Implement stock reservation and order availability
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Reserve or allocate inventory according to approved order workflow.
 - **Acceptance criteria:**
   - Concurrent orders cannot oversell stock; cancellation releases reservations correctly.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No reservation.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** An accepted order reserves; a cancelled one releases. One writer per dealer at a time. Works after the first stock entry of the dealer.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-006 — Implement delivery, returns and damaged stock movements
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Post actual delivered quantities, returns and damage to ledger.
 - **Acceptance criteria:**
   - Delivery, return and damage movements reconcile to order/dispatch and preserve original history.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Delivered and returned quantities are stored; they do not move any dealer stock. Proof: `backend/app/trade/delivery.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Deliveries, returns and damage are moves. Damaged goods never go back to sellable stock.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### INV-007 — Implement low-stock and reconciliation views
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Provide stock balances, ledger history, discrepancies and low-stock alerts.
 - **Acceptance criteria:**
   - Balances can be recomputed from ledger and match displayed balances in tests.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Run-out risk for company stock. Proof: `backend/app/factory/stock_risk.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Balances, reserved, free and low stock on page Stock; the day closing explains differences.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Route optimization and planning
@@ -871,38 +872,38 @@ Use exactly these status values:
 
 #### FIELD-004 — Implement delivery confirmation and partial delivery
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Capture actual quantities, refusals, shortages and customer confirmation.
 - **Acceptance criteria:**
   - Delivered quantities cannot exceed authorized dispatch; partial delivery has explicit reason and status.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. The dealer records part deliveries, not the salesman. No reason for a shortage. Proof: `backend/app/trade/delivery.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Delivery in parts, a failed try with its reason, the rest later or closed. `delivery_trips`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `distribution.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIELD-005 — Implement product returns and end-of-day reconciliation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Record returns and reconcile salesman stock at end of session.
 - **Acceptance criteria:**
   - Return condition/reason and inventory movement are linked; unresolved discrepancies remain visible.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Returns with a reason. No end-of-day stock check. Proof: `backend/app/field/orders.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Returns with reason and condition; page Hand over compares cash and goods, and the dealer accepts with a written reason for a difference.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIELD-006 — Implement salesman target and daily summary view
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show delivered sales, visit completion, collections and target progress.
 - **Acceptance criteria:**
   - Metrics use defined actual delivered sales and source records; no hardcoded sample KPIs in production.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. The salesman sees no targets or daily summary.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Page "My month": targets against delivered goods, visits, visits with an order, money collected.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### GPS tracking and geofencing
@@ -971,62 +972,62 @@ Use exactly these status values:
 
 #### OFF-001 — Define offline capability and conflict policy
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Specify which routes, shops and actions are available offline and how conflicts resolve.
 - **Acceptance criteria:**
   - Offline data scope, retention, conflict rules and user-visible sync states are approved.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No written policy.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Rules in ADR 0005; they need the owner's approval.
+- **Test/evidence:** 2026-12-27: ADR 0005. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### OFF-002 — Implement local cache for assigned routes and shops
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Persist authorized route and essential shop details for field use.
 - **Acceptance criteria:**
   - User can open downloaded assignments without connectivity; sensitive data is minimized and protected.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. Pages need a connection.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** The pages of the salesman and today's lists open without internet; copies are deleted at sign-out. Not tried in the Android app on a phone.
+- **Test/evidence:** 2026-12-27: `offline.spec.ts`, `outbox.test.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### OFF-003 — Implement durable transaction outbox
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Queue visits, deliveries, returns and collections with unique transaction IDs/idempotency keys.
 - **Acceptance criteria:**
   - Queued actions survive app restart and cannot create duplicates when retried.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Only GPS points and Stop work wait on the phone. Visits and orders do not. Proof: `mobile/android/app/src/main/java/com/salesgate/sr/Points.kt`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Visit, order, delivery, failed try, payment, return and problem report wait on the phone and are sent in order. **Not offline:** photos of a new shop, the hand-over. `outbox.ts`, `POST /field/sr/offline-visit`.
+- **Test/evidence:** 2026-12-27: `offline.spec.ts`, `outbox.test.ts`, `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### OFF-004 — Implement background sync and conflict resolution
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Synchronize queued actions with server validation and visible retry/error state.
 - **Acceptance criteria:**
   - Sync is resumable, idempotent and reports accepted, rejected and needs-review items.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. For GPS points only. Proof: `mobile/android/app/src/main/java/com/salesgate/sr/TrackService.kt`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Sent when the internet is back and the app is open; a refused item stays with the server's reason. It is not sent while the app is closed.
+- **Test/evidence:** 2026-12-27: `offline.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### OFF-005 — Implement offline UX and sync status
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show offline banner, pending count, last sync and actionable failure messages.
 - **Acceptance criteria:**
   - Users can distinguish saved locally from confirmed by server; no false success claims.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. The app shows how many points wait. Proof: `mobile/android/app/src/main/java/com/salesgate/sr/MainActivity.kt`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** "Saved on this phone, not sent yet" is separate from saved.
+- **Test/evidence:** 2026-12-27: `offline.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Factory and distribution
@@ -1083,62 +1084,62 @@ Use exactly these status values:
 
 #### FIN-001 — Define financial ledger and invoice rules
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Document invoice basis, payment allocation, returns, adjustments, reversals and outstanding balance formula.
 - **Acceptance criteria:**
   - Finance rules are approved and consistent with delivery-based sales; no silent mutation of posted transactions.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No finance rules for shops.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Append-only ledger, corrected by a reversal; ADR 0004.
+- **Test/evidence:** 2026-12-27: ADR 0004, `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIN-002 — Implement invoice generation from actual delivery
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Create invoices according to approved delivered-quantity and price rules.
 - **Acceptance criteria:**
   - Partial deliveries and returns produce correct invoice/adjustment records with reproducible calculations.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No invoices.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** See ORD-007. Returns and credits are entries of the account, they do not change an invoice. **Not checked:** VAT rules.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIN-003 — Implement payments and partial collections
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Record cash/other approved payment methods, allocation, receipt and collector.
 - **Acceptance criteria:**
   - Duplicate payment requests are prevented; payment records are immutable with reversal workflow.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. One collected amount per delivery and the dealer cash book. No payment records. Proof: `backend/app/trade/cash.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Part payment, advance, payment without a delivery, cash, bKash, Nagad, Rocket and bank, reversal with a reason. No link to the wallets: the method is written down.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIN-004 — Implement outstanding balance and reconciliation
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Calculate shop/dealer balances and provide transaction history and reconciliation.
 - **Acceptance criteria:**
   - Balance equals invoices minus allocated payments/credits; automated tests cover partial payments and returns.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No balance per shop.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Owed = delivered goods minus payments and credits, computed each time.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### FIN-005 — Build finance reports and permissions
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Provide collection, receivable, salesman and dealer reports.
 - **Acceptance criteria:**
   - Reports reconcile to ledger and respect company/dealer/shop access boundaries.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Daily trade and lifting reports. Proof: `backend/app/trade/cash_api.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Dealer report over a period, the company's page of all dealers (owed, overdue, late) and a list of who did what.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Forecast, hotspots and targets
@@ -1157,14 +1158,14 @@ Use exactly these status values:
 
 #### AI-002 — Connect forecasts to actual delivered sales
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Use actual delivered sales as primary demand signal and preserve time-based evaluation.
 - **Acceptance criteria:**
   - Forecast data lineage is clear; no order-only quantities are silently treated as realized demand.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. The forecast reads uploaded sales; delivered orders do not feed it.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Delivered goods follow the last uploaded week as weekly sales; orders never count. A gap in between is not filled. ADR 0006.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 #### AI-003 — Audit and improve geographic hotspots
@@ -1269,38 +1270,38 @@ Use exactly these status values:
 
 #### NTF-001 — Implement device token registration and notification preferences
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Register Android devices and manage user notification preferences securely.
 - **Acceptance criteria:**
   - Tokens are associated with authenticated user/device and can be revoked; preferences are respected.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** missing. No push notifications.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** A phone is registered at sign-in in the Android app 1.2 and removed at sign-out. The phone's own settings turn messages off; there is no choice per kind of news. **Not tried** on a real phone.
+- **Test/evidence:** 2026-12-27: `test_push.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md.
 - **Commit/PR:** _Not available._
 
 #### NTF-002 — Implement business event notifications
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Notify users about verification, orders, routes, stock, payments and targets using backend events.
 - **Acceptance criteria:**
   - Notifications are role/tenant scoped, deduplicated and deep-link to authorized screens.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Alerts for company management only. Proof: `backend/app/alerts.py`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Push messages through Firebase for all news of shops, dealers and salesmen; a tap opens the page. **Missing:** a message for a new shop request and for the automatic plan at 21:00. **Not tried** on a real phone.
+- **Test/evidence:** 2026-12-27: `test_push.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md.
 - **Commit/PR:** _Not available._
 
 #### NTF-003 — Implement in-app notification center
 
-- **Status:** `NOT_STARTED`
+- **Status:** `IN_REVIEW`
 - **Description:** Show read/unread state, history and navigation to relevant records.
 - **Acceptance criteria:**
   - Unread count and read state persist across devices and respect authorization.
 - **Dependencies:** Confirm from repository audit and ticket dependency map before starting.
 - **Audit 2026-12-27:** partial. Bell with read state for company management only. Proof: `frontend/src/components/AlertBell.tsx`.
-- **Implementation notes:** _Not started._
-- **Test/evidence:** _Not available._
+- **Implementation notes:** Bell with unread count, the last 14 days and a link to the page. The read state is kept per user on the server.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
 - **Commit/PR:** _Not available._
 
 ### Security, quality and release
@@ -1378,6 +1379,159 @@ Use exactly these status values:
 - **Commit/PR:** _Not available._
 
 
+### Field operations and trade: real cases (2026-12-27)
+
+#### ORD-008 — One approval path for shop and salesman orders
+
+- **Status:** `IN_REVIEW`
+- **Description:** Orders of a shop and of a salesman wait for the dealer in one queue. Each order stores who made it, by which way, and how the shop agreed.
+- **Acceptance criteria:**
+  - A salesman's order states how the shop agreed (spoken or by phone) and is not sale until the dealer accepts it.
+  - The salesman sees the open orders of the shop before writing a new one.
+  - Two requests with the same key make one order.
+- **Dependencies:** ORD-004.
+- **Implementation notes:** `orders.channel`, `created_by`, `confirmed_how`; migration `0011`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `test_field_orders.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### ORD-009 — Shop cancels an order; dealer writes a phone order
+
+- **Status:** `IN_REVIEW`
+- **Description:** A shop can cancel before anything is delivered. A dealer can write an order that came by phone.
+- **Acceptance criteria:**
+  - Cancelling after a delivery is refused.
+  - A cancelled order releases its stock.
+  - A dealer writes orders only for its own shops.
+- **Dependencies:** ORD-008.
+- **Implementation notes:** `POST /shops/me/orders/{id}/cancel`, `POST /trade/dealer/shops/{id}/orders`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `shop.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### ORD-010 — Several deliveries of one order, failed tries and the rest
+
+- **Status:** `IN_REVIEW`
+- **Description:** An order can arrive in parts. Every try is kept.
+- **Acceptance criteria:**
+  - The sum of the deliveries never exceeds the order.
+  - A failed try needs a reason and can carry a new day.
+  - The rest stays open, or is closed with a reason.
+- **Dependencies:** ORD-008, INV-005.
+- **Implementation notes:** Table `delivery_trips`.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `distribution.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### RET-001 — Returns with approval, refund, replacement or credit
+
+- **Status:** `IN_REVIEW`
+- **Description:** The shop or the salesman asks; the dealer decides.
+- **Acceptance criteria:**
+  - Every return has a reason and a condition.
+  - A credit appears in the ledger, a refund as money paid out.
+  - Damaged goods never return to sellable stock.
+- **Dependencies:** ORD-010, INV-006.
+- **Implementation notes:** `returned.py`; page Returns.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### FIN-006 — The shop sees its own account
+
+- **Status:** `IN_REVIEW`
+- **Description:** Balance and every entry behind it, for the shop owner.
+- **Acceptance criteria:**
+  - Shop, salesman and dealer see the same balance.
+  - Another shop's account is never visible.
+- **Dependencies:** FIN-004.
+- **Implementation notes:** `GET /shops/me/account`; page Account and the home page.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `distribution.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### FIN-007 — Disputes about an entry
+
+- **Status:** `IN_REVIEW`
+- **Description:** A shop marks an entry of its account as wrong and the dealer answers.
+- **Acceptance criteria:**
+  - A dispute never changes the ledger by itself.
+  - The dealer closes it with a reversal or a reason.
+- **Dependencies:** FIN-006.
+- **Implementation notes:** The shop marks an entry as wrong or reports a payment; the dealer accepts with a reversal or credit, or refuses with a reason.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### DAY-001 — The salesman's day closing
+
+- **Status:** `IN_REVIEW`
+- **Description:** Money and goods handed over at the end of the day, accepted by the dealer.
+- **Acceptance criteria:**
+  - Expected cash and goods are computed from the day's records.
+  - A difference needs a written reason and the dealer's acceptance.
+  - Work that arrives after the closing counts in the next one.
+- **Dependencies:** INV-004, FIN-003.
+- **Implementation notes:** Table `sr_closings`; pages Hand over and Closings.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### PLAN-001 — The dealer's daily plan of shops
+
+- **Status:** `IN_REVIEW`
+- **Description:** The dealer decides each evening which salesman visits which shops; at 21:00 the suggestion counts by itself.
+- **Acceptance criteria:**
+  - Every suggested shop shows its reasons.
+  - Promised payment days and arriving goods count.
+  - The company cannot overwrite a dealer's plan.
+- **Dependencies:** DEAL-003.
+- **Implementation notes:** ADR 0003; migration `0010`; pages Plan and Dues.
+- **Test/evidence:** 2026-12-27: `test_day_plan_rules.py`, `test_day_plan_api.py`, `dealer-plan.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### SHOP-010 — A salesman signs up a shop without a smartphone
+
+- **Status:** `IN_REVIEW`
+- **Description:** One form with details, place, checklist and photos. The dealer decides.
+- **Acceptance criteria:**
+  - The visit is stored with the request.
+  - A mobile number with an open request is refused.
+  - The shop counts only after the dealer's approval.
+- **Dependencies:** SHOP-006, SHOP-007.
+- **Implementation notes:** `POST /shops/tasks/new`; page `/sr/verify/new`. It needs internet.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### VEH-001 — Problem on the way
+
+- **Status:** `IN_REVIEW`
+- **Description:** The salesman reports a broken vehicle, a closed road or an accident.
+- **Acceptance criteria:**
+  - The dealer sees it on the page Today, management in the alerts.
+  - Another dealer never sees it.
+- **Dependencies:** FIELD-002.
+- **Implementation notes:** Alert kind `problem_report`; `POST /field/sr/problem`. Goods stay with the salesman until the dealer moves them.
+- **Test/evidence:** 2026-12-27: `test_distribution_flow.py`, `distribution.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### PRC-001 — Prices with a start date
+
+- **Status:** `IN_REVIEW`
+- **Description:** A price change counts from a day on; old orders keep their price.
+- **Acceptance criteria:**
+  - An order takes the price of its day.
+  - A future price is visible to the company only.
+- **Dependencies:** ORD-001.
+- **Implementation notes:** Company page "Products and prices": a price from a day on, its history, withdraw, stop selling.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
+#### AI-006 — Refill suggestions from delivered sales
+
+- **Status:** `IN_REVIEW`
+- **Description:** Suggest an order per shop from what was delivered before.
+- **Acceptance criteria:**
+  - Only delivered quantities count.
+  - A shop with too few deliveries gets no suggestion, and the page says so.
+- **Dependencies:** AI-002, ORD-010.
+- **Implementation notes:** Suggestions on the order pages of the shop and the salesman, with the usual gap and the number of deliveries behind them.
+- **Test/evidence:** 2026-12-27: `test_plan_rest_rules.py`, `test_plan_rest_api.py`, `trading.spec.ts`. Results in PROGRESS_LOG.md. Waits for the owner's review.
+- **Commit/PR:** _Not available._
+
 ## Build status update protocol
 
 After every ticket attempt, update this file in the same change/PR as the implementation:
@@ -1397,6 +1551,8 @@ Do not claim that ChatGPT or Claude has built or tested anything unless the repo
 |---|---|---|---|---|---|
 | 2026-12-26 | — | Initialized | Combined project blueprint and UI/UX plan into ticket backlog. No source-code implementation has been performed. | Not applicable | — |
 | 2026-12-27 | AUD-001 to AUD-006 | NOT_STARTED to IN_REVIEW | Audit of the existing system; an audit line on every ticket. | audit/SYSTEM_AUDIT.md | branch docs/backlog-audit |
+| 2026-12-27 | ORD-008 to 010, RET-001, FIN-006, DAY-001, PLAN-001, SHOP-010, VEH-001 and 24 older tickets | to IN_REVIEW or IN_PROGRESS | Orders, stock, money, returns, day closing, the dealer's pages, work without internet. | PROGRESS_LOG.md, 2026-12-27 | branch lane-b/dealer-daily-plan, not committed |
+| 2026-12-27 | ORD-007, DEAL-006, INV-003, FIELD-006, FIN-002, FIN-005, FIN-007, NTF-003, AI-002, AI-006, PRC-001 | to IN_REVIEW | Invoices, messages about money, goods received, prices by day, reports, news, refill suggestions. NTF-002 stays in progress (no phone push). | PROGRESS_LOG.md, 2026-12-27 | branch lane-b/dealer-daily-plan, not committed |
 
 ## Decision log
 
@@ -1541,3 +1697,15 @@ Start with `AUD-001 — Inventory repository, apps and environments`. Report wha
 | QA-004 | Security, quality and release | Implement monitoring, backups and operational runbooks |
 | QA-005 | Security, quality and release | Prepare Sylhet demo dataset and walkthrough |
 | QA-006 | Security, quality and release | Production readiness and release sign-off |
+| ORD-008 | Field operations and trade: real cases (2026-12-27) | One approval path for shop and salesman orders |
+| ORD-009 | Field operations and trade: real cases (2026-12-27) | Shop cancels an order; dealer writes a phone order |
+| ORD-010 | Field operations and trade: real cases (2026-12-27) | Several deliveries of one order, failed tries and the rest |
+| RET-001 | Field operations and trade: real cases (2026-12-27) | Returns with approval, refund, replacement or credit |
+| FIN-006 | Field operations and trade: real cases (2026-12-27) | The shop sees its own account |
+| FIN-007 | Field operations and trade: real cases (2026-12-27) | Disputes about an entry |
+| DAY-001 | Field operations and trade: real cases (2026-12-27) | The salesman's day closing |
+| PLAN-001 | Field operations and trade: real cases (2026-12-27) | The dealer's daily plan of shops |
+| SHOP-010 | Field operations and trade: real cases (2026-12-27) | A salesman signs up a shop without a smartphone |
+| VEH-001 | Field operations and trade: real cases (2026-12-27) | Problem on the way |
+| PRC-001 | Field operations and trade: real cases (2026-12-27) | Prices with a start date |
+| AI-006 | Field operations and trade: real cases (2026-12-27) | Refill suggestions from delivered sales |

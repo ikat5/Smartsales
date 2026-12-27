@@ -181,7 +181,7 @@ test("the dealer lowers a shop's order, and only with a reason", async ({ page }
     return undefined;
   });
   await page.addInitScript(() => localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 })));
-  await page.goto("/dealer");
+  await page.goto("/dealer/orders");
   await page.getByTestId("order").click();
   await page.getByTestId("send-qty-1").fill("1");
   await page.getByTestId("answer-accept").click();
@@ -189,5 +189,5 @@ test("the dealer lowers a shop's order, and only with a reason", async ({ page }
   await page.getByTestId("answer-reason").fill("One left");
   await page.getByTestId("answer-accept").click();
   await expect(page.getByTestId("order-drawer")).toBeHidden();
-  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 1 }], reason: "One left" });
+  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 1 }], reason: "One left", later: false });
 });

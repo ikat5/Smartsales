@@ -22,6 +22,7 @@ export function alertText(a: Pick<Alert, "kind" | "detail" | "sr" | "market">): 
     case "visit_long": return visit("long");
     case "failed_push": return `${who} tried to push ${d.count ?? "some"} product${d.count === 1 ? "" : "s"} and could not`;
     case "high_wastage": return `High wastage in production${d.pct != null ? `: ${d.pct}%` : ""}`;
+    case "problem_report": return `${who} reports a problem (${d.what ?? "other"})${d.note ? `: ${d.note}` : ""}`;
     case "shop_request": return `${d.shop ?? "A shop"} asks to join`;
     default: return a.kind.replaceAll("_", " ");
   }

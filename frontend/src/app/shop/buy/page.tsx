@@ -2,11 +2,14 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { BarAction, BottomBar } from "@/components/kit/bottom-bar";
+import { Refill } from "@/components/Refill";
 import { Button, Card, Empty, ErrorBox, Field, LinkButton, Loading, Notice, Page, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { cartTotal, digits, filterProducts, money, reviewLines, setQty, type Cart } from "@/lib/order";
 import { orderLines, reorder, type MyShop, type ShopOrder, type ShopProduct } from "@/lib/shop";
+import type { Account } from "@/lib/dealerOps";
+import { cartOver } from "@/lib/trading";
 import { useApi } from "@/lib/useApi";
 import { LoadFailed } from "../../sr/LoadFailed";
 import { QtyStepper } from "../../sr/shops/order/QtyStepper";
@@ -17,7 +20,8 @@ function Buy() {
   const shop = useApi<MyShop>("/shops/me"); // asked anew: the approval may be newer than the sign-in on this phone
   const open = !!shop.data?.can_order;
   const products = useApi<ShopProduct[]>(open ? "/shops/me/products" : null);
-  const orders = useApi<ShopOrder[]>(open && again ? "/shops/me/orders" : null);
+  const orders = useApi<ShopOrder[]>(open ? "/shops/me/orders" : null);
+  const account = useApi<Account>(open ? "/shops/me/account" : null).data; // only for the warning, so a failure stops nothing
   const [cart, setCart] = useState<Cart>({});
   const [dropped, setDropped] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -51,7 +55,7 @@ function Buy() {
     }
   }
 
-  const failed = shop.error ?? products.error ?? orders.error;
+  const failed = shop.error ?? products.error ?? (again ? orders.error : null);
   if (failed) return <LoadFailed error={failed} onRetry={() => { shop.reload(); products.reload(); orders.reload(); }} />;
   if (!shop.data || (open && !products.data)) return <Loading what={t("buy")} />;
   if (!open || !products.data) return <Page title={t("buy")}><Empty title={t("notYetOrder")} action={<LinkButton href="/shop" size="lg">{t("myShop")}</LinkButton>} /></Page>;
@@ -66,6 +70,8 @@ function Buy() {
   if (!products.data.length) return <Page title={t("buy")}><Empty title={t("catalogEmpty")}>{t("catalogEmptyText")}</Empty></Page>;
   const total = money(cartTotal(cart, products.data), lang);
   const lines = reviewLines(cart, products.data);
+  const coming = (orders.data ?? []).filter((o) => o.status === "requested" || o.status === "placed").reduce((s, o) => s + o.total, 0);
+  const over = cartOver(account?.credit_limit, account?.owed, coming, cart, products.data);
   const bar = (
     <BottomBar>
       {problem && <div className="basis-full"><ErrorBox error={problem} /></div>}
@@ -88,6 +94,7 @@ function Buy() {
             ))}
           </ul>
         </Card>
+        {over > 0 && <Notice kind="warn"><span data-testid="limit-over">{t("limitOver", { amount: money(over, lang), limit: money(account?.credit_limit ?? 0, lang) })}</span></Notice>}
         <Notice>{t("priceNote")}</Notice>
         {bar}
       </Page>
@@ -96,6 +103,7 @@ function Buy() {
   return (
     <Page title={t("buy")}>
       {dropped.length > 0 && <Notice kind="warn">{t("againDropped", { names: dropped.join(", ") })}</Notice>}
+      <Refill path="/shops/me/refill" cart={cart} onChange={change} />
       <Card>
         <Field label={t("findProduct")}><input className={inputCls} type="search" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="product-search" /></Field>
         <ul className="mt-3 divide-y divide-hairline">
@@ -108,6 +116,7 @@ function Buy() {
                   {t("perPiece", { price: money(p.price, lang) })}
                   {more.mrp != null && ` · ${t("mrpIs", { price: money(more.mrp, lang) })}`}
                   {p.case_size != null && ` · ${digits(t("caseOf", { n: p.case_size }), lang)}`}
+                  {more.in_stock != null && <span className="block" data-testid="in-stock">{t(more.in_stock ? "inStock" : "notInStock")}</span>}
                 </div>
                 <QtyStepper product={p.name} qty={cart[p.id]?.qty ?? 0} onChange={(n) => change(setQty(cart, p.id, Math.min(n, 10_000)))} />
               </li>

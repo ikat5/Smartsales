@@ -1,3 +1,4 @@
+import { api } from "./api";
 import { fitSize } from "./shop";
 
 const MAX_SIDE = 1280; // enough to read a signboard, and about 300 kB instead of the 5 MB of a phone camera
@@ -18,4 +19,11 @@ export function photoForm(field: string, photos: Blob[]): FormData {
   const f = new FormData();
   photos.forEach((p, i) => f.append(field, p, `photo-${i + 1}.jpg`));
   return f;
+}
+
+/** Send photos one by one to a record that is already saved; false when one of them did not arrive. */
+export async function sendPhotos(path: string, photos: Blob[]): Promise<boolean> {
+  let all = true;
+  for (const p of photos) await api(path, { method: "POST", body: photoForm("photo", [p]) }).catch(() => { all = false; });
+  return all;
 }

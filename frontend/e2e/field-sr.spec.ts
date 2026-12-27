@@ -37,7 +37,7 @@ async function openAs(page: Page, path: string, ended: unknown[] = [], permissio
     if (p === "/field/sr/visits") return r.fulfill({ json: { id: 5 } });
     if (p === "/field/sr/visits/5/end") {
       ended.push(r.request().postDataJSON());
-      return r.fulfill({ json: { visit_id: 5, minutes: 12, failed: 1, failed_today: 1, order: { id: 9, order_no: "261220-9", status: "placed", delivery_day: "2026-12-21", total: 153, lines: 2 } } });
+      return r.fulfill({ json: { visit_id: 5, minutes: 12, failed: 1, failed_today: 1, order: { id: 9, order_no: "261220-9", status: "requested", delivery_day: "2026-12-21", total: 153, lines: 2 } } });
     }
     return r.fulfill({ json: [] });
   });
@@ -68,7 +68,7 @@ test("SR lists shops in route order and submits an order with one refused line",
   await page.getByTestId("confirm-order").click();
   await expect(page.getByText(bn.orderSent)).toBeVisible(); // Sonner confirmation toast in Bangla
   await expect(page.getByText("261220-9")).toBeVisible();
-  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 10, refused: false }, { product_id: 2, qty: 4, refused: true }, { product_id: 3, qty: 6, refused: false }], cancel: false }]);
+  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 10, refused: false }, { product_id: 2, qty: 4, refused: true }, { product_id: 3, qty: 6, refused: false }], cancel: false, confirmed_how: "verbal" }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -98,7 +98,7 @@ test("check in, open a shop, set two quantities, review and send: 7 taps at 360 
   await expect(page.getByText(bn.orderSent)).toBeVisible();
   await expect(page.getByText("261220-9")).toBeVisible();
   expect(taps).toBe(7); // check in, shops, start visit, two quantities, review, send
-  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 1, refused: false }, { product_id: 2, qty: 1, refused: false }], cancel: false }]);
+  expect(ended).toEqual([{ lines: [{ product_id: 1, qty: 1, refused: false }, { product_id: 2, qty: 1, refused: false }], cancel: false, confirmed_how: "verbal" }]);
 });
 
 test("every button, link and field is at least 48 px and every text at least 16 px, in both languages", async ({ page }) => {

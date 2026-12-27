@@ -3,23 +3,18 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
-from app.clock import now, today
+from app.clock import now
 from app.db import get_engine
 from app.security import CompanyCtx, assert_own_dealer, company_for
-from app.shops.orders import add_order_event, answer
-from app.trade.delivery import (
-    ORDER_STATUSES,
-    DeliveryLineInput,
-    OrderLineSpec,
-    allowed_return_reasons,
-    validate_collected_amount,
-    validate_delivery,
-)
+from app.shops.orders import answer
+from app.trade import invoices, photos
+from app.trade.delivering import DeliverIn, FailedIn, close_rest, deliver, fail, open_order
+from app.trade.delivery import ORDER_STATUSES, allowed_return_reasons
+from app.trade.dues import balances
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
 DEALER_OR_MGMT = Depends(company_for("company_user", "dealer"))
@@ -31,15 +26,6 @@ def _writable_dealer_or_mgmt(c: CompanyCtx = DEALER_OR_MGMT) -> CompanyCtx:
     return c
 
 
-class DeliveryLineIn(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-    product_id: int = Field(gt=0)
-    delivered_qty: int | None = Field(default=None, ge=0, le=100_000)
-    returned_qty: int = Field(default=0, ge=0, le=100_000)
-    return_reason: str | None = Field(default=None, max_length=40)
-    return_note: str | None = Field(default=None, max_length=500)
-
-
 class AcceptLineIn(BaseModel):
     product_id: int = Field(gt=0)
     qty: int = Field(ge=0, le=100_000)
@@ -49,6 +35,7 @@ class AcceptIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     lines: list[AcceptLineIn] = Field(default_factory=list, max_length=500)  # only the products with a smaller quantity
     reason: str | None = Field(default=None, max_length=500)
+    later: bool = False  # accept although the stock is not here yet
 
 
 class RejectIn(BaseModel):
@@ -56,22 +43,11 @@ class RejectIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
-class DeliverIn(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-    lines: list[DeliveryLineIn] = Field(default_factory=list, max_length=500)
-    collected_amount: Decimal | None = Field(
-        default=None,
-        ge=0,
-        validation_alias=AliasChoices("collected_amount", "amount_collected"),
-    )
-    note: str | None = Field(default=None, max_length=500)
-
-
 _ORDER_HEADER_SQL = """
     select o.id, o.order_no, o.order_day, o.delivery_day, o.status, o.dealer_id, o.salesman_id,
            sm.name as salesman_name, o.shop_id, s.name as shop_name, s.owner_name as shop_owner,
-           s.phone as shop_phone, o.route_id, r.name as route_name, m.name as market_name,
-           m.dealer_id as market_dealer_id, o.source_tag,
+           s.phone as shop_phone, s.credit_limit, o.route_id, r.name as route_name, m.name as market_name,
+           m.dealer_id as market_dealer_id, o.source_tag, o.channel, o.confirmed_how, o.rest_open,
            d.delivered_at, d.amount_collected, d.entered_by as delivery_entered_by,
            d.source_tag as delivery_source_tag
     from orders o
@@ -140,6 +116,13 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
             }
         )
 
+    trips: dict[int, list[dict]] = {oid: [] for oid in oids}
+    for r in conn.execute(text("""select t.order_id, t.at, t.outcome, t.reason, t.lines, t.amount_collected, t.method, t.lon, t.lat, coalesce(m.name, m.ext_id) as salesman
+            from delivery_trips t left join salesmen m on m.id = t.salesman_id where t.company_id = :cid and t.order_id = any(:oids) order by t.id"""),
+                          {"cid": cid, "oids": oids}).mappings():
+        trips[r["order_id"]].append({**{k: v for k, v in r.items() if k != "order_id"},
+                                     "amount_collected": None if r["amount_collected"] is None else float(r["amount_collected"])})
+    proof = photos.of(conn, cid, order_ids=oids)
     out: list[dict] = []
     for h in headers:
         oid = h["id"]
@@ -188,6 +171,12 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
                 "lines": lines,
                 "returns": returns_by_order[oid],
                 "source_tag": h["source_tag"],
+                "channel": h["channel"],
+                "confirmed_how": h["confirmed_how"],
+                "rest_open": h["rest_open"],
+                "trips": trips[oid],
+                "photos": proof.get(("order", oid), []),
+                "credit_limit": None if h["credit_limit"] is None else float(h["credit_limit"]),
             }
         )
     return out
@@ -246,6 +235,11 @@ def list_dealer_orders(
     with get_engine().connect() as conn:
         headers = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
         orders = _hydrate_orders(conn, c.id, headers)
+        if effective_dealer_id is not None:  # before accepting, the dealer sees what the shop still owes
+            owes = balances(conn, c.id, effective_dealer_id, list({o["shop_id"] for o in orders if o["status"] == "requested"}))
+            for o in orders:
+                if o["status"] == "requested":
+                    o["shop_owed"] = (owes.get(o["shop_id"]) or {}).get("owed", 0.0)
     return {"orders": orders, "return_reasons": list(allowed_return_reasons())}
 
 
@@ -256,7 +250,7 @@ def get_dealer_order(order_id: int, c: CompanyCtx = DEALER_OR_MGMT):
     return {**order, "return_reasons": list(allowed_return_reasons())}
 
 
-def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: dict[int, int] | None, reason: str | None):
+def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: dict[int, int] | None, reason: str | None, later: bool = False):
     with get_engine().begin() as conn:
         row = conn.execute(text("""select o.id, o.status, o.source_tag, o.dealer_id, m.dealer_id market_dealer_id from orders o
                                    left join routes r on r.id = o.route_id left join markets m on m.id = r.market_id
@@ -264,14 +258,15 @@ def _answer(order_id: int, c: CompanyCtx, at: datetime, accept: bool, wanted: di
         if row is None or (c.principal.role == "dealer"
                            and not _dealer_owns_order(row["dealer_id"], row["market_dealer_id"], c.principal.dealer_id)):
             raise HTTPException(404, "Order not found.")
-        answer(conn, c.id, dict(row), accept, wanted, reason, at, c.principal.user_id, c.principal.role)
+        answer(conn, c.id, dict(row) | {"dealer_id": row["dealer_id"] or row["market_dealer_id"]}, accept, wanted, reason, at, c.principal.user_id,
+               c.principal.role, later)
         return _fetch_one_order(conn, c, order_id)
 
 
 @router.post("/orders/{order_id}/accept")
 def accept_order(order_id: int, body: AcceptIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
     """Accept a shop's own order, whole or with smaller quantities. It then joins the delivery list."""
-    return _answer(order_id, c, at, True, {x.product_id: x.qty for x in body.lines}, body.reason or None)
+    return _answer(order_id, c, at, True, {x.product_id: x.qty for x in body.lines}, body.reason or None, body.later)
 
 
 @router.post("/orders/{order_id}/reject")
@@ -279,121 +274,45 @@ def reject_order(order_id: int, body: RejectIn, c: CompanyCtx = Depends(_writabl
     return _answer(order_id, c, at, False, None, body.reason)
 
 
+def _own_order(conn, c: CompanyCtx, order_id: int) -> dict:
+    o = open_order(conn, c.id, order_id)
+    if o is None or (c.principal.role == "dealer" and o["dealer_id"] != c.principal.dealer_id):
+        raise HTTPException(404, "Order not found.")
+    return o
+
+
 @router.post("/orders/{order_id}/deliver")
-def record_delivery(
-    order_id: int,
-    body: DeliverIn,
-    c: CompanyCtx = Depends(_writable_dealer_or_mgmt),
-    at: datetime = Depends(now),
-):
-    reasons = allowed_return_reasons()
+def record_delivery(order_id: int, body: DeliverIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    """One trip to the shop. With `next_day` the missing goods stay on the order and come later."""
     with get_engine().begin() as conn:
-        row = conn.execute(
-            text("""select o.id, o.shop_id, o.dealer_id, o.status, m.dealer_id as market_dealer_id
-                    from orders o
-                    left join routes r on r.id = o.route_id and r.company_id = o.company_id
-                    left join markets m on m.id = r.market_id and m.company_id = o.company_id
-                    where o.id = :oid and o.company_id = :cid
-                    for update of o"""),
-            {"oid": order_id, "cid": c.id},
-        ).mappings().first()
-        if row is None:
-            raise HTTPException(404, "Order not found.")
-        if c.principal.role == "dealer" and not _dealer_owns_order(row["dealer_id"], row["market_dealer_id"], c.principal.dealer_id):
-            raise HTTPException(404, "Order not found.")
-        if row["status"] == "cancelled":
-            raise HTTPException(409, "Cancelled orders cannot be delivered.")
-        if row["status"] == "requested":
-            raise HTTPException(409, "Accept this order before you record its delivery.")
-        already = conn.execute(
-            text("select 1 from deliveries where order_id = :oid and company_id = :cid"),
-            {"oid": order_id, "cid": c.id},
-        ).scalar()
-        if already is not None or row["status"] in ("delivered", "part_delivered"):
-            raise HTTPException(409, "Delivery already recorded for this order.")
-
-        raw_lines = conn.execute(
-            text("""select ol.product_id, ol.qty, ol.unit_price, p.name as product_name
-                    from order_lines ol
-                    join products p on p.id = ol.product_id and p.company_id = ol.company_id
-                    where ol.order_id = :oid and ol.company_id = :cid
-                    order by ol.product_id"""),
-            {"oid": order_id, "cid": c.id},
-        ).mappings().all()
-
-        specs = [
-            OrderLineSpec(
-                product_id=r["product_id"],
-                ordered_qty=int(r["qty"]),
-                unit_price=r["unit_price"],
-                product_name=r["product_name"],
-            )
-            for r in raw_lines
-        ]
-        inputs = [
-            DeliveryLineInput(
-                product_id=x.product_id,
-                delivered_qty=x.delivered_qty,
-                returned_qty=x.returned_qty,
-                return_reason=x.return_reason,
-                return_note=x.return_note,
-            )
-            for x in body.lines
-        ]
-        try:
-            collected = validate_collected_amount(body.collected_amount)
-            plan = validate_delivery(specs, inputs, reasons)
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from e
-
-        try:
-            conn.execute(
-                text("""insert into deliveries (order_id, company_id, delivered_at, amount_collected, entered_by, source_tag)
-                        values (:oid, :cid, :at, :amt, :uid, 'real')"""),
-                {"oid": order_id, "cid": c.id, "at": at, "amt": collected, "uid": c.principal.user_id},
-            )
-        except IntegrityError as e:
-            raise HTTPException(409, "Delivery already recorded for this order.") from e
-
-        for line in plan.lines:
-            conn.execute(
-                text("""update order_lines set delivered_qty = :dq
-                        where order_id = :oid and product_id = :pid and company_id = :cid"""),
-                {"dq": line.delivered_qty, "oid": order_id, "pid": line.product_id, "cid": c.id},
-            )
-
-        if row["dealer_id"] is None and c.principal.dealer_id is not None:
-            conn.execute(
-                text("update orders set status = :st, dealer_id = :did where id = :oid and company_id = :cid"),
-                {"st": plan.status, "did": c.principal.dealer_id, "oid": order_id, "cid": c.id},
-            )
-        else:
-            conn.execute(
-                text("update orders set status = :st where id = :oid and company_id = :cid"),
-                {"st": plan.status, "oid": order_id, "cid": c.id},
-            )
-
-        add_order_event(conn, c.id, order_id, plan.status, at, c.principal.user_id, c.principal.role, "real", body.note)
-
-        ret_day = today(at)
-        for line in plan.lines:
-            if line.returned_qty > 0:
-                conn.execute(
-                    text("""insert into returns (company_id, day, shop_id, product_id, qty, reason, note, order_id,
-                                                 entered_by, entered_role, source_tag)
-                            values (:cid, :day, :shop, :pid, :qty, :reason, :note, :oid, :uid, 'dealer', 'real')"""),
-                    {
-                        "cid": c.id,
-                        "day": ret_day,
-                        "shop": row["shop_id"],
-                        "pid": line.product_id,
-                        "qty": line.returned_qty,
-                        "reason": line.return_reason,
-                        "note": line.return_note,
-                        "oid": order_id,
-                        "uid": c.principal.user_id,
-                    },
-                )
-
+        deliver(conn, c.id, _own_order(conn, c, order_id), body, at, c.principal.user_id, c.principal.role, "real", dealer_id=c.principal.dealer_id)
         updated = _fetch_one_order(conn, c, order_id)
-    return {**updated, "return_reasons": list(reasons)}
+    return {**updated, "return_reasons": list(allowed_return_reasons())}
+
+
+@router.get("/orders/{order_id}/invoices")
+def order_invoices(order_id: int, c: CompanyCtx = DEALER_OR_MGMT):
+    with get_engine().connect() as conn:
+        return invoices.for_order(conn, c.id, order_id, c.principal.dealer_id if c.principal.role == "dealer" else None)
+
+
+@router.post("/orders/{order_id}/photos", status_code=201)
+def delivery_photo(order_id: int, photo: UploadFile = File(...), c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        if not _own_order(conn, c, order_id)["status"].endswith("delivered"):
+            raise HTTPException(409, "Record the delivery first, then add its photo.")
+        return photos.add(conn, c.id, photo, at, c.principal.user_id, "real", order_id=order_id)
+
+
+@router.post("/orders/{order_id}/failed")
+def record_failed_delivery(order_id: int, body: FailedIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        fail(conn, c.id, _own_order(conn, c, order_id), body, at, c.principal.user_id, c.principal.role, "real")
+        return _fetch_one_order(conn, c, order_id)
+
+
+@router.post("/orders/{order_id}/close-rest")
+def close_open_rest(order_id: int, body: RejectIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        close_rest(conn, c.id, _own_order(conn, c, order_id), body.reason, at, c.principal.user_id, c.principal.role, "real")
+        return _fetch_one_order(conn, c, order_id)

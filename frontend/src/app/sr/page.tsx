@@ -15,6 +15,7 @@ import type { RouteMap } from "@/lib/routeMap";
 import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
 import { LoadFailed } from "./LoadFailed";
+import { Problem } from "./Problem";
 
 type Today = {
   name: string | null;
@@ -83,6 +84,8 @@ export default function SrPage() {
             </div>
             <p className="mt-3">{at ? t("nextShops") : t(phoneApp ? "nextStartWork" : "nextCheckIn", { market: d.market })}</p>
           </Card>
+          <Problem />
+          <LinkButton href="/sr/month" kind="secondary" size="lg">{t("moTitle")}</LinkButton>
           {(at || (route.data && !demo && !phoneApp)) && <BottomBar>
             <BarAction>
               {at ? (

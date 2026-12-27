@@ -10,9 +10,10 @@ import { api } from "@/lib/api";
 import { stamp } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
-import { digits } from "@/lib/order";
+import type { Account } from "@/lib/dealerOps";
+import { digits, money } from "@/lib/order";
 import { photoForm } from "@/lib/photo";
-import { APP_STATUS, eventKey, joinProblem, optionLabel, type MyShop, type ShopDetails, type Spot } from "@/lib/shop";
+import { APP_STATUS, eventKey, joinProblem, optionLabel, type MyShop, type ShopDetails, type ShopOrder, type Spot } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
 import { LoadFailed } from "../sr/LoadFailed";
 
@@ -58,6 +59,9 @@ function MyShopPage() {
   const q = useSearchParams();
   const shop = useApi<MyShop>("/shops/me");
   const site = useApi<{ shop_types: string[]; max_photos: number }>("/shops/join");
+  const open = !!shop.data?.can_order;
+  const account = useApi<Account>(open ? "/shops/me/account" : null);
+  const orders = useApi<ShopOrder[]>(open ? "/shops/me/orders" : null);
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   if (shop.error) return <LoadFailed error={shop.error} onRetry={shop.reload} />;
@@ -72,6 +76,16 @@ function MyShopPage() {
   return (
     <Page title={d.shop_name}>
       {q.get("photos") === "lost" && d.editable && <Notice kind="warn">{t("photosFailed")}</Notice>}
+      {account.data && (
+        <Card title={t(account.data.owed < 0 ? "accAdvance" : "accOwes")}>
+          <div className="text-2xl font-semibold tabular-nums text-ink" data-testid="owed">{money(Math.abs(account.data.owed), lang)}</div>
+          {account.data.promised_day && <p className="mt-1 text-ink-2">{t("paysOn", { day: digits(readableDay(account.data.promised_day, dhakaToday(), lang) || account.data.promised_day, lang) })}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton href="/shop/account" kind="secondary" size="lg">{t("tabAccount")}</LinkButton>
+            {!!orders.data?.length && <LinkButton href="/shop/orders" kind="secondary" size="lg">{digits(t("homeWaiting", { n: orders.data.filter((o) => o.status === "requested" || o.status === "placed" || o.rest_open).length }), lang)}</LinkButton>}
+          </div>
+        </Card>
+      )}
       <Card>
         <StatusPill status={s.status} label={t(s.label)} testId="shop-status" />
         <p className="mt-3 text-ink">{t(s.text, { day: d.due_day ? readableDay(d.due_day, dhakaToday(), lang) || digits(d.due_day, lang) : "–" })}</p>

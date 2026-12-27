@@ -37,7 +37,7 @@ async function openInbox(page: Page, asked: string[] = []) {
     localStorage.setItem("ss_token", "t");
     localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 }));
   });
-  await page.goto("/dealer");
+  await page.goto("/dealer/orders");
 }
 
 test("dealer sees each order once, as a card with a status word, in Bangla, at 360 px", async ({ page }) => {
@@ -53,8 +53,8 @@ test("dealer sees each order once, as a card with a status word, in Bangla, at 3
   await expect(page.getByTestId("dealer-bar")).toBeVisible();
   await expect(tabs).toBeVisible();
   await expect(tabs).toContainText("অর্ডার");
-  await expect(tabs).toContainText("ক্যাশ খাতা");
-  await expect(tabs).toContainText("ম্যাপ");
+  await expect(tabs).toContainText("বাকি");
+  await expect(tabs).toContainText("মজুত");
   // sticky print bar sits cleanly above the shared bottom tab bar without overlap
   const [barBox, tabBox] = await Promise.all([page.getByTestId("dealer-bar").boundingBox(), tabs.boundingBox()]);
   expect(barBox && tabBox && barBox.y + barBox.height <= tabBox.y + 1).toBe(true);

@@ -19,7 +19,9 @@ from app.security import CompanyCtx, company_for
 
 router = APIRouter(tags=["field"])  # included by routers/field.py, which adds the /field prefix
 
-MARKET_SQL = """select k.id, (k.fence is not null) has_fence, k.work_start, k.work_end
+# a dealer may put a shop of another market on the list; that day the salesman has to leave the market, so no alert
+MARKET_SQL = """select k.id, (k.fence is not null and not exists (select 1 from sr_day_shops z join routes r on r.id = z.route_id
+                       where z.salesman_id = a.salesman_id and z.day = a.day and r.market_id <> k.id)) has_fence, k.work_start, k.work_end
                 from sr_assignments a join markets k on k.id = a.market_id and k.company_id = a.company_id
                 where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 PINGS_SQL = """select p.ts, st_covers(k.fence, p.point) inside from location_pings p, markets k

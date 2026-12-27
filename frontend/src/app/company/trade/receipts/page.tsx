@@ -1,0 +1,26 @@
+"use client";
+import { StatusPill } from "@/components/kit/status-pill";
+import { Card, Empty, ErrorBox, Loading, Page, Table } from "@/components/ui";
+import { longDate, num } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
+
+type Line = { product_id: number; name: string; sent: number | null; got: number; differs: boolean };
+type Receipt = { id: number; day: string; dealer: string; note: string | null; differs: boolean; lines: Line[] };
+
+/** What dealers counted against what the company sent. */
+export default function ReceiptsPage() {
+  const { data, error, reload } = useApi<Receipt[]>("/trade/receipts");
+  return (
+    <Page title="Goods received" back={{ href: "/company/trade", label: "Trade" }} intro="A dealer counts the goods of each lifting. A lifting that was counted can no longer be changed; enter a correction on another day.">
+      {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what="Loading receipts" /> : !data.length ? <Empty title="No goods counted yet">Dealers count under Today, Goods from the company.</Empty> : data.map((r) => (
+        <Card key={r.id} title={`${r.dealer}, ${longDate(r.day)}`} aside={<StatusPill status={r.differs ? "problem" : "good"} label={r.differs ? "Differs" : "All there"} />}>
+          <div data-testid="receipt">
+            {r.note && <p className="mb-3 break-words text-ink">{r.note}</p>}
+            <Table head={["Product", "Sent", "Found", "Difference"]} align={["left", "right", "right", "right"]}
+              rows={r.lines.map((l) => [l.name, l.sent == null ? "Not known" : num(l.sent), num(l.got), l.differs ? <strong key="d" className="text-ink">{l.got - l.sent! > 0 ? "+" : "−"}{num(Math.abs(l.got - l.sent!))}</strong> : "–"])} />
+          </div>
+        </Card>
+      ))}
+    </Page>
+  );
+}

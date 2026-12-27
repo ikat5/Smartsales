@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.db import get_engine
 from app.security import CompanyCtx, company, writable_company
-from app.trade import dealers, liftings
+from app.trade import dealers, liftings, receipts, stock
 
 router = APIRouter(prefix="/liftings", tags=["trade"])
 
@@ -46,6 +46,9 @@ def save_lifting(body: LiftingIn, c: CompanyCtx = Depends(writable_company)):
         raise HTTPException(422, "A product is listed twice.")
     with get_engine().begin() as conn:
         _form(conn, c.id, body.dealer_id, body.day)  # 404 for a dealer of another company
+        stock.lock(conn, body.dealer_id)  # the dealer may be receiving this day right now
+        if receipts.received(conn, c.id, [body.day], body.dealer_id):
+            raise HTTPException(409, "The dealer already counted the goods of this day, so it cannot change. Enter a correction on another day.")
         try:
             liftings.save_day(conn, c.id, body.dealer_id, body.day, [ln.model_dump() for ln in body.lines])
         except ValueError as e:

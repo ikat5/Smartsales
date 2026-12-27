@@ -30,5 +30,6 @@
     <string name="stop_first">আগে “কাজ শেষ” চাপুন, তারপর সাইন আউট করুন · Tap Stop work first, then sign out</string>
     <string name="sign_again">আবার সাইন ইন করুন · Sign in again. Your points are kept.</string>
     <string name="restart">ট্র্যাকিং বন্ধ হয়ে গেছে। অ্যাপ খুলুন। · Tracking stopped. Open the app to go on.</string>
+    <string name="news_channel">খবর · News about orders and money</string>
     <string name="channel">লোকেশন · Location tracking</string>
 </resources>

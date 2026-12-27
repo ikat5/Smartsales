@@ -12,8 +12,9 @@ from sqlalchemy import text
 from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.field import orders
-from app.field.attendance import check_in_sr, today_market
+from app.field.attendance import check_in_sr, on_list, today_market
 from app.field.breach_api import sync_breach
+from app.field.sr_day import sr_with_plan
 from app.road_lines import shop_lines
 from app.security import CompanyCtx, company_for, writable_company
 from app.trade.supply import stored_chain
@@ -62,7 +63,7 @@ def set_demo(body: DemoIn, c: CompanyCtx = Depends(writable_company)):
 
 
 @router.get("/sr/route-map")
-def route_map(c: CompanyCtx = SR, at: datetime = Depends(now)):
+def route_map(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now)):
     """Today's market, its shops in route order with their visit status, and the points stored today."""
     day, sid = today(at), c.principal.salesman_id
     p = _today(c.id, sid, day)
@@ -76,7 +77,7 @@ def route_map(c: CompanyCtx = SR, at: datetime = Depends(now)):
                 (select min(v.visit_ts) from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited_at
             from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
             left join admin_units u on u.id = s.union_or_ward_id
-            where r.company_id = :c and r.market_id = :m and s.geom is not null order by r.id, rs.seq"""), p | dict(m=m["id"])).mappings().all()
+            where r.company_id = :c and s.geom is not null and """ + on_list("s", "d", "m") + " order by r.market_id <> :m, r.id, rs.seq"), p | dict(m=m["id"])).mappings().all()
         path = conn.execute(text("""select ts, st_x(point) lon, st_y(point) lat from location_pings where company_id = :c and salesman_id = :s
             and ts between :lo and :hi order by ts, id"""), p).mappings().all()
     stored, routes = stored_chain(c.id)[0], {}
@@ -99,7 +100,7 @@ def demo_step(body: StepIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
         m = orders._market_or_409(conn, c.id, sid, day)
         lon, lat = body.lon, body.lat
         if body.shop_id is not None:
-            shop = orders._shop_on_market(conn, c.id, m["id"], body.shop_id)
+            shop = orders._shop_on_market(conn, c.id, m["id"], body.shop_id, sid, day)
             lon, lat = shop["lon"], shop["lat"]
             if lon is None:
                 raise HTTPException(409, "This shop has no position on the map.")

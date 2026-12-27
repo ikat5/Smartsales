@@ -54,5 +54,32 @@ verify_checklist:
   tag: estimated
 duplicate_radius_m:
   {value: 50, unit: m, source: "Our assumption: two shops this close with similar names may be the same shop", as_of: 2026-12-27, tag: estimated}
+offline_max_h:
+  value: 48
+  unit: hours
+  source: own rule, two days without internet are covered; older work the dealer writes down
+  as_of: 2026-12-27
+  tag: estimated
 verify_due_days:
   {value: 3, unit: days, source: "Our assumption: days a salesman has for a verification visit when the dealer sets no date", as_of: 2026-12-27, tag: estimated}
+# The dealer's daily plan (2026-12-27). No published numbers were found for Bangladesh, so these are our assumptions.
+plan_points:
+  value: {promise: 60, promise_late_per_day: 5, promise_late_days_max: 10, goods_arrive: 40, followup: 35, never_visited: 30, owes: 25, missed: 20, visit_due: 20, order_due: 15, haat_tomorrow: 10, any_shop: 1}
+  unit: points
+  source: "Our assumption: how much each reason counts when shops are chosen for a day; money promised for the day counts most"
+  as_of: 2026-12-27
+  tag: estimated
+refill_min_deliveries:
+  {value: 3, unit: deliveries, source: "Our assumption: fewer deliveries of a product to a shop show no habit, so nothing is suggested", as_of: 2026-12-28, tag: estimated}
+refill_stopped_gaps:
+  {value: 3, unit: usual gaps, source: "Our assumption: a shop that waits this many times its usual gap has stopped buying the product", as_of: 2026-12-28, tag: estimated}
+plan_visit_gap_days:
+  {value: {A: 3, B: 7, C: 14, other: 7}, unit: days, source: "Our assumption: a shop of this tier should be visited at least this often", as_of: 2026-12-27, tag: estimated}
+plan_shops_per_day:
+  {value: 40, unit: shops, source: "Our assumption: the most shops suggested to one salesman for one day; the dealer can add more", as_of: 2026-12-27, tag: estimated}
+plan_auto_time:
+  {value: "21:00", unit: Bangladesh time, source: "Our assumption: from this time the suggestion for tomorrow counts, unless the dealer saved a plan", as_of: 2026-12-27, tag: estimated}
+plan_extra_km:
+  {value: 5, unit: km, source: "Our assumption: a shop that promised to pay may join the list of a salesman in another market this near (straight line)", as_of: 2026-12-27, tag: estimated}
+plan_usual_salesman_factor:
+  {value: 1.25, unit: ratio, source: "Our assumption: how much more a market counts for a salesman who worked there in the last 30 days", as_of: 2026-12-27, tag: estimated}

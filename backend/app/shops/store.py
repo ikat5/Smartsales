@@ -142,13 +142,13 @@ def _place_params(conn, cid, body, at: datetime) -> dict:
                 acc=body.accuracy_m, src=body.location_source, at=at, m=market, d=dealer, **locate(conn, body.lon, body.lat))
 
 
-def create_application(conn, cid, user_id, body, at: datetime, tag: str) -> int:
+def create_application(conn, cid, user_id, body, at: datetime, tag: str, actor=None, role: str = "shop") -> int:
     p = _place_params(conn, cid, body, at)
     app_id = conn.execute(text("""insert into shop_applications (company_id, user_id, shop_name, owner_name, phone, address, shop_type,
         point, accuracy_m, location_source, located_at, union_or_ward_id, upazila_id, h3, market_id, dealer_id, source_tag)
         values (:c, :u, :shop, :owner, :phone, :address, :type, st_setsrid(st_point(:x, :y), 4326), :acc, :src, :at, :unit, :upazila, :h3,
         :m, :d, :tag) returning id"""), dict(c=cid, u=user_id, phone=body.phone, tag=tag, **p)).scalar()
-    add_event(conn, cid, app_id, "submitted", at, user_id, "shop", tag, detail={"market_id": p["m"], "dealer_id": p["d"]})
+    add_event(conn, cid, app_id, "submitted", at, actor or user_id, role, tag, detail={"market_id": p["m"], "dealer_id": p["d"]})
     write_alert(conn, cid, "shop_request", ts=at, source_tag=tag, market_id=p["m"], detail={"shop": body.shop_name})
     return app_id
 
@@ -177,9 +177,9 @@ def route_to_market(conn, c: CompanyCtx, app_id: int, market_id: int, at: dateti
 
 
 def eligible_salesmen(conn, c: CompanyCtx, today: date) -> list[dict]:
-    """Management may send anyone; a dealer only the salesmen who work, or worked in the last 60 days, in its markets."""
-    own = "" if c.principal.role == "company_user" else """ and exists (select 1 from sr_assignments a join markets k on k.id = a.market_id
-        where a.company_id = m.company_id and a.salesman_id = m.id and k.dealer_id = :d and a.day >= :since)"""
+    """Management may send anyone; a dealer only its own salesmen and those who worked in its markets in the last 60 days."""
+    own = "" if c.principal.role == "company_user" else """ and (m.dealer_id = :d or exists (select 1 from sr_assignments a join markets k on k.id = a.market_id
+        where a.company_id = m.company_id and a.salesman_id = m.id and k.dealer_id = :d and a.day >= :since))"""
     return [dict(r) for r in conn.execute(text(f"select m.id, m.name from salesmen m where m.company_id = :c{own} order by m.name"),
                                           {"c": c.id, "d": c.principal.dealer_id, "since": today - timedelta(days=60)}).mappings()]
 
@@ -214,6 +214,21 @@ def record_visit(conn, c: CompanyCtx, app_id: int, body, photos: list[tuple[byte
     add_event(conn, c.id, app_id, "visited", at, c.principal.user_id, "sr", a["source_tag"],
               detail={"verification_id": vid, "distance_m": round(dist)})
     return {"id": vid, "distance_m": round(dist)}
+
+
+def register(conn, c: CompanyCtx, body, photos: list[tuple[bytes, str]], at: datetime, today: date) -> dict:
+    """A salesman signs up a shop whose owner does not use the app. The salesman stands there, so the visit is done too; the dealer decides."""
+    sid = c.principal.salesman_id
+    conn.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"register:{c.id}:{body.phone}"})
+    if conn.execute(text("select 1 from shop_applications where company_id = :c and phone = :p and status not in ('approved', 'rejected') limit 1"),
+                    {"c": c.id, "p": body.phone}).scalar():
+        raise HTTPException(409, "A request with this mobile number already waits for the dealer.")
+    app_id = create_application(conn, c.id, None, body, at, "real", c.principal.user_id, "sr")
+    # no market near: the market the salesman works in today
+    conn.execute(text("""update shop_applications a set status = 'assigned', salesman_id = :s, due_day = :day, market_id = coalesce(a.market_id, k.id),
+                         dealer_id = coalesce(a.dealer_id, k.dealer_id) from (select 1) one left join sr_assignments g on g.salesman_id = :s and g.day = :day
+                         left join markets k on k.id = g.market_id and k.dealer_id is not null where a.id = :a"""), {"s": sid, "day": today, "a": app_id})
+    return {"application_id": app_id, **record_visit(conn, c, app_id, body, photos, at)}
 
 
 def decide(conn, c: CompanyCtx, app_id: int, decision: str, reason: str | None, route_id: int | None, at: datetime) -> dict:

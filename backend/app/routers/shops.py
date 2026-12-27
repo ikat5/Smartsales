@@ -26,6 +26,7 @@ from app.security import (
 )
 from app.shops import orders, store
 from app.shops.rules import DECISIONS, EDITABLE, MAX_PHOTOS
+from app.trade import dues, invoices, messages, photos, refill, returned
 
 router = APIRouter(prefix="/shops", tags=["shops"])
 JOINS = Limit(60, 3600)  # sign-ups an hour on the whole site: a script must not fill the dealers' queue or the database
@@ -94,6 +95,15 @@ class DecideIn(BaseModel):
 class VisitIn(Place):
     checklist: dict[str, bool]
     note: str | None = Field(None, max_length=500)
+
+
+class RegisterIn(VisitIn):
+    shop_name: str = Field(min_length=2, max_length=200)
+    owner_name: str = Field(min_length=2, max_length=200)
+    address: str = Field(min_length=5, max_length=300)
+    shop_type: Annotated[str, AfterValidator(_shop_type)]
+    phone: Annotated[str, AfterValidator(normalize_phone)]
+    location_source: Literal["gps"] = "gps"  # the salesman stands in the shop
 
 
 class LineIn(BaseModel):
@@ -200,9 +210,9 @@ def my_photo(photo_id: str, c: CompanyCtx = Depends(owner)):
 
 
 @router.get("/me/products")
-def my_products(c: CompanyCtx = Depends(open_shop)):
+def my_products(c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
     with get_engine().connect() as conn:
-        return orders.catalog(conn, c.id)
+        return orders.catalog(conn, c.id, today(at), returned.dealer_of(conn, c.id, c.principal.shop_id))
 
 
 @router.get("/me/orders")
@@ -217,6 +227,92 @@ def place_order(body: OrderIn, c: CompanyCtx = Depends(open_shop), at: datetime 
         oid = orders.place(conn, c.id, c.principal.shop_id, c.principal.user_id, str(body.client_key),
                            [Line(x.product_id, x.qty) for x in body.lines], at, today(at), "real")
         return orders.shop_orders(conn, c.id, c.principal.shop_id, oid)[0]
+
+
+@router.post("/me/orders/{order_id}/cancel")
+def cancel_order(order_id: int, c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        orders.cancel(conn, c.id, c.principal.shop_id, order_id, at, c.principal.user_id)
+        return orders.shop_orders(conn, c.id, c.principal.shop_id, order_id)[0]
+
+
+@router.get("/me/account")
+def my_account(c: CompanyCtx = Depends(open_shop)):
+    """What the shop owes its dealer, and every entry behind it."""
+    with get_engine().connect() as conn:
+        did = returned.dealer_of(conn, c.id, c.principal.shop_id)
+        if did is None:
+            return {"owed": 0.0, "promised_day": None, "unknown": 0, "entries": []}
+        return dues.account(conn, c.id, did, c.principal.shop_id)
+
+
+def _my_dealer(conn, c: CompanyCtx) -> int:
+    did = returned.dealer_of(conn, c.id, c.principal.shop_id)
+    if did is None:
+        raise HTTPException(409, "No dealer serves your shop yet. Ask the company.")
+    return did
+
+
+@router.get("/me/orders/{order_id}/invoices")
+def my_invoices(order_id: int, c: CompanyCtx = Depends(open_shop)):
+    with get_engine().connect() as conn:
+        return invoices.for_order(conn, c.id, order_id, shop_id=c.principal.shop_id)
+
+
+@router.get("/me/refill")
+def my_refill(c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    with get_engine().connect() as conn:
+        return refill.for_shop(conn, c.id, c.principal.shop_id, today(at))
+
+
+@router.get("/me/messages")
+def my_messages(c: CompanyCtx = Depends(open_shop)):
+    with get_engine().connect() as conn:
+        return messages.for_shop(conn, c.id, c.principal.shop_id)
+
+
+@router.post("/me/payments", status_code=201)
+def say_paid(body: messages.PaidIn, c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    """The shop says that it paid. The due changes only when the dealer found the money."""
+    with get_engine().begin() as conn:
+        messages.paid(conn, c.id, _my_dealer(conn, c), c.principal.shop_id, body, at, c.principal.user_id, "real")
+        return messages.for_shop(conn, c.id, c.principal.shop_id)
+
+
+@router.post("/me/disputes", status_code=201)
+def say_wrong(body: messages.DisputeIn, c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        messages.dispute(conn, c.id, _my_dealer(conn, c), c.principal.shop_id, body, at, c.principal.user_id, "real")
+        return messages.for_shop(conn, c.id, c.principal.shop_id)
+
+
+@router.post("/me/returns/{return_id}/photos", status_code=201)
+def my_return_photo(return_id: int, photo: UploadFile = File(...), c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        if not conn.execute(text("select 1 from returns where id = :r and company_id = :c and shop_id = :s"), {"r": return_id, "c": c.id, "s": c.principal.shop_id}).scalar():
+            raise HTTPException(404, "Return not found.")
+        return photos.add(conn, c.id, photo, at, c.principal.user_id, "real", return_id=return_id)
+
+
+@router.get("/me/proofs/{photo_id}")
+def my_proof(photo_id: int, c: CompanyCtx = Depends(open_shop)):
+    with get_engine().connect() as conn:
+        return _photo(*photos.load(conn, c.id, photo_id, shop_id=c.principal.shop_id))
+
+
+@router.get("/me/returns")
+def my_returns(c: CompanyCtx = Depends(open_shop)):
+    with get_engine().connect() as conn:
+        return {"reasons": get_erp_config()["return_reasons"].value, "returns": returned.for_shop(conn, c.id, c.principal.shop_id)}
+
+
+@router.post("/me/returns", status_code=201)
+def ask_return(body: returned.ReturnIn, c: CompanyCtx = Depends(open_shop), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        did = returned.dealer_of(conn, c.id, c.principal.shop_id)
+        if did is None:
+            raise HTTPException(409, "No dealer serves your shop yet. Ask the company.")
+        return {"id": returned.ask(conn, c.id, did, c.principal.shop_id, body, today(at), c.principal.user_id, "shop", "real")}
 
 
 # ---------- the reviewer: dealer or management ----------
@@ -286,24 +382,38 @@ def my_tasks(c: CompanyCtx = Depends(salesman), at: datetime = Depends(now)):
         rows = conn.execute(text(f"{store.APP_SQL} and a.salesman_id = :s and a.status = 'assigned' order by a.due_day, a.id"),
                             {"c": c.id, "s": c.principal.salesman_id}).mappings().all()
     show = ("id", "shop_name", "owner_name", "phone", "address", "shop_type", "lon", "lat", "location_source", "due_day", "photos", "area", "market")
-    return {"checklist": get_erp_config()["verify_checklist"].value,
+    return {"checklist": get_erp_config()["verify_checklist"].value, "shop_types": get_erp_config()["shop_types"].value,
             "tasks": [{**{k: r[k] for k in show}, "late": r["due_day"] is not None and r["due_day"] < today(at)} for r in rows]}
 
 
-@router.post("/tasks/{app_id}/visit", status_code=201)
-def submit_visit(app_id: int, data: str = Form(..., max_length=5000), photos: list[UploadFile] = File(...),
-                 c: CompanyCtx = Depends(salesman), at: datetime = Depends(now)):
-    """The visit and its photos arrive in one request, so evidence is stored whole or not at all."""
+def _visit_form(c: CompanyCtx, model, data: str, photos: list[UploadFile]):
+    """(what the salesman wrote, the photos), checked."""
     if c.is_demo:
         raise HTTPException(403, "The demo company is read-only.")
     try:
-        body = VisitIn.model_validate_json(data)
+        body = model.model_validate_json(data)
     except ValidationError as e:
         raise HTTPException(422, e.errors(include_url=False, include_context=False, include_input=False)) from e
     if set(body.checklist) != set(get_erp_config()["verify_checklist"].value):
         raise HTTPException(422, "Answer every line of the checklist.")
     if not 1 <= len(photos) <= MAX_PHOTOS:
         raise HTTPException(422, f"Add 1 to {MAX_PHOTOS} photos of the shop.")
-    files = [store.read_photo(p) for p in photos]
+    return body, [store.read_photo(p) for p in photos]
+
+
+@router.post("/tasks/new", status_code=201)
+def register_shop(data: str = Form(..., max_length=5000), photos: list[UploadFile] = File(...), c: CompanyCtx = Depends(salesman),
+                  at: datetime = Depends(now)):
+    """A shop whose owner has no smartphone, signed up by the salesman who stands there."""
+    body, files = _visit_form(c, RegisterIn, data, photos)
+    with get_engine().begin() as conn:
+        return store.register(conn, c, body, files, at, today(at))
+
+
+@router.post("/tasks/{app_id}/visit", status_code=201)
+def submit_visit(app_id: int, data: str = Form(..., max_length=5000), photos: list[UploadFile] = File(...),
+                 c: CompanyCtx = Depends(salesman), at: datetime = Depends(now)):
+    """The visit and its photos arrive in one request, so evidence is stored whole or not at all."""
+    body, files = _visit_form(c, VisitIn, data, photos)
     with get_engine().begin() as conn:
         return store.record_visit(conn, c, app_id, body, files, at)

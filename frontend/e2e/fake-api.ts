@@ -13,7 +13,21 @@ export const EMPTY_FACTORY = {
 
 /** Pages that read an object, not a list, need an object from the default answer too. */
 export const EMPTY_OBJECTS: Record<string, unknown> = {
+  "/news": { unread: 0, items: [] },
+  "/shops/me/refill": { needed: 3, products: [] },
+  "/shops/me/orders/9/invoices": { order: { order_no: "261220-9", order_day: "2026-12-20", shop: "Rahim Store", owner_name: "Rahim", shop_phone: null, dealer: "D1", dealer_phone: null, dealer_address: null, company: "Test company", source_tag: "simulated" }, invoices: [{ number: "261220-9/1", at: "2026-12-21T05:00:00Z", lines: [{ product_id: 1, sku: "S", name: "Soap", qty: 2, unit_price: 10.5, amount: 21 }], total: 21, paid: 10, method: "cash" }] },
+  "/field/sr/month": { month: "2026-12", products: [], amount: 0, visits: 0, visits_with_order: 0, collected: 0 },
+  "/trade/dealer/period": { date_from: "2026-12-01", date_to: "2026-12-20", sales: 0, collected: 0, credits: 0, older_dues: 0, orders: 0, cancelled: 0, failed: 0, products: [], shops: [], salesmen: [], money: [] },
+  "/trade/overview": { day: "2026-12-20", dealers: [] },
   "/shops/join": { company: "Test company", shop_types: ["grocery"], max_photos: 4 },
+  "/trade/dealer/today": { day: "2026-12-20", orders: { waiting: 0, today: 0, late: 0 }, money: { owed: 0, due: 0, due_shops: 0 }, salesmen: [], stock: { tracked: false, low: [] }, returns: 0, closings: 0, new_shops: 0, plan_saved: false, plan_auto_at: "2026-12-20T15:00:00Z" },
+  "/trade/dealer/stock": { tracked: false, products: [], salesmen: [] },
+  "/field/sr/routes": { day: "2026-12-20", market: null, routes: [] },
+  "/field/sr/closing": { cash: 0, other: {}, stock: [], last: null },
+  "/shops/me/account": { owed: 0, promised_day: null, unknown: 0, entries: [] },
+  "/shops/me/returns": { reasons: [], returns: [] },
+  "/trade/dealer/dues": { total: 0, unknown: 0, shops: [] },
+  "/trade/dealer/day-plan": { day: "2026-12-21", status: "suggested", auto_at: "2026-12-20T15:00:00Z", markets: [], salesmen: [], rest: [] },
   "/shops/tasks": { checklist: [], tasks: [] },
   "/shops/me": { shop_name: "Rahim Store", owner_name: "Rahim", phone: "+8801712345678", address: "12 Main Road", shop_type: "grocery", lon: 91.87, lat: 24.9, accuracy_m: null, location_source: "pin", status: "approved", photos: [], due_day: null, dealer: null, area: null, can_order: true, editable: false, timeline: [] },
   "/engines": {},

@@ -11,7 +11,7 @@ def test_refused_lines_become_failed_pushes_the_rest_order_lines():
     kept, refused = split_lines(lines)
     assert [x.product_id for x in kept] == [1, 3]
     assert [x.product_id for x in refused] == [2]
-    assert order_status(kept) == "placed"
+    assert order_status(kept) == "requested"
 
 
 def test_all_refused_cancels_the_order():

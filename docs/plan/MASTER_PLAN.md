@@ -87,12 +87,20 @@ Rules for every new table: `company_id` NOT NULL with `ON DELETE CASCADE`, `sour
 | `dealers` | id, company_id, code, name, area, phone, address — unique (company_id, code) | Dealer / distributor |
 | `liftings` | id, company_id, day, dealer_id (nullable: client delivery files may lack the dealer), product_id, cartons, amount | Lifting / dispatch |
 | `dealer_cash` | id, company_id, day, dealer_id, cash_in, cash_out, note | Dealer cash book |
-| `markets` | id, company_id, name, dealer_id (nullable), start_point (Point), start_radius_m, fence (Polygon, nullable), fence_source (`auto`, `upload`), work_start, work_end | Market |
+| `markets` | id, company_id, name, dealer_id (nullable), start_point (Point), start_radius_m, fence (Polygon, nullable), fence_source (`auto`, `upload`), work_start, work_end, closed_days, haat_days (weekdays, Monday = 0) | Market |
 | `routes` | id, company_id, market_id, name | Route |
 | `route_shops` | company_id, route_id, shop_id, seq — PK (route_id, shop_id) | Route |
 | `shops` (+cols) | owner_name, phone | Shop |
-| `salesmen` (+cols) | phone — unique (company_id, phone) | SR |
+| `salesmen` (+cols) | phone — unique (company_id, phone); dealer_id (nullable, since `0010`: the dealer who plans the days) | SR |
 | `sr_assignments` | company_id, day, salesman_id, market_id — PK (salesman_id, day) | SR |
+| `dealer_day_plans` | dealer_id, day, company_id, saved_at, confirmed_by (empty = the night rule) — PK (dealer_id, day); see ADR 0003 | Day plan |
+| `sr_day_shops` | salesman_id, day, shop_id, route_id, company_id, reasons (jsonb) — PK (salesman_id, day, shop_id) | Day plan |
+| `shop_ledger` | id, company_id, dealer_id, shop_id, day, paid, due_added, promised_day, closed_at, note, client_key (unique per company), entered_by, entered_role | Shop dues |
+| `delivery_trips`, `stock_moves`, `sr_closings` | since `0011`: each delivery try, each stock move of a dealer, each day closing of a salesman; see ADR 0004 | Orders, stock, money |
+| `visits.client_key` | since `0012`: the key of a visit made without internet; see ADR 0005 | Offline |
+| `product_prices`, `lifting_receipts`, `shop_messages`, `record_photos` | since `0013`: prices with a start day, the dealer's count of a lifting, messages of shops about money, photos of deliveries and returns; see ADR 0006 | Orders, stock, money |
+| new columns | since `0013`: `products.discontinued_on`, `shops.credit_limit`, `shops.closed`, `visits.outcome`, `visits.followup_day`, `delivery_trips.lon`, `delivery_trips.lat`, `users.news_seen_at` | Orders, stock, money |
+| `push_devices` | since `0014`: user_id, token (unique), lang, pushed_at; the phones that get news while the app is closed; see ADR 0006 | Notifications |
 | `sr_targets` | company_id, salesman_id, product_id, month, target_qty — PK (salesman_id, product_id, month) | SR |
 | `orders` | id, company_id, order_no, salesman_id (nullable since `0009`: a shop ordered itself), shop_id, route_id, dealer_id, order_day, delivery_day, status (`requested`, `placed`, `delivered`, `part_delivered`, `cancelled`), visit_id, client_key (unique per company) | Order |
 | `order_events` | id, company_id, order_id, ts, status, actor_id, actor_role, reason, detail (jsonb) | Order |
@@ -342,7 +350,7 @@ Effort: S (< half a day for an agent), M (about a day), L (more than a day). "Bl
 - Fence per market: auto = buffered convex hull of its route shops; replace by GeoJSON upload (FR-GEO-01).
 - Routes in a market, with an ordered shop list (FR-ORD-01); shops get owner name and mobile (FR-ORD-02). Upload kind `route_shops` (market, route, seq, shop_id or new shop fields).
 - SR mobile numbers (FR-CHK-01); SR login creation (uses F2).
-- Daily SR → market assignment, form and upload kind `sr_assignments` (FR-ORD-03).
+- Daily SR → market assignment, form and upload kind `sr_assignments` (FR-ORD-03). Since ADR 0003 this is only for salesmen without a dealer; a dealer plans its own salesmen shop by shop.
 - Field route view `/company/field/routes`: market fence, start point, route shops in order (base for FR-TRK-04).
 - **Accept:** a market with 2 routes of 50 shops each gets an auto fence that contains all its shops; 500 assignments upload in one file.
 

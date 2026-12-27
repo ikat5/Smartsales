@@ -70,7 +70,7 @@ describe("texts", () => {
     expect(shopStatusKey(null)).toBeNull();
     for (const s of ["open", "ordered", "no_order"] as const) expect(shopStatusKey(s)).toBeTruthy();
   });
-  const placed: OrderReply = { visit_id: 1, minutes: 17.5, failed: 1, failed_today: 3, order: { id: 9, order_no: "261220-9", status: "placed", delivery_day: "2026-12-21", total: 153, lines: 2 } };
+  const placed: OrderReply = { visit_id: 1, minutes: 17.5, failed: 1, failed_today: 3, order: { id: 9, order_no: "261220-9", status: "requested", delivery_day: "2026-12-21", total: 153, lines: 2 } };
   it("says what happened after submit, with the visit time and the failed count", () => {
     const m = orderMessage(placed, "en");
     expect(m).toContain("261220-9");

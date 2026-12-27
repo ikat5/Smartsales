@@ -41,3 +41,21 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Verification visit** | A salesman's check of a shop request on the spot: position, checklist, photos, note. It cannot be changed afterwards. | `shop_verifications` |
 | **Requested order** | An order a shop sent itself and the dealer has not answered. It is no sale and is not delivered; the dealer's yes makes it `placed`. | `orders.status` = `requested` |
 | **Site company** | The one company this website serves, set by `SITE_COMPANY`. Shop sign-ups go to it. | `app/config.py` |
+| **Day plan** | The dealer's lists for one day: which salesman visits which shops. *Suggested* until it is saved, *confirmed* when the dealer saved it, *auto* when the night rule did. | `app/trade/day_plan_store.py` |
+| **Dues (baki)** | What a shop owes its dealer: delivered goods minus money collected, plus older dues, minus later payments. A delivery without a collected amount is unknown, not unpaid. | `app/trade/dues.py` |
+| **Promised day** | The day a shop said it will pay. One is open per shop; a new one replaces it, and full payment closes it. | `shop_ledger.promised_day` |
+| **Haat day** | The weekly bazar day of a market, entered by the dealer. | `markets.haat_days` |
+| **Delivery try** | One attempt to bring an order, with what was delivered or why it failed. An order can have several. | `delivery_trips` |
+| **Stock move** | Goods going from one place to another: company, dealer, salesman, shop, damaged, lost. A balance is the sum of its moves. | `stock_moves` |
+| **Reserved** | Pieces of accepted orders that are not delivered yet. Free stock is what lies at the dealer minus this. | `app/trade/stock.py` |
+| **Take back (reversal)** | A second ledger entry that cancels a wrong one. The first entry stays. | `shop_ledger.reverses_id` |
+| **Hand over (day closing)** | A salesman gives the day's cash and leftover goods to the dealer, who accepts them. | `sr_closings` |
+| **Waiting on the phone** | Work done without internet that the server has not received yet. | `frontend/src/lib/outbox.ts` |
+| **Problem report** | A salesman's message about a broken vehicle, a closed road or an accident. | alert `problem_report` |
+| **Invoice** | The bill of one delivery: delivered pieces at the price of the order. Numbered order number / number of the delivery. | `app/trade/invoices.py` |
+| **Message of a shop** | "I paid" or "this entry is wrong". Only the dealer's answer changes the account. | `shop_messages` |
+| **Credit (adjust)** | An amount the dealer takes off what a shop owes, for example after a complaint. | `shop_ledger.method` = `adjust` |
+| **Credit limit** | How much a shop may owe, set by its dealer. It warns and never blocks. | `shops.credit_limit` |
+| **Goods received** | The dealer's count of a lifting, compared with what the company sent. | `lifting_receipts` |
+| **Price day** | The first day of a new trade price. An order keeps the price of its own day. | `product_prices.from_day` |
+| **Refill suggestion** | What a shop may need again, from the usual gap between its deliveries. Never an order. | `app/trade/refill.py` |

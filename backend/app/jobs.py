@@ -18,7 +18,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from app import blobs, uploads
+from app.clock import now, today
 from app.db import get_engine
+from app.trade import prices
 
 L = logging.getLogger("jobs")
 
@@ -49,7 +51,13 @@ def load_upload(job) -> dict:
         listed = up.kind in ("products", "shops", "dealers", "salesmen")  # one row per code: say how many are new
         count = text(f"select count(*) from {up.kind if listed else 'products'} where company_id = :cid")
         before = conn.execute(count, {"cid": job.company_id}).scalar()
+        if up.kind == "products":  # a new price list keeps the prices before it
+            at = now()
+            prices.apply_due(conn, job.company_id, today(at), at)
+            old_prices = prices.current(conn, job.company_id)
         written = uploads.load(up.kind, clean, conn, job.company_id)
+        if up.kind == "products":
+            prices.record(conn, job.company_id, old_prices, today(at), at, None, uploads.LOADED_TAG)
         if listed:
             new = conn.execute(count, {"cid": job.company_id}).scalar() - before
             written |= dict(rows_new=new, rows_updated=written["rows_written"] - new)

@@ -9,9 +9,10 @@ import yaml
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from app import jobs
+from app import jobs, push
 from app.config import CONFIG_DIR
 from app.db import get_engine
+from app import news
 from app.routers import (admin, alerts, auth, company, costs, engines, factory, field, geo, products, reports, shops, trade, uploads)
 
 
@@ -25,9 +26,10 @@ async def lifespan(_):
 
 
 app = FastAPI(title="Sylhet SmartSales API", version="0.4.0", lifespan=lifespan)
+app.middleware("http")(push.after_change)
 for r in (auth.router, company.router, products.router, costs.router, costs.admin, uploads.router, engines.router,
           engines.bench, geo.router, admin.router, factory.router, trade.router, field.router, reports.router,
-          alerts.router, shops.router):
+          alerts.router, shops.router, news.router):
     app.include_router(r)
 
 if os.environ.get("API_JOB_KINDS"):  # small host: this process also runs these jobs (see app.jobs)

@@ -101,6 +101,8 @@ def _check_sr_assignments(df, rep, conn, company_id):
             ~df.salesman_id.isin(uploads._known(conn, "select ext_id from salesmen where company_id = :cid", company_id)))
     rep.add("unknown_market", "error", "Unknown `market`: upload markets.csv first.",
             ~df.market.isin(uploads._known(conn, "select name from markets where company_id = :cid", company_id)))
+    rep.add("dealer_plans", "error", "The dealer of this salesman plans the days: leave these rows out.",
+            df.salesman_id.isin(uploads._known(conn, "select ext_id from salesmen where company_id = :cid and dealer_id is not null", company_id)))
     _, problems = check_assignments(list(zip(df.salesman_id, df.day, df.market)))
     for n, msg in problems:
         rep.add("assignment", "error", f"Row {n}: {msg}.", np.arange(len(df)) == n - 1)

@@ -94,7 +94,7 @@ for (const width of [1280, 360]) {
 }
 
 test("a dealer sees their own profile in Bangla", async ({ page }) => {
-  await open(page, "/dealer", (url) => (url.pathname.endsWith("/trade/dealers/1") ? { json: DEALER } : { status: 403, json: { detail: "no" } }), { role: "dealer", dealer_id: 1 });
+  await open(page, "/dealer/orders", (url) => (url.pathname.endsWith("/trade/dealers/1") ? { json: DEALER } : { status: 403, json: { detail: "no" } }), { role: "dealer", dealer_id: 1 });
   await expect(page.getByTestId("dealer-profile")).toContainText("Amberkhana");
   await expect(page.getByTestId("dealer-profile")).toContainText("এলাকা");
 });

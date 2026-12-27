@@ -174,7 +174,8 @@ Two web services from this repo, in the region nearest the database, and the Neo
 | Website | `frontend` | `npm ci && npm run build` | `npx next start -p $PORT` |
 
 - **API environment:** `DATABASE_URL`, `JWT_SECRET`, `SITE_COMPANY=<slug of the one company of this site>`, `PYTHON_VERSION=3.12.8`; health
-  check `/health`. Without `SITE_COMPANY` shops cannot sign up.
+  check `/health`. Without `SITE_COMPANY` shops cannot sign up. `FIREBASE_KEY` (the whole text of the Firebase service-account JSON, a secret)
+  turns on push messages to the Android app; set it only here, so that no local server writes to real phones.
 - **Website environment:** `NODE_VERSION=22`, `API_URL=<the API's URL>`. It is read at build time, so redeploy
   after a change.
 - Run `alembic upgrade head` against the database once, from any machine.

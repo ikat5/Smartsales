@@ -10,7 +10,7 @@ from app.field.checkin import BD, check_in
 
 # shortcut: the radius and work start come from config/erp.yaml unless the market sets its own; a per-company
 # override in companies.profile can be added here when a company needs one.
-TODAY_MARKET = """select m.id, m.name, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start, m.work_end
+TODAY_MARKET = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start, m.work_end
                   from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
                   where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 ATTENDANCE = """select status, checked_in_at, distance_m from attendance
@@ -19,6 +19,13 @@ ATTENDANCE = """select status, checked_in_at, distance_m from attendance
 
 def today_market(conn, company_id, salesman_id: int, day: date):
     return conn.execute(text(TODAY_MARKET), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
+
+
+def on_list(sid: str, day: str, market: str) -> str:
+    """SQL condition on `rs` (route_shops) and `r` (routes), with the names of three parameters: the shop is on the salesman's
+    list of that day. Without a list (the company assigned the market itself) every shop of the market counts."""
+    rows = f"select 1 from sr_day_shops z where z.salesman_id = :{sid} and z.day = :{day}"
+    return f"(case when exists ({rows}) then exists ({rows} and z.shop_id = rs.shop_id and z.route_id = rs.route_id) else r.market_id = :{market} end)"
 
 
 def attendance_of(conn, company_id, salesman_id: int, day: date):
@@ -55,7 +62,7 @@ def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: 
     """Idempotent: a second check-in on the same day returns the first one. After a stop it starts the work again."""
     market = today_market(conn, company_id, salesman_id, day)
     if market is None:
-        raise HTTPException(409, "No market is assigned to you today. Ask your manager to assign one.")
+        raise HTTPException(409, "No market is assigned to you today. Ask your dealer or manager to assign one.")
     if market["lon"] is None:
         raise HTTPException(409, f"{market['name']} has no starting point yet. Ask your manager to set it.")
     cfg = get_erp_config()

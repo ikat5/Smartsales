@@ -1,0 +1,49 @@
+import type { Key } from "./i18n";
+import { parseQty } from "./order";
+import type { Photo } from "./shop";
+
+// Dealer stock, returns, day closings and shop accounts. The server checks everything again.
+export type StockProduct = { id: number; name: string; case_size: number | null; store: number; with_salesmen: number; damaged: number; ordered: number; free: number; days_left: number | null; low: boolean };
+export type Stock = { tracked: boolean; products: StockProduct[]; salesmen: { id: number; name: string; stock: { product_id: number; name: string; qty: number }[] }[] };
+export const STOCK_KINDS = ["count", "receive", "issue", "take_back", "damage", "lost", "write_off"] as const;
+export type StockKind = (typeof STOCK_KINDS)[number];
+export const needsSalesman = (k: StockKind) => k === "issue" || k === "take_back";
+export const stockKey = (k: string): Key => `st_${k}` as Key;
+
+/** Typed pieces as lines: empty boxes are left out; 0 counts only when the store was counted. */
+export const stockLines = (typed: Record<number, string>, kind: StockKind) =>
+  Object.entries(typed).filter(([, v]) => v.trim() !== "").map(([id, v]) => ({ product_id: Number(id), qty: parseQty(v) })).filter((l) => l.qty > 0 || kind === "count");
+
+export type Return = {
+  id: number; day: string; shop: string; product: string; qty: number; reason: string; note: string | null; status: "requested" | "approved" | "rejected" | "closed";
+  decision: "credit" | "replace" | "none" | null; credit: number | null; decision_note: string | null; price: number | null; photos?: Photo[];
+};
+
+export type ClosingLine = { product_id: number; name: string; expected: number; counted: number };
+export type Closing = { id: number; day: string; salesman?: string; submitted_at: string; cash_expected: number; cash_counted: number; stock: ClosingLine[]; note: string | null; accepted_at: string | null; dealer_note: string | null };
+export type MyClosing = { cash: number; other: Record<string, number>; stock: { product_id: number; name: string; qty: number }[]; last: Closing | null };
+export const matches = (c: Closing) => c.cash_expected === c.cash_counted && c.stock.every((l) => l.expected === l.counted);
+
+/** What stops the salesman's hand-over: every number must be typed (0 too), and a difference needs a reason. */
+export function closingProblem(book: MyClosing, cash: number | null, counted: Record<number, string>, note: string): Key | null {
+  if (cash === null || book.stock.some((s) => !(counted[s.product_id] ?? "").trim())) return "clNeedCount";
+  const same = cash === book.cash && book.stock.every((s) => parseQty(counted[s.product_id]) === s.qty);
+  return same || note.trim().length > 2 ? null : "clNeedNote";
+}
+
+export type Entry = {
+  kind: "delivery" | "payment" | "older_due" | "return" | "reversal" | "adjust"; id: number; day: string; order_no: string | null; debit: number; credit: number | null; method: string | null;
+  note: string | null; reversed: boolean; salesman: string | null; balance: number;
+  open?: number | null; // what is still unpaid of a delivery or an older due; money pays the oldest one first
+};
+export type Account = { credit_limit?: number | null; owed: number; promised_day: string | null; unknown: number; entries: Entry[] };
+/** Change of the due: goods and older dues add, money and credits take off. */
+export const change = (e: Entry) => (e.kind === "delivery" ? e.debit : e.debit - (e.credit ?? 0));
+export const canReverse = (e: Entry) => (e.kind === "payment" || e.kind === "older_due" || e.kind === "adjust") && !e.reversed;
+
+export type DealerToday = {
+  day: string; orders: { waiting: number; today: number; late: number }; money: { owed: number; due: number; due_shops: number };
+  salesmen: { name: string; market: string | null; checked_in_at: string | null; ended: boolean; shops: number; visited: number }[];
+  stock: { tracked: boolean; low: string[] }; returns: number; closings: number; new_shops: number; messages?: number; receipts?: number;
+  problems?: { salesman: string; phone: string | null; ts: string; what: "vehicle" | "road" | "accident" | "other"; note: string | null }[]; plan_saved: boolean; plan_auto_at: string;
+};

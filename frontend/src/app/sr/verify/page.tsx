@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { StatusPill } from "@/components/kit/status-pill";
 import { PhotoPicker, PhotoRow } from "@/components/ShopPhotos";
-import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Toggle, inputCls } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, LinkButton, Loading, Page, Toggle, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { translate, useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
@@ -67,9 +67,10 @@ export default function VerifyPage() {
   if (req.error) return <LoadFailed error={req.error} onRetry={req.reload} />;
   if (!req.data) return <Loading what={t("verifyTab")} />;
   const { tasks, checklist } = req.data;
-  if (!tasks.length) return <Page title={t("verifyTab")}><Empty title={t("verifyEmpty")}>{t("verifyEmptyText")}</Empty></Page>;
+  if (!tasks.length) return <Page title={t("verifyTab")}><Empty title={t("verifyEmpty")} action={<LinkButton href="/sr/verify/new" size="lg">{t("regTitle")}</LinkButton>}>{t("verifyEmptyText")}</Empty></Page>;
   return (
     <Page title={t("verifyTab")}>
+      <LinkButton href="/sr/verify/new" kind="secondary" size="lg">{t("regTitle")}</LinkButton>
       {tasks.map((x) => (
         <Card key={x.id} title={x.shop_name}>
           <div className="space-y-3" data-testid="task">

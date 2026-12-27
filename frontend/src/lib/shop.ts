@@ -10,13 +10,13 @@ export type MyShop = ShopDetails & Spot & {
   status: AppStatus; photos: Photo[]; due_day: string | null; dealer: string | null; area: string | null;
   can_order: boolean; editable: boolean; timeline: { ts: string; kind: string; reason: string | null }[];
 };
-export type ShopProduct = Product & { category: string | null; mrp: number | null; source_tag: string };
+export type ShopProduct = Product & { category: string | null; mrp: number | null; source_tag: string; in_stock?: boolean | null };
 export type ShopOrderStatus = "requested" | "placed" | "delivered" | "part_delivered" | "cancelled";
 export type ShopOrder = {
   id: number; order_no: string; order_day: string; delivery_day: string; status: ShopOrderStatus; dealer: string | null; dealer_phone: string | null;
-  own: boolean; total: number; source_tag: string;
+  own: boolean; total: number; source_tag: string; rest_open?: boolean;
   lines: { product_id: number; name: string; qty: number; unit_price: number; delivered_qty: number | null }[];
-  events: { ts: string; status: ShopOrderStatus; actor_role: string; reason: string | null }[];
+  events: { ts: string; status: string; actor_role: string; reason: string | null }[];
 };
 export type Request = ShopDetails & Spot & {
   id: number; status: AppStatus; market_id: number | null; market: string | null; dealer: string | null; salesman: string | null; salesman_id: number | null;
@@ -45,10 +45,11 @@ const EVENTS: Record<string, Key> = {
 };
 export const eventKey = (kind: string): Key | null => EVENTS[kind] ?? null;
 
-const ORDER_EVENTS: Record<ShopOrderStatus, Key> = {
+const ORDER_EVENTS: Record<string, Key> = {
   requested: "oeRequested", placed: "oePlaced", delivered: "statusDelivered", part_delivered: "statusPartDelivered", cancelled: "statusCancelled",
+  failed: "timelineFailed", rest_closed: "oeRestClosed",
 };
-export const orderEventKey = (s: ShopOrderStatus): Key => ORDER_EVENTS[s];
+export const orderEventKey = (s: string): Key | null => ORDER_EVENTS[s] ?? null;
 
 export const isOpen = (r: Pick<Request, "status">) => r.status !== "approved" && r.status !== "rejected";
 

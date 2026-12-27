@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     kaggle_api_token: str | None = Field(None, validation_alias=AliasChoices("KAGGLE_API_TOKEN", "kagle_api_token"))
     site_company: str | None = Field(None, validation_alias=AliasChoices("SITE_COMPANY"))  # one website = one company (ADR 0002)
     jwt_secret: str | None = Field(None, validation_alias=AliasChoices("JWT_SECRET"))
+    firebase_key: str | None = Field(None, validation_alias=AliasChoices("FIREBASE_KEY"))  # the whole service-account JSON; only on the live server
     redis_url: str = Field("redis://localhost:6379/0", validation_alias=AliasChoices("REDIS_URL"))
 
     @property

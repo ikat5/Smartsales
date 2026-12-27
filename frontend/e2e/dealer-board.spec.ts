@@ -29,7 +29,7 @@ async function open(page: Page, orders: () => unknown[], onDeliver?: () => void)
     localStorage.setItem("ss_token", "t");
     localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 }));
   });
-  await page.goto("/dealer");
+  await page.goto("/dealer/orders");
 }
 
 test("board, table, timeline drawer, delivery toast and print", async ({ page }) => {

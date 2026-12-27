@@ -11,7 +11,7 @@ export function groupOrders(orders: DealerOrder[]): Record<OrderStatus, DealerOr
   return g;
 }
 
-export type TimelineEvent = { key: "placed" | "due" | "delivered" | "part_delivered" | "returned"; at: string; detail?: string };
+export type TimelineEvent = { key: "placed" | "due" | "delivered" | "part_delivered" | "returned" | "failed"; at: string; detail?: string };
 
 /** Placed (order_day, by salesman_name), due (delivery_day), delivered or part delivered (delivery.delivered_at, by entered_by, collected), one per return; oldest first. */
 export function orderTimeline(o: DealerOrder): TimelineEvent[] {
@@ -19,7 +19,13 @@ export function orderTimeline(o: DealerOrder): TimelineEvent[] {
     { key: "placed", at: o.order_day, detail: o.salesman_name ?? undefined },
     { key: "due", at: o.delivery_day },
   ];
-  if (o.delivery) {
+  if (o.trips?.length) {
+    o.trips.forEach((t, i) => ev.push({
+      key: t.outcome === "failed" ? "failed" : i === o.trips!.length - 1 ? (o.status === "part_delivered" ? "part_delivered" : "delivered") : "part_delivered",
+      at: t.at,
+      detail: [t.salesman, t.amount_collected != null ? bdt(t.amount_collected) : null, t.reason].filter(Boolean).join(" · ") || undefined,
+    }));
+  } else if (o.delivery) {
     const d = o.delivery;
     ev.push({
       key: o.status === "part_delivered" ? "part_delivered" : "delivered",

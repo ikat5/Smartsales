@@ -1,5 +1,6 @@
 """Product CRUD. Every statement filters by the caller's company id."""
 import json
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -7,9 +8,11 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.clock import now, today
 from app.db import get_engine
 from app.models import SOURCE_TAGS
 from app.security import CompanyCtx, company, writable_company
+from app.trade import prices
 
 router = APIRouter(prefix="/products", tags=["products"])
 COLS = "id, sku, name, category, pack_type, mrp, ptr, cogs, case_size, weight_g, attrs, source_tag"
@@ -79,15 +82,18 @@ def create_product(body: ProductIn, c: CompanyCtx = Depends(writable_company)):
 
 
 @router.put("/{pid}", response_model=ProductOut)
-def update_product(pid: int, body: ProductIn, c: CompanyCtx = Depends(writable_company)):
+def update_product(pid: int, body: ProductIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     try:
         with get_engine().begin() as conn:
+            prices.apply_due(conn, c.id, today(at), at)
+            before = prices.current(conn, c.id)
             n = conn.execute(text("""update products set sku=:sku, name=:name, category=:category, pack_type=:pack_type,
                                      mrp=:mrp, ptr=:ptr, cogs=:cogs, case_size=:case_size, weight_g=:weight_g,
                                      attrs=cast(:attrs as jsonb), source_tag=:source_tag
                                      where company_id = :cid and id = :id"""), {**_params(body, c.id), "id": pid}).rowcount
             if not n:
                 raise HTTPException(404, "Product not found.")
+            prices.record(conn, c.id, before, today(at), at, c.principal.user_id, body.source_tag)
             return _one(conn, c.id, pid)
     except IntegrityError:
         raise HTTPException(409, f"SKU {body.sku} already exists.")
@@ -97,6 +103,8 @@ def update_product(pid: int, body: ProductIn, c: CompanyCtx = Depends(writable_c
 def delete_product(pid: int, c: CompanyCtx = Depends(writable_company)):
     """Deleting a product also deletes its sales and stock rows (FK cascade)."""
     with get_engine().begin() as conn:
+        if conn.execute(text("select 1 from order_lines where company_id = :c and product_id = :p limit 1"), {"c": c.id, "p": pid}).scalar():
+            raise HTTPException(409, "Shops ordered this product, so it stays in the books. Stop selling it instead.")
         if not conn.execute(text("delete from products where company_id = :cid and id = :id"),
                             {"cid": c.id, "id": pid}).rowcount:
             raise HTTPException(404, "Product not found.")

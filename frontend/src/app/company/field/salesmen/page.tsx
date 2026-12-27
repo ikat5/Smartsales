@@ -10,9 +10,10 @@ import { longDate } from "@/lib/format";
 import { searchSalesmen } from "@/lib/search";
 import { useApi } from "@/lib/useApi";
 
-type Salesman = { id: number; ext_id: string; name: string | null; phone: string | null; has_login: boolean; source_tag: string };
+type Salesman = { id: number; ext_id: string; name: string | null; phone: string | null; dealer_id: number | null; has_login: boolean; source_tag: string };
 type Assignment = { salesman_id: number; salesman: string; market_id: number; market: string; day: string };
 type MarketRow = { id: number; name: string };
+type DealerRow = { id: number; name: string };
 const SHOWN = 20; // rows on the page at once; the search finds the rest
 
 function useAct(reload: () => void) {
@@ -40,7 +41,7 @@ function Assignments({ men, readOnly }: { men: Salesman[]; readOnly: boolean }) 
   const { msg, run } = useAct(list.reload);
   const srId = sr || men[0]?.id, mkId = mk || markets.data?.[0]?.id;
   return (
-    <Card title="Who works where on a day" aside="One market per SR per day. For many days at once, upload sr_assignments on the Data page.">
+    <Card title="Who works where on a day" aside="Only for salesmen without a dealer. A dealer plans the days of the dealer's own salesmen.">
       <div className="grid gap-3 sm:grid-cols-4">
         <Field label="Day" hint={day ? longDate(day) : undefined}><input className={inputCls} type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} data-testid="assign-day" /></Field>
         <Select label="Salesman" value={srId ?? 0} onChange={setSr} options={men.map((m) => ({ value: m.id, label: m.name ?? m.ext_id }))} disabled={readOnly || !men.length} />
@@ -58,7 +59,7 @@ function Assignments({ men, readOnly }: { men: Salesman[]; readOnly: boolean }) 
   );
 }
 
-function Row({ m, readOnly, reload }: { m: Salesman; readOnly: boolean; reload: () => void }) {
+function Row({ m, dealers, readOnly, reload }: { m: Salesman; dealers: DealerRow[]; readOnly: boolean; reload: () => void }) {
   const [phone, setPhone] = useState(m.phone ?? "");
   const [pw, setPw] = useState("");
   const { msg, run } = useAct(reload);
@@ -78,6 +79,9 @@ function Row({ m, readOnly, reload }: { m: Salesman; readOnly: boolean; reload: 
           {!m.has_login && <Button kind="secondary" disabled={!phone.trim() || !pw} onClick={() => run(async () => { if (phone.trim() !== m.phone) await saveNumber(); await api(`/field/salesmen/${m.id}/login`, { method: "POST", json: { password: pw } }); setPw(""); })}>Create login</Button>}
         </div>
       )}
+      <Select label="Dealer who plans the days" value={m.dealer_id ?? 0} disabled={readOnly} testId={`dealer-of-${m.id}`}
+        onChange={(d) => run(() => api(`/field/salesmen/${m.id}`, { method: "PUT", json: { dealer_id: d || null } }))}
+        options={[{ value: 0, label: "No dealer: the company assigns the market" }, ...dealers.map((d) => ({ value: d.id, label: d.name }))]} />
       {!readOnly && !m.has_login && <p className="text-xs text-slate-500">To let this salesman sign in: type the mobile number and a password, then Create login.</p>}
       {msg && <ErrorBox error={msg} />}
     </div>
@@ -106,6 +110,7 @@ function AddSalesman({ onAdded }: { onAdded: (extId: string) => void }) {
 export default function CompanyFieldSalesmenPage() {
   const { readOnly } = useSession();
   const { data, error, loading, reload } = useApi<Salesman[]>("/field/salesmen");
+  const dealers = useApi<DealerRow[]>("/trade/dealers");
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const found = searchSalesmen(data ?? [], q);
@@ -113,6 +118,7 @@ export default function CompanyFieldSalesmenPage() {
     <Page title="Salesmen" icon="info" intro="Mobile numbers, sign-in for the SR app, and which market each SR works on a day. A mobile number is only a contact; the app never tracks it.">
       {readOnly && <Notice>The demo company is read-only: you can look, not change.</Notice>}
       {error && <ErrorBox error={error} onRetry={reload} />}
+      {dealers.error && <ErrorBox error={dealers.error} onRetry={dealers.reload} />}
       {!data && loading && <Loading what="Loading salesmen" />}
       {data && (
         <Card>
@@ -128,10 +134,10 @@ export default function CompanyFieldSalesmenPage() {
       {found.length > 0 && (
         <div className="space-y-2" data-testid="salesmen">
           <p className="text-sm text-slate-600">{found.length === data?.length ? `${found.length} salesmen` : `${found.length} of ${data?.length} salesmen`}{found.length > SHOWN && `. The first ${SHOWN} are shown; search to find the others.`}</p>
-          {found.slice(0, SHOWN).map((m) => <Row key={m.id + (m.phone ?? "")} m={m} readOnly={readOnly} reload={reload} />)}
+          {found.slice(0, SHOWN).map((m) => <Row key={m.id + (m.phone ?? "")} m={m} dealers={dealers.data ?? []} readOnly={readOnly} reload={reload} />)}
         </div>
       )}
-      {data && <Assignments men={data} readOnly={readOnly} />}
+      {data && <Assignments men={data.filter((m) => !m.dealer_id)} readOnly={readOnly} />}
     </Page>
   );
 }

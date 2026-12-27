@@ -1,6 +1,7 @@
 // Groovy with plain lines: Expo's build service reads the applicationId from this file and adds its signing lines to it.
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services'
 }
 
 android {
@@ -10,8 +11,8 @@ android {
         applicationId 'com.salesgate.sr'
         minSdk 26
         targetSdk 36
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
     buildFeatures {
         buildConfig true
@@ -33,5 +34,6 @@ def server = findProperty('server') ?: 'https://smartsales-web.onrender.com'
 android.defaultConfig.buildConfigField 'String', 'SERVER', '"' + server + '"'
 
 dependencies {
+    implementation 'com.google.firebase:firebase-messaging:26.0.3'
     testImplementation 'junit:junit:4.13.2'
 }

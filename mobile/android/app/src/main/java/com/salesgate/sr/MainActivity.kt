@@ -39,6 +39,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 
 private val HHMM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Dhaka"))
@@ -70,6 +71,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private var joining = false // the sign-up page of a new shop is open, nobody is signed in yet
     private var photoAsked: ValueCallback<Array<Uri>>? = null
     private var cameraFile: Uri? = null
+    private var pushToken: String? = null // where Firebase finds this phone
     private val role get() = store.me?.let { JSONObject(it).optString("role") }
     private val home get() = HOME[role] ?: "/sr"
 
@@ -84,6 +86,9 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             } else v.onApplyWindowInsets(i)
         }
         setUpWeb()
+        FirebaseMessaging.getInstance().token.addOnCompleteListener { // fails without Google Play services: then there is only the bell in the app
+            if (it.isSuccessful) { pushToken = it.result; givePushToken() } else android.util.Log.w("Salesgate", "no push token", it.exception)
+        }
         findViewById<Button>(R.id.sign_in).setOnClickListener { signIn() }
         findViewById<Button>(R.id.join).setOnClickListener { showJoin() }
         findViewById<EditText>(R.id.password).setOnEditorActionListener { _, a, _ -> (a == EditorInfo.IME_ACTION_DONE).also { if (it) signIn() } }
@@ -97,6 +102,13 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         super.onResume()
         if (store.token != null && store.work != Work.IDLE && !TrackService.running) track() // the system or the phone's maker ended it
         render()
+    }
+
+    /** A push message was tapped while the app was open behind other apps. */
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        if (store.token != null && newsKind() != null) openPages()
     }
 
     override fun onDestroy() {
@@ -158,7 +170,11 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private fun showWork() {
         joining = false
         showPages(bar = role == "sr")
-        if (role == "sr") withLocation(quiet = true) { openPages() } else openPages()
+        if (role == "sr") withLocation(quiet = true) { openPages() } else {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) // Android itself stops asking after two refusals
+            openPages()
+        }
         render()
     }
 
@@ -264,6 +280,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
+        if (code != 1) return
         afterPermission?.invoke()
         afterPermission = null
     }
@@ -329,7 +346,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { failed = false }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) fail() }
-            override fun onPageFinished(v: WebView, url: String) { if (!failed) findViewById<View>(R.id.page_error).visibility = View.GONE }
+            override fun onPageFinished(v: WebView, url: String) {
+                if (!failed) findViewById<View>(R.id.page_error).visibility = View.GONE
+                givePushToken()
+            }
             private fun fail() { failed = true; findViewById<View>(R.id.page_error).visibility = View.VISIBLE }
         }
     }
@@ -340,8 +360,20 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     /** Hands the sign-in of the app to the website, then opens the first page of the role. */
     private fun openPages() {
         val token = store.token ?: return
-        val js = "localStorage.setItem('ss_token',${JSONObject.quote(token)});localStorage.setItem('ss_me',${JSONObject.quote(store.me)});location.replace('$home')"
+        val news = newsKind()?.let { "?news=$it" } ?: ""
+        intent.removeExtra("news") // opened once
+        val js = "localStorage.setItem('ss_token',${JSONObject.quote(token)});localStorage.setItem('ss_me',${JSONObject.quote(store.me)});location.replace('$home$news')"
         web.loadDataWithBaseURL(BuildConfig.SERVER + home, "<script>$js</script>", "text/html", "utf-8", null)
+    }
+
+    /** What a tapped push message is about. Other apps can start this activity too, so only plain words pass. */
+    private fun newsKind() = intent.getStringExtra("news")?.takeIf { Regex("[a-z_]{1,40}").matches(it) }
+
+    /** The website registers it for the signed-in user (frontend/src/lib/api.ts, followPush). */
+    private fun givePushToken() {
+        val token = pushToken ?: return
+        if (web.url?.let { ours(Uri.parse(it)) } != true) return
+        web.evaluateJavascript("if(localStorage.getItem('ss_push')!==${JSONObject.quote(token)}){localStorage.setItem('ss_push',${JSONObject.quote(token)});dispatchEvent(new Event('ss_push'))}", null)
     }
 
     /** The website shows its sign-in page: the user tapped Sign out, or the sign-in is no longer valid. */

@@ -17,3 +17,4 @@ reports/*.log
 frontend/coverage/
 .design/
 *.apk
+mobile/android/app/google-services.json

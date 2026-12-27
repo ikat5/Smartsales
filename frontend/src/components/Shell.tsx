@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { session, type Me } from "@/lib/api";
+import { session, type Me, stopPush } from "@/lib/api";
 import { setLang, useLang } from "@/lib/i18n";
 import { SPRING_PILL } from "@/lib/motion";
 import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem } from "@/lib/nav";
@@ -12,6 +12,7 @@ import { initials } from "@/lib/supply";
 import { clearCache, useApi } from "@/lib/useApi";
 import { AlertBell } from "./AlertBell";
 import { Icon, type IconName } from "./Icon";
+import { NewsBell } from "./NewsBell";
 import { ThemeToggle } from "./ThemeToggle";
 import { LangSwitch, TabBar } from "./kit/bottom-bar";
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "./kit/drawer";
@@ -38,6 +39,7 @@ function useGuard(role: Me["role"]) {
 }
 
 function signOut() {
+  stopPush();
   session.clear();
   clearCache();
   window.location.href = "/";
@@ -217,7 +219,10 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const TAB_ICON: Record<string, IconName> = { "/sr": "clock", "/sr/shops": "building", "/dealer": "box", "/dealer/cash": "chart", "/dealer/map": "route", "/dealer/shops": "building", "/sr/verify": "shield", "/shop": "building", "/shop/buy": "plus", "/shop/orders": "box" };
+const TAB_ICON: Record<string, IconName> = {
+  "/sr": "clock", "/sr/shops": "building", "/sr/verify": "shield", "/sr/closing": "upload", "/dealer": "clock", "/dealer/orders": "box", "/dealer/plan": "users", "/dealer/dues": "database",
+  "/dealer/stock": "building", "/shop": "building", "/shop/buy": "plus", "/shop/orders": "box", "/shop/account": "database",
+};
 const ROLE_KEY = { sr: "roleSr", dealer: "roleDealer", shop: "roleShop", production: "roleDealer" } as const;
 
 /** The pages of a dealer or an SR as a list down the left side of a wide screen. */
@@ -266,6 +271,7 @@ export function RoleShell({ role, children }: { role: keyof typeof ROLE_KEY; chi
                 <span className="hidden leading-tight sm:block"><Wordmark className="block" /><span className="block text-[13px] text-ink-3">{t(ROLE_KEY[role])}</span></span>
               </Link>
               <div className="flex items-center gap-2">
+                <NewsBell role={role} />
                 <LangSwitch value={lang} onChange={setLang} label={t("language")} />
                 <ThemeToggle size="lg" label={{ toLight: t("themeToLight"), toDark: t("themeToDark") }} />
                 <button type="button" onClick={signOut} aria-label={t("signOut")} className="inline-flex h-12 w-12 items-center justify-center rounded-full text-ink-2 ring-1 ring-hairline active:bg-subtle" data-testid="sign-out">

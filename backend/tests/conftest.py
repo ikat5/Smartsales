@@ -2,6 +2,7 @@ import os
 import secrets
 
 os.environ["SITE_COMPANY"] = ""  # a test that needs the site's company sets it
+os.environ["FIREBASE_KEY"] = ""  # no test sends a message to a phone
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(48))  # tests never need the real secret
 
 import pandas as pd  # noqa: E402

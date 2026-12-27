@@ -647,3 +647,42 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Test:** `test_trade_dealer_map` no longer depends on the road graph of the computer. No test asks the internet for a road.
 - **Checks:** lint, types, build, 558 Vitest tests, 26 browser tests of the changed maps, and the backend tests of the changed files. The full backend and browser suites were not run again.
 - **Limits:** a recorded GPS trail still joins its recorded points, which can cut a corner. Monsoon routes still cross water in a straight boat leg. The public server has no guarantee; a map with many missing roads fills up over several page loads.
+
+
+## 2026-12-27 · The dealer plans each salesman's shops for the next day (ikat5 session)
+- **Request:** assign shops to salesmen every day, at night, under the dealer's control and not the company's. Take into account shops that owe money and gave a payment day, the day goods arrive, and other factors that matter in Bangladesh.
+- **Done:** new dealer pages "Plan" and "Dues". The server suggests a list of shops for each salesman, with the reasons; the dealer changes and saves it. Without a saved plan the suggestion counts from 21:00 the evening before. The delivery form asks for a payment day when the shop pays less. The salesman sees only the shops of the list, why each is on it and what it owes, and can enter money or a new payment day. The company links a salesman to a dealer once on the Salesmen page. Decisions are in `docs/adr/0003-the-dealer-plans-the-salesmans-day.md`.
+- **Web search:** visit priority by last visit, order and shop class is common practice. Many small shops in Bangladesh buy on supplier credit. No numbers were found for payment promises, shops per day, or closed and haat days in Sylhet, so the points are assumptions in `config/erp.yaml` and the dealer enters the days.
+- **Database:** migration `0010` (three tables, new columns), applied on the Neon test branch only.
+- **Checks:** 27 rule tests and 10 API tests, 98 to 100 % coverage of the new modules; the backend test files of the changed areas; lint, types, website build, 565 Vitest tests; 50 browser tests (dealer, salesman, shop, cash, menus), four of them new.
+- **Not done:** the full backend and browser suites were not run. Not tried on a phone. The demo seeder does not fill the new tables. The shop owner does not see the own dues yet. The live site needs migration `0010` before this code.
+
+
+## 2026-12-27 · Orders, stock, money, returns, hand-over and work without internet (ikat5 session)
+- **Request:** the owner's plan of real cases: make tickets and build it, with one Android app for shop, dealer and salesman.
+- **Done:** one approval path for all orders; deliveries in parts and failed tries; dealer stock from moves with reservations; payments by method, advance and reversal; returns decided by the dealer; the salesman's hand-over; the dealer's page Today; the shop's account; problem reports; a salesman can sign up a shop without a smartphone; the salesman's pages work without internet. Decisions in ADR 0004 and 0005. The Android app shows the website, so no new APK is needed.
+- **Tickets:** `docs/backlog/TICKETS.md` now has 117 tickets: 56 in review, 5 in progress, 56 not started.
+- **Database:** migrations `0010`, `0011`, `0012` (new tables, columns and indexes only) on the Neon test branch. The live database is at `0009`.
+- **Checks:** backend tests on a local throwaway database and, for the files that need the full reference data, on the Neon test branch. New backend logic has 95 to 100 % line coverage. Lint, types, website build, 579 Vitest tests and all browser specs with a faked server pass, except `live.spec.ts` and `live-erp.spec.ts`, which need a login. Some backend files fail when they run together, because they share one test company; each passes alone.
+- **Not done:** not deployed. Nothing was tried on a real phone, also not the offline pages inside the Android app. Not built: push messages, numbered invoices, disputes, prices with a start date, comparing goods sent by the company with goods received, refill suggestions and forecasts from delivered sales, reports over a period for the dealer. The demo seeder does not fill the new tables.
+
+
+## 2026-12-27 · The rest of the owner's plan: invoices, prices by day, messages, goods received, reports, news (ikat5 session)
+- **Request:** build also what the entry above lists as not built.
+- **Done:** a numbered invoice for each delivery; "I paid" and "this is wrong" from the shop, answered by the dealer; credit limit (a warning) and closed shops; the dealer's count of goods the company sent; trade prices with a start day and stopping a product; a report for the dealer over any period; the salesman's month against the targets; why a visit had no order and when to come back; another salesman takes over the rest of a day; photos and the place of a delivery; refill suggestions; delivered goods as input of the forecast; news with a bell for shop, dealer and salesman; company pages for all dealers, receipts, and who did what. Decisions in ADR 0006.
+- **Tickets:** 67 in review, 1 in progress, 49 not started. The audit found that 15 of these 49 already worked before.
+- **Database:** migration `0013` (new tables and columns only) on the Neon test branch. The live database is at `0009`.
+- **Checks:** backend 1165 passed on a local database; the 11 failures there need data or an extension that this database lacks, and pass on the Neon test branch; one file fails only next to others and passes alone. `test_invariants`, `test_simulator`, `test_engines_api` and `test_phase5_api` pass on the Neon test branch. New backend modules have 94 to 100 % line coverage. Lint, types, website build, 583 Vitest tests, 158 browser tests and the light and dark check of the shop, dealer, salesman and trade pages pass with a faked server. The new pages were also opened with answers of the real API.
+- **Not done:** not deployed, not committed. Not run: `live.spec.ts`, `live-erp.spec.ts` (need a login). Nothing was tried on a real phone. Not built: messages to a closed phone (need a Firebase account), export of the dealer's report, offers, batches and expiry dates, password recovery by SMS, a page to review and publish routes, a dispatch document of the factory. The demo seeder does not fill the new tables.
+
+
+## 2026-12-27 · Push messages on a closed phone (ikat5 session)
+- **Request:** the owner made a Firebase project and gave its two files.
+- **Done:** `backend/app/push.py`, migration `0014` (`push_devices`), registration at sign-in and removal at sign-out, Android app 1.2 with Firebase. A tap on a message opens the page it is about.
+- **Checks:** 6 tests (99 % coverage of the new module), browser test of the registration, Android build and unit tests. Google accepted the real key with a check-only message. Migration tested up and down and on the Neon test branch.
+- **Not done:** no message was sent to a real phone yet. The live server needs migrations `0010` to `0014` and `FIREBASE_KEY`. No message for a new shop request or for the automatic plan at 21:00, because the free server has no timed jobs.
+
+### 2026-12-27: Android app 1.2 built, push messages go live
+- **Built:** app 1.2 (version code 3) finished on expo.dev. `google-services.json` stays on the build machine and is in `.gitignore`, because this repo is public; a new machine needs its own copy from the Firebase console.
+- **Go-live order:** migrations `0010` to `0014` (additive) on the live database first, then the code.
+- **Not done:** no push message has reached a real phone yet.

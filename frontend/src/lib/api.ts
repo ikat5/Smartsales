@@ -93,6 +93,23 @@ export async function photoUrl(path: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
+const PUSH = "ss_push"; // the Android app writes Firebase's address of this phone here and then fires the event of the same name
+/** Sends news to this phone while the app is closed. Only in the Android app; again when the language changes. */
+export function followPush(lang: string): () => void {
+  const tell = () => {
+    const token = localStorage.getItem(PUSH);
+    if (token) void api("/news/device", { method: "POST", json: { token, lang } }).catch(() => undefined); // the bell works without it, and the next page start tries again
+  };
+  tell();
+  window.addEventListener(PUSH, tell);
+  return () => window.removeEventListener(PUSH, tell);
+}
+/** Before signing out: this phone gets no more news. `keepalive` lets the request finish after the page is gone. */
+export function stopPush() {
+  const token = localStorage.getItem(PUSH);
+  if (token && session.token()) void fetch("/api/news/device/off", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token()}` }, body: JSON.stringify({ token }) }).catch(() => undefined);
+}
+
 /** Poll a job until it leaves queued/running. */
 export async function waitForJob(id: string, onTick?: (j: Job) => void, everyMs = 2000): Promise<Job> {
   for (;;) {

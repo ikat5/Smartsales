@@ -21,9 +21,11 @@ import pandas as pd
 import yaml
 from sqlalchemy import text
 
+from app.clock import now, today
 from app.config import CONFIG_DIR, DERIVED_DIR
 from app.db import get_engine
 from app.routers.costs import _costs
+from app.trade import delivered_sales
 
 CACHE = DERIVED_DIR / "engine_cache"
 REF_FP = "select max(finished_at)::text from engine_runs where company_id is null and engine like 'etl.%' and status = 'succeeded'"
@@ -117,6 +119,19 @@ def drop_unfinished_week(sales: pd.DataFrame, last_day) -> pd.DataFrame:
     return done if 0 <= (pd.Timestamp(last_day) - newest).days < 6 and len(done) else sales
 
 
+def add_delivered(sales: pd.DataFrame, delivered: pd.DataFrame, uploaded_until, today, least_weeks: int) -> tuple[pd.DataFrame, list[str]]:
+    """(sales, tags of the added rows): the uploaded weeks, then the weeks delivered through this app. Nothing is added while the newest
+    uploaded week is unfinished: it was left out, and the hole would look like a week without demand."""
+    if uploaded_until is not None and (sales.empty or sales.week_start.max() < pd.Timestamp(uploaded_until)):
+        return sales, []
+    d = delivered_sales.usable(delivered, uploaded_until, today, least_weeks)
+    if d.empty:
+        return sales, []
+    rows = d.drop(columns="tags").assign(week_start=pd.to_datetime(d.week_start), stockout=False, promo=False)
+    out = rows if sales.empty else pd.concat([sales, rows], ignore_index=True)
+    return out.sort_values(["product_id", "shop_id", "week_start"]).reset_index(drop=True), sorted({t for x in d.tags for t in x.split(",")})
+
+
 def load(company_id) -> Snapshot:
     cid = str(company_id)
     eng = get_engine()
@@ -134,6 +149,7 @@ def load(company_id) -> Snapshot:
             ptr::float ptr, cogs::float cogs, case_size, weight_g, attrs::text attrs, source_tag from products
             where company_id = :cid order by id"""), c, params={"cid": cid})
         costs = {r["key"]: r for r in _costs(c, cid)}
+        delivered = delivered_sales.read(c, cid)
     products["attrs"] = products["attrs"].map(json.loads)
     sales = _cached(cid, "sales", sfp, """select shop_id, product_id, week_start, qty, value::float value,
         stockout_flag stockout, promo_flag promo from sales_weekly where company_id = :cid
@@ -142,6 +158,7 @@ def load(company_id) -> Snapshot:
     if sales.empty:   # SQL gives an empty result no number types
         sales = sales.astype({"qty": float, "value": float})
     sales = drop_unfinished_week(sales, last_day).reset_index(drop=True)
+    sales, more_tags = add_delivered(sales, delivered, sfp[3], today(now()), delivered_sales.least_weeks())
     company_shops = _cached(cid, "shops", shfp + sfp[:1], """select id shop_id, shop_type, tier, union_or_ward_id,
         upazila_id, h3, attrs->>'shop_style' shop_style, st_x(geom) lon, st_y(geom) lat, source_tag
         from shops where company_id = :cid order by id""", {"cid": cid})
@@ -149,8 +166,8 @@ def load(company_id) -> Snapshot:
     pub = ref["public_shops"]
     shops = pd.concat([company_shops, pub[pub.shop_id.isin(sales.shop_id.unique())]], ignore_index=True)
     shops = shops.drop_duplicates("shop_id").set_index("shop_id", drop=False)
-    sales_tag = (sfp[6] or "estimated").split(",")
-    fp = hashlib.sha256(json.dumps([sfp, last_day, shfp, products.to_json()], default=str).encode()).hexdigest()[:16]
+    sales_tag = sorted({*(sfp[6].split(",") if sfp[6] else []), *more_tags}) or ["estimated"]
+    fp = hashlib.sha256(json.dumps([sfp, sales[sales.week_start > pd.Timestamp(sfp[3] or 0)].to_json() if more_tags else None, last_day, shfp, products.to_json()], default=str).encode()).hexdigest()[:16]
     return Snapshot(company_id=UUID(cid), slug=co.slug, profile=co.profile or {}, products=products, shops=shops,
                     sales=sales, sales_tag=derived_tag(sales_tag) if len(sales_tag) > 1 else sales_tag[0],
                     costs=costs, ref=ref, fingerprint=fp)

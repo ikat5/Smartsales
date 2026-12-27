@@ -50,7 +50,7 @@ def directions(body: FromIn, c: CompanyCtx = Depends(company_for("sr")), at: dat
     with get_engine().connect() as conn:
         to = m = orders._market_or_409(conn, c.id, c.principal.salesman_id, today(at))
         if body.shop_id is not None:
-            to = orders._shop_on_market(conn, c.id, m["id"], body.shop_id)
+            to = orders._shop_on_market(conn, c.id, m["id"], body.shop_id, c.principal.salesman_id, today(at))
     if to["lon"] is None:
         raise HTTPException(409, "This place has no position on the map yet. Ask your manager to set it.")
     return road_way((body.lon, body.lat), (to["lon"], to["lat"])) | dict(source_tag="estimated")

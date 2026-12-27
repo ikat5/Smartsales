@@ -1,25 +1,36 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { PhotoPicker } from "@/components/ShopPhotos";
 import { Button, ErrorBox, Field, Notice, Select, inputCls } from "@/components/ui";
-import { api } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { RETURN_REASONS, digits, parseQty, returnProblem, type Product } from "@/lib/order";
+import { QUEUED, send } from "@/lib/outbox";
+import { sendPhotos } from "@/lib/photo";
 
-/** SR return entry on the shop screen (FR-RTN-04, FR-RTN-05): product, pieces, reason from the list, free note. */
-export function ReturnForm({ shopId, products }: { shopId: number; products: Product[] }) {
+/** A request to give goods back; the dealer decides. With `shopId` a salesman asks for the shop, without it the shop itself.
+ * (FR-RTN-04, FR-RTN-05): product, pieces, reason from the list, free note. */
+export function ReturnForm({ shopId, products, onSaved }: { shopId?: number; products: Pick<Product, "id" | "name">[]; onSaved?: () => void }) {
   const { t, lang } = useLang();
   const [f, setF] = useState({ product_id: 0, qty: 0, reason: "damaged", note: "" });
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
+  const [photos, setPhotos] = useState<Blob[]>([]);
   const [busy, setBusy] = useState(false);
+  const key = useRef<string | null>(null); // the same request again after a lost answer is not a second one
 
   async function save() {
     const bad = returnProblem(f);
     if (bad) return setMsg({ error: true, text: t(bad) });
     setBusy(true);
     try {
-      await api("/field/sr/returns", { method: "POST", json: { shop_id: shopId, ...f, note: f.note.trim() || null } });
-      setMsg({ error: false, text: t("returnSaved") });
+      key.current ??= crypto.randomUUID();
+      const root = shopId ? "/field/sr/returns" : "/shops/me/returns";
+      const r = await send<{ id: number }>(root, { ...(shopId ? { shop_id: shopId } : {}), ...f, note: f.note.trim() || null, client_key: key.current }, { label: t("offReturn"), shop: shopId });
+      key.current = null;
+      const lost = photos.length > 0 && (r === QUEUED || !(await sendPhotos(`${root}/${r.id}/photos`, photos)));
+      setMsg({ error: false, text: lost ? t("pfFailed") : t(r === QUEUED ? "offSaved" : "returnSaved") });
+      setPhotos([]);
       setF({ ...f, product_id: 0, qty: 0, note: "" });
+      onSaved?.();
     } catch (e) {
       setMsg({ error: true, text: (e as Error).message });
     } finally {
@@ -39,6 +50,7 @@ export function ReturnForm({ shopId, products }: { shopId: number; products: Pro
       <Field label={t("returnNote")}>
         <input className={inputCls} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </Field>
+      <PhotoPicker lang={lang} photos={photos} onChange={setPhotos} max={4} />
       {msg && (msg.error ? <ErrorBox error={msg.text} /> : <Notice>{msg.text}</Notice>)}
       <Button size="lg" onClick={save} loading={busy} testId="return-save">{t("returnSave")}</Button>
     </div>

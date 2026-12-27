@@ -11,7 +11,7 @@ from sqlalchemy import text
 from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
-from app.field.attendance import attendance_of, end_work, ended_at, today_market
+from app.field.attendance import attendance_of, end_work, ended_at, on_list, today_market
 from app.field import day_route
 from app.field.breach_api import sync_breach
 from app.field.demo_walk import demo_on
@@ -175,7 +175,7 @@ VISITS_SQL = """select v.shop_id, s.name, v.visit_ts ts, st_x(s.geom) lon, st_y(
 PLAN_SQL = """select r.id route_id, rs.shop_id, s.name, st_x(s.geom) lon, st_y(s.geom) lat, u.name area
               from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id
               join shops s on s.id = rs.shop_id left join admin_units u on u.id = s.union_or_ward_id
-              where r.company_id = :cid and r.market_id = :mid order by r.id, rs.seq"""
+              where r.company_id = :cid and """ + on_list("sid", "day", "mid") + " order by r.market_id <> :mid, r.id, rs.seq"
 
 
 @router.get("/live/{salesman_id}")
@@ -190,7 +190,7 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
         m = today_market(conn, c.id, salesman_id, day)
         path = [dict(r) for r in conn.execute(text(PINGS_SQL), p).mappings()]
         visits = [dict(r) for r in conn.execute(text(VISITS_SQL), p).mappings()]
-        plan = conn.execute(text(PLAN_SQL), dict(cid=c.id, mid=m["id"])).mappings().all() if m else []
+        plan = conn.execute(text(PLAN_SQL), dict(cid=c.id, mid=m["id"], sid=salesman_id, day=day)).mappings().all() if m else []
         fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m"), {"m": m["id"]}).scalar() if m else None
     visit_path = shop_lines([[(v["shop_id"], v["lon"], v["lat"]) for v in visits if v["lon"] is not None]], supply.stored_chain(c.id)[0])[0]
     names = {r["shop_id"]: dict(r) for r in plan}
@@ -243,7 +243,7 @@ DAY_MARKET_SQL = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, s
     where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 DAY_PLAN_SQL = """select r.id route_id, r.name route, rs.seq, s.id shop_id from routes r
     join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
-    where r.company_id = :cid and r.market_id = :mid order by r.id, rs.seq"""
+    where r.company_id = :cid and """ + on_list("sid", "day", "mid") + " order by r.market_id <> :mid, r.id, rs.seq"
 DAY_VISITS_SQL = """select v.shop_id, coalesce(s.name, s.ext_id) as name, v.visit_ts ts, v.left_at, v.distance_m, v.source_tag, st_x(s.geom) lon, st_y(s.geom) lat,
     st_x(v.arrive_point) at_lon, st_y(v.arrive_point) at_lat from visits v join shops s on s.id = v.shop_id
     where v.company_id = :cid and v.salesman_id = :sid and v.visit_ts between :lo and :hi order by v.visit_ts, v.id"""

@@ -6,6 +6,14 @@ export default function CompanyTradePage() {
   return (
     <Page title="Trade" icon="truck" intro="Dealers, what SRs order from shops, and what shops refuse.">
       <div className="grid gap-4 sm:grid-cols-2">
+        {([["overview", "Dealers at a glance", "Waiting and late orders, what shops owe, overdue payments, low stock and open answers of each dealer."],
+          ["prices", "Products and prices", "Set a price that starts on a day, or stop selling a product. Old orders keep their price."],
+          ["receipts", "Goods received", "What each dealer counted when the goods arrived, against what was sent."],
+          ["audit", "Who did what", "The latest changes of orders, money, stock and prices, with the person."]] as const).map(([path, title, text]) => (
+          <Card key={path} title={<Link href={`/company/trade/${path}`} className="text-teal-800 hover:underline">{title}</Link>}>
+            <p className="text-sm text-slate-600">{text}</p>
+          </Card>
+        ))}
         <Card title={<Link href="/company/trade/dealers" className="text-teal-800 hover:underline">Dealers</Link>}>
           <p className="text-sm text-slate-600">The dealer list, the markets each dealer serves, and their logins.</p>
         </Card>

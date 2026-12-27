@@ -153,10 +153,10 @@ def test_order_with_three_lines_one_refused(world, eng, f, day):
     assert r.status_code == 200, r.text
     j = r.json()
     assert j["minutes"] == 17.5 and j["failed_today"] == 1
-    assert j["order"]["status"] == "placed" and j["order"]["total"] == pytest.approx(10 * 10.5 + 6 * 8)
+    assert j["order"]["status"] == "requested" and j["order"]["total"] == pytest.approx(10 * 10.5 + 6 * 8)
     [o] = rows(eng, "select * from orders where salesman_id = :s and order_day = :d", s=f["hasan"], d=day)
     assert (o["dealer_id"], o["delivery_day"], o["route_id"], o["shop_id"]) == (f["dealer"], day + timedelta(days=1), f["route"], f["shops"][0])
-    assert o["order_no"] == j["order"]["order_no"] and o["status"] == "placed"
+    assert o["order_no"] == j["order"]["order_no"] and o["status"] == "requested"
     lines = rows(eng, "select product_id, qty, unit_price from order_lines where order_id = :o order by product_id", o=o["id"])
     assert [(x["product_id"], x["qty"], float(x["unit_price"])) for x in lines] == [(f["p1"], 10, 10.5), (f["p3"], 6, 8.0)]
     [fp] = rows(eng, "select product_id, qty, order_id, visit_id, day from failed_pushes where salesman_id = :s", s=f["hasan"])
@@ -165,8 +165,8 @@ def test_order_with_three_lines_one_refused(world, eng, f, day):
     assert vis["left_at"] - vis["visit_ts"] == timedelta(minutes=17, seconds=30)
     assert (vis["order_id"], vis["productive"], vis["lines"], vis["planned_min"]) == (o["id"], True, 2, 20)
     assert vis["distance_m"] == pytest.approx(0, abs=1) and vis["arrive_point"] is not None
-    # what the dealer inbox (B4) reads: the dealer's orders for tomorrow
-    assert len(rows(eng, "select 1 from orders where dealer_id = :d and delivery_day = :t and status = 'placed'",
+    # it waits for the dealer's answer, as an order from the shop's own phone does
+    assert len(rows(eng, "select 1 from orders where dealer_id = :d and delivery_day = :t and status = 'requested'",
                     d=f["dealer"], t=day + timedelta(days=1))) >= 1
 
 
@@ -177,7 +177,7 @@ def test_price_and_order_time_come_from_the_server_not_the_phone(world, eng, f, 
             order_day="2020-01-01", delivery_day="2020-01-02", dealer_id=999999, salesman_id=f["rafi"], status="delivered")
     assert r.status_code == 200, r.text
     [o] = rows(eng, "select * from orders where salesman_id = :s and order_day = :d", s=f["hasan"], d=day)
-    assert (o["status"], o["dealer_id"]) == ("placed", f["dealer"])
+    assert (o["status"], o["dealer_id"]) == ("requested", f["dealer"])
     assert float(rows(eng, "select unit_price from order_lines where order_id = :o", o=o["id"])[0]["unit_price"]) == 10.5
 
 

@@ -1,32 +1,45 @@
 "use client";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/Icon";
 import { STATUS_OF, useWide } from "@/components/OrderBoard";
 import { TracingBeam } from "@/components/fx/tracing-beam";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
 import { StatusPill } from "@/components/kit/status-pill";
-import { Button, ErrorBox, Field, inputCls } from "@/components/ui";
-import { api } from "@/lib/api";
+import { PhotoPicker, PhotoRow } from "@/components/ShopPhotos";
+import { Button, Details, ErrorBox, Field, LinkButton, Notice, Select, inputCls } from "@/components/ui";
+import { ApiError, api } from "@/lib/api";
 import { orderTimeline } from "@/lib/board";
 import {
+  PAY_METHODS,
   buildDeliveryPayload,
   initDeliveryDraft,
+  missing,
+  openPart,
+  parseAmount,
   orderStatusKey,
   parseNonNegInt,
+  payKey,
   previewStatus,
   reasonLabelKey,
   secondaryTotal,
+  unpaid,
   validateDeliveryDraft,
   type DealerOrder,
   type DeliveryDraft,
   type DeliveryIssue,
+  type ToDeliver,
 } from "@/lib/delivery";
 import { bdt, stamp } from "@/lib/format";
 import { translate, useLang, type Key, type Lang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits, money } from "@/lib/order";
-import { answerProblem } from "@/lib/shop";
+import { QUEUED, send } from "@/lib/outbox";
+import { sendPhotos } from "@/lib/photo";
+import { answerProblem, mapLink } from "@/lib/shop";
+import { overLimit } from "@/lib/trading";
+import { getPosition } from "@/lib/useLocation";
 
 function formatIssue(issue: DeliveryIssue, lang: Lang): string {
   switch (issue.kind) {
@@ -48,24 +61,35 @@ function formatIssue(issue: DeliveryIssue, lang: Lang): string {
   }
 }
 
+/** Where the salesman is, as a proof. Nothing waits long for it, and without it the delivery is saved too. */
+const whereNow = () => Promise.race([getPosition().then(({ lon, lat }) => ({ lon, lat }), () => ({})), new Promise<object>((ok) => setTimeout(() => ok({}), 4000))]);
+
+/** One trip to the shop. `root` is the API of the one who brings the goods: the dealer or a salesman. */
 export function DeliveryForm({
   order,
+  root,
   returnReasons,
   onSaved,
   onCancel,
 }: {
-  order: DealerOrder;
+  order: ToDeliver;
+  root: "/trade/dealer" | "/field/sr";
   returnReasons: string[];
-  onSaved: (updated: DealerOrder) => void;
+  onSaved: () => void;
   onCancel: () => void;
 }) {
   const { t, lang } = useLang();
   const [draft, setDraft] = useState<DeliveryDraft>(() => initDeliveryDraft(order));
+  const [photos, setPhotos] = useState<Blob[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const sent = useRef<{ body: string; key: string } | null>(null); // the same trip again after a lost answer is not a second one
 
+  const router = useRouter();
+  const later = missing(order, draft);
   const summary = secondaryTotal(order, draft);
   const nextStatus = previewStatus(order, draft);
+  const rest = unpaid(order, draft);
 
   function updateLine(productId: number, patch: Partial<DeliveryDraft["lines"][number]>) {
     setDraft((prev) => ({
@@ -85,13 +109,16 @@ export function DeliveryForm({
     }
     setBusy(true);
     setProblem(null);
-    const request = api<DealerOrder>(`/trade/dealer/orders/${order.id}/deliver`, {
-      method: "POST",
-      json: buildDeliveryPayload(order, draft),
-    });
-    toast.promise(request, { loading: t("deliverySaving"), success: t("deliverySaved", { no: order.order_no }), error: (e: Error) => e.message });
+    const body = buildDeliveryPayload(order, draft), text = JSON.stringify(body);
+    if (sent.current?.body !== text) sent.current = { body: text, key: crypto.randomUUID() };
+    const spot = root === "/field/sr" ? await whereNow() : {};
+    const request = send(`${root}/orders/${order.id}/deliver`, { ...body, ...spot, client_key: sent.current.key }, { label: t("offDeliver", { no: order.order_no }) });
+    toast.promise(request, { loading: t("deliverySaving"), success: (r) => (r === QUEUED ? t("offSaved") : t("deliverySaved", { no: order.order_no })), error: (e: Error) => e.message });
     try {
-      onSaved(await request);
+      const r = await request;
+      if (photos.length && (r === QUEUED || !(await sendPhotos(`${root}/orders/${order.id}/photos`, photos)))) toast.warning(t("pfFailed"));
+      if (root === "/field/sr" && r !== QUEUED) toast(t("invOrder", { no: order.order_no }), { duration: 10_000, classNames: { actionButton: "!min-h-12 !px-4 !text-base" }, action: { label: t("invoice"), onClick: () => router.push(`/sr/invoice?order=${order.id}`) } });
+      onSaved();
     } catch (e) {
       setProblem((e as Error).message);
     } finally {
@@ -110,7 +137,7 @@ export function DeliveryForm({
                 <div className="min-w-0">
                   <div className="font-medium text-ink">{line.product_name}</div>
                   <div className="text-base tabular-nums text-ink-2">
-                    {line.sku} · {t("perPiece", { price: bdt(line.unit_price) })} · {t("orderedQty")}: {line.qty}
+                    {t("perPiece", { price: bdt(line.unit_price) })} · {t("orderedQty")}: {line.qty}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -199,8 +226,30 @@ export function DeliveryForm({
             {t("deliverySummary", { delivered: summary.deliveredQty, value: bdt(summary.deliveredValue) })}
           </div>
           <div className="mt-0.5">{t("previewStatusLabel", { status: t(orderStatusKey(nextStatus)) })}</div>
+          {rest > 0 && <div className="mt-0.5 font-medium text-watch-700">{t("owesAmount", { amount: money(rest, lang) })}</div>}
         </div>
+        {Number(parseAmount(draft.collected_amount)) > 0 && (
+          <Select label={t("payMethod")} value={draft.method ?? "cash"} onChange={(m) => setDraft((prev) => ({ ...prev, method: m }))} testId={`method-${order.id}`}
+            options={PAY_METHODS.map((m) => ({ value: m, label: t(payKey(m)) }))} />
+        )}
+        {later > 0 && (
+          <Field label={digits(t("nextDelivery", { n: later }), lang)} hint={t("nextDeliveryHint")}>
+            <input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={draft.next_day ?? ""} data-testid={`next-day-${order.id}`}
+              onChange={(e) => setDraft((prev) => ({ ...prev, next_day: e.target.value }))} />
+          </Field>
+        )}
+        {rest > 0 && (
+          <Field label={t("payDay")} hint={readableDay(draft.promised_day ?? "", dhakaToday(), lang) || undefined}>
+            <input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={draft.promised_day ?? ""} data-testid={`promised-day-${order.id}`}
+              onChange={(e) => setDraft((prev) => ({ ...prev, promised_day: e.target.value }))} />
+          </Field>
+        )}
       </div>
+
+      <Details summary={t("pfTitle")}>
+        <p className="mb-3 text-base text-ink-2">{t("pfOffline")}</p>
+        <PhotoPicker lang={lang} photos={photos} onChange={setPhotos} max={4} />
+      </Details>
 
       {problem && <ErrorBox error={problem} />}
 
@@ -216,25 +265,93 @@ export function DeliveryForm({
   );
 }
 
-/** The dealer's answer to an order a shop sent itself: all of it, fewer pieces, or no. */
+const FAILS = ["failShopClosed", "failOwnerAway", "failNoMoney", "failRefused", "failVehicle", "failOther"] as const;
+
+/** Nobody took the goods: the reason, and the day of the next try. The order stays open. */
+export function FailedForm({ id, root, onSaved }: { id: number; root: "/trade/dealer" | "/field/sr"; onSaved: () => void }) {
+  const { t } = useLang();
+  const [why, setWhy] = useState<(typeof FAILS)[number]>("failShopClosed");
+  const [other, setOther] = useState("");
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  async function save() {
+    const reason = why === "failOther" ? other.trim() : t(why);
+    if (reason.length < 3) return setProblem(t("failedWhy"));
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await send(`${root}/orders/${id}/failed`, { reason, next_day: day || null, client_key: key }, { label: `${t("notDelivered")}: ${reason}` });
+      toast.success(t(r === QUEUED ? "offSaved" : "failedSaved"));
+      onSaved();
+    } catch (e) {
+      setProblem((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Details summary={t("notDelivered")}>
+      <div className="space-y-3" data-testid={`failed-form-${id}`}>
+        <Select label={t("failedWhy")} value={why} onChange={setWhy} testId="failed-why" options={FAILS.map((f) => ({ value: f, label: t(f) }))} />
+        {why === "failOther" && <Field label={t("reqReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={other} onChange={(e) => setOther(e.target.value)} /></Field>}
+        <Field label={t("failedNext")}><input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+        {problem && <ErrorBox error={problem} />}
+        <Button size="lg" kind="secondary" onClick={save} loading={busy} testId="failed-save">{t("failedSave")}</Button>
+      </div>
+    </Details>
+  );
+}
+
+/** The missing goods will not come after all. */
+function CloseRest({ id, onSaved }: { id: number; onSaved: () => void }) {
+  const { t } = useLang();
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = () => api(`/trade/dealer/orders/${id}/close-rest`, { method: "POST", json: { reason: reason.trim() } }).then(onSaved, (e: Error) => setProblem(e.message));
+  return (
+    <Details summary={t("closeRest")}>
+      <div className="space-y-3">
+        <Field label={t("closeRestWhy")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} data-testid="close-reason" onChange={(e) => setReason(e.target.value)} /></Field>
+        {problem && <ErrorBox error={problem} />}
+        <Button size="lg" kind="secondary" onClick={save} disabled={reason.trim().length < 3} testId="close-rest">{t("closeRest")}</Button>
+      </div>
+    </Details>
+  );
+}
+
+/** Who wrote the order, and how the shop agreed to it. */
+function Origin({ order }: { order: DealerOrder }) {
+  const { t } = useLang();
+  if (!order.channel) return null;
+  const by = order.channel === "salesman" ? t("bySr", { name: order.salesman_name ?? "" }) : t(order.channel === "dealer" ? "byDealer" : "byShop");
+  if (order.channel === "salesman" && !order.confirmed_how) return <div data-testid="origin"><p className="text-base text-ink">{by}</p><Notice kind="warn">{t("agreedNone")}</Notice></div>;
+  return <p className="text-base text-ink" data-testid="origin">{by}{order.channel !== "shop_app" && order.confirmed_how && ` · ${t(`agreed_${order.confirmed_how}`)}`}</p>;
+}
+
+/** The dealer's answer to an order: all of it, fewer pieces, or no. */
 function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => void }) {
   const { t, lang } = useLang();
   const [send, setSend] = useState<Record<number, number>>({});
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  async function answer(accept: boolean) {
+  const [short, setShort] = useState(false); // the server found too little stock
+  const worth = order.lines.reduce((s, l) => s + (send[l.product_id] ?? l.qty) * l.unit_price, 0);
+  const over = overLimit(order.credit_limit, order.shop_owed, 0, worth);
+  async function answer(accept: boolean, later = false) {
     const wrong = answerProblem(order.lines, send, reason, accept);
     if (wrong) return setProblem(t(wrong));
     setBusy(accept ? "accept" : "reject");
     setProblem(null);
     const lines = order.lines.map((l) => ({ product_id: l.product_id, qty: send[l.product_id] ?? l.qty }));
     try {
-      await api(`/trade/dealer/orders/${order.id}/${accept ? "accept" : "reject"}`, { method: "POST", json: accept ? { lines, reason: reason.trim() || null } : { reason: reason.trim() } });
+      await api(`/trade/dealer/orders/${order.id}/${accept ? "accept" : "reject"}`, { method: "POST", json: accept ? { lines, reason: reason.trim() || null, later } : { reason: reason.trim() } });
       toast.success(t("ansDone", { no: order.order_no }));
       onSaved();
     } catch (e) {
       setProblem((e as Error).message);
+      setShort(accept && e instanceof ApiError && e.status === 409);
       setBusy(null);
     }
   }
@@ -250,17 +367,20 @@ function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => voi
           </span>
         </label>
       ))}
+      {!!order.shop_owed && order.shop_owed > 0 && <p className="text-base text-ink" data-testid="shop-owed">{t("owesAmount", { amount: money(order.shop_owed, lang) })}</p>}
+      {over > 0 && <Notice kind="warn"><span data-testid="limit-over">{t("limitOver", { amount: money(over, lang), limit: money(order.credit_limit ?? 0, lang) })}</span></Notice>}
       <Field label={t("ansReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} data-testid="answer-reason" onChange={(e) => setReason(e.target.value)} /></Field>
       {problem && <ErrorBox error={problem} />}
       <div className="flex flex-wrap gap-2">
         <Button size="lg" onClick={() => answer(true)} disabled={!!busy} loading={busy === "accept"} testId="answer-accept">{t("ansAccept")}</Button>
+        {short && <Button size="lg" kind="secondary" onClick={() => answer(true, true)} disabled={!!busy} testId="answer-later">{t("ansLater")}</Button>}
         <Button size="lg" kind="danger" onClick={() => answer(false)} disabled={!!busy} loading={busy === "reject"} testId="answer-reject">{t("ansReject")}</Button>
       </div>
     </div>
   );
 }
 
-const TITLE: Record<string, Key> = { placed: "timelinePlaced", due: "timelineDue", delivered: "timelineDelivered", part_delivered: "timelinePartDelivered", returned: "timelineReturned" };
+const TITLE: Record<string, Key> = { placed: "timelinePlaced", due: "timelineDue", delivered: "timelineDelivered", part_delivered: "timelinePartDelivered", returned: "timelineReturned", failed: "timelineFailed" };
 
 export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }: { order: DealerOrder | null; returnReasons: string[]; onClose: () => void; onSaved: () => void; onPrint?: () => void }) {
   const { t, lang } = useLang();
@@ -283,6 +403,8 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
             </DrawerHeader>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
               <StatusPill status={STATUS_OF[order.status]} label={t(orderStatusKey(order.status))} testId={`drawer-status-${order.id}`} />
+              <Origin order={order} />
+              {order.rest_open && <Notice kind="warn">{t("restComes", { day: digits(day(order.delivery_day), lang) })}</Notice>}
               <TracingBeam
                 testId="order-timeline"
                 items={orderTimeline(order).map((e, i) => ({
@@ -290,7 +412,7 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
                   title: t(TITLE[e.key]),
                   sub: digits(day(e.at), lang),
                   detail: e.detail && digits(e.detail, lang),
-                  done: e.key !== "due" || order.delivery != null,
+                  done: e.key !== "due" || (order.delivery != null && !order.rest_open),
                 }))}
               />
               <ul className="divide-y divide-hairline text-sm">
@@ -308,8 +430,17 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
                 <span>{t("totalsOrdered")}: <span className="font-mono text-ink">{money(order.ordered_total_value, lang)}</span></span>
                 <span>{t("totalsDelivered")}: <span className="font-mono text-ink">{money(order.delivered_total_value, lang)}</span></span>
               </div>
+              {!!order.photos?.length && <PhotoRow base="/trade/dealer/photos" photos={order.photos} lang={lang} />}
+              {order.trips?.filter((x) => x.lon != null && x.lat != null).map((x) => <a key={x.at} className="inline-flex min-h-12 items-center text-base text-ink underline" target="_blank" rel="noreferrer" href={mapLink({ lon: x.lon!, lat: x.lat! })}>{t("pfPlace")} · {digits(stamp(x.at), lang)}</a>)}
+              {order.delivered_qty > 0 && <LinkButton href={`/dealer/invoice?order=${order.id}`} kind="secondary" size="lg">{t("invoices")}</LinkButton>}
               {order.status === "requested" && <AnswerForm key={order.id} order={order} onSaved={onSaved} />}
-              {order.status === "placed" && <DeliveryForm key={order.id} order={order} returnReasons={returnReasons} onCancel={onClose} onSaved={onSaved} />}
+              {(order.status === "placed" || order.rest_open) && (
+                <>
+                  <DeliveryForm key={order.id} order={openPart(order)} root="/trade/dealer" returnReasons={returnReasons} onCancel={onClose} onSaved={onSaved} />
+                  <FailedForm key={`f${order.id}`} id={order.id} root="/trade/dealer" onSaved={onSaved} />
+                </>
+              )}
+              {order.rest_open && <CloseRest key={`c${order.id}`} id={order.id} onSaved={onSaved} />}
             </div>
             {onPrint && (
               <DrawerFooter className="border-t border-hairline pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

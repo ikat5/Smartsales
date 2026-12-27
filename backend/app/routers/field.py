@@ -20,6 +20,7 @@ from app.field.directions import router as directions_router
 from app.field.geofence import parse_fence_geojson
 from app.field.breach_api import router as breach_router
 from app.field.orders_api import router as orders_router
+from app.field.sr_day import sr_with_plan
 from app.field.store import refresh_auto_fence
 from app.field.tracking_api import router as tracking_router
 from app.field.visit_alerts_api import router as visit_alerts_router
@@ -43,7 +44,7 @@ class CheckInIn(BaseModel):
 
 
 @router.get("/sr/today")
-def sr_today(c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
+def sr_today(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now)):
     sid, day = c.principal.salesman_id, today(at)
     with get_engine().connect() as conn:
         m, a = today_market(conn, c.id, sid, day), attendance_of(conn, c.id, sid, day)
@@ -53,7 +54,7 @@ def sr_today(c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(
 
 
 @router.post("/sr/check-in")
-def sr_check_in(body: CheckInIn, c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
+def sr_check_in(body: CheckInIn, c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         return check_in_sr(conn, c.id, c.principal.salesman_id, body.lon, body.lat, at, today(at),
                            "simulated" if c.is_demo else "real")
@@ -131,11 +132,13 @@ class SalesmanIn(_In):
     ext_id: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=200)
     phone: Phone = None
+    dealer_id: int | None = None  # the dealer who plans this salesman's days
 
 
 class SalesmanUpdate(_In):
     name: str | None = Field(None, min_length=1, max_length=200)
     phone: Phone = None
+    dealer_id: int | None = None
 
 
 class LoginIn(BaseModel):
@@ -306,7 +309,7 @@ def set_shop_contact(shop_id: int, body: ContactIn, c: CompanyCtx = Depends(writ
 @router.get("/salesmen")
 def list_salesmen(c: CompanyCtx = Depends(company)):
     with get_engine().connect() as conn:
-        rows = conn.execute(text("""select s.id, s.ext_id, s.name, s.phone, s.source_tag,
+        rows = conn.execute(text("""select s.id, s.ext_id, s.name, s.phone, s.dealer_id, s.source_tag,
                 exists (select 1 from users u where u.salesman_id = s.id) has_login
                 from salesmen s where s.company_id = :c order by s.ext_id"""), {"c": c.id}).mappings().all()
     return [dict(r) for r in rows]
@@ -315,13 +318,19 @@ def list_salesmen(c: CompanyCtx = Depends(company)):
 _DUP = "A salesman with that ID or mobile number already exists in your company."
 
 
+def _need_dealer(conn, cid, dealer_id: int | None) -> None:
+    if dealer_id is not None:
+        _need(conn, "select 1 from dealers where id = :i and company_id = :c", "Dealer", 422, i=dealer_id, c=cid)
+
+
 @router.post("/salesmen", status_code=201)
 def create_salesman(body: SalesmanIn, c: CompanyCtx = Depends(writable_company)):
     try:
         with get_engine().begin() as conn:
-            sid = conn.execute(text("""insert into salesmen (company_id, ext_id, name, phone, attrs, source_tag)
-                                       values (:c, :e, :n, :p, '{}', :t) returning id"""),
-                               {"c": c.id, "e": body.ext_id, "n": body.name, "p": body.phone, "t": TAG}).scalar()
+            _need_dealer(conn, c.id, body.dealer_id)
+            sid = conn.execute(text("""insert into salesmen (company_id, ext_id, name, phone, dealer_id, attrs, source_tag)
+                                       values (:c, :e, :n, :p, :d, '{}', :t) returning id"""),
+                               {"c": c.id, "d": body.dealer_id, "e": body.ext_id, "n": body.name, "p": body.phone, "t": TAG}).scalar()
     except IntegrityError:
         raise HTTPException(409, _DUP)
     return {"id": sid, "phone": body.phone}
@@ -335,6 +344,9 @@ def update_salesman(salesman_id: int, body: SalesmanUpdate, c: CompanyCtx = Depe
             _need(conn, "select 1 from salesmen where id = :i and company_id = :c", "Salesman", i=salesman_id, c=c.id)
             if "name" in sent and body.name:
                 conn.execute(text("update salesmen set name = :n where id = :i"), {"n": body.name, "i": salesman_id})
+            if "dealer_id" in sent:
+                _need_dealer(conn, c.id, body.dealer_id)
+                conn.execute(text("update salesmen set dealer_id = :d where id = :i"), {"d": body.dealer_id, "i": salesman_id})
             if "phone" in sent:
                 conn.execute(text("update salesmen set phone = :p where id = :i"), {"p": body.phone, "i": salesman_id})
                 # the SR's login number follows the contact number
@@ -373,9 +385,11 @@ def list_assignments(day: date | None = None, current: date = Depends(today), c:
 
 @router.put("/assignments")
 def assign(body: AssignIn, c: CompanyCtx = Depends(writable_company)):
-    """One market per SR per day: assigning the same SR and day again replaces the earlier market."""
+    """One market per SR per day: assigning the same SR and day again replaces the earlier market. A salesman with a dealer
+    is planned by that dealer only."""
     with get_engine().begin() as conn:
-        _need(conn, "select 1 from salesmen where id = :i and company_id = :c", "Salesman", 422, i=body.salesman_id, c=c.id)
+        if _need(conn, "select dealer_id from salesmen where id = :i and company_id = :c", "Salesman", 422, i=body.salesman_id, c=c.id)[0]:
+            raise HTTPException(409, "The dealer of this salesman plans the days. Ask the dealer, or take the salesman away from the dealer first.")
         _need(conn, "select 1 from markets where id = :i and company_id = :c", "Market", 422, i=body.market_id, c=c.id)
         conn.execute(text("""insert into sr_assignments (company_id, salesman_id, day, market_id, source_tag)
                              values (:c, :s, :d, :m, :t) on conflict (salesman_id, day)
