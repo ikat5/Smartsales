@@ -1,11 +1,15 @@
 <resources>
-    <color name="ink">#101A3A</color>
-    <color name="go">#15803D</color>
-    <color name="stop">#B91C1C</color>
+    <color name="ink">#161A18</color>
+    <color name="go">#06694C</color>
+    <color name="stop">#BE1E2D</color>
+    <color name="icon">#101A3A</color>
+    <color name="soft">#F4F5F2</color>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/ink</item>
         <item name="android:colorPrimary">@color/ink</item>
         <item name="android:windowBackground">@android:color/white</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

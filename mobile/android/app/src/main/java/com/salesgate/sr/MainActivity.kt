@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.location.Location
 import android.net.Uri
 import android.os.Build
@@ -23,6 +24,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -82,7 +84,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         findViewById<View>(R.id.root).setOnApplyWindowInsetsListener { v, i -> // Android 15+ draws behind the system bars and the keyboard
             if (Build.VERSION.SDK_INT >= 30) {
                 val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-                v.setPadding(s.left, s.top, s.right, s.bottom)
+                v.setPadding(s.left, 0, s.right, s.bottom)
+                for (id in listOf(R.id.login, R.id.work)) findViewById<View>(id).setPadding(0, s.top, 0, 0) // this strip takes the colour of the page
                 WindowInsets.CONSUMED
             } else v.onApplyWindowInsets(i)
         }
@@ -129,6 +132,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     // ---- sign-in ----
     private fun showLogin(message: Int? = null) {
         joining = false
+        tint(Color.WHITE, Color.WHITE)
         findViewById<View>(R.id.login).visibility = View.VISIBLE
         findViewById<View>(R.id.work).visibility = View.GONE
         findViewById<TextView>(R.id.login_error).text = message?.let(::getString) ?: ""
@@ -192,6 +196,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     // ---- sign-up of a shop, on the website's page ----
     private fun showJoin() {
         joining = true
+        tint(Color.WHITE, Color.WHITE)
         showPages(bar = false)
         web.loadUrl(BuildConfig.SERVER + "/join")
     }
@@ -303,6 +308,36 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
     }
 
+    /** What the website may ask the phone (frontend/src/lib/visitProof.ts and phoneApp.ts). Nothing here gives away or changes data. */
+    private inner class Bridge {
+        /** The newest position of this phone came from a fake-GPS app. The server decides what that means for the visit. */
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        fun mocked(): Boolean {
+            if (!hasFineLocation()) return false
+            val l = locations().run { getProviders(true).mapNotNull(::getLastKnownLocation).maxByOrNull { it.elapsedRealtimeNanos } } ?: return false
+            @Suppress("DEPRECATION")
+            return if (Build.VERSION.SDK_INT >= 31) l.isMock else l.isFromMockProvider
+        }
+
+        /** The colours at the top and the bottom of the page, so that it seems to run on behind the system bars. */
+        @JavascriptInterface
+        fun edges(top: String, bottom: String) {
+            val (t, b) = runCatching { Color.parseColor(top) to Color.parseColor(bottom) }.getOrNull() ?: return
+            main.post { if (!isDestroyed && !joining && store.token != null) tint(t, b) }
+        }
+    }
+
+    private fun tint(top: Int, bottom: Int) {
+        findViewById<View>(R.id.work).setBackgroundColor(top)
+        findViewById<View>(R.id.root).setBackgroundColor(bottom)
+        val dark = Color.luminance(top) < 0.4f
+        findViewById<TextView>(R.id.status).setTextColor(if (dark) Color.WHITE else getColor(R.color.ink))
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) or
+            (if (Color.luminance(bottom) < 0.4f) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+    }
+
     // ---- the website's salesman pages ----
     @SuppressLint("SetJavaScriptEnabled")
     private fun setUpWeb() {
@@ -310,6 +345,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.userAgentString += " SalesgateApp/" + BuildConfig.VERSION_NAME // read by frontend/src/lib/phoneApp.ts
+        web.addJavascriptInterface(Bridge(), "SalesgateApp")
         web.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) {
                 if (origin.trimEnd('/') != BuildConfig.SERVER || hasFineLocation()) cb.invoke(origin, origin.trimEnd('/') == BuildConfig.SERVER, false)
