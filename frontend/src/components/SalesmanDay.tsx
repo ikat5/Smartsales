@@ -87,7 +87,7 @@ export function SalesmanDay({ list }: { list: ReturnType<typeof UseApi<DayList>>
   if (list.error) return <ErrorBox error={list.error} onRetry={list.reload} />;
   if (!people) return <Loading what="Loading salesmen" />;
   if (!sr) return <Empty title="No salesman yet">Add a salesman and assign a market on the <Link className="underline" href="/company/field/salesmen">Salesmen page</Link>.</Empty>;
-  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: mark.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts, theme), ...(shown !== "actual" ? [{ color: mark.chain, label: byVisits ? "Order of the visits (straight lines, not the real path)" : "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: walked, label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
+  const legend: MapKey[] = d ? [...(d.dealer?.lon != null ? [{ color: mark.dealer, label: "Supplying dealer" }] : []), ...dayLegend(d.counts, theme), ...(shown !== "actual" ? [{ color: mark.chain, label: byVisits ? "Order of the visits (by road, not the recorded path)" : "Planned route", dashed: true }] : []), ...(shown !== "plan" ? [{ color: walked, label: d.actual.tag === "simulated" ? "Recorded route (simulated demo GPS)" : "Recorded GPS route", shape: "line" as const }] : []),
     ...(d.live ? [{ color: mark.live, label: `Salesman now (${hhmm(d.live.ts)})` }] : []), { color: "rgba(100,116,139,.35)", label: `Geofence, ${num(d.radius_m)} m around each shop`, shape: "area" as const }, ...(d.market?.fence ? [{ color: mark.depot, label: "Market border", dashed: true }] : [])] : [];
   return (
     <>

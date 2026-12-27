@@ -1,8 +1,8 @@
 """Who supplies whom, for every map: factory, dealers, shops and the salesman of each shop, from the stored records.
 
 The supplying dealer of a shop is the dealer of its market (shop -> route -> market -> dealer), never the nearest one.
-Distances are straight lines, except a leg whose road line an analysis run stored (table `chain` of the distribution
-results); every distance says which it is. Nothing here calls a routing server."""
+Distances are measured straight, except a leg whose road line an analysis run stored (table `chain` of the distribution
+results); every distance says which it is. Only a road is ever drawn on a map (`app/road_lines.py`). Nothing here calls a routing server."""
 from __future__ import annotations
 
 import json
@@ -54,7 +54,7 @@ def locate_dealer(dealer: dict, index: dict[str, list[dict]], served: list[tuple
 
 
 def leg(a: str, b: str, pa, pb, stored: dict) -> dict:
-    """One step of a chain: the stored road line when it still joins these two points, else the straight line."""
+    """One step of a chain: the stored road line when it still joins these two points, else the straight distance and no line."""
     got = stored.get((a, b))
     if got and all(abs(u - v) < 2e-3 for end, p in ((got["path"][0], pa), (got["path"][-1], pb)) for u, v in zip(end, p)):
         return dict(km=round(got["km"], 1), kind=ROAD, path=got["path"])

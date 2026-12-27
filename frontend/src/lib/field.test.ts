@@ -35,22 +35,24 @@ const detail: MarketDetail = {
   id: 1, name: "M", lat: 24.8, lon: 91.8, start_radius_m: 100, fence_source: "auto",
   fence: { type: "Polygon", coordinates: [[[91.7, 24.7], [91.9, 24.7], [91.9, 24.9], [91.7, 24.9], [91.7, 24.7]]] },
   routes: [
-    { id: 1, name: "A", shops: [{ seq: 2, shop_id: 2, ext_id: "S2", name: null, owner_name: null, phone: null, lon: 91.82, lat: 24.82 }, { seq: 1, shop_id: 1, ext_id: "S1", name: null, owner_name: null, phone: null, lon: 91.81, lat: 24.81 }] },
+    { id: 1, name: "A", path: [[91.81, 24.81], [91.815, 24.83], [91.82, 24.82]], shops: [{ seq: 2, shop_id: 2, ext_id: "S2", name: null, owner_name: null, phone: null, lon: 91.82, lat: 24.82 }, { seq: 1, shop_id: 1, ext_id: "S1", name: null, owner_name: null, phone: null, lon: 91.81, lat: 24.81 }] },
     { id: 2, name: "B", shops: [{ seq: 1, shop_id: 3, ext_id: "S3", name: null, owner_name: null, phone: null, lon: 91.83, lat: 24.83 }] },
   ],
 };
 
 describe("routeGeoJson", () => {
   const kinds = routeGeoJson(detail).features.map((f) => f.properties?.kind);
-  it("has the fence, the start point, every shop and one line per route with two or more shops", () => {
+  it("has the fence, the start point, every shop and one line per route with a road", () => {
     expect(kinds.filter((k) => k === "fence")).toHaveLength(1);
     expect(kinds.filter((k) => k === "start")).toHaveLength(1);
     expect(kinds.filter((k) => k === "shop")).toHaveLength(3);
     expect(kinds.filter((k) => k === "route")).toHaveLength(1);
   });
-  it("draws the line in visit order", () => {
+  it("draws the road, never a straight line", () => {
     const line = routeGeoJson(detail).features.find((f) => f.properties?.kind === "route")!.geometry as GeoJSON.LineString;
-    expect(line.coordinates).toEqual([[91.81, 24.81], [91.82, 24.82]]);
+    expect(line.coordinates).toEqual([[91.81, 24.81], [91.815, 24.83], [91.82, 24.82]]);
+    const none = { ...detail, routes: detail.routes.map((r) => ({ ...r, path: [] })) };
+    expect(routeGeoJson(none).features.some((f) => f.properties?.kind === "route")).toBe(false);
   });
   it("copes with no fence and no routes", () => {
     const f = routeGeoJson({ ...detail, fence: null, routes: [] }).features;

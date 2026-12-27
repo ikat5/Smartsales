@@ -16,6 +16,7 @@ from app.field import day_route
 from app.field.breach_api import sync_breach
 from app.field.demo_walk import demo_on
 from app.field.tracking import FUTURE_S, MAX_AGE_H, area_cover, drop_reason, late_point_reason, phone_matches, route_adherence
+from app.road_lines import roads_through, shop_lines
 from app.security import CompanyCtx, company_for
 from app.trade import supply
 
@@ -191,7 +192,7 @@ def sr_day(salesman_id: int, c: CompanyCtx = Depends(company_for("company_user")
         visits = [dict(r) for r in conn.execute(text(VISITS_SQL), p).mappings()]
         plan = conn.execute(text(PLAN_SQL), dict(cid=c.id, mid=m["id"])).mappings().all() if m else []
         fence = conn.execute(text("select st_asgeojson(fence, 6) from markets where id = :m"), {"m": m["id"]}).scalar() if m else None
-    visit_path = day_route.road_line([(v["shop_id"], v["lon"], v["lat"]) for v in visits if v["lon"] is not None], supply.stored_chain(c.id)[0])
+    visit_path = shop_lines([[(v["shop_id"], v["lon"], v["lat"]) for v in visits if v["lon"] is not None]], supply.stored_chain(c.id)[0])[0]
     names = {r["shop_id"]: dict(r) for r in plan}
     routes: dict[int, list[int]] = {}
     for r in plan:
@@ -282,7 +283,10 @@ def day_route_of(salesman_id: int, day: date, c: CompanyCtx = Depends(company_fo
     out = day_route.build(plan, visits, pings, dealer, stored, day, today(at), float(cfg["shop_radius_m"]),
                           float(cfg["field_speed_kmh"]), float(cfg["road_detour"]), float(cfg["planned_visit_min"]))
     at_shop = {s["shop_id"]: (s["lon"], s["lat"]) for s in out["shops"]}
-    out["actual"]["visit_path"] = day_route.road_line([(i, *at_shop[i]) for i in out["actual"]["order"] if i in at_shop], stored)
+    out["actual"]["visit_path"] = shop_lines([[(i, *at_shop[i]) for i in out["actual"]["order"] if i in at_shop]], stored)[0]
+    if any(x["path"] is None for x in out["planned"]["legs"]):
+        start = [(dealer["lon"], dealer["lat"])] if dealer and dealer["lon"] is not None else []
+        out["planned"]["path"] = roads_through([start + [at_shop[i] for i in out["planned"]["order"]]])[0]
     if dealer:
         live = out["live"]
         dealer = {k: v for k, v in dealer.items() if k != "factory_leg"} | dict(

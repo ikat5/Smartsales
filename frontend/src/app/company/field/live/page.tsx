@@ -43,7 +43,7 @@ export default function CompanyFieldLivePage() {
     setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
     setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], mark.missed, mark.live], 8), nameLayer("srs-t", 1.2)]);
     setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": mark.chain, "line-width": 3 } }, arrowLayer("path-a", mark.chain)]);
-    setLayer(map, "visit-line", d?.visit_path?.length ? lines([d.visit_path]) : pathLine((d?.visits ?? []).flatMap((v) => (v.lon == null || v.lat == null ? [] : [{ lon: v.lon, lat: v.lat }]))), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.visited, "line-width": 3 } }, arrowLayer("visit-line-a", mark.visited)]);
+    setLayer(map, "visit-line", lines([d?.visit_path ?? []]), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.visited, "line-width": 3 } }, arrowLayer("visit-line-a", mark.visited)]);
     setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", mark.visited), nameLayer("visited-t")]);
     setLayer(map, "outside", shopPoints(d?.visits.filter((v) => v.outside) ?? []), [dot("outside-c", mark.pending, 7), nameLayer("outside-t")]);
     setLayer(map, "missed", shopPoints(d?.adherence?.missed ?? []), [dot("missed-c", mark.missed), nameLayer("missed-t")]);

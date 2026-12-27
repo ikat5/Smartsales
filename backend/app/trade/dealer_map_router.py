@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 
 from app.db import get_engine
+from app.road_lines import roads_through
 from app.security import CompanyCtx, assert_own_dealer, company_for
 from app.trade.dealer_map import build_dealer_map, load_local_road_network, road_line_from_network
 
@@ -82,7 +83,11 @@ def get_dealer_map(
             ]
 
     net = load_local_road_network()
-    road_path_fn = (lambda stops: road_line_from_network(net, stops)) if net is not None else None
+
+    def road_path_fn(stops: list[dict]):
+        line = road_line_from_network(net, stops) if net is not None else None
+        return line or [[lat, lon] for lon, lat in roads_through([[(s["lon"], s["lat"]) for s in stops]])[0]]
+
     return build_dealer_map(
         dict(dealer_row),
         markets,

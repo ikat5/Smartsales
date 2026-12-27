@@ -35,8 +35,8 @@ def shop_status(visit: dict | None, entered: bool, on_plan: bool, later_visited:
 
 
 def road_line(stops: list[tuple[int, float, float]], stored: dict) -> list[list[float]]:
-    """One line through (shop id, lon, lat) in this order: each leg follows its stored road line, in either direction,
-    else it is straight. A repeated shop adds nothing; fewer than two places give no line."""
+    """One line through (shop id, lon, lat) in this order, along the stored road lines, in either direction. Empty when a leg
+    has no stored road: a straight line is never drawn. A repeated shop adds nothing."""
     out: list[list[float]] = []
     for (a, xa, ya), (b, xb, yb) in zip(stops, stops[1:]):
         if a == b:
@@ -44,7 +44,9 @@ def road_line(stops: list[tuple[int, float, float]], stored: dict) -> list[list[
         path = leg(f"s{a}", f"s{b}", (xa, ya), (xb, yb), stored)["path"]
         if path is None:
             back = leg(f"s{b}", f"s{a}", (xb, yb), (xa, ya), stored)["path"]
-            path = back[::-1] if back else [[xa, ya], [xb, yb]]
+            if back is None:
+                return []
+            path = back[::-1]
         out += [list(p) for p in (path[1:] if out else path)]
     return out
 

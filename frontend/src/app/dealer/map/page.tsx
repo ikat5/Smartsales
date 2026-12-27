@@ -10,7 +10,7 @@ import {
   filterRoutes,
   fitPoints,
   formatStopLabel,
-  hasShortcutRoutes,
+  hasMissingRoads,
   orderedStops,
   toMapGeoJson,
   type DealerMapData,
@@ -40,7 +40,7 @@ export default function DealerMapPage() {
     () => filterRoutes(data?.routes ?? [], marketId || null, activeRouteId || null),
     [data?.routes, marketId, activeRouteId],
   );
-  const shortcutActive = hasShortcutRoutes(visibleRoutes);
+  const roadMissing = hasMissingRoads(visibleRoutes);
 
   useEffect(() => {
     if (!map || !data) return;
@@ -49,16 +49,9 @@ export default function DealerMapPage() {
       {
         id: "dealer-route-road",
         type: "line",
-        filter: ["all", ["==", ["get", "kind"], "route"], ["!", ["get", "isShortcut"]]],
+        filter: ["==", ["get", "kind"], "route"],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": 3.5 },
-      },
-      {
-        id: "dealer-route-shortcut",
-        type: "line",
-        filter: ["all", ["==", ["get", "kind"], "route"], ["get", "isShortcut"]],
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "color"], "line-width": 3, "line-dasharray": [2, 1.5] },
       },
       {
         id: "dealer-shop-dot",
@@ -161,9 +154,9 @@ export default function DealerMapPage() {
                 </div>
               </Card>
 
-              {shortcutActive && (
-                <div data-testid="dealer-map-shortcut-notice">
-                  <Notice kind="warn">{t("mapShortcutNotice")}</Notice>
+              {roadMissing && (
+                <div data-testid="dealer-map-no-road">
+                  <Notice kind="warn">{t("mapNoRoadNotice")}</Notice>
                 </div>
               )}
 
@@ -173,8 +166,7 @@ export default function DealerMapPage() {
                   <Legend
                     items={visibleRoutes.map((r) => ({
                       color: r.color,
-                      label: `${r.name} · ${r.market_name} (${r.stops.length})${r.line_kind !== "none" ? ` · ${r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}` : ""}`,
-                      dashed: r.is_shortcut,
+                      label: `${r.name} · ${r.market_name} (${r.stops.length})${r.line_kind !== "none" ? ` · ${t("mapRoadBadge")}` : ""}`,
                     }))}
                   />
                 </div>
@@ -195,11 +187,11 @@ export default function DealerMapPage() {
                       }
                       aside={
                         <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
-                          <span>{t("mapDistanceKm", { km: num(r.distance_km, 2) })}</span>
+                          {r.line_kind !== "none" && <span>{t("mapDistanceKm", { km: num(r.distance_km, 2) })}</span>}
                           {r.line_kind !== "none" && (
                             <StatusPill
-                              status={r.is_shortcut ? "watch" : "good"}
-                              label={r.is_shortcut ? t("mapShortcutBadge") : t("mapRoadBadge")}
+                              status="good"
+                              label={t("mapRoadBadge")}
                               testId={`route-badge-${r.id}`}
                             />
                           )}

@@ -105,19 +105,16 @@ export const shopFeatures = (shops: Shop[]) => fc(shops.map((s) => point(s.lon, 
 export const dealerFeatures = (dealers: Dealer[]) => fc(dealers.flatMap((d) => (d.lon == null || d.lat == null ? [] : [point(d.lon, d.lat, { id: d.id, name: d.name })])));
 export const depotFeatures = (net: Net) => fc([net.factory, ...net.depots].map((f, i) => point(f.lon, f.lat, { i, kind: f.kind, name: f.name })));
 
-/** The line from the factory to this dealer (and on to this shop): one unbroken line, along stored roads where there are any. */
-export function chainLine(net: Net, d: Dealer, s?: Shop): [number, number][] {
-  if (d.lon == null || d.lat == null) return [];
-  const a = d.factory_leg?.path ?? [[net.factory.lon, net.factory.lat], [d.lon, d.lat]] as [number, number][];
-  return s ? [...a, ...(s.dealer_leg?.path ?? [[d.lon, d.lat], [s.lon, s.lat]] as [number, number][])] : a;
-}
+/** The road from the factory to this dealer (and on to this shop). A leg without a known road is left out, never drawn straight. */
+export const chainLines = (d: Dealer, s?: Shop): [number, number][][] =>
+  [d.factory_leg?.path, s?.dealer_leg?.path].flatMap((p) => (p && p.length > 1 ? [p as [number, number][]] : []));
 
-/** Every leg of the given dealers and shops once; a dealer without shops is no chain yet, so it gets no line. `stage` keeps the two stages apart in the data; the map draws both in one style. */
-export function chainFeatures(net: Net, dealers: Dealer[], shops: Shop[]): GeoJSON.FeatureCollection {
+/** Every leg with a road once; a dealer without shops is no chain yet, so it gets no line. `stage` keeps the two stages apart in the data; the map draws both in one style. */
+export function chainFeatures(dealers: Dealer[], shops: Shop[]): GeoJSON.FeatureCollection {
   const by = new Map(dealers.filter((d) => d.lon != null && d.lat != null).map((d) => [d.id, d]));
   return fc([
-    ...[...by.values()].filter((d) => d.shops > 0).map((d) => lineFeature(chainLine(net, d), { stage: "factory-dealer", dealer: d.id })),
-    ...shops.flatMap((s) => { const d = by.get(s.dealer_id ?? -1); return d ? [lineFeature(s.dealer_leg?.path ?? [[d.lon!, d.lat!], [s.lon, s.lat]], { stage: "dealer-shop", dealer: d.id, shop: s.id })] : []; }),
+    ...[...by.values()].filter((d) => d.shops > 0).flatMap((d) => chainLines(d).map((p) => lineFeature(p, { stage: "factory-dealer", dealer: d.id }))),
+    ...shops.flatMap((s) => { const d = by.get(s.dealer_id ?? -1), p = s.dealer_leg?.path; return d && p && p.length > 1 ? [lineFeature(p, { stage: "dealer-shop", dealer: d.id, shop: s.id })] : []; }),
   ]);
 }
 

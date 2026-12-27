@@ -5,7 +5,7 @@ import {
   filterRoutes,
   fitPoints,
   formatStopLabel,
-  hasShortcutRoutes,
+  hasMissingRoads,
   orderedStops,
   toMapGeoJson,
   type DealerMapRoute,
@@ -18,9 +18,7 @@ const ROUTES: DealerMapRoute[] = [
     market_id: 10,
     market_name: "Zindabazar",
     color: "#0072b2",
-    is_shortcut: true,
-    line_kind: "straight_shortcut",
-    note: "Straight-line shortcut between shops in visit order",
+    line_kind: "road",
     distance_km: 1.4,
     stops: [
       { seq: 2, shop_id: 20, name: "Second Shop", lat: 24.90, lon: 91.88, owner_name: "Karim", phone: "+8801711111111" },
@@ -39,9 +37,7 @@ const ROUTES: DealerMapRoute[] = [
     market_id: 20,
     market_name: "Amberkhana",
     color: "#e69f00",
-    is_shortcut: false,
     line_kind: "road",
-    note: null,
     distance_km: 0.8,
     stops: [
       { seq: 1, shop_id: 30, name: "Single Shop", lat: 24.92, lon: 91.86, owner_name: null, phone: null },
@@ -98,11 +94,12 @@ describe("computeBounds and fitPoints", () => {
   });
 });
 
-describe("hasShortcutRoutes", () => {
-  it("detects whether any visible route uses straight-line shortcuts", () => {
-    expect(hasShortcutRoutes(ROUTES)).toBe(true);
-    expect(hasShortcutRoutes([ROUTES[1]])).toBe(false);
-    expect(hasShortcutRoutes([])).toBe(false);
+describe("hasMissingRoads", () => {
+  it("detects a route with shops to join but no road", () => {
+    expect(hasMissingRoads(ROUTES)).toBe(false);
+    expect(hasMissingRoads([{ ...ROUTES[0], line: [], line_kind: "none" }])).toBe(true);
+    expect(hasMissingRoads([ROUTES[1]])).toBe(false);
+    expect(hasMissingRoads([])).toBe(false);
   });
 });
 
@@ -126,7 +123,7 @@ describe("toMapGeoJson", () => {
         [91.88, 24.9],
       ],
     });
-    expect(lines[0].properties).toMatchObject({ color: "#0072b2", isShortcut: true, routeId: 1 });
+    expect(lines[0].properties).toMatchObject({ color: "#0072b2", routeId: 1 });
     expect(shops).toHaveLength(4);
     expect(shops.slice(0, 3).map((f) => f.properties?.shopId)).toEqual([10, 15, 20]);
     expect(shops[0].geometry).toEqual({ type: "Point", coordinates: [91.87, 24.89] });

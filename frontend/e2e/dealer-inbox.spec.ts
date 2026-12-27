@@ -107,7 +107,7 @@ test("dealer map shows route legend in words at 360 px", async ({ page }) => {
           markets: [{ id: 1, name: "Amber", lat: 24.9, lon: 91.87 }],
           routes: [{
             id: 9, name: "R9", market_id: 1, market_name: "Amber", color: "#1d4ed8",
-            distance_km: 1.5, line_kind: "road", is_shortcut: false,
+            distance_km: 1.5, line_kind: "road",
             geometry: [[91.87, 24.9], [91.88, 24.91]],
             stops: [{ shop_id: 1, seq: 1, name: "Karim Store", owner_name: "Karim", phone: "01711000001", lat: 24.9, lon: 91.87 }],
           }],

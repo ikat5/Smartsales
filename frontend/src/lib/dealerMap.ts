@@ -18,9 +18,7 @@ export type DealerMapRoute = {
   market_id: number;
   market_name: string;
   color: string;
-  is_shortcut: boolean;
-  line_kind: "road" | "straight_shortcut" | "none";
-  note: string | null;
+  line_kind: "road" | "none";
   distance_km: number;
   source_tag?: string | null;
   stops: DealerMapStop[];
@@ -51,7 +49,7 @@ export type DealerMapData = {
     markets: number;
     routes: number;
     shops: number;
-    has_shortcut: boolean;
+    
     total_distance_km: number;
   };
 };
@@ -108,9 +106,9 @@ export function computeBounds(routes: DealerMapRoute[]): { bounds: MapBounds; ce
   };
 }
 
-/** True when any visible route falls back to a straight-line shortcut. */
-export function hasShortcutRoutes(routes: DealerMapRoute[]): boolean {
-  return routes.some((r) => r.is_shortcut);
+/** True when a visible route has shops to join but no road is known. */
+export function hasMissingRoads(routes: DealerMapRoute[]): boolean {
+  return routes.some((r) => r.stops.length > 1 && r.line.length < 2);
 }
 
 /** Build GeoJSON features (LineString in [lon, lat] + Point stops in seq order) for MapView. */
@@ -130,7 +128,6 @@ export function toMapGeoJson(routes: DealerMapRoute[], theme: Theme = "light"): 
           routeName: r.name,
           marketName: r.market_name,
           color: r.color,
-          isShortcut: r.is_shortcut,
         },
         geometry: {
           type: "LineString",

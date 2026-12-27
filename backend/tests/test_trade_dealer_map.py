@@ -11,7 +11,6 @@ from app.main import app as main_app
 from app.security import Principal, current_user
 from app.trade.dealer_map import (
     ROUTE_PALETTE,
-    SHORTCUT_NOTE,
     build_dealer_map,
     load_local_road_network,
     road_line_from_network,
@@ -54,17 +53,12 @@ def test_route_stops_and_line_follow_seq_order_even_when_rows_arrive_unsorted():
     r = res["routes"][0]
     assert [s["shop_id"] for s in r["stops"]] == [10, 20, 25, 30]
     assert [s["seq"] for s in r["stops"]] == [1, 2, 2, 3]
-    assert r["line"] == [[24.89, 91.87], [24.9, 91.88], [24.902, 91.882], [24.91, 91.89]]
-    assert r["is_shortcut"] is True
-    assert r["line_kind"] == "straight_shortcut"
-    assert r["note"] == SHORTCUT_NOTE
-    assert r["distance_km"] > 0
+    assert (r["line"], r["line_kind"], r["distance_km"]) == ([], "none", 0.0)  # no road known: no line
     assert r["color"] == ROUTE_PALETTE[0]
     assert res["summary"] == {
         "markets": 1,
         "routes": 1,
         "shops": 4,
-        "has_shortcut": True,
         "total_distance_km": r["distance_km"],
     }
     assert res["bounds"] == {"min_lat": 24.89, "min_lon": 91.87, "max_lat": 24.91, "max_lon": 91.89}
@@ -126,16 +120,13 @@ def test_single_shop_empty_route_and_invalid_coords_edge_cases():
     assert by_id[10]["stops"] == []
     assert by_id[10]["line"] == []
     assert by_id[10]["distance_km"] == 0.0
-    assert by_id[10]["is_shortcut"] is False
     assert by_id[10]["line_kind"] == "none"
 
     assert len(by_id[11]["stops"]) == 1
     assert by_id[11]["stops"][0]["name"] == "SH-50"
     assert by_id[11]["line"] == []
     assert by_id[11]["distance_km"] == 0.0
-    assert by_id[11]["is_shortcut"] is False
     assert by_id[11]["line_kind"] == "none"
-    assert res["summary"]["has_shortcut"] is False
     assert res["center"] == [24.895, 91.875]
 
     # Completely empty dealer map (no markets)
@@ -144,7 +135,7 @@ def test_single_shop_empty_route_and_invalid_coords_edge_cases():
     assert empty["routes"] == []
     assert empty["bounds"] is None
     assert empty["center"] is None
-    assert empty["summary"] == {"markets": 0, "routes": 0, "shops": 0, "has_shortcut": False, "total_distance_km": 0.0}
+    assert empty["summary"] == {"markets": 0, "routes": 0, "shops": 0, "total_distance_km": 0.0}
 
 
 def test_road_path_helper_marks_road_geometry_and_degrades_gracefully():
@@ -173,15 +164,12 @@ def test_road_path_helper_marks_road_geometry_and_degrades_gracefully():
         road_path_fn=lambda stops: road_line_from_network(FakeRoadNet(), stops),
     )
     r = res["routes"][0]
-    assert r["is_shortcut"] is False
     assert r["line_kind"] == "road"
-    assert r["note"] is None
     # Junction point [24.90, 91.88] is not duplicated, and coordinates are [lat, lon]
     assert r["line"] == [[24.89, 91.87], [24.894, 91.876], [24.9, 91.88], [24.905, 91.886], [24.91, 91.89]]
     assert r["distance_km"] > 0
-    assert res["summary"]["has_shortcut"] is False
 
-    # Partial unreachable leg falls back cleanly to straight_shortcut
+    # One leg without a road: no line at all, never a straight one
     class BrokenRoadNet:
         def paths(self, lon, lat, pairs):
             return {(0, 1): [[91.87, 24.89], [91.88, 24.90]], (1, 2): None}
@@ -194,9 +182,7 @@ def test_road_path_helper_marks_road_geometry_and_degrades_gracefully():
         road_path_fn=lambda stops: road_line_from_network(BrokenRoadNet(), stops),
     )
     rf = fallback["routes"][0]
-    assert rf["is_shortcut"] is True
-    assert rf["line_kind"] == "straight_shortcut"
-    assert rf["line"] == [[24.89, 91.87], [24.9, 91.88], [24.91, 91.89]]
+    assert (rf["line"], rf["line_kind"]) == ([], "none")
 
 
 def test_load_local_road_network_returns_none_when_graph_missing(monkeypatch, tmp_path):
@@ -261,7 +247,8 @@ def test_dealer_map_http_auth_roles_and_validation():
 
 # ---------- Live Postgres DB integration test ----------
 
-def test_dealer_map_live_db_isolation_and_route_order(world, eng):
+def test_dealer_map_live_db_isolation_and_route_order(world, eng, monkeypatch):
+    monkeypatch.setattr("app.trade.dealer_map_router.load_local_road_network", lambda: None)  # the same on a computer with the road graph
     cl = world["client"]
     cid_a, cid_b = world["a"], world["b"]
     tag = secrets.token_hex(4)
@@ -373,7 +360,7 @@ def test_dealer_map_live_db_isolation_and_route_order(world, eng):
         assert [s["shop_id"] for s in ra["stops"]] == [s1a, s1b, s1c]
         assert [s["seq"] for s in ra["stops"]] == [1, 2, 3]
         assert ra["line"] == [[24.891, 91.871], [24.896, 91.876], [24.901, 91.881]]
-        assert ra["is_shortcut"] is True and ra["line_kind"] == "straight_shortcut"
+        assert ra["line_kind"] == "road"
         assert ra["distance_km"] > 0
 
         assert [s["shop_id"] for s in rb_out["stops"]] == [s2a, s2b]
@@ -386,7 +373,6 @@ def test_dealer_map_live_db_isolation_and_route_order(world, eng):
         assert body["summary"]["markets"] == 1
         assert body["summary"]["routes"] == 2
         assert body["summary"]["shops"] == 5
-        assert body["summary"]["has_shortcut"] is True
 
         # Explicit own dealer_id succeeds for Dealer 1
         assert cl.get("/trade/dealer/map", headers=h_d1, params={"dealer_id": d1["id"]}).status_code == 200
@@ -401,7 +387,6 @@ def test_dealer_map_live_db_isolation_and_route_order(world, eng):
         assert [r["id"] for r in d2_body["routes"]] == [r_d2]
         assert [s["shop_id"] for s in d2_body["routes"][0]["stops"]] == [s_d2]
         assert d2_body["routes"][0]["line"] == []
-        assert d2_body["routes"][0]["is_shortcut"] is False
 
         # 4. Company A management can inspect Dealer 1, gets 422 without dealer_id, gets 404 on Company B dealer
         mgr_resp = cl.get("/trade/dealer/map", headers=world["h_a"], params={"dealer_id": d1["id"]})

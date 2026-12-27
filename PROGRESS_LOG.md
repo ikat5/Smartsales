@@ -639,3 +639,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** migration `0009` (new tables and nullable columns), applied on the Neon test branch only.
 - **Checks:** 12 API tests of the flow, 97 % coverage of the new logic, 559 Vitest tests, browser tests (279 passed; the 2 failures were locators, fixed, and pass), 4 Android unit tests. The whole flow was also clicked through on a local site with the real test database. Backend files that failed in the full run pass alone, except `test_trade_dealer_map`, which fails on this laptop because it has the road graph; it failed before this work too.
 - **Not done:** not deployed. The new app was not tried on an emulator or a phone: sign-in take-over after sign-up, camera and photo choice, and the location question are not proven. The live site needs migration `0009` and `SITE_COMPANY` first.
+
+
+## 2026-12-27 · No straight lines on any map (ikat5 session)
+- **Request:** every route on every map must follow the real roads, never a straight line.
+- **Done:** new `backend/app/road_lines.py`: the road through any list of places, from the lines the analysis stored, else from the public OSRM server (one request a second, at most 4 seconds per page, answers kept in memory, 30 seconds rest after a failure). Used by the salesman's map, the live map, Salesman's day, the dealer map, the market route editor, the supply chain map and the warehouse map. Without a road no line is drawn, and the dealer map says so. Road shapes are now kept to about 10 m, also for long ways.
+- **Test:** `test_trade_dealer_map` no longer depends on the road graph of the computer. No test asks the internet for a road.
+- **Checks:** lint, types, build, 558 Vitest tests, 26 browser tests of the changed maps, and the backend tests of the changed files. The full backend and browser suites were not run again.
+- **Limits:** a recorded GPS trail still joins its recorded points, which can cut a corner. Monsoon routes still cross water in a straight boat leg. The public server has no guarantee; a map with many missing roads fills up over several page loads.

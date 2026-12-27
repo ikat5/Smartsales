@@ -334,7 +334,7 @@ def test_clicks_start_the_day_move_the_live_map_raise_the_fence_alert_and_reset(
     assert len(a) == 1 and a[0]["detail"]["returned_at"]
     m = cl.get("/field/sr/route-map", headers=sr).json()
     assert [s["visited"] for s in m["shops"]] == [True, True, True, False] and len(m["path"]) == 4
-    assert len(m["plan_paths"]) == 1 and len(m["plan_paths"][0]) == 4 and len(m["visit_path"]) == 3  # no stored roads: straight
+    assert len(m["plan_paths"]) == 1 and len(m["plan_paths"][0]) == 4 and len(m["visit_path"]) == 3  # no stored roads: from the road server
     assert {r["source_tag"] for r in rows(eng, "select source_tag from visits where salesman_id = :s and visit_ts > :d", s=track["hasan"], d=day)} == {"simulated"}
 
     assert cl.post("/field/sr/demo/reset", headers=sr).status_code == 200

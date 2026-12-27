@@ -21,6 +21,7 @@ from app import jobs
 from app.clock import today
 from app.db import get_engine
 from app.erp_config import get_erp_config
+from app.road_lines import roads_through
 from app.routers.costs import _costs
 from app.security import CompanyCtx, Principal, company, current_user, writable_company
 from app.trade import supply
@@ -281,6 +282,13 @@ def _with_paths(c: CompanyCtx, places: pd.DataFrame) -> list[dict]:
     return [dict(p, path=_maybe_json(line.get((p["site_id"], p["place_id"])))) for p in rows]
 
 
+def _site_roads(factory: dict, sites: pd.DataFrame) -> list[dict]:
+    """The warehouses, each with the road from the factory (empty without a road)."""
+    rows = _records(sites)
+    lines = roads_through([[(factory["lon"], factory["lat"]), (s["lon"], s["lat"])] for s in rows])
+    return [s | {"path": line} for s, line in zip(rows, lines)]
+
+
 @router.get("/distribution")
 def distribution(c: CompanyCtx = Depends(company), product_id: int = Query(0, description="0 = all products")):
     r = _need(c, "distribution", ("places", "sites", "lines", "sensitivity"))
@@ -306,7 +314,7 @@ def distribution(c: CompanyCtx = Depends(company), product_id: int = Query(0, de
                              "the place's monthly cost × the product's share of the units forecast there."}
     return {"tag": s["tag"], "plan": s["plan"], "totals": s["totals"], "savings": s["savings"], "banner": s["banner"],
             "factory": s["factory"], "distance_source": s["distance_source"], "places": _with_paths(c, r["places"]),
-            "sites": _records(r["sites"]), "lines": _records(r["lines"]), "sensitivity": _records(r["sensitivity"]),
+            "sites": _site_roads(s["factory"], r["sites"]), "lines": _records(r["lines"]), "sensitivity": _records(r["sensitivity"]),
             "unserved": s.get("unserved", []), "simplifications": s["simplifications"], "product": product}
 
 
@@ -336,7 +344,7 @@ def what_if(body: WhatIf, c: CompanyCtx = Depends(company)):
     plan, pr, sr, _, tot, _ = DI.evaluate(places, np.array(s["km"]), costs, cfg, dict(profile, _data_tag=s["tag"]),
                                           body.fuel_price_factor, body.interest_rate_pct)
     return {"tag": s["tag"], "inputs": body.model_dump(), "plan": plan.__dict__, "totals": tot,
-            "places": _with_paths(c, pr), "sites": _records(sr)}
+            "places": _with_paths(c, pr), "sites": _site_roads(s["factory"], sr)}
 
 
 # ---------- targets ----------

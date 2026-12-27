@@ -7,7 +7,7 @@ import { MapView, arrowLayer, fitTo, popupCards, setFactories, setLayer, setPoin
 import { TagBadge } from "@/components/Tag";
 import { Card, ErrorBox, Notice, Select, Table } from "@/components/ui";
 import { num } from "@/lib/format";
-import { markFor, areaOptions, chainFeatures, chainLine, dealerCard, dealerFeatures, depotCard, depotFeatures, dist, fc, inArea, lineFeature, shopCard, shopFeatures, type Net } from "@/lib/supply";
+import { markFor, areaOptions, chainFeatures, chainLines, dealerCard, dealerFeatures, depotCard, depotFeatures, dist, fc, inArea, lineFeature, shopCard, shopFeatures, type Net } from "@/lib/supply";
 import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
@@ -32,7 +32,7 @@ export function SupplyChainMap() {
 
   useEffect(() => {
     if (!map || !net || !view) return;
-    setLayer(map, "chain", chainFeatures(net, view.dealers, view.shops), [
+    setLayer(map, "chain", chainFeatures(view.dealers, view.shops), [
       { id: "chain-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.chain, "line-width": 2.5 } }, arrowLayer("chain-a", mark.chain),
     ]);
     setPoints(map, "c-shops", shopFeatures(view.shops), mark.shop, { r: 6, namesFrom: 11.5 });
@@ -47,9 +47,9 @@ export function SupplyChainMap() {
   const pick = net?.shops.find((s) => s.id === shop), pickDealer = net?.dealers.find((d) => d.id === pick?.dealer_id);
   useEffect(() => {
     if (!map || !net) return;
-    const line = pick && pickDealer ? chainLine(net, pickDealer, pick) : [];
-    setLayer(map, "one", fc(line.length ? [lineFeature(line)] : []), [{ id: "one-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.chain, "line-width": 7, "line-opacity": 0.55 } }]);
-    if (line.length) fitTo(map, pickDealer?.lon == null ? line : [[pickDealer.lon, pickDealer.lat!], [pick!.lon, pick!.lat]], 60);
+    const road = pick && pickDealer ? chainLines(pickDealer, pick) : [];
+    setLayer(map, "one", fc(road.map((p) => lineFeature(p))), [{ id: "one-l", type: "line", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": mark.chain, "line-width": 7, "line-opacity": 0.55 } }]);
+    if (pick && pickDealer?.lon != null) fitTo(map, [[pickDealer.lon, pickDealer.lat!], [pick.lon, pick.lat]], 60);
   }, [map, net, pick, pickDealer, theme, mark]);
 
   const cards = useRef<Parameters<typeof popupCards>[1]>(() => ({}));
@@ -75,7 +75,7 @@ export function SupplyChainMap() {
       </div>
       <MapView onReady={onReady} className="h-[480px]" label="Map of the factory, dealers and the shops they supply" />
       <MapLegend title="Map key" items={[{ color: mark.chain, label: "Way of the goods: factory, dealer, shop (arrows show the direction)", shape: "line" }, { color: mark.factory, label: "Factory", shape: "factory" }, { color: mark.dealer, label: "Dealer" }, { color: mark.shop, label: "Shop" }]} />
-      <p className="mt-1 text-xs text-slate-500">A dot with a number is a group: click it to zoom in. Point at or tap a dealer or shop for its card. {roads ? "Lines follow roads where a road line is stored; the other lines are straight." : "Lines are straight until the analysis runs again and stores the roads."} A dealer without shops has no line. Dealers stand at the centre of the area in their address.</p>
+      <p className="mt-1 text-xs text-slate-500">A dot with a number is a group: click it to zoom in. Point at or tap a dealer or shop for its card. Lines follow the roads; {roads ? "a step without a line has no road loaded yet." : "the roads are not loaded yet: open this page again later, or run the analysis."} A dealer without shops has no line. Dealers stand at the centre of the area in their address.</p>
       {net && !net.dealers.length && <div className="mt-3"><Notice>No dealer is recorded yet, so there is no chain to draw. <Link className="underline" href="/company/trade/dealers">Add your dealers</Link>, then give each market a dealer and each route its shops.</Notice></div>}
       {!!net?.dealers.length && !linked.length && <div className="mt-3"><Notice>No shop here is linked to a dealer. A shop gets its dealer from its route&apos;s market: <Link className="underline" href="/company/field">open Field, Markets</Link>.</Notice></div>}
       {pick && pickDealer && <p className="mt-3 text-sm text-slate-800" data-testid="chain-one"><b>{net!.factory.name}</b> → <b>{pickDealer.name}</b> ({dist(pickDealer.factory_leg?.km, pickDealer.factory_leg?.kind)}) → <b>{pick.name}</b> ({dist(pick.dealer_leg?.km, pick.dealer_leg?.kind)})</p>}

@@ -12,13 +12,13 @@ from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field import orders
+from app.road_lines import light
 from app.security import CompanyCtx, company_for
 from app.trade.supply import ROAD, STRAIGHT
 from engines.roads import haversine_km
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["field"])  # included by routers/field.py, which adds the /field prefix
-FULL_LINE_KM = 20  # a longer way is drawn from far out, where a simplified line looks the same and loads faster
 
 
 class FromIn(BaseModel):
@@ -28,20 +28,21 @@ class FromIn(BaseModel):
 
 
 def road_way(a: tuple[float, float], b: tuple[float, float]) -> dict:
-    """The shortest road way from a to b (lon, lat). Without an answer from the road server: the straight line, and it says so."""
+    """The shortest road way from a to b (lon, lat). Without an answer from the road server: only the
+    straight-line distance, and no path to draw."""
     straight = float(haversine_km(*a, *b))
     # shortcut: the public OSRM server allows about one request a second in all; run our own when many salesmen use the map at once
     url = f"{get_erp_config()['directions_url'].value}/{a[0]:.6f},{a[1]:.6f};{b[0]:.6f},{b[1]:.6f}"
     try:
-        r = requests.get(url, params=dict(overview="full" if straight <= FULL_LINE_KM else "simplified", geometries="geojson"),
+        r = requests.get(url, params=dict(overview="full", geometries="geojson"),
                          headers={"User-Agent": "field-route-map/1.0"}, timeout=5)
         r.raise_for_status()
         best = r.json()["routes"][0]
-        line = [list(p) for p in best["geometry"]["coordinates"]]
+        line = light(best["geometry"]["coordinates"])
         return dict(km=round(best["distance"] / 1000, 2), minutes=max(1, round(best["duration"] / 60)), kind=ROAD, path=[list(a), *line, list(b)])
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
         log.warning("no road way: %s", type(e).__name__)  # never the message: it holds the position
-        return dict(km=round(straight, 2), minutes=None, kind=STRAIGHT, path=[list(a), list(b)])
+        return dict(km=round(straight, 2), minutes=None, kind=STRAIGHT, path=[])
 
 
 @router.post("/sr/directions")

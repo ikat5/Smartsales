@@ -31,10 +31,10 @@ export function startPoint(f: Pick<MarketForm, "lat" | "lon">): GeoJSON.FeatureC
 export type RouteShop = { seq: number; shop_id: number; ext_id: string; name: string | null; owner_name: string | null; phone: string | null; lon: number; lat: number };
 export type MarketDetail = {
   id: number; name: string; lat: number; lon: number; start_radius_m: number; fence_source: "auto" | "upload" | null;
-  fence: GeoJSON.Polygon | null; routes: { id: number; name: string; shops: RouteShop[] }[];
+  fence: GeoJSON.Polygon | null; routes: { id: number; name: string; shops: RouteShop[]; path?: number[][] }[];
 };
 
-/** Everything the route map draws: the fence, the start point, each route's shops in visit order and the line through them. */
+/** Everything the route map draws: the fence, the start point, each route's shops in visit order and the road through them. */
 export function routeGeoJson(m: MarketDetail): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
   if (m.fence) features.push({ type: "Feature", properties: { kind: "fence" }, geometry: m.fence });
@@ -42,7 +42,7 @@ export function routeGeoJson(m: MarketDetail): GeoJSON.FeatureCollection {
   m.routes.forEach((r, ri) => {
     const shops = [...r.shops].sort((a, b) => a.seq - b.seq);
     for (const s of shops) features.push({ type: "Feature", properties: { kind: "shop", route: ri, seq: s.seq, label: String(s.seq) }, geometry: { type: "Point", coordinates: [s.lon, s.lat] } });
-    if (shops.length > 1) features.push({ type: "Feature", properties: { kind: "route", route: ri }, geometry: { type: "LineString", coordinates: shops.map((s) => [s.lon, s.lat]) } });
+    if ((r.path?.length ?? 0) > 1) features.push({ type: "Feature", properties: { kind: "route", route: ri }, geometry: { type: "LineString", coordinates: r.path! } });
   });
   return { type: "FeatureCollection", features };
 }

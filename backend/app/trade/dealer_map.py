@@ -22,7 +22,6 @@ ROUTE_PALETTE = (
     "#e73f74",
     "#3969ac",
 )
-SHORTCUT_NOTE = "Straight-line shortcut between shops in visit order"
 
 
 def _valid_coord(lat: object, lon: object) -> bool:
@@ -76,16 +75,14 @@ def road_line_from_network(net, stops: list[dict]) -> list[list[float]] | None:
 def _route_line(
     stops: list[dict],
     road_path_fn: Callable[[list[dict]], list[list[float]] | None] | None,
-) -> tuple[list[list[float]], str, bool, str | None, float]:
+) -> tuple[list[list[float]], str, float]:
     if len(stops) < 2:
-        return [], "none", False, None, 0.0
+        return [], "none", 0.0
     road_pts = road_path_fn(stops) if road_path_fn is not None else None
     if road_pts and len(road_pts) >= 2:
         line = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in road_pts]
-        return line, "road", False, None, _polyline_km(line)
-    # shortcut: straight lines between route shops in visit order when road graph cache is unavailable
-    line = [[s["lat"], s["lon"]] for s in stops]
-    return line, "straight_shortcut", True, SHORTCUT_NOTE, _polyline_km(line)
+        return line, "road", _polyline_km(line)
+    return [], "none", 0.0  # no road known: no line, never a straight one
 
 
 def _bounds_and_center(routes_out: list[dict]) -> tuple[dict | None, list[float] | None]:
@@ -187,7 +184,7 @@ def build_dealer_map(
                     "phone": s.get("phone"),
                 }
             )
-        line, line_kind, is_shortcut, note, distance_km = _route_line(stops, road_path_fn)
+        line, line_kind, distance_km = _route_line(stops, road_path_fn)
         routes_out.append(
             {
                 "id": rid,
@@ -195,9 +192,7 @@ def build_dealer_map(
                 "market_id": mid,
                 "market_name": market_by_id[mid]["name"],
                 "color": ROUTE_PALETTE[idx % len(ROUTE_PALETTE)],
-                "is_shortcut": is_shortcut,
                 "line_kind": line_kind,
-                "note": note,
                 "distance_km": distance_km,
                 "source_tag": r.get("source_tag") or market_by_id[mid].get("source_tag") or dealer.get("source_tag"),
                 "stops": stops,
@@ -228,7 +223,6 @@ def build_dealer_map(
             "markets": len(markets_out),
             "routes": len(routes_out),
             "shops": len(unique_shops),
-            "has_shortcut": any(r["is_shortcut"] for r in routes_out),
             "total_distance_km": round(sum(r["distance_km"] for r in routes_out), 2),
         },
     }

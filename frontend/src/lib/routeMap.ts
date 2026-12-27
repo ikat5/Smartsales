@@ -5,24 +5,20 @@ export type RouteShop = { id: number; name: string; lon: number; lat: number; ar
 export type RouteMap = {
   demo: boolean; market: { name: string; lon?: number | null; lat?: number | null; fence: GeoJSON.Geometry | null } | null;
   shops: RouteShop[]; path: { ts: string; lon: number; lat: number }[];
-  plan_paths?: number[][][]; visit_path?: number[][]; // along the stored roads, straight where none is stored
+  plan_paths?: number[][][]; visit_path?: number[][]; // along real roads; empty when no road is known
 };
 
 /** Lines with at least two points. */
 export const lines = (paths: number[][][]) => fc(paths.filter((p) => p.length > 1).map((p) => lineFeature(p)));
 
-/** The planned route: the server's road lines, else straight between the shops. */
-export const routeLine = (d: Pick<RouteMap, "shops" | "plan_paths">) => (d.plan_paths?.length ? lines(d.plan_paths) : lines([d.shops.map((s) => [s.lon, s.lat])]));
+/** The planned route: the server's road lines, never a straight one. */
+export const routeLine = (d: Pick<RouteMap, "plan_paths">) => lines(d.plan_paths ?? []);
 
 export const routeShops = (shops: RouteShop[]) =>
   fc(shops.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.id, name: s.name, n: String(i + 1), v: s.visited ? 1 : 0 } })));
 
-/** The visited shops joined in the order of their visits. */
-export const visitedLine = ({ shops, visit_path }: Pick<RouteMap, "shops" | "visit_path">) => {
-  if (visit_path?.length) return lines([visit_path]);
-  const done = shops.filter((s) => s.visited_at).sort((a, b) => a.visited_at!.localeCompare(b.visited_at!));
-  return fc(done.length > 1 ? [lineFeature(done.map((s) => [s.lon, s.lat]))] : []);
-};
+/** The road through the visited shops in the order of their visits. */
+export const visitedLine = ({ visit_path }: Pick<RouteMap, "visit_path">) => lines([visit_path ?? []]);
 
 /** Where the SR is now: the last stored point. */
 export const herePoint = (path: RouteMap["path"]) =>

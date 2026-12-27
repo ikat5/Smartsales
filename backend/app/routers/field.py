@@ -24,6 +24,7 @@ from app.field.store import refresh_auto_fence
 from app.field.tracking_api import router as tracking_router
 from app.field.visit_alerts_api import router as visit_alerts_router
 from app.report_frame import Column, Report, ReportQuery, fetch, report_query, respond
+from app.road_lines import roads_through
 from app.security import CompanyCtx, clear_auth_cache, company, company_for, create_user, normalize_phone, writable_company
 
 router = APIRouter(prefix="/field", tags=["field"])
@@ -222,7 +223,8 @@ def market_detail(market_id: int, c: CompanyCtx = Depends(company)):
             route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})
             if r["shop_id"] is not None:
                 route["shops"].append({k: r[k] for k in ("seq", "shop_id", "ext_id", "name", "owner_name", "phone", "lon", "lat")})
-    return {**m, "routes": list(routes.values())}
+    lines = roads_through([[(s["lon"], s["lat"]) for s in r["shops"] if s["lon"] is not None] for r in routes.values()])
+    return {**m, "routes": [r | {"path": line} for r, line in zip(routes.values(), lines)]}
 
 
 @router.put("/markets/{market_id}/fence")

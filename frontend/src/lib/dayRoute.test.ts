@@ -24,18 +24,19 @@ describe("shop card", () => {
 it("dealer card names the salesman and their shops", () => expect(dayDealerCard(dealer, "Rahim")).toContain("Rahim"));
 
 describe("map lines", () => {
-  it("the plan starts at the dealer and uses a stored road", () => {
-    const line = (d: DayRoute) => (plannedLine(d).features[0]?.geometry as GeoJSON.LineString | undefined)?.coordinates;
-    expect(line(day())).toEqual([[91, 24], [91.1, 24]]);
-    const road = day(); road.planned.legs[0].path = [[91, 24], [91.05, 24.02], [91.1, 24]];
-    expect(line(road)).toHaveLength(4);
-    expect(line(day({ dealer: null }))).toBeUndefined(); // one shop and no dealer: no line
+  const drawn = (f: GeoJSON.FeatureCollection) => f.features.map((x) => (x.geometry as GeoJSON.LineString).coordinates);
+  const road = [[91, 24], [91.05, 24.02], [91.1, 24]];
+  it("the plan follows the roads and never goes straight", () => {
+    expect(drawn(plannedLine(day()))).toEqual([]); // the leg has no road
+    const stored = day(); stored.planned.legs[0].path = road as [number, number][];
+    expect(drawn(plannedLine(stored))).toEqual([road]);
+    const asked = day(); asked.planned.path = road;
+    expect(drawn(plannedLine(asked))).toEqual([road]);
   });
-  it("without a plan the line joins the shops in visit order", () => {
-    const shops = [shop(), shop({ shop_id: 2, lon: 91.2 })];
-    const line = (order: number[]) => (visitLine({ shops, actual: { order } as DayRoute["actual"] }).features[0]?.geometry as GeoJSON.LineString | undefined)?.coordinates;
-    expect(line([2, 1])).toEqual([[91.2, 24], [91.1, 24]]);
-    expect(line([1])).toBeUndefined();
+  it("the visits follow the road the server sends, else there is no line", () => {
+    const line = (visit_path?: number[][]) => drawn(visitLine({ actual: { order: [2, 1], visit_path } as DayRoute["actual"] }));
+    expect(line(road)).toEqual([road]);
+    expect([line(), line([])]).toEqual([[], []]);
   });
   it("numbers follow the plan or the visits; colours follow the status", () => {
     const s = shop({ plan_no: 3, visit_no: 1, status: "missed" });

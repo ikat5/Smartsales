@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaOptions, card, chainFeatures, chainLine, circle, dealerCard, depotCard, depotFeatures, dealerFeatures, dist, inArea, inGeometry, initials, potentialWord, shopCard, shopFeatures, spotCard, type Dealer, type Net, type Shop } from "./supply";
+import { areaOptions, card, chainFeatures, chainLines, circle, dealerCard, depotCard, depotFeatures, dealerFeatures, dist, inArea, inGeometry, initials, potentialWord, shopCard, shopFeatures, spotCard, type Dealer, type Net, type Shop } from "./supply";
 
 const dealer = (o: Partial<Dealer> = {}): Dealer => ({ id: 1, code: "D1", name: "Dealer A", area: "Alpha", address: "Road 1", phone: null, source_tag: "simulated", lon: 91, lat: 24, upazila: "Alpha", district: "D", location: "approximate", location_note: "Centre of Alpha.", shops: 1, factory_leg: { km: 10, kind: "straight line", path: null }, ...o });
 const shop = (o: Partial<Shop> = {}): Shop => ({ id: 5, name: "Shop <b>", shop_type: null, source_tag: "real", address: null, lon: 91.1, lat: 24.1, area: "U", upazila: "Alpha", district: "D", route: "R", market: "M", dealer_id: 1, salesmen: ["Rahim"], dealer_leg: { km: 3.5, kind: "road", path: [[91, 24], [91.05, 24.05], [91.1, 24.1]] }, nearest_dealer_id: 1, nearest_dealer_km: 3, ...o });
@@ -44,19 +44,18 @@ it("initials, distance and potential words", () => {
 });
 
 describe("chain", () => {
-  it("is one unbroken line from the factory through the dealer to the shop", () => {
-    const n = net();
-    expect(chainLine(n, n.dealers[0], n.shops[0])).toEqual([[90, 23], [91, 24], [91, 24], [91.05, 24.05], [91.1, 24.1]]);
-    expect(chainLine(n, dealer({ lon: null }))).toEqual([]);
+  const factoryRoad: [number, number][] = [[90, 23], [90.4, 23.7], [91, 24]];
+  const byRoad = (o: Partial<Dealer> = {}) => dealer({ factory_leg: { km: 10, kind: "road", path: factoryRoad }, ...o });
+  it("follows the roads from the factory through the dealer to the shop, and leaves out a leg without a road", () => {
+    expect(chainLines(byRoad(), shop())).toEqual([factoryRoad, [[91, 24], [91.05, 24.05], [91.1, 24.1]]]);
+    expect(chainLines(dealer(), shop({ dealer_leg: { km: 3, kind: "straight line", path: null } }))).toEqual([]);
   });
   it("never joins a shop to a dealer that does not supply it", () => {
-    const n = net({ shops: [shop(), shop({ id: 6, dealer_id: null }), shop({ id: 7, dealer_id: 99, dealer_leg: null })] });
-    expect(chainFeatures(n, n.dealers, n.shops).features.map((f) => [f.properties!.stage, f.properties!.shop])).toEqual([["factory-dealer", undefined], ["dealer-shop", 5]]);
+    const shops = [shop(), shop({ id: 6, dealer_id: null }), shop({ id: 7, dealer_id: 99, dealer_leg: null })];
+    expect(chainFeatures([byRoad()], shops).features.map((f) => [f.properties!.stage, f.properties!.shop])).toEqual([["factory-dealer", undefined], ["dealer-shop", 5]]);
   });
-  it("draws no line to a dealer without shops", () => {
-    const n = net({ dealers: [dealer(), dealer({ id: 2, shops: 0 })] });
-    expect(chainFeatures(n, n.dealers, []).features.map((f) => f.properties!.dealer)).toEqual([1]);
-  });
+  it("draws no line to a dealer without shops or without a road", () =>
+    expect(chainFeatures([byRoad(), byRoad({ id: 2, shops: 0 }), dealer({ id: 3 })], []).features.map((f) => f.properties!.dealer)).toEqual([1]));
   it("makes points only for what has a position", () => {
     expect(dealerFeatures([dealer(), dealer({ lon: null })]).features).toHaveLength(1);
     expect(shopFeatures([shop()]).features).toHaveLength(1);

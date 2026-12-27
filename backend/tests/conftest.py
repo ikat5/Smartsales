@@ -8,7 +8,19 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app import road_lines  # noqa: E402
 from app.db import get_engine  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fake_roads(monkeypatch):
+    """No test asks the public road server: the fake road passes through the asked places only."""
+    def get(url):
+        return {"routes": [{"geometry": {"coordinates": [[float(v) for v in p.split(",")] for p in url.rsplit("/", 1)[1].split(";")]}}]}
+    road_lines.reset()
+    monkeypatch.setattr(road_lines, "_get", get)
+    monkeypatch.setattr(road_lines, "GAP_S", 0.0)
+    monkeypatch.setattr(road_lines, "light", lambda path: [list(p) for p in path])  # keep every asked place in the answer
 
 
 @pytest.fixture(scope="session")

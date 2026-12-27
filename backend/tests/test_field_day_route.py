@@ -114,14 +114,15 @@ def test_a_demo_market_holds_only_shops_near_each_other():
 ROAD_AB = {("s1", "s2"): dict(km=1.0, path=[[91.0, 24.0], [91.0, 24.01], [91.01, 24.01]])}
 
 
-def test_road_line_follows_the_stored_road_either_way_and_goes_straight_without_one():
+def test_road_line_follows_the_stored_road_either_way_and_gives_no_line_without_one():
     a, b, c = (1, 91.0, 24.0), (2, 91.01, 24.01), (3, 91.02, 24.0)
-    assert R.road_line([a, b, c], ROAD_AB) == [[91.0, 24.0], [91.0, 24.01], [91.01, 24.01], [91.02, 24.0]]
+    assert R.road_line([a, b], ROAD_AB) == [[91.0, 24.0], [91.0, 24.01], [91.01, 24.01]]
+    assert R.road_line([a, b, c], ROAD_AB) == []  # b to c has no road: never a straight line
     assert R.road_line([b, a], ROAD_AB) == [[91.01, 24.01], [91.0, 24.01], [91.0, 24.0]]  # stored the other way: reversed
 
 
 def test_road_line_ignores_a_road_that_no_longer_joins_the_shops_and_repeated_shops():
     moved = (2, 91.5, 24.5)  # the shop moved after the analysis stored the road
-    assert R.road_line([(1, 91.0, 24.0), moved], ROAD_AB) == [[91.0, 24.0], [91.5, 24.5]]
+    assert R.road_line([(1, 91.0, 24.0), moved], ROAD_AB) == []
     assert R.road_line([(1, 91.0, 24.0), (1, 91.0, 24.0)], ROAD_AB) == []
     assert R.road_line([(1, 91.0, 24.0)], ROAD_AB) == [] and R.road_line([], {}) == []

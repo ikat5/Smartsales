@@ -1,6 +1,7 @@
 // One salesman's day (GET /field/day-routes/{id}): status words, colours, cards and map lines.
 import { num } from "./format";
-import { MARK, card, circle, dist, fc, lineFeature, markFor, type Dealer, type Leg, type MarkPalette } from "./supply";
+import { MARK, card, circle, dist, fc, markFor, type Dealer, type Leg, type MarkPalette } from "./supply";
+import { lines } from "./routeMap";
 import { hhmm } from "./tracking";
 import type { Status } from "./status";
 import type { Theme } from "./theme";
@@ -15,7 +16,7 @@ export type DayRoute = {
   day: string; today: string; salesman: { id: number; ext_id: string; name: string | null; phone: string | null; source_tag: string };
   dealer: (Omit<Dealer, "factory_leg"> & { assigned_shops: number; from_salesman_km: number | null }) | null;
   market: { id: number; name: string; fence: GeoJSON.Geometry | null; fence_source: string | null } | null; radius_m: number; shops: DayShop[]; counts: Partial<Record<DayStatus, number>>;
-  planned: { order: number[]; km: number; kind: string; travel_min: number; visit_min: number; tag: string; legs: (Leg & { to: number; minutes: number })[] };
+  planned: { order: number[]; km: number; kind: string; travel_min: number; visit_min: number; tag: string; legs: (Leg & { to: number; minutes: number })[]; path?: number[][] };
   actual: { order: number[]; km: number | null; in_order: boolean; tag: string | null; path: { ts: string; lon: number; lat: number; source_tag: string }[]; visit_path?: number[][] };
   live: { ts: string; lon: number; lat: number } | null; visited: number; assigned: number;
 };
@@ -58,22 +59,12 @@ export const dayDealerCard = (d: NonNullable<DayRoute["dealer"]>, salesman: stri
   rows: [["Address", d.address ?? "not stored"], ["Area", d.area], ["Upazila", d.upazila], ["Salesman", salesman], ["Shops of this salesman", num(d.assigned_shops)], ["From the salesman now", dist(d.from_salesman_km)]],
 });
 
-/** The planned line, dealer first, then the shops in plan order: stored roads where there are any, else straight. */
-export function plannedLine(d: Pick<DayRoute, "dealer" | "shops" | "planned">): GeoJSON.FeatureCollection {
-  const at = new Map(d.shops.map((s) => [s.shop_id, [s.lon, s.lat]]));
-  const legs = new Map(d.planned.legs.map((l) => [l.to, l]));
-  const line: number[][] = d.dealer?.lon != null && d.dealer.lat != null ? [[d.dealer.lon, d.dealer.lat]] : [];
-  for (const id of d.planned.order) line.push(...(legs.get(id)?.path ?? (at.has(id) ? [at.get(id)!] : [])));
-  return fc(line.length > 1 ? [lineFeature(line)] : []);
-}
+/** The planned way along real roads, dealer first: the whole way from the server, else the legs that have a road. */
+export const plannedLine = (d: Pick<DayRoute, "planned">): GeoJSON.FeatureCollection =>
+  lines(d.planned.path?.length ? [d.planned.path] : d.planned.legs.map((l) => l.path ?? []));
 
-/** The visited shops in the order of their visit times, along the stored roads (straight where none), for a day with no plan and no GPS. */
-export function visitLine(d: Pick<DayRoute, "shops" | "actual">): GeoJSON.FeatureCollection {
-  if ((d.actual.visit_path?.length ?? 0) > 1) return fc([lineFeature(d.actual.visit_path!)]);
-  const at = new Map(d.shops.map((s) => [s.shop_id, [s.lon, s.lat]]));
-  const line = d.actual.order.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
-  return fc(line.length > 1 ? [lineFeature(line)] : []);
-}
+/** The road through the visited shops in the order of their visit times, for a day with no plan and no GPS. */
+export const visitLine = (d: Pick<DayRoute, "actual">): GeoJSON.FeatureCollection => lines([d.actual.visit_path ?? []]);
 
 export const dayShopFeatures = (shops: DayShop[], by: "plan_no" | "visit_no", t: Theme = "light") => fc(shops.map((s) => ({ type: "Feature", geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties: { id: s.shop_id, name: s.name, n: s[by] ? String(s[by]) : "", c: statusColor(s.status, t) } })));
 export const geofences = (d: Pick<DayRoute, "shops" | "radius_m">, t: Theme = "light") => fc(d.shops.map((s) => circle(s.lon, s.lat, d.radius_m, { c: statusColor(s.status, t) })));
