@@ -631,3 +631,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** on the Neon test branch only, the old companies and admins were deleted and Alsaim LTD was created. `demo` stays there because tests need it. The live database was not changed.
 - **Checks:** full baseline in `docs/backlog/audit/SYSTEM_AUDIT.md`. The backend suite has 4 failures and 25 errors that existed before; all but one come from test files sharing a company and pass alone.
 - **Not done:** no product code changed. Browser tests with a login and a real phone were not run.
+
+
+## 2026-12-27 · Shop owners: sign-up, visit, approval, orders; one app for three roles (ikat5 session)
+- **Request:** build the whole flow for the shop owner, the dealer and the salesman.
+- **Done:** a shop signs up at `/join` with its place and photos. The request goes to the dealer of the nearest market, who sends a salesman. The salesman records the visit, and the dealer or the company approves it. Then the shop sees products with prices and orders. The dealer accepts, lowers or rejects the order and delivers it. The Android app (1.1) opens the pages of all three roles and has a button for a new shop; only a salesman gets the Start work bar. Decisions are in `docs/adr/0002-one-company-per-site-and-shop-sign-up.md`.
+- **Database:** migration `0009` (new tables and nullable columns), applied on the Neon test branch only.
+- **Checks:** 12 API tests of the flow, 97 % coverage of the new logic, 559 Vitest tests, browser tests (279 passed; the 2 failures were locators, fixed, and pass), 4 Android unit tests. The whole flow was also clicked through on a local site with the real test database. Backend files that failed in the full run pass alone, except `test_trade_dealer_map`, which fails on this laptop because it has the road graph; it failed before this work too.
+- **Not done:** not deployed. The new app was not tried on an emulator or a phone: sign-in take-over after sign-up, camera and photo choice, and the location question are not proven. The live site needs migration `0009` and `SITE_COMPANY` first.
