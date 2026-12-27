@@ -686,3 +686,10 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Built:** app 1.2 (version code 3) finished on expo.dev. `google-services.json` stays on the build machine and is in `.gitignore`, because this repo is public; a new machine needs its own copy from the Firebase console.
 - **Go-live order:** migrations `0010` to `0014` (additive) on the live database first, then the code.
 - **Not done:** no push message has reached a real phone yet.
+
+
+## 2026-12-27 · Three faults found on a real phone (ikat5 session, FIX-010)
+- **Request:** fix the error while the server wakes up, the lost push registration, and the full amount shown for an order that came in part.
+- **Done:** a page that reads data waits up to 90 seconds for the sleeping server, says so, and shows the copy on the phone meanwhile. The push address is sent again the same way. The salesman's list shows the amount still to deliver (`left_total`). A fault inside our own server now answers with JSON, so the pages can tell it from a sleeping server.
+- **Checks:** 82 backend tests of the order, delivery and fault files, 588 Vitest tests, lint and types.
+- **Database:** no change.

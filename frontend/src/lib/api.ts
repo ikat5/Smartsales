@@ -44,16 +44,31 @@ function message(body: unknown, status: number): string {
   return `Request failed (${status})`;
 }
 
-export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export const WAKING = "ss-waking";
+const WAKE_MS = 90_000, WAKE_TRY_MS = 3_000; // the free server sleeps after a quiet time and needs about a minute
+/** The website answers for our server while it sleeps: an error that is not JSON. A fault inside our server is JSON (backend/app/main.py). */
+const asleep = (r: Response) => [500, 502, 503, 504].includes(r.status) && !(r.headers.get("content-type") ?? "").includes("json");
+
+/** `wait`: ask again while the server wakes up (reading always does). `onWait` runs once when that starts. */
+export async function api<T = unknown>(path: string, { json, wait, onWait, ...init }: RequestInit & { json?: unknown; wait?: boolean; onWait?: () => void } = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const t = session.token();
   if (t) headers.set("Authorization", `Bearer ${t}`);
   let body = init.body;
-  if (init.json !== undefined) {
+  if (json !== undefined) {
     headers.set("Content-Type", "application/json");
-    body = JSON.stringify(init.json);
+    body = JSON.stringify(json);
   }
-  const res = await fetch("/api" + path, { ...init, headers, body });
+  const ask = () => fetch("/api" + path, { ...init, headers, body });
+  let res = await ask();
+  if (asleep(res) && (wait ?? (init.method ?? "GET") === "GET")) {
+    const say = (on: boolean) => browser() && window.dispatchEvent(new CustomEvent(WAKING, { detail: on }));
+    onWait?.();
+    say(true);
+    try {
+      for (const end = Date.now() + WAKE_MS; asleep(res) && Date.now() < end; res = await ask()) await new Promise((r) => setTimeout(r, WAKE_TRY_MS));
+    } finally { say(false); }
+  }
   if (res.status === 401 && browser() && !path.startsWith("/auth")) {
     session.clear();
     window.location.href = "/signin";
@@ -61,7 +76,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const type = res.headers.get("content-type") ?? "";
   const text = await res.text(); // 204 and other empty replies have no body to parse
   const data = text && type.includes("json") ? JSON.parse(text) : text || undefined;
-  if (!res.ok) throw new ApiError(res.status, message(data, res.status));
+  if (!res.ok) throw new ApiError(asleep(res) ? 503 : res.status, message(data, res.status)); // 503: nobody was there, so the same work may be sent again
   return data as T;
 }
 
@@ -98,7 +113,7 @@ const PUSH = "ss_push"; // the Android app writes Firebase's address of this pho
 export function followPush(lang: string): () => void {
   const tell = () => {
     const token = localStorage.getItem(PUSH);
-    if (token) void api("/news/device", { method: "POST", json: { token, lang } }).catch(() => undefined); // the bell works without it, and the next page start tries again
+    if (token) void api("/news/device", { method: "POST", json: { token, lang }, wait: true }).catch(() => undefined); // the bell works without it, and the next page start tries again
   };
   tell();
   window.addEventListener(PUSH, tell);

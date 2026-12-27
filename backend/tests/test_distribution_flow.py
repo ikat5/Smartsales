@@ -112,6 +112,8 @@ def test_two_deliveries_fill_one_order(x):
     for _ in range(2):  # the phone sends it twice
         r = bring(x, o, {x.p: 6, x.p2: 4}, collected_amount=500, next_day=str(T), client_key=k)
     assert (r["status"], r["rest_open"], r["delivery_day"], len(r["trips"]), r["collected_amount"]) == ("part_delivered", True, str(T), 1, 500)
+    rows = [q for r in get(x, "s1", "/field/sr/routes")["routes"] for s in r["shops"] for q in s["orders"] if q["id"] == o]
+    assert [(float(q["total"]), float(q["left_total"])) for q in rows] == [(1200, 400)]  # 4 of 10 pieces at 100 are still to come
     bring(x, o, {x.p: 5}, code=422)
     r = bring(x, o, collected_amount=300)
     assert (r["status"], r["rest_open"], r["collected_amount"]) == ("delivered", False, 800)

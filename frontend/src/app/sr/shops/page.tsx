@@ -12,7 +12,7 @@ import { translate, useLang } from "@/lib/i18n";
 import type { GeoProblem } from "@/lib/location";
 import { orderStatusKey } from "@/lib/delivery";
 import { dhakaToday, readableDay } from "@/lib/inbox";
-import { digits, money, shopStatusKey, type Plan } from "@/lib/order";
+import { digits, money, shopStatusKey, toDeliver, type Plan } from "@/lib/order";
 import { isOffline, keepCopy } from "@/lib/outbox";
 import { clock } from "@/lib/alerts";
 import type { RouteMap } from "@/lib/routeMap";
@@ -83,7 +83,7 @@ export default function ShopsPage() {
                   </div>
                   {(s.orders ?? []).map((o) => (
                     <div key={o.id} className="flex basis-full flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle p-3" data-testid="open-order">
-                      <div className="min-w-0 text-ink"><span className="font-mono">{o.order_no}</span> · {money(o.total, lang)}
+                      <div className="min-w-0 text-ink"><span className="font-mono">{o.order_no}</span> · {money(toDeliver(o), lang)}
                         <div className="text-ink-2">{t(orderStatusKey(o.status))} · {digits(readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day, lang)}</div></div>
                       {o.status !== "requested" && <LinkButton href={`/sr/deliver?order=${o.id}`} size="lg">{t("deliverNow")}</LinkButton>}
                     </div>

@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Icon, type IconName } from "./Icon";
+import { WAKING } from "@/lib/api";
+import { useLang } from "@/lib/i18n";
 import { useApi } from "@/lib/useApi";
 import { useProduct } from "@/lib/product";
 import type { Status } from "@/lib/status";
@@ -133,9 +135,16 @@ export function Toggle<T extends string>(props: { value: T | undefined; onChange
 
 /** Grey lines where content will be; screen readers hear `what`. */
 export function Loading({ what = "Loading" }: { what?: string }) {
+  const { t } = useLang();
+  const [waking, setWaking] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setWaking((e as CustomEvent<boolean>).detail);
+    window.addEventListener(WAKING, on);
+    return () => window.removeEventListener(WAKING, on);
+  }, []);
   return (
     <div role="status" aria-busy="true" className="space-y-3 rounded-2xl border border-hairline bg-surface p-5 shadow-card">
-      <span className="sr-only">{what}…</span>
+      {waking ? <p className="text-base text-ink" data-testid="waking">{t("waking")}</p> : <span className="sr-only">{what}…</span>}
       <Skeleton className="h-4 w-2/5" />
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-4/5" />
