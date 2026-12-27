@@ -20,6 +20,7 @@ KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, al
     "problem_report": "Problem on the way",    # what (vehicle|road|accident|other), note
     "phone_incident": "Phone or network problem",  # what (phone|network|other), note
     "shop_request": "New shop request",        # shop
+    "shop_missed": "Shop missed again",        # shop, days
 }
 
 

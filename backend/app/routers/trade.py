@@ -16,6 +16,7 @@ from app.trade.day_plan_api import router as day_plan_router
 from app.trade.dealer_map_router import router as dealer_map_router
 from app.trade.delivery_router import router as delivery_router
 from app.trade.live_api import router as live_router
+from app.trade.missed_api import router as missed_router
 from app.trade.ops_api import router as ops_router
 from app.trade.liftings_api import router as liftings_router
 from app.trade.reports_router import reports_router
@@ -27,6 +28,7 @@ router.include_router(liftings_router)  # B2
 router.include_router(cash_api.router)  # B3
 router.include_router(delivery_router)  # B5
 router.include_router(day_plan_router)  # the dealer's daily plan, and what shops owe
+router.include_router(missed_router)  # missed shops, doubtful visits, days off
 router.include_router(live_router)  # the own salesmen now, on the map
 router.include_router(ops_router)  # stock, returns, day closings, shop accounts
 router.include_router(company_router)  # prices, receipts, all dealers, who did what

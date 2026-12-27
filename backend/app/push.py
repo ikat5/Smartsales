@@ -41,6 +41,9 @@ WORDS = {
     "shop_dispute": ("একটি দোকান বলছে হিসাবে ভুল আছে", "A shop says an entry is wrong"),
     "hand_over": ("সেলসম্যান হিসাব জমা দিয়েছেন", "A salesman hands over"),
     "problem": ("সেলসম্যানের সমস্যা হয়েছে", "A salesman has a problem"),
+    "missed_twice": ("একটি দোকান ২ দিন ধরে বাকি", "A shop has waited 2 days"),
+    "missed_ask": ("বাদ পড়া দোকান, উত্তর দিন", "Missed shops need your answer"),
+    "missed_auto": ("উত্তর না পাওয়ায় দোকানটি পরের দিনে গেছে", "No answer came, so the shop moved to a later day"),
     "hand_over_accepted": ("ডিলার আপনার জমা মেনে নিয়েছেন", "The dealer accepted your hand-over"),
     "plan": ("ডিলার আপনার প্ল্যান সেভ করেছেন", "The dealer saved your plan"),
 }

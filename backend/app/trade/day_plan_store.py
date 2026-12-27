@@ -12,6 +12,8 @@ from app.clock import DHAKA
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.trade.day_plan import PlanMarket, PlanShop, Rules, build
+from app.trade import missed_store
+from app.trade.change_log import log_change
 from app.trade.dues import DUES, PROMISE
 
 SHOPS_SQL = f"""select distinct on (s.id) s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.tier, st_x(s.geom) lon, st_y(s.geom) lat, rs.seq,
@@ -84,9 +86,9 @@ def _write(conn, cid, dealer_id: int, day: date, lists: dict[int, tuple[int, lis
         conn.execute(text("""insert into sr_assignments (company_id, salesman_id, day, market_id, source_tag) values (:c, :s, :day, :m, :tag)
             on conflict (salesman_id, day) do update set market_id = excluded.market_id, source_tag = excluded.source_tag"""),
                      [p | {"s": s, "m": m} for s, (m, _) in lists.items()])
-        conn.execute(text("""insert into sr_day_shops (company_id, salesman_id, day, shop_id, route_id, reasons, source_tag)
-            values (:c, :s, :day, :shop, :r, cast(:why as jsonb), :tag)"""),
-                     [p | {"s": s, "shop": i, "r": facts[i][0], "why": json.dumps(facts[i][1])} for s, (_, ids) in lists.items() for i in ids])
+        conn.execute(text("""insert into sr_day_shops (company_id, salesman_id, day, shop_id, route_id, reasons, source_tag, pos)
+            values (:c, :s, :day, :shop, :r, cast(:why as jsonb), :tag, :pos)"""),
+                     [p | {"s": s, "shop": i, "pos": n, "r": facts[i][0], "why": json.dumps(facts[i][1])} for s, (_, ids) in lists.items() for n, i in enumerate(ids, 1)])
     conn.execute(text("""insert into dealer_day_plans (dealer_id, day, company_id, saved_at, confirmed_by, source_tag) values (:d, :day, :c, :at, :u, :tag)
         on conflict (dealer_id, day) do update set saved_at = excluded.saved_at, confirmed_by = excluded.confirmed_by"""), p | {"at": at, "u": user_id})
 
@@ -106,12 +108,14 @@ def ensure(conn, cid, dealer_id: int, day: date, at: datetime) -> None:
     men = [m for m in men if m["market_id"] is None]  # a market the company gave before the dealer took over stays
     lists, scored = _suggest(shops, markets, men, day)
     _write(conn, cid, dealer_id, day, lists, [m["id"] for m in men], {s["id"]: (s["route_id"], scored[s["id"]][1]) for s in shops}, at, None, "real")
+    missed_store.place_day(conn, cid, dealer_id, day, at)
 
 
 def ensure_for_salesman(cid, salesman_id: int, day: date, at: datetime) -> None:
     with get_engine().begin() as conn:
         dealer_id = conn.execute(text("select dealer_id from salesmen where id = :s and company_id = :c"), {"s": salesman_id, "c": cid}).scalar()
         if dealer_id is not None:
+            missed_store.roll(conn, cid, dealer_id, at)
             ensure(conn, cid, dealer_id, day, at)
 
 
@@ -120,33 +124,43 @@ def view(conn, cid, dealer_id: int, day: date) -> dict:
     saved = _saved(conn, dealer_id, day)
     shops, markets, men = _load(conn, cid, dealer_id, day)
     lists, scored = _suggest(shops, markets, men, day)
-    why = {i: r for i, (_, r) in scored.items()}
+    why, extra = {i: r for i, (_, r) in scored.items()}, {}
     if saved:
         lists = {m["id"]: (m["market_id"], []) for m in men if m["market_id"]}
-        for r in conn.execute(text("""select z.salesman_id, z.shop_id, z.reasons from sr_day_shops z join routes r on r.id = z.route_id
+        for r in conn.execute(text("""select z.* from sr_day_shops z join routes r on r.id = z.route_id
                 left join route_shops rs on rs.route_id = r.id and rs.shop_id = z.shop_id where z.day = :day and z.company_id = :c
-                and z.salesman_id = any(:men) order by r.id, rs.seq"""), {"day": day, "c": cid, "men": [m["id"] for m in men]}).mappings():
+                and z.salesman_id = any(:men) order by z.pos nulls last, r.id, rs.seq"""), {"day": day, "c": cid, "men": [m["id"] for m in men]}).mappings():
             if r["salesman_id"] in lists and r["shop_id"] in why:
                 lists[r["salesman_id"]][1].append(r["shop_id"])
                 why[r["shop_id"]] = r["reasons"]
+                extra[r["shop_id"]] = {k: r[k] for k in ("moved_from", "missed_days", "added_min", "only_jobs", "result")}
     seen = set(conn.execute(text("select distinct shop_id from visits where company_id = :c and visit_ts >= :a and visit_ts < :b"),
                             {"c": cid, "a": _start(day), "b": _start(day + timedelta(days=1))}).scalars())
     by = {s["id"]: {k: s[k] for k in ("id", "name", "phone", "market_id", "market", "owed", "promised_day")}
-          | {"reasons": why[s["id"]], "visited": s["id"] in seen} for s in shops}
+          | {"reasons": why[s["id"]], "visited": s["id"] in seen, "arriving": s["arriving"]} | extra.get(s["id"], {}) for s in shops}
     on = {i for _, ids in lists.values() for i in ids}
     return {"day": day, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day),
-            "markets": markets,
+            "markets": markets, "asks": missed_store.asks(conn, cid, dealer_id),
             "salesmen": [{"id": m["id"], "name": m["name"], "checked_in": m["checked_in"], "market_id": lists.get(m["id"], (None,))[0],
                           "shops": [by[i] for i in lists.get(m["id"], (None, []))[1]]} for m in men],
             "rest": [by[i] for i in sorted((i for i in by if i not in on), key=lambda i: (-scored[i][0], i))]}
 
 
-def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list[int]]], at: datetime, today: date, user_id, tag: str) -> None:
-    """The dealer's own plan: salesman -> (market, shops). A salesman who is left out has a day off."""
+def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list[int]]], at: datetime, today: date, user_id, tag: str,
+         removed: dict[int, str] | None = None) -> None:
+    """The dealer's own plan: salesman -> (market, shops). A salesman who is left out has a day off.
+    `removed`: moved shops the dealer takes off, with the reason; without one a moved shop comes back by itself."""
     if not today <= day <= today + timedelta(days=7):
         raise HTTPException(422, "You can plan today and the next 7 days.")
     _lock(conn, dealer_id, day)
     shops, markets, men = _load(conn, cid, dealer_id, day)
+    before = _lists(conn, cid, day, [m["id"] for m in men])
+    closed = set(conn.execute(text("select salesman_id from sr_day_ends where day = :day and salesman_id = any(:men)"), {"day": day, "men": [m["id"] for m in men]}).scalars())
+    for m in (m for m in men if m["id"] in closed):  # a finished day stays as it is
+        if m["id"] in wanted and set(wanted[m["id"]][1]) != set(before.get(m["id"], [])):
+            raise HTTPException(409, f"{m['name']} finished the day, so that list stays as it is.")
+        wanted = {s: x for s, x in wanted.items() if s != m["id"]}
+    men = [m for m in men if m["id"] not in closed]
     team, places, known = {m["id"]: m for m in men}, {m["id"]: m for m in markets}, {s["id"]: s for s in shops}
     if set(wanted) - set(team):
         raise HTTPException(422, "Pick only your own salesmen.")
@@ -176,6 +190,17 @@ def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list
             raise HTTPException(409, f"{m['name']} already visited {known[min(planned - set(ids))]['name']}. That shop stays on the list.")
     _, scored = _suggest(shops, markets, men, day)
     _write(conn, cid, dealer_id, day, wanted, list(team), {i: (known[i]["route_id"], scored[i][1]) for i in every}, at, user_id, tag)
+    missed_store.after_plan(conn, cid, dealer_id, day, removed or {}, at, user_id)
+    if (after := _lists(conn, cid, day, list(team))) != before:
+        log_change(conn, cid, at, user_id, "route", str(day), before, after, tag=tag)
+
+
+def _lists(conn, cid, day: date, men: list[int]) -> dict[int, list[int]]:
+    out: dict[int, list[int]] = {}
+    for r in conn.execute(text("select salesman_id, shop_id from sr_day_shops where company_id = :c and day = :day and salesman_id = any(:men) order by pos nulls last, shop_id"),
+                          {"c": cid, "day": day, "men": men}):
+        out.setdefault(r.salesman_id, []).append(r.shop_id)
+    return out
 
 
 def hand_over(conn, cid, dealer_id: int, giver: int, taker: int, day: date) -> int:
@@ -187,10 +212,14 @@ def hand_over(conn, cid, dealer_id: int, giver: int, taker: int, day: date) -> i
     p = {"c": cid, "day": day, "g": giver, "t": taker, "a": _start(day), "b": _start(day + timedelta(days=1))}
     if men[taker]["market_id"] and not conn.execute(text("select 1 from sr_day_shops where salesman_id = :t and day = :day limit 1"), p).scalar():
         raise HTTPException(409, f"{men[taker]['name']} has a whole market today, not a list. Save the plan of today first.")
-    n = conn.execute(text("""update sr_day_shops z set salesman_id = :t where z.company_id = :c and z.day = :day and z.salesman_id = :g and not exists (
+    if conn.execute(text("select 1 from sr_day_ends where day = :day and salesman_id in (:g, :t) limit 1"), p).scalar():
+        raise HTTPException(409, "One of them already finished the day. Missed shops are on the page of the next route.")
+    n = conn.execute(text("""update sr_day_shops z set salesman_id = :t, pos = z.pos + 1000 where z.company_id = :c and z.day = :day and z.salesman_id = :g and not exists (
         select 1 from visits v where v.company_id = :c and v.shop_id = z.shop_id and v.visit_ts >= :a and v.visit_ts < :b)"""), p).rowcount
     if not n:
         raise HTTPException(409, f"{men[giver]['name']} has no shop left to give away today.")
+    conn.execute(text("""update missed_shops m set to_salesman_id = :t from sr_day_shops z where z.salesman_id = :t and z.day = :day and m.to_day = z.day
+        and m.shop_id = z.shop_id and m.to_salesman_id = :g and m.status = 'moved'"""), p)
     if men[taker]["market_id"] is None:
         conn.execute(text("""insert into sr_assignments (company_id, salesman_id, day, market_id, source_tag)
             select company_id, :t, day, market_id, source_tag from sr_assignments where salesman_id = :g and day = :day"""), p)

@@ -35,7 +35,7 @@ MEN_SQL = """select m.id, coalesce(m.name, m.ext_id) as name, m.phone, k.id mark
 SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, exists (select 1 from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id
         and v.left_at is not null and v.visit_ts between :lo and :hi) done
     from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
-    where r.company_id = :c and """ + on_list("s", "day", "m") + " order by r.market_id <> :m, r.id, rs.seq"
+    left join sr_day_shops z0 on z0.salesman_id = :s and z0.day = :day and z0.shop_id = s.id where r.company_id = :c and """ + on_list("s", "day", "m") + " order by z0.pos nulls last, r.market_id <> :m, r.id, rs.seq"
 
 
 class IncidentIn(BaseModel):

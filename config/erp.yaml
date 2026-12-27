@@ -76,7 +76,7 @@ refill_stopped_gaps:
 plan_visit_gap_days:
   {value: {A: 3, B: 7, C: 14, other: 7}, unit: days, source: "Our assumption: a shop of this tier should be visited at least this often", as_of: 2026-12-27, tag: estimated}
 plan_shops_per_day:
-  {value: 40, unit: shops, source: "Our assumption: the most shops suggested to one salesman for one day; the dealer can add more", as_of: 2026-12-27, tag: estimated}
+  {value: 25, unit: shops, source: "Owner's rules of 2026-12-28, section 5: a route holds at most 25 shops (it was 40); the dealer can add more", as_of: 2026-12-28, tag: estimated}
 plan_auto_time:
   {value: "21:00", unit: Bangladesh time, source: "Our assumption: from this time the suggestion for tomorrow counts, unless the dealer saved a plan", as_of: 2026-12-27, tag: estimated}
 plan_extra_km:
@@ -89,3 +89,18 @@ ping_keep_days:
   {value: 90, unit: days, source: "Our assumption: three months cover the route reports (30 days back) and a dispute; older positions are removed", as_of: 2026-12-27, tag: estimated}
 place_near_m:
   {value: 2000, unit: m, source: "Our assumption: a known bazar or village farther away than this does not describe a place", as_of: 2026-12-27, tag: estimated}
+# Finishing the day, visits and missed shops (2026-12-28). A dealer can change the numbers in `route_rules` for their own salesmen.
+day_close_time:
+  {value: "22:00", unit: Bangladesh time, source: "Owner's rules of 2026-12-28, step B4: the server closes a day that nobody finished", as_of: 2026-12-28, tag: estimated}
+route_rules:
+  value: {extra_km: 2, extra_min: 15, early_min: 15, near_km: 2, most: 25, many: 8, end: "18:00", weekly_off: [4]}
+  unit: "km, minutes, shops, Bangladesh time, weekdays (Monday = 0)"
+  source: "Owner's rules of 2026-12-28, section 5: a missed shop joins a route when it adds no more than this; Friday is the weekly holiday"
+  as_of: 2026-12-28
+  tag: estimated
+visit_accuracy_m:
+  {value: 50, unit: m, source: "Owner's rules of 2026-12-28, step B2: a position rougher than this proves nothing by itself", as_of: 2026-12-28, tag: estimated}
+visit_clock_min:
+  {value: 5, unit: min, source: "Our assumption: a phone clock may differ this much from the server", as_of: 2026-12-28, tag: estimated}
+visit_max_kmh:
+  {value: 150, unit: km/h, source: "Our assumption: nobody travels faster than this between two shops, so the position is false", as_of: 2026-12-28, tag: estimated}

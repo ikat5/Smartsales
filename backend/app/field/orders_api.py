@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 
 from app.clock import now, today
@@ -11,6 +11,7 @@ from app.alerts import write_alert
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field import orders
+from app.field.proof import Proof
 from app.field.sr_day import sr_with_plan
 from app.security import CompanyCtx, company_for
 from app.trade import closing, dues, invoices, period, photos, refill, returned
@@ -19,6 +20,7 @@ from app.trade.delivery import allowed_return_reasons
 
 router = APIRouter(prefix="/sr", tags=["field"])
 SR = Depends(company_for("sr"))
+NEEDS_COMMENT = ("owner_away", "closed", "refused", "other")  # asked when the visit ends here; work that waited on a phone is never refused for it
 QTY = Field(ge=1, le=100_000)  # pieces
 
 
@@ -26,6 +28,9 @@ class VisitIn(BaseModel):
     shop_id: int
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
+    accuracy: float | None = Field(None, ge=0, le=100_000)
+    phone_at: AwareDatetime | None = None  # the phone's clock, only as evidence; the server's time counts
+    mocked: bool = False
 
 
 class LineIn(BaseModel):
@@ -38,8 +43,10 @@ class EndIn(BaseModel):
     lines: list[LineIn] = Field(default_factory=list, max_length=500)  # empty = "no order"
     cancel: bool = False  # the shop cancelled: every line is a failed push
     confirmed_how: Literal["verbal", "phone"] | None = None  # how the shop agreed; empty: nobody recorded it
-    outcome: Literal["closed", "owner_away", "no_need", "no_money", "other"] | None = None  # why there is no order
+    outcome: Literal["closed", "owner_away", "no_need", "no_money", "price", "due", "no_stock", "refused", "other"] | None = None  # why there is no order
+    comment: str | None = Field(None, max_length=300)
     followup_day: date | None = None  # when to come back
+    here: Proof | None = None  # where the phone was at the end
 
 
 class OfflineVisitIn(EndIn):
@@ -49,6 +56,9 @@ class OfflineVisitIn(EndIn):
     lon: float = Field(ge=-180, le=180)
     lat: float = Field(ge=-90, le=90)
     lasted_s: int = Field(0, ge=0, le=86_400)
+    accuracy: float | None = Field(None, ge=0, le=100_000)
+    phone_at: AwareDatetime | None = None
+    mocked: bool = False
 
 
 class ProblemIn(BaseModel):
@@ -102,15 +112,18 @@ def sr_products(c: CompanyCtx = SR, at: datetime = Depends(now)):
 @router.post("/visits")
 def sr_open_visit(body: VisitIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
     with get_engine().begin() as conn:
-        return orders.open_visit(conn, c.id, c.principal.salesman_id, body.shop_id, body.lon, body.lat, at, today(at), _tag(c))
+        return orders.open_visit(conn, c.id, c.principal.salesman_id, body.shop_id, body.lon, body.lat, at, today(at), _tag(c),
+                                 Proof(accuracy=body.accuracy, phone_at=body.phone_at, mocked=body.mocked))
 
 
 @router.post("/visits/{visit_id}/end")
 def sr_end_visit(visit_id: int, body: EndIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
     lines = [orders.Line(x.product_id, x.qty, x.refused) for x in body.lines]
+    if body.outcome in NEEDS_COMMENT and not (body.comment or "").strip():
+        raise HTTPException(422, "Write a short comment: what did you see?")
     with get_engine().begin() as conn:
         return orders.end_visit(conn, c.id, c.principal.salesman_id, visit_id, lines, body.cancel, at, today(at), _tag(c), c.principal.user_id,
-                                body.confirmed_how, outcome=body.outcome, followup_day=body.followup_day)
+                                body.confirmed_how, outcome=body.outcome, followup_day=body.followup_day, proof=body.here, comment=body.comment)
 
 
 @router.post("/offline-visit")
@@ -120,7 +133,8 @@ def sr_offline_visit(body: OfflineVisitIn, c: CompanyCtx = SR, ended: datetime =
     with get_engine().begin() as conn:
         return orders.offline_visit(conn, c.id, c.principal.salesman_id, body.client_key, body.shop_id, body.visit_id, (body.lon, body.lat), lines,
                                     body.cancel, ended - timedelta(seconds=body.lasted_s), ended, today(at), _tag(c), c.principal.user_id, body.confirmed_how,
-                                    body.outcome, body.followup_day)
+                                    body.outcome, body.followup_day, Proof(accuracy=body.accuracy, phone_at=body.phone_at, mocked=body.mocked), body.here,
+                                    body.comment)
 
 
 @router.post("/problem", status_code=201)

@@ -3,14 +3,14 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from app.clock import now, today
 from app.db import get_engine
 from app.security import CompanyCtx, company_for
 from app.trade import day_plan_store as store
-from app.trade import dues
+from app.trade import dues, missed_store
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
 DEALER = Depends(company_for("dealer"))
@@ -32,9 +32,16 @@ class ListIn(BaseModel):
     shop_ids: list[int] = Field(max_length=500)
 
 
+class RemovedIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    shop_id: int
+    reason: str = Field(min_length=3, max_length=300)
+
+
 class PlanIn(BaseModel):
     day: date
     salesmen: list[ListIn] = Field(max_length=500)  # a salesman who is left out has a day off
+    removed: list[RemovedIn] = Field(default_factory=list, max_length=500)  # moved shops the dealer takes off the route
 
 
 class DaysIn(BaseModel):
@@ -48,6 +55,8 @@ def day_plan(day: date | None = None, c: CompanyCtx = DEALER, at: datetime = Dep
     current = today(at)
     day = day or current + timedelta(days=1)
     with get_engine().begin() as conn:
+        if not c.is_demo:
+            missed_store.roll(conn, c.id, c.principal.dealer_id, at)
         if not c.is_demo and day >= current:
             store.ensure(conn, c.id, c.principal.dealer_id, day, at)
         return store.view(conn, c.id, c.principal.dealer_id, day)
@@ -59,7 +68,8 @@ def save_day_plan(body: PlanIn, c: CompanyCtx = WRITER, at: datetime = Depends(n
     if len(wanted) != len(body.salesmen):
         raise HTTPException(422, "Give each salesman one list.")
     with get_engine().begin() as conn:
-        store.save(conn, c.id, c.principal.dealer_id, body.day, wanted, at, today(at), c.principal.user_id, "real")
+        store.save(conn, c.id, c.principal.dealer_id, body.day, wanted, at, today(at), c.principal.user_id, "real",
+                   {x.shop_id: x.reason for x in body.removed})
         return store.view(conn, c.id, c.principal.dealer_id, body.day)
 
 

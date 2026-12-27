@@ -27,7 +27,11 @@ SQL = {
         union all select g.at, 'shop_' || g.kind, {SHOP}, g.note from shop_messages g join shops s on s.id = g.shop_id where g.company_id = :c and g.dealer_id = :me
         union all select z.submitted_at, 'hand_over', coalesce(m.name, m.ext_id), z.note from sr_closings z join salesmen m on m.id = z.salesman_id where z.company_id = :c and z.dealer_id = :me
         union all select a.ts, 'problem', coalesce(m.name, m.ext_id), a.detail->>'note' from alerts a join salesmen m on m.id = a.salesman_id
-          where a.company_id = :c and m.dealer_id = :me and a.kind = 'problem_report'""",
+          where a.company_id = :c and m.dealer_id = :me and a.kind = 'problem_report'
+        union all select x.created_at, 'missed_twice', {SHOP}, null from missed_shops x join shops s on s.id = x.shop_id where x.company_id = :c and x.dealer_id = :me and x.missed_days = 2 and x.status <> 'undone'
+        union all select max(x.asked_at), 'missed_ask', case when count(*) = 1 then min({SHOP}) else count(*)::text end, null from missed_shops x join shops s on s.id = x.shop_id
+          where x.company_id = :c and x.dealer_id = :me and x.asked_at is not null and x.status <> 'undone' group by x.salesman_id, x.from_day
+        union all select x.auto_at, 'missed_auto', {SHOP}, x.to_day::text from missed_shops x join shops s on s.id = x.shop_id where x.company_id = :c and x.dealer_id = :me and x.auto_at is not null""",
     "sr": f"""select e.ts at, 'order_' || e.status kind, o.order_no || ' · ' || {SHOP} subject, e.reason note from order_events e join orders o on o.id = e.order_id join shops s on s.id = o.shop_id
           where e.company_id = :c and o.salesman_id = :me and e.actor_role in ('dealer', 'company_user') and e.status in ('placed', 'cancelled')
         union all select z.accepted_at, 'hand_over_accepted', to_char(z.cash_counted, 'FM999999990.00'), z.dealer_note from sr_closings z where z.company_id = :c and z.salesman_id = :me and z.accepted_at is not null

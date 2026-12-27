@@ -295,6 +295,22 @@ class Visit(Base):
     client_key: Mapped[str | None] = mapped_column(String(64))  # a visit without internet, sent later
     outcome: Mapped[str | None] = mapped_column(String(16))  # why there was no order
     followup_day: Mapped[date | None] = mapped_column(Date)
+    comment: Mapped[str | None] = mapped_column(Text)
+    # What the phone sent as proof, and what the server made of it (app/field/verdict.py). Empty on uploads and older visits.
+    start_accuracy_m: Mapped[float | None] = mapped_column(Float)
+    phone_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))
+    end_accuracy_m: Mapped[float | None] = mapped_column(Float)
+    end_distance_m: Mapped[float | None] = mapped_column(Float)
+    phone_end_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    mocked: Mapped[bool | None] = mapped_column(Boolean)
+    speed_kmh: Mapped[float | None] = mapped_column(Float)  # from the position before the visit to its start
+    verdict: Mapped[str | None] = mapped_column(String(12))  # verified | check | unverified | incomplete | suspicious
+    verdict_why: Mapped[str | None] = mapped_column(String(16))
+    decision: Mapped[str | None] = mapped_column(String(8))  # approved | refused, by the dealer; the verdict stays
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_visits_decided_by"))
+    decision_note: Mapped[str | None] = mapped_column(Text)
 
 
 # ---------- Costs ----------
@@ -760,6 +776,95 @@ class SrDayShop(Base):
     route_id: Mapped[int] = mapped_column(ForeignKey("routes.id", ondelete="CASCADE"))
     company_id: Mapped[uuid.UUID] = _cid()
     reasons: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # [{code, days}], as they were when planned
+    source_tag: Mapped[str] = _tag()
+    pos: Mapped[float | None] = mapped_column(Float)  # the order of the walk; empty on lists older than migration 0016
+    moved_from: Mapped[date | None] = mapped_column(Date)  # the day this shop was missed
+    missed_days: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # in a row, when the stop was made
+    only_jobs: Mapped[list | None] = mapped_column(JSONB)  # a follow-up stop: deliver and / or collect
+    added: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))  # here only because it was moved
+    added_min: Mapped[float | None] = mapped_column(Float)
+    result: Mapped[str | None] = mapped_column(String(8))  # visited | missed; empty = waiting
+    miss_reason: Mapped[str | None] = mapped_column(String(16))
+    miss_note: Mapped[str | None] = mapped_column(Text)
+
+
+class SrDayEnd(Base):
+    """A salesman's day is closed: by the salesman, or by the server at the closing time. One row, so closing twice changes nothing."""
+    __tablename__ = "sr_day_ends"
+    __table_args__ = (Index("ix_sr_day_ends_company_day", "company_id", "day"),)
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_by: Mapped[str] = mapped_column(String(8))  # salesman | server
+    source_tag: Mapped[str] = _tag()
+
+
+class MissedShop(Base):
+    """A missed stop and where it went. The missed stop itself never changes; this row points back to it."""
+    __tablename__ = "missed_shops"
+    __table_args__ = (UniqueConstraint("salesman_id", "from_day", "shop_id", name="uq_missed_shops_stop"),
+                      Index("ix_missed_shops_dealer_day", "dealer_id", "to_day"), Index("ix_missed_shops_company_day", "company_id", "from_day"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    from_day: Mapped[date] = mapped_column(Date)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # missed | followup
+    only_jobs: Mapped[list | None] = mapped_column(JSONB)
+    missed_days: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(8))  # moving (waits for the plan) | moved | ask | removed | undone
+    problem: Mapped[str | None] = mapped_column(String(8))  # far | full | three | no_work | many | no_day
+    to_day: Mapped[date | None] = mapped_column(Date)
+    to_salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    forced: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))  # decided by a person or by the time limit: no more questions
+    added_km: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    auto_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # nobody answered in time
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_by: Mapped[uuid.UUID | None] = _entered_by()
+    note: Mapped[str | None] = mapped_column(Text)
+    source_tag: Mapped[str] = _tag()
+
+
+class DayOff(Base):
+    """A holiday of the dealer (no salesman), or the leave of one salesman."""
+    __tablename__ = "days_off"
+    __table_args__ = (Index("ix_days_off_company_dealer_day", "company_id", "dealer_id", "day"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    name: Mapped[str | None] = mapped_column(String(80))
+    source_tag: Mapped[str] = _tag()
+
+
+class DealerRouteSettings(Base):
+    """The dealer's own numbers for routes and visits; what is not here comes from config/erp.yaml."""
+    __tablename__ = "dealer_route_settings"
+    __table_args__ = (Index("ix_dealer_route_settings_company", "company_id"),)
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    numbers: Mapped[dict] = mapped_column(JSONB)
+    source_tag: Mapped[str] = _tag()
+
+
+class ChangeLog(Base):
+    """Approvals, refusals and route changes: who, when, before, after. Only added to."""
+    __tablename__ = "change_log"
+    __table_args__ = (Index("ix_change_log_company_at", "company_id", "at"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user_id: Mapped[uuid.UUID | None] = _entered_by()
+    what: Mapped[str] = mapped_column(String(24))
+    subject: Mapped[str | None] = mapped_column(String(200))
+    before: Mapped[dict | None] = mapped_column(JSONB)
+    after: Mapped[dict | None] = mapped_column(JSONB)
+    note: Mapped[str | None] = mapped_column(Text)
     source_tag: Mapped[str] = _tag()
 
 

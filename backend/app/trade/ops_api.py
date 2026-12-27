@@ -13,7 +13,7 @@ from app.db import get_engine
 from app.field.orders import Line
 from app.security import CompanyCtx, company_for, normalize_phone
 from app.shops import orders as shop_orders
-from app.trade import closing, day_plan_store, dues, messages, period, photos, receipts, returned, stock
+from app.trade import closing, day_plan_store, dues, messages, missed_store, period, photos, receipts, returned, stock
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
 DEALER = Depends(company_for("dealer"))
@@ -78,7 +78,9 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
     """The numbers the dealer needs first, each with the page that answers it."""
     did, day = c.principal.dealer_id, today(at)
     p = {"c": c.id, "d": did, "day": day, "next": day + timedelta(days=1)}
-    with get_engine().connect() as conn:
+    with get_engine().begin() as conn:
+        if not c.is_demo:
+            missed_store.roll(conn, c.id, did, at)
         o = conn.execute(text("""select count(*) filter (where status = 'requested') waiting,
               count(*) filter (where (status = 'placed' or rest_open) and delivery_day = :day) today,
               count(*) filter (where (status = 'placed' or rest_open) and delivery_day < :day) late from (
@@ -102,11 +104,20 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
             (select count(*) from shop_applications where company_id = :c and dealer_id = :d and status in ('pending', 'visited')) shops,
             (select count(*) from shop_messages where company_id = :c and dealer_id = :d and status = 'open') messages,
             (select confirmed_by is not null from dealer_day_plans where dealer_id = :d and day = :next) planned"""), p).mappings().one()
+        doubts = conn.execute(text("""select count(*) from visits v join salesmen m on m.id = v.salesman_id where v.company_id = :c and m.dealer_id = :d and v.verdict <> 'verified'
+            and v.decision is null and v.visit_ts > :since"""), p | {"since": at - timedelta(days=14)}).scalar()
+        sold = conn.execute(text("""select coalesce(sum(l.qty * l.unit_price) filter (where o.order_day = :day), 0) today,
+                coalesce(sum(l.qty * l.unit_price) filter (where o.order_day = cast(:day as date) - 7), 0) week_ago
+            from orders o join order_lines l on l.order_id = o.id where o.company_id = :c and o.dealer_id = :d and o.status <> 'cancelled' and o.order_day in (:day, cast(:day as date) - 7)"""), p).mappings().one()
+        by_day = conn.execute(text("""select g.d::date as day, coalesce(sum(l.qty * l.unit_price), 0) amount from generate_series(cast(:day as date) - 13, cast(:day as date), '1 day') g(d)
+            left join orders o on o.company_id = :c and o.dealer_id = :d and o.status <> 'cancelled' and o.order_day = g.d::date left join order_lines l on l.order_id = o.id group by 1 order by 1"""), p).mappings().all()
+        missed = missed_store.asks(conn, c.id, did)
         arrived = len(receipts.waiting(conn, c.id, did, day))
     return {"day": day, "orders": dict(o), "salesmen": [dict(m) for m in men], "problems": [dict(x) for x in problems],
             "money": {"owed": round(sum(r["owed"] for r in owing), 2), "due": round(sum(r["owed"] for r in due), 2), "due_shops": len(due)},
             "stock": {"tracked": goods["tracked"], "low": [x["name"] for x in goods["products"] if x["low"]] if goods["tracked"] else []},
             "returns": n["returns"], "closings": n["closings"], "new_shops": n["shops"], "messages": n["messages"], "receipts": arrived, "plan_saved": bool(n["planned"]),
+            "asks": missed, "doubtful": doubts, "sales": {"today": float(sold["today"]), "week_ago": float(sold["week_ago"]), "days": [float(x["amount"]) for x in by_day]},
             "plan_auto_at": day_plan_store.auto_at(day + timedelta(days=1))}
 
 

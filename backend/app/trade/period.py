@@ -91,5 +91,6 @@ def audit(conn, cid, limit: int = 200) -> list[dict]:
           union all (select z.accepted_at, 'hand_over', 'accepted', coalesce(m.name, m.ext_id), z.cash_counted, z.dealer_note, z.accepted_by, 'dealer' from sr_closings z
              join salesmen m on m.id = z.salesman_id where z.company_id = :c and z.accepted_at is not null order by z.id desc limit :n)
           union all (select x.applied_at, 'price', 'changed', p.name, x.ptr, null, x.entered_by, null from product_prices x join products p on p.id = x.product_id
-             where x.company_id = :c and x.applied_at is not null order by x.id desc limit :n)) x
+             where x.company_id = :c and x.applied_at is not null order by x.id desc limit :n)
+          union all (select g.at, 'route', g.what, coalesce(g.subject, ''), null, g.note, g.user_id, null from change_log g where g.company_id = :c order by g.id desc limit :n)) x
         left join users u on u.id = x.uid left join salesmen m on m.id = u.salesman_id order by x.at desc limit :n"""), {"c": cid, "n": limit}).mappings()]

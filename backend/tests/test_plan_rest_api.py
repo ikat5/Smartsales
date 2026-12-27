@@ -179,7 +179,7 @@ def test_why_no_order_and_when_to_come_back(x):
     end = f"/field/sr/visits/{v['id']}/end"
     send(x, "s1", "POST", end, {"outcome": "no_need", "lines": [{"product_id": x.p, "qty": 1}]}, 422)
     send(x, "s1", "POST", end, {"followup_day": str(D)}, 422)
-    send(x, "s1", "POST", end, {"outcome": "owner_away", "followup_day": str(NEXT)})
+    send(x, "s1", "POST", end, {"outcome": "owner_away", "comment": "His son says tomorrow", "followup_day": str(NEXT)})
     p = get(x, "d1", f"/trade/dealer/day-plan?day={NEXT}")
     shop = next(s for s in [s for m in p["salesmen"] for s in m["shops"]] + p["rest"] if s["id"] == x.shop["a1"])
     assert "followup" in {r["code"] for r in shop["reasons"]}
