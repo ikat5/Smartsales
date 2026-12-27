@@ -1,0 +1,12 @@
+/* SALESGATE Android design tokens (v2) */
+:root{
+  --green-900:#043B2C; --green-700:#06694C; --green-100:#D3EDE2; --green-50:#EDF7F2;   /* salesman */
+  --navy-900:#0E1B33;  --navy-700:#1B3160;  --navy-100:#DCE4F4;  --navy-50:#F1F4FA;    /* dealer */
+  --sun-500:#FFC42E;   --sun-100:#FFF1C9;                                              /* shop owner; ink text only */
+  --ink:#161A18; --ink-2:#5A625E; --ink-3:#8A918D;     /* ink-3: icons and placeholders only, never text people must read */
+  --paper:#FFFFFF; --mist:#F4F5F2; --hair:#E9EBE7;
+  --good:#0B7A43; --good-bg:#E3F4EA; --wait:#9A4B00; --wait-bg:#FFEBD2; --bad:#BE1E2D; --bad-bg:#FDE7E8; --info:#1557B0; --info-bg:#E5EEFB;
+  --r-photo:16px; --r-field:14px; --r-card:24px; --r-sheet:30px; --r-full:999px;
+  --float:0 10px 28px rgba(14,27,20,.16);
+  --font:"Anek Bangla",sans-serif;
+}
