@@ -1,4 +1,4 @@
-NEXT: the owner decides about the push with migration 0020. Then the demo people are made in the live company and the owner tries both sides on a phone.
+NEXT: the owner tests with the demo people on a phone, then removes them in the company portal.
 
 ## 2026-12-28, orders in sync, Start work first, removing people
 - **Built:** I1 to I3 in `features.json`. No new app version: the pages come from the website.

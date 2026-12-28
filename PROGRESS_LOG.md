@@ -753,4 +753,6 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** migration `0020` adds the empty column `removed_at` to `dealers`, `salesmen` and `shops`.
 - **Checks:** the server suite has no new failure against the state before (1386 pass); 667 unit tests; browser tests with a faked server; types, lint, build. Tests that visited shops without Start work now start the work first; the rule was not loosened.
 - **Demo people:** the script was tried on a throwaway database on this computer: sign-in, assigning, Start work, orders both ways, removing everybody, making them again.
-- **Not done:** not on the live site; the owner decides about the push. Not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.
+- **Not done:** not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.
+- **Live since 2026-12-28:** migration `0020` ran on the live database, `salesgate-android` was merged into `main` (`251d8a8`) and pushed to both remotes. The new pages answer, the new endpoints refuse a call without a sign-in, and a salesman and a shop owner of the demo people could read their orders. Nobody was removed on the live site.
+- **Demo people in the live company** (tag `simulated`): two dealers with two salesmen and five shops each, codes `DEMO-…`. Their two markets had no dealer when they were made, so that the company sets the areas itself. The owner removes them after testing.
