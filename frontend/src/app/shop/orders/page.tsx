@@ -11,7 +11,7 @@ import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits, money } from "@/lib/order";
 import type { MyShop, ShopOrder, ShopProduct } from "@/lib/shop";
 import { isOpenOrder } from "@/lib/shopApp";
-import { useApi } from "@/lib/useApi";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { LoadFailed } from "../../sr/LoadFailed";
 
 /** The shop's orders, those still coming first; a tap follows one. */
@@ -20,6 +20,7 @@ export default function ShopOrdersPage() {
   const shop = useApi<MyShop>("/shops/me"), open = !!shop.data?.can_order;
   const orders = useApi<ShopOrder[]>(open ? "/shops/me/orders" : null);
   const products = useApi<ShopProduct[]>(open ? "/shops/me/products" : null).data; // only for the pictures
+  useRefresh(ORDERS_MS, orders.reload);
   const failed = shop.error ?? orders.error;
   if (failed) return <LoadFailed error={failed} onRetry={() => { shop.reload(); orders.reload(); }} />;
   if (!shop.data || (open && !orders.data)) return <Loading what={t("orders")} />;

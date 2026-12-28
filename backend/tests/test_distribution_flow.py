@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from app import security
-from tests.test_day_plan_api import D, _clock, clock, cl, get, plan, send, w  # noqa: F401  (fixtures and helpers of the same small company)
+from tests.test_day_plan_api import D, _clock, begin, clock, cl, get, plan, send, w  # noqa: F401  (fixtures and helpers of the same small company)
 
 T = D + timedelta(days=1)
 
@@ -53,6 +53,7 @@ def bring(x, oid, qty=None, who="d1", code=200, **kw):
 
 
 def visit(x, name="a1", **kw):
+    begin(x)
     v = send(x, "s1", "POST", "/field/sr/visits", {"shop_id": x.shop[name], "lon": x.lon, "lat": x.lat})
     return send(x, "s1", "POST", f"/field/sr/visits/{v['id']}/end", kw)["order"]
 
@@ -158,6 +159,7 @@ def test_stock_of_the_plan_example(x):
     o = shop_order(x, {x.p: 21})["id"]
     answer(x, o)
     assert level(x)["free"] == 79
+    begin(x)
     send(x, "s1", "POST", f"/field/sr/orders/{o}/deliver", {"collected_amount": 1500, "lines": [
         {"product_id": x.p, "delivered_qty": 20, "returned_qty": 1, "return_reason": "damaged"}]})
     assert level(x) == {"store": 70, "with_salesmen": 9, "damaged": 1, "ordered": 0, "free": 79}
@@ -247,6 +249,7 @@ def test_the_khata_of_the_plan_example(x):
 def test_a_salesman_hands_over_only_cash_of_his_own(x):
     entry(x, due_added=1000)
     for amount, how in ((300, "cash"), (200, "bkash")):
+        begin(x)
         send(x, "s1", "POST", f"/field/sr/shops/{x.shop['a1']}/payment", {"paid": amount, "method": how})
     entry(x, paid=100)  # straight to the dealer
     c = get(x, "s1", "/field/sr/closing")
@@ -269,6 +272,7 @@ def test_the_dealer_decides_about_returned_goods(x):
     a = ask(3, client_key=k)["id"]
     assert ask(3, client_key=k)["id"] == a
     ask(8, 422)  # 3 are already asked for
+    begin(x)
     b, c = ask(2)["id"], send(x, "s1", "POST", "/field/sr/returns", {"shop_id": x.shop["a1"], "product_id": x.p, "qty": 1, "reason": "no_demand"})["id"]
     assert level(x)["damaged"] == 0 and book(x)["owed"] == 1000  # asking changes nothing
     decide(a, 404, who="d2", approve=True)
@@ -291,6 +295,7 @@ def test_the_salesman_delivers_only_to_shops_on_the_list(x):
     o = shop_order(x, {x.p: 2})["id"]
     answer(x, o)
     assert [(ln["qty"], ln["left"]) for ln in get(x, "s1", f"/field/sr/orders/{o}")["lines"]] == [(2, 2)]
+    begin(x)
     send(x, "s1", "POST", f"/field/sr/orders/{o}/failed", {"reason": "Owner was away"})
     bring(x, o, who="s1", collected_amount=50, promised_day=str(T), method="nagad")
     assert (book(x)["owed"], book(x)["promised_day"]) == (150, str(T))
@@ -339,6 +344,7 @@ def test_a_visit_kept_overnight_arrives_once_with_its_own_time(x):
 
 
 def test_a_visit_that_lost_the_internet_before_its_end(x):
+    begin(x)
     v = send(x, "s1", "POST", "/field/sr/visits", {"shop_id": x.shop["a1"], "lon": x.lon, "lat": x.lat})["id"]
     late(x, "/field/sr/offline-visit", walk(x, visit_id=v))
     assert late(x, "/field/sr/offline-visit", walk(x, visit_id=v))["saved"] == "before"  # another key, but the visit has ended

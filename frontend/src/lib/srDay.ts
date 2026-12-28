@@ -7,6 +7,9 @@ export type Stop = Plan["routes"][number]["shops"][number];
 /** Every stop of the day in walking order. */
 export const stopsOf = (p: Plan | undefined): Stop[] => (p?.routes ?? []).flatMap((r) => r.shops).sort((a, b) => (a.no ?? a.seq) - (b.no ?? b.seq));
 export const isDone = (s: Pick<Stop, "status">) => s.status === "ordered" || s.status === "no_order";
+/** What stops a visit: work has not started, or has ended. Nothing stops it without internet: the start may have been impossible. The server decides again. */
+export const visitStop = (d: { attendance: unknown; ended_at?: string | null } | undefined, offline: boolean): "start" | "again" | null =>
+  offline || !d ? null : !d.attendance ? "start" : d.ended_at ? "again" : null;
 /** An order the salesman can hand over now: the dealer has accepted it. */
 export const readyOrders = (s: Stop) => (s.orders ?? []).filter((o) => o.status !== "requested");
 

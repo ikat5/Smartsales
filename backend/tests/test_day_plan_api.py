@@ -84,6 +84,11 @@ def send(w, who, method, path, body, code=200):
     return r.json()
 
 
+def begin(w, who="s1"):
+    """Start work, as the salesman does in the morning: without it no shop can be visited."""
+    assert send(w, who, "POST", "/field/sr/check-in", {"lon": w.lon, "lat": w.lat})["result"] in ("on_time", "late", "already")
+
+
 def pay(w, name, who="d1", code=200, **kw):
     root = "/trade/dealer" if who.startswith("d") else "/field/sr"
     return send(w, who, "POST", f"{root}/shops/{w.shop[name]}/payment", kw, code)
@@ -237,6 +242,7 @@ def test_payments_and_promises(w):
     plan(w, (w.sr[0], "A", ["a1"]), day=D)
     pay(w, "a1", "s1", due_added=5, code=422)
     pay(w, "c1", "s1", paid=5, code=403)
+    begin(w)
     assert pay(w, "a1", "s1", paid=600) == {"owed": 0, "promised_day": None}
     assert pay(w, "a1", due_added=50) == {"owed": 50, "promised_day": None}  # the old promise does not come back
 

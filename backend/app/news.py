@@ -18,6 +18,8 @@ SHOP = "coalesce(s.name, s.ext_id)"
 SQL = {
     "shop": """select e.ts at, 'order_' || e.status kind, o.order_no subject, e.reason note from order_events e join orders o on o.id = e.order_id
           where e.company_id = :c and o.shop_id = :me and e.actor_role <> 'shop' and e.status <> 'requested'
+        union all select e.ts, 'order_by_salesman', o.order_no, coalesce(m.name, m.ext_id) from order_events e join orders o on o.id = e.order_id left join salesmen m on m.id = o.salesman_id
+          where e.company_id = :c and o.shop_id = :me and e.actor_role = 'sr' and e.status = 'requested'
         union all select t.decided_at, 'return_' || t.status, p.name, t.decision_note from returns t join products p on p.id = t.product_id where t.company_id = :c and t.shop_id = :me and t.decided_at is not null
         union all select g.answered_at, g.kind || '_' || g.status, coalesce(g.amount::text, ''), g.answer from shop_messages g where g.company_id = :c and g.shop_id = :me and g.answered_at is not null""",
     "dealer": f"""select e.ts at, case when e.status = 'cancelled' then 'shop_cancelled' else 'new_order' end kind, o.order_no || ' · ' || {SHOP} subject, null note from order_events e
@@ -36,6 +38,8 @@ SQL = {
         union all select x.auto_at, 'missed_auto', {SHOP}, x.to_day::text from missed_shops x join shops s on s.id = x.shop_id where x.company_id = :c and x.dealer_id = :me and x.auto_at is not null""",
     "sr": f"""select e.ts at, 'order_' || e.status kind, o.order_no || ' · ' || {SHOP} subject, e.reason note from order_events e join orders o on o.id = e.order_id join shops s on s.id = o.shop_id
           where e.company_id = :c and o.salesman_id = :me and e.actor_role in ('dealer', 'company_user') and e.status in ('placed', 'cancelled')
+        union all select e.ts, case when e.status = 'cancelled' then 'shop_cancelled' else 'shop_order' end, o.order_no || ' · ' || {SHOP}, null from order_events e join orders o on o.id = e.order_id
+          join shops s on s.id = o.shop_id join salesmen m on m.id = :me and m.dealer_id = o.dealer_id where e.company_id = :c and e.actor_role = 'shop' and e.status in ('requested', 'cancelled')
         union all select z.accepted_at, 'hand_over_accepted', to_char(z.cash_counted, 'FM999999990.00'), z.dealer_note from sr_closings z where z.company_id = :c and z.salesman_id = :me and z.accepted_at is not null
         union all select p.saved_at, 'plan', p.day::text, null from dealer_day_plans p join salesmen m on m.dealer_id = p.dealer_id where p.company_id = :c and m.id = :me and p.confirmed_by is not null
           and exists (select 1 from sr_day_shops z where z.salesman_id = m.id and z.day = p.day)

@@ -18,7 +18,7 @@ import { bdt, stamp } from "@/lib/format";
 import { useLang, type Key } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits, money } from "@/lib/order";
-import { useApi } from "@/lib/useApi";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { useWide } from "@/lib/useWide";
 import { BottomBar } from "../BottomBar";
 
@@ -59,6 +59,7 @@ export default function DealerPage() {
   const { me } = useSession();
   const profile = useApi<Dealer>(me.dealer_id ? `/trade/dealers/${me.dealer_id}` : null);
   const ordersReq = useApi<DealerOrdersResponse>(me.dealer_id ? "/trade/dealer/orders" : null);
+  useRefresh(ORDERS_MS, ordersReq.reload);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [activeOrderId, setActiveOrderId] = useState<number | null>(null);
 

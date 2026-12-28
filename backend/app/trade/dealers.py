@@ -13,7 +13,7 @@ SELECT = """select d.id, d.code, d.name, d.area, d.phone, d.address, d.source_ta
               where m.dealer_id = d.id and m.company_id = d.company_id), '[]') markets,
     coalesce((select json_agg(coalesce(u.phone, u.email) order by u.created_at) from users u
               where u.dealer_id = d.id and u.company_id = d.company_id), '[]') logins
-    from dealers d where d.company_id = :cid"""
+    from dealers d where d.company_id = :cid and d.removed_at is null"""
 
 
 def contact_phone(raw: str | None) -> str | None:

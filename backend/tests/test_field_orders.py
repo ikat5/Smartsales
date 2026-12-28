@@ -113,6 +113,8 @@ def day(world, eng, f):
                               (world["b"], f["bela"], f["market_b"])):
             c.execute(text("insert into sr_assignments (salesman_id, day, company_id, market_id, source_tag) "
                            "values (:s, :d, :c, :m, 'simulated')"), dict(s=sid, d=d, c=cid, m=mid))
+            c.execute(text("insert into attendance (salesman_id, day, company_id, checked_in_at, status, point, distance_m, source_tag) "
+                           "values (:s, :d, :c, :at, 'on_time', st_setsrid(st_point(91.8, 24.9), 4326), 0, 'simulated')"), dict(s=sid, d=d, c=cid, at=bd(d, 8)))  # work has started
     return d
 
 

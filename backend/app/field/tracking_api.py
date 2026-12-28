@@ -190,7 +190,7 @@ LIVE_SQL = """
     left join lateral (select ts, point, accuracy_m, source_tag from location_pings
                        where company_id = m.company_id and salesman_id = m.id and ts between :lo and :hi
                        order by ts desc limit 1) p on true
-    where m.company_id = :cid order by m.name, m.id"""
+    where m.company_id = :cid and m.removed_at is null order by m.name, m.id"""
 
 
 @router.get("/live")
@@ -260,7 +260,7 @@ COVER_SQL = """select k.id, k.name, st_asgeojson(k.fence, 6) fence,
 COVER_SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat,
         (select min(r.market_id) from route_shops rs join routes r on r.id = rs.route_id where rs.company_id = s.company_id and rs.shop_id = s.id) market_id,
         exists (select 1 from visits v where v.company_id = s.company_id and v.shop_id = s.id and v.visit_ts between :lo and :hi) visited
-    from shops s where s.company_id = :cid and s.geom is not null"""
+    from shops s where s.company_id = :cid and s.removed_at is null and s.geom is not null"""
 
 
 @router.get("/coverage")
@@ -278,7 +278,7 @@ DAY_LIST_SQL = """select s.id, s.ext_id, s.name, s.phone, s.source_tag,
        and a.day between :lo and :hi) days,
     (select coalesce(json_agg(distinct (v.visit_ts at time zone 'Asia/Dhaka')::date), '[]') from visits v where v.company_id = s.company_id
        and v.salesman_id = s.id and v.visit_ts >= :lo) active
-    from salesmen s where s.company_id = :c order by s.name, s.id"""
+    from salesmen s where s.company_id = :c and s.removed_at is null order by s.name, s.id"""
 DAY_MARKET_SQL = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, st_y(m.start_point) lat, st_asgeojson(m.fence, 6) fence, m.fence_source
     from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
     where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""

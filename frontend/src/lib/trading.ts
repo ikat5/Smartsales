@@ -44,7 +44,7 @@ export const newsText = (kind: string, lang: Lang): string => (`nw_${kind}` in e
 const NEWS_PAGE: Record<string, [RegExp, string][]> = {
   shop: [[/^order/, "/shop/orders"], [/./, "/shop/account"]],
   dealer: [[/^problem|^em_/, "/dealer/emergencies"], [/order|delivery|cancelled/, "/dealer/orders"], [/^shop_/, "/dealer/messages"], [/^hand/, "/dealer/closings"], [/./, "/dealer"]],
-  sr: [[/^em_/, "/sr/emergency"], [/^hand/, "/sr/closing"], [/./, "/sr/shops"]],
+  sr: [[/^em_/, "/sr/emergency"], [/^shop_/, "/sr/orders"], [/^hand/, "/sr/closing"], [/./, "/sr/shops"]],
 };
 export const newsPage = (role: string, kind: string) => NEWS_PAGE[role]?.find(([r]) => r.test(kind))?.[1] ?? "/";
 

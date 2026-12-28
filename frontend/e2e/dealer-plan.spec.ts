@@ -84,6 +84,7 @@ test("the salesman sees why a shop is on the list and takes the money", async ({
   const sent: string[] = [];
   await openAs(page, "sr", "/sr/shops", (u) => {
     if (u.pathname.endsWith("/payment")) { sent.push(u.pathname); return { owed: 0, promised_day: null }; }
+    if (u.pathname.endsWith("/sr/today")) return { name: "Karim", market: "Colony Bazar", attendance: { status: "on_time", checked_in_at: `${day(0)}T03:00:00Z`, distance_m: 5 }, ended_at: null }; // no money before Start work
     if (u.pathname.endsWith("/route-map")) return { demo: false, market: null, shops: [], path: [] };
     if (!u.pathname.endsWith("/sr/routes")) return undefined;
     return { day: day(0), market: { id: 1, name: "Colony Bazar" }, routes: [{ id: 1, name: "R1", shops: [{ id: 7, name: "Rahim Store", owner_name: null, phone: null, seq: 1, visit_id: null, status: null, owed: 500, promised_day: day(0), reasons: [{ code: "promise_today" }] }] }] };

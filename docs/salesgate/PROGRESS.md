@@ -1,4 +1,9 @@
-NEXT: the owner decides about the push. Then the dealer sets the office on the map, and the owner tries app 1.7 on a real phone.
+NEXT: the owner decides about the push with migration 0020. Then the demo people are made in the live company and the owner tries both sides on a phone.
+
+## 2026-12-28, orders in sync, Start work first, removing people
+- **Built:** I1 to I3 in `features.json`. No new app version: the pages come from the website.
+- **Pictures:** `scripts/screens/people.mjs`.
+- **Found and fixed by the checks:** the Remove button made the dealers page scroll sideways on a phone; a removed shop could still be put on a route.
 
 ## 2026-12-28, office and assigning
 - **Built:** H1 to H7 in `features.json`. App 1.7.

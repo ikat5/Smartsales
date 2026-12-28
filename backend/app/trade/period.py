@@ -71,7 +71,7 @@ def company(conn, cid, day: date, at: datetime) -> dict:
           (select count(*) from returns t where t.dealer_id = d.id and t.status = 'requested') returns,
           (select count(*) from sr_closings z where z.dealer_id = d.id and z.accepted_at is null) closings,
           (select count(*) from shop_messages g where g.dealer_id = d.id and g.status = 'open') messages
-        from dealers d where d.company_id = :c order by d.name, d.id"""), p).mappings()]
+        from dealers d where d.company_id = :c and d.removed_at is null order by d.name, d.id"""), p).mappings()]
     for r in out:
         r["low_stock"] = [x["name"] for x in stock.view(conn, cid, r["id"], at)["products"] if x["low"]] if stock.tracked(conn, cid, r["id"]) else None
     return {"day": day, "dealers": out}

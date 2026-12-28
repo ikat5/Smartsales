@@ -166,7 +166,7 @@ def list_sr_targets(
             order by m.name, p.name
         """), {"cid": c.id, "month": m}).mappings().all()
         salesmen = conn.execute(text("""
-            select id, ext_id, name, phone from salesmen where company_id = :cid order by name
+            select id, ext_id, name, phone from salesmen where company_id = :cid and removed_at is null order by name
         """), {"cid": c.id}).mappings().all()
         products = conn.execute(text("""
             select id, sku, name from products where company_id = :cid order by name

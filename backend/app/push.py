@@ -35,6 +35,8 @@ WORDS = {
     "dispute_accepted": ("ডিলার হিসাব ঠিক করেছেন", "The dealer corrected the account"),
     "dispute_refused": ("ডিলার বলছেন হিসাব ঠিক আছে", "The dealer says the account is right"),
     "new_order": ("নতুন অর্ডার, উত্তর দিন", "New order to answer"),
+    "shop_order": ("একটি দোকান অর্ডার দিয়েছে", "A shop sent an order"),
+    "order_by_salesman": ("সেলসম্যান আপনার জন্য অর্ডার লিখেছেন", "The salesman wrote an order for you"),
     "shop_cancelled": ("একটি দোকান অর্ডার বাতিল করেছে", "A shop took its order back"),
     "failed_delivery": ("একটি ডেলিভারি হয়নি", "A delivery did not work out"),
     "shop_payment": ("একটি দোকান বলছে টাকা দিয়েছে", "A shop says that it paid"),

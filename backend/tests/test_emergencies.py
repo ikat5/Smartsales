@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from app.trade.emergencies import minutes, next_status, pictures, video_type
-from tests.test_day_plan_api import D, _clock, cl, clock, get, plan, send, w  # noqa: F401
+from tests.test_day_plan_api import D, _clock, begin, cl, clock, get, plan, send, w  # noqa: F401
 from tests.test_distribution_flow import answer, bring, goods, key, shop_order, x  # noqa: F401
 from tests.test_missed_api import stops
 
@@ -120,6 +120,7 @@ def test_the_shops_go_to_another_salesman_once_with_their_orders(x):  # noqa: F8
 def test_goods_and_cash_move_only_after_the_count(x):  # noqa: F811
     goods(x, "count", {x.p: 10}), goods(x, "issue", {x.p: 6}, salesman_id=x.sr[0])
     send(x, "d1", "POST", f"/trade/dealer/shops/{x.shop['a1']}/payment", {"due_added": 500})
+    begin(x)
     send(x, "s1", "POST", f"/field/sr/shops/{x.shop['a1']}/payment", {"paid": 300, "method": "cash"})
     i = report(x, can_continue=False)["id"]
 

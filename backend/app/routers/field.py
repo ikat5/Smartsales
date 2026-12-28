@@ -290,7 +290,7 @@ def set_route_shops(route_id: int, body: RouteShopsIn, c: CompanyCtx = Depends(w
         raise HTTPException(422, "A shop can appear only once on a route.")
     with get_engine().begin() as conn:
         market_id = _need(conn, "select market_id from routes where id = :i and company_id = :c", "Route", i=route_id, c=c.id)[0]
-        found = set(conn.execute(text("select id from shops where company_id = :c and id = any(:ids)"),
+        found = set(conn.execute(text("select id from shops where company_id = :c and id = any(:ids) and removed_at is null"),
                                  {"c": c.id, "ids": body.shop_ids}).scalars())
         if missing := [i for i in body.shop_ids if i not in found]:
             raise HTTPException(422, f"Shops not found in your company: {missing[:5]}.")
@@ -307,7 +307,7 @@ def set_route_shops(route_id: int, body: RouteShopsIn, c: CompanyCtx = Depends(w
 def search_shops(q: str = Query("", max_length=100), c: CompanyCtx = Depends(company)):
     with get_engine().connect() as conn:
         rows = conn.execute(text("""select id, ext_id, name, owner_name, phone, st_x(geom) lon, st_y(geom) lat from shops
-                where company_id = :c and (strpos(lower(coalesce(name, '')), lower(:q)) > 0 or strpos(lower(ext_id), lower(:q)) > 0)
+                where company_id = :c and removed_at is null and (strpos(lower(coalesce(name, '')), lower(:q)) > 0 or strpos(lower(ext_id), lower(:q)) > 0)
                 order by ext_id limit 20"""), {"c": c.id, "q": q.strip()}).mappings().all()
     return [dict(r) for r in rows]
 
@@ -327,7 +327,7 @@ def list_salesmen(c: CompanyCtx = Depends(company)):
     with get_engine().connect() as conn:
         rows = conn.execute(text("""select s.id, s.ext_id, s.name, s.phone, s.dealer_id, s.source_tag,
                 exists (select 1 from users u where u.salesman_id = s.id) has_login
-                from salesmen s where s.company_id = :c order by s.ext_id"""), {"c": c.id}).mappings().all()
+                from salesmen s where s.company_id = :c and s.removed_at is null order by s.ext_id"""), {"c": c.id}).mappings().all()
     return [dict(r) for r in rows]
 
 

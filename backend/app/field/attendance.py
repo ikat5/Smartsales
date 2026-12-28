@@ -39,6 +39,14 @@ def attendance_of(conn, company_id, salesman_id: int, day: date):
     return conn.execute(text(ATTENDANCE), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
 
 
+def need_start(conn, company_id, salesman_id: int, day: date, going_on: bool = False) -> None:
+    """409 before Start work. `going_on`: the work must also not have ended."""
+    if attendance_of(conn, company_id, salesman_id, day) is None:
+        raise HTTPException(409, "Start work first. You can visit shops after you tap Start work.")
+    if going_on and ended_at(conn, company_id, salesman_id, day):
+        raise HTTPException(409, "You ended your work today. Tap Start work again before you visit a shop.")
+
+
 def ended_at(conn, company_id, salesman_id: int, day: date) -> datetime | None:
     """When the SR stopped work that day, or None while they work. Kept as a `work_ended` alert, so management sees it."""
     return conn.execute(text("""select max(ts) from alerts where company_id = :cid and salesman_id = :sid and day = :day

@@ -11,3 +11,10 @@ export function searchSalesmen<T extends { ext_id: string; name: string | null; 
   const fits = matcher(q);
   return men.filter((m) => fits([m.ext_id, m.name], m.phone));
 }
+
+export type ShopRow = { kind: "shop" | "request"; id: number; name: string; owner_name: string | null; phone: string | null; market: string | null; dealer: string | null; source_tag: string; login: string | null };
+/** Shops whose name, owner, mobile, login, market or dealer has the text in it. */
+export function searchShops(rows: ShopRow[], q: string): ShopRow[] {
+  const fits = matcher(q);
+  return rows.filter((s) => fits([s.name, s.owner_name, s.login, s.market, s.dealer], s.phone));
+}

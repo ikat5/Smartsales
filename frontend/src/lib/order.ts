@@ -9,6 +9,8 @@ export type ShopStatus = "open" | "ordered" | "no_order" | null;
 export type OpenOrder = { id: number; order_no: string; status: "requested" | "placed" | "part_delivered"; rest_open: boolean; channel: string; delivery_day: string; total: number; left_total?: number; items?: { name: string; qty: number }[] };
 export type Due = { phone: string | null; reasons: Reason[]; owed: number | null; promised_day: string | null; orders: OpenOrder[]; credit_limit?: number | null };
 /** What the shop still gets, in money: after a part delivery that is less than the order. */
+/** An open order at any shop of the dealer. */
+export type DealerOrder = OpenOrder & { shop_id: number; shop: string; market: string };
 export const toDeliver = (o: Pick<OpenOrder, "total" | "left_total">) => o.left_total ?? o.total;
 
 /** Place, picture, and where a stop came from: `moved_from` is the day it was missed, `only_jobs` what is left to do there. */

@@ -26,6 +26,7 @@ from app.trade.missed_api import router as missed_router
 from app.trade.morning_api import router as morning_router
 from app.trade.ops_api import router as ops_router
 from app.trade.liftings_api import router as liftings_router
+from app.trade.people_api import router as people_router
 from app.trade.reports_router import reports_router
 from app.trade.supply_api import router as supply_router
 from app.trade.territory_api import router as territory_router
@@ -45,6 +46,7 @@ router.include_router(company_orders_router)  # the dealer buys from the company
 router.include_router(dealer_accounts_router)  # what dealers owe the company, payments, credit
 router.include_router(territory_router)  # which dealer serves which area, and the company's holidays
 router.include_router(emergencies_router)  # a salesman cannot go on
+router.include_router(people_router)  # the company removes a dealer, a salesman or a shop
 router.include_router(company_router)  # prices, receipts, all dealers, who did what
 router.include_router(dealer_map_router)  # B7: dealer supply map
 router.include_router(reports_router)  # B6

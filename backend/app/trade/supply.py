@@ -131,7 +131,7 @@ def opportunity(lon: float, lat: float, net: dict, reach_km: float, direct_km: f
 
 
 # ---------- database ----------
-DEALERS_SQL = "select id, code, name, area, address, phone, source_tag, st_x(point) lon, st_y(point) lat from dealers where company_id = :c order by code"
+DEALERS_SQL = "select id, code, name, area, address, phone, source_tag, st_x(point) lon, st_y(point) lat from dealers where company_id = :c and removed_at is null order by code"
 # A shop on several routes: the route of a market that has a dealer first, then the oldest.
 SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, s.shop_type, s.source_tag, s.attrs->>'address' as address,
         s.gps_imputed, st_x(s.geom) lon, st_y(s.geom) lat, un.name area, up.name upazila, di.name district, r.route, r.market_id, r.market, r.dealer_id
@@ -143,7 +143,7 @@ SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, s.shop_type, s.s
                        join routes r on r.id = rs.route_id join markets m on m.id = r.market_id and m.company_id = s.company_id
                        where rs.shop_id = s.id and rs.company_id = s.company_id
                        order by (m.dealer_id is null), r.id limit 1) r on true
-    where s.company_id = :c and s.geom is not null order by s.id"""
+    where s.company_id = :c and s.removed_at is null and s.geom is not null order by s.id"""
 SALESMEN_SQL = """select a.market_id, a.day, coalesce(s.name, s.ext_id) as name from sr_assignments a join salesmen s on s.id = a.salesman_id
     where a.company_id = :c and a.day between :lo and :hi"""
 UNITS_SQL = """select u.name, u.level kind, st_x(u.centroid) lon, st_y(u.centroid) lat, di.name district,

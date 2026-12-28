@@ -11,6 +11,7 @@ from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field import orders
+from app.field.attendance import need_start
 from app.field.proof import Proof
 from app.field.sr_day import sr_with_plan
 from app.security import CompanyCtx, company_for
@@ -79,6 +80,12 @@ def _tag(c: CompanyCtx) -> str:
     return "simulated" if c.is_demo else "real"
 
 
+def _started(conn, c: CompanyCtx, at: datetime, then: datetime) -> None:
+    """Goods and money at a shop need Start work. What was done without internet (`then` is earlier) is taken: it happened."""
+    if then == at:
+        need_start(conn, c.id, c.principal.salesman_id, today(at))
+
+
 def _today_shop(conn, c: CompanyCtx, shop_id: int, at: datetime) -> dict:
     """Today's market; 403 when the shop is not on today's list."""
     sid, day = c.principal.salesman_id, today(at)
@@ -112,6 +119,8 @@ def sr_products(c: CompanyCtx = SR, at: datetime = Depends(now)):
 @router.post("/visits")
 def sr_open_visit(body: VisitIn, c: CompanyCtx = SR, at: datetime = Depends(now)):
     with get_engine().begin() as conn:
+        _today_shop(conn, c, body.shop_id, at)
+        need_start(conn, c.id, c.principal.salesman_id, today(at), going_on=True)
         return orders.open_visit(conn, c.id, c.principal.salesman_id, body.shop_id, body.lon, body.lat, at, today(at), _tag(c),
                                  Proof(accuracy=body.accuracy, phone_at=body.phone_at, mocked=body.mocked))
 
@@ -150,6 +159,7 @@ def sr_problem(body: ProblemIn, c: CompanyCtx = SR, at: datetime = Depends(happe
 def sr_return(body: ReturnIn, c: CompanyCtx = SR, at: datetime = Depends(now), then: datetime = Depends(happened)):
     with get_engine().begin() as conn:
         market = _today_shop(conn, c, body.shop_id, then)
+        _started(conn, c, at, then)
         return {"id": returned.ask(conn, c.id, market["dealer_id"], body.shop_id, body, today(at), c.principal.user_id, "sr", _tag(c))}
 
 
@@ -159,6 +169,7 @@ def sr_payment(shop_id: int, body: PaymentIn, c: CompanyCtx = SR, at: datetime =
     sid, day = c.principal.salesman_id, today(at)
     with get_engine().begin() as conn:
         market = _today_shop(conn, c, shop_id, then)
+        _started(conn, c, at, then)
         if market["dealer_id"] is None:
             raise HTTPException(409, f"{market['name']} has no dealer yet, so nobody can receive the money. Ask your manager to set one.")
         return dues.add_entry(conn, c.id, market["dealer_id"], shop_id, body, day, at, c.principal.user_id, "sr", _tag(c), sid)
@@ -187,14 +198,18 @@ def sr_order(order_id: int, c: CompanyCtx = SR, at: datetime = Depends(now)):
 @router.post("/orders/{order_id}/deliver")
 def sr_deliver(order_id: int, body: DeliverIn, c: CompanyCtx = SR, at: datetime = Depends(now), then: datetime = Depends(happened)):
     with get_engine().begin() as conn:
-        deliver(conn, c.id, _today_order(conn, c, order_id, then), body, at, c.principal.user_id, "sr", _tag(c), salesman_id=c.principal.salesman_id)
+        order = _today_order(conn, c, order_id, then)
+        _started(conn, c, at, then)
+        deliver(conn, c.id, order, body, at, c.principal.user_id, "sr", _tag(c), salesman_id=c.principal.salesman_id)
     return {"ok": True}
 
 
 @router.post("/orders/{order_id}/failed")
 def sr_failed(order_id: int, body: FailedIn, c: CompanyCtx = SR, at: datetime = Depends(now), then: datetime = Depends(happened)):
     with get_engine().begin() as conn:
-        fail(conn, c.id, _today_order(conn, c, order_id, then), body, at, c.principal.user_id, "sr", _tag(c), salesman_id=c.principal.salesman_id)
+        order = _today_order(conn, c, order_id, then)
+        _started(conn, c, at, then)
+        fail(conn, c.id, order, body, at, c.principal.user_id, "sr", _tag(c), salesman_id=c.principal.salesman_id)
     return {"ok": True}
 
 

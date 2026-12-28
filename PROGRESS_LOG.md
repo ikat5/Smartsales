@@ -745,3 +745,12 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Not tested:** a real phone, the live site with a login (`live.spec.ts`, `live-erp.spec.ts`).
 - **App 1.7 on expo.dev:** built on the laptop with the same key as 1.6 and uploaded: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/fb4bd6d0-ffb8-42f0-8e90-f9752448dafa
 - **Live since 2026-12-28, 15:50:** `salesgate-android` was merged into `main` (`d073504`) and pushed to both remotes. The new pages answer, and the new endpoints ask for a sign-in; nothing was checked with a login.
+
+
+## 2026-12-28 · Orders in sync, Start work before a visit, removing people (ikat5 session)
+- **Request:** an order of a shop owner appears at the salesman without delay and the other way round; no visit without Start work when there is internet; the company can remove dealers, salesmen and shops; demo dealers, salesmen and shops to test with.
+- **Done:** I1 to I3 in `docs/salesgate/features.json`, decisions in `docs/salesgate/DECISIONS.md`. New endpoints: `GET /field/sr/open-orders`, `GET /trade/people/shops`, `GET` and `DELETE /trade/people/{kind}/{id}`.
+- **Database:** migration `0020` adds the empty column `removed_at` to `dealers`, `salesmen` and `shops`.
+- **Checks:** the server suite has no new failure against the state before (1386 pass); 667 unit tests; browser tests with a faked server; types, lint, build. Tests that visited shops without Start work now start the work first; the rule was not loosened.
+- **Demo people:** the script was tried on a throwaway database on this computer: sign-in, assigning, Start work, orders both ways, removing everybody, making them again.
+- **Not done:** not on the live site; the owner decides about the push. Not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.

@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from app.alerts import write_alert
 from app.erp_config import get_erp_config
-from app.field.attendance import on_list, today_market
+from app.field.attendance import attendance_of, on_list, today_market
 from app.field.checkin import BD, distance_m
 from app.field.proof import Proof, end_proof, start_proof
 from app.field.visit_alerts import alert_on_end
@@ -91,6 +91,20 @@ def _shop_on_market(conn, cid, market_id, shop_id, sid, day):
     return row
 
 
+def open_orders(conn, cid, shop_ids: list[int]) -> dict[int, list[dict]]:
+    """{shop: orders on their way}. The salesman brings them, and does not write them twice."""
+    waiting: dict[int, list[dict]] = {}
+    for o in conn.execute(text("""select o.id, o.shop_id, o.order_no, o.status, o.rest_open, o.channel, o.delivery_day,
+            (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'qty', l.qty) order by p.name), '[]') from order_lines l join products p on p.id = l.product_id where l.order_id = o.id) items,
+            (select coalesce(sum(l.qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) total,
+            (select coalesce(sum((l.qty - coalesce((select sum((y->>'delivered')::int + (y->>'returned')::int) from delivery_trips t, jsonb_array_elements(t.lines) y
+                where t.order_id = o.id and (y->>'product_id')::int = l.product_id), 0)) * l.unit_price), 0) from order_lines l where l.order_id = o.id) left_total
+            from orders o where o.company_id = :c and o.shop_id = any(:ids) and (o.status in ('requested', 'placed') or o.rest_open) order by o.id"""),
+                          {"c": cid, "ids": shop_ids}).mappings():
+        waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"]), "left_total": float(o["left_total"])})
+    return waiting
+
+
 def day_plan(conn, cid, sid, day) -> dict:
     """Today's market and the shops of today's list in route order, each with this SR's visit status, why it is on the list and what it owes."""
     market = today_market(conn, cid, sid, day)
@@ -111,15 +125,7 @@ def day_plan(conn, cid, sid, day) -> dict:
         where r.company_id = :c and (s.closed is null or v.id is not null) and """ + on_list("sr", "day", "m") + " order by z.pos nulls last, r.market_id <> :m, r.id, rs.seq"),
                         dict(c=cid, sr=sid, m=market["id"], t0=t0, t1=t1, day=day)).mappings().all()
     owes = balances(conn, cid, market["dealer_id"], [r["id"] for r in rows]) if market["dealer_id"] else {}
-    waiting: dict[int, list[dict]] = {}  # orders on their way: the salesman brings them, and does not write them twice
-    for o in conn.execute(text("""select o.id, o.shop_id, o.order_no, o.status, o.rest_open, o.channel, o.delivery_day,
-            (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'qty', l.qty) order by p.name), '[]') from order_lines l join products p on p.id = l.product_id where l.order_id = o.id) items,
-            (select coalesce(sum(l.qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) total,
-            (select coalesce(sum((l.qty - coalesce((select sum((y->>'delivered')::int + (y->>'returned')::int) from delivery_trips t, jsonb_array_elements(t.lines) y
-                where t.order_id = o.id and (y->>'product_id')::int = l.product_id), 0)) * l.unit_price), 0) from order_lines l where l.order_id = o.id) left_total
-            from orders o where o.company_id = :c and o.shop_id = any(:ids) and (o.status in ('requested', 'placed') or o.rest_open) order by o.id"""),
-                          {"c": cid, "ids": [r["id"] for r in rows]}).mappings():
-        waiting.setdefault(o["shop_id"], []).append({**{k: v for k, v in o.items() if k != "shop_id"}, "total": float(o["total"]), "left_total": float(o["left_total"])})
+    waiting = open_orders(conn, cid, [r["id"] for r in rows])
     routes: dict[int, dict] = {}
     for n, r in enumerate(rows, 1):
         route = routes.setdefault(r["route_id"], {"id": r["route_id"], "name": r["route"], "shops": []})
@@ -268,5 +274,7 @@ def offline_visit(conn, cid, sid, key: str, shop_id: int, visit_id: int | None, 
     day = v.visit_ts.astimezone(BD).date()
     end_visit(conn, cid, sid, visit_id, lines, cancel, max(v.visit_ts, min(ended, _day_bounds(day)[1] - timedelta(seconds=1))), day, tag, user_id,
               confirmed_how, delivery_day(received), outcome, followup_day, end, comment)
+    if attendance_of(conn, cid, sid, day) is None:  # taken, because the internet may have failed before Start work; the dealer looks at it
+        conn.execute(text("update visits set verdict = 'check', verdict_why = 'not_started' where id = :v and verdict = 'verified'"), {"v": visit_id})
     conn.execute(text("update visits set client_key = :k where id = :v"), {"k": key, "v": visit_id})
     return {"saved": "now"}

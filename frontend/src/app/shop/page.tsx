@@ -17,7 +17,7 @@ import { digits, money } from "@/lib/order";
 import { barDay } from "@/lib/pastDays";
 import type { MyShop as Mine, ShopOrder } from "@/lib/shop";
 import { isOpenOrder } from "@/lib/shopApp";
-import { useApi } from "@/lib/useApi";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { useCart } from "@/lib/useCart";
 import { LoadFailed } from "../sr/LoadFailed";
 
@@ -26,6 +26,7 @@ function Home({ shop }: { shop: Mine }) {
   const { t, lang } = useLang();
   const { me } = useSession();
   const orders = useApi<ShopOrder[]>("/shops/me/orders"), account = useApi<Account>("/shops/me/account").data; // the boxes work without both
+  useRefresh(ORDERS_MS, orders.reload); // also an order that the salesman writes now
   const { cart } = useCart(me.user_id);
   const [picked, setPicked] = useState<string | null>(null);
   if (!orders.data && !orders.error) return <Loading what={t("tabShop")} />;

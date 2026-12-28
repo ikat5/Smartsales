@@ -12,7 +12,7 @@ import { useApi } from "@/lib/useApi";
 import { Icon } from "./Icon";
 import { Popover, PopoverContent, PopoverTrigger } from "./kit/popover";
 
-const POLL_MS = 60_000;
+const POLL_MS = 20_000;
 
 /** Messages on a closed phone: gives the server this phone's address, and opens the page of the message that was tapped. */
 export function usePushNews(role: string) {

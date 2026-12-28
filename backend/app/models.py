@@ -213,6 +213,7 @@ class Shop(Base):
     phone: Mapped[str | None] = mapped_column(String(32))
     credit_limit: Mapped[float | None] = mapped_column(Numeric(14, 2))  # set by the dealer; above it the order pages warn
     closed: Mapped[str | None] = mapped_column(String(10))  # temporary|permanent; empty: open
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Salesman(Base):
@@ -228,6 +229,7 @@ class Salesman(Base):
     phone: Mapped[str | None] = mapped_column(String(32))
     # the dealer who plans this salesman's days; empty = the company assigns the market itself
     dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # ---------- Facts ----------
@@ -504,6 +506,7 @@ class Dealer(Base):
     point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))  # the registered place of business
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     credit_limit: Mapped[float | None] = mapped_column(Numeric(14, 2))  # what the dealer may owe the company; empty: no limit
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # in no list any more; the history stays
 
 
 class Lifting(Base):

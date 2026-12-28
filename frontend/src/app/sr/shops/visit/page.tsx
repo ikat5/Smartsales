@@ -7,7 +7,7 @@ import { AppPage } from "@/components/app/AppPage";
 import { Glyph } from "@/components/app/Glyph";
 import { PlaceMap } from "@/components/app/MapSheet";
 import { Btn, Foot, MovedTag, PhotoRow, SheetPhoto } from "@/components/app/patterns";
-import { Empty, ErrorBox, Loading } from "@/components/ui";
+import { Empty, ErrorBox, Loading, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { orderStatusKey } from "@/lib/delivery";
 import { translate, useLang } from "@/lib/i18n";
@@ -18,11 +18,12 @@ import { isOffline } from "@/lib/outbox";
 import { inPhoneApp } from "@/lib/phoneApp";
 import { photoForm, shrinkPhoto } from "@/lib/photo";
 import type { RouteMap } from "@/lib/routeMap";
-import { isDone, stopsOf } from "@/lib/srDay";
-import { useApi } from "@/lib/useApi";
+import { isDone, stopsOf, visitStop } from "@/lib/srDay";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { getPosition, useLivePosition } from "@/lib/useLocation";
 import { distanceText, metres } from "@/lib/wayTo";
 import { proofOf } from "@/lib/visitProof";
+import type { SrToday } from "../../DayState";
 import { LoadFailed } from "../../LoadFailed";
 
 const NEAR_M = 100; // only what the page says; the server judges with the dealer's own number
@@ -35,7 +36,11 @@ function Visit() {
   const plan = useApi<Plan>("/field/sr/routes");
   const mode = useApi<RouteMap>("/field/sr/route-map");
   const tap = !!mode.data?.demo && !inPhoneApp(); // click mode: the shop is the position, so the manager's map moves too
-  const ready = !!(mode.data || mode.error); // a tap before this is known would take the wrong way
+  const today = useApi<SrToday>("/field/sr/today");
+  const offline = !!today.copyOf || !!plan.copyOf || (typeof navigator !== "undefined" && navigator.onLine === false);
+  const stop = tap ? null : visitStop(today.data, offline); // click mode starts the work by itself
+  useRefresh(ORDERS_MS, plan.reload, today.reload);
+  const ready = !!(today.data || today.error) && !!(mode.data || mode.error); // a tap before this is known would take the wrong way
   const live = useLivePosition();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -92,18 +97,19 @@ function Visit() {
               {!tap && <p className="ap-detail">{near ? digits(t("atShopText", { d: distanceText(away! / 1000, t, lang), a: String(Math.round(live?.accuracy ?? 0)) }), lang) : t("notAtShopText")}</p>}</div>
           </div>
         ) : <p className="ap-detail" role="status">{t("findingYou")}</p>)}
+        {stop && <Notice kind="warn"><span data-testid="start-first">{t(stop === "start" ? "startFirst" : "startFirstAgain")}</span></Notice>}
         <div>
           {(s.orders ?? []).map((o) => {
             const row = { name: <>{o.order_no} · {money(toDeliver(o), lang)}</>, fact: <>{t(orderStatusKey(o.status))} · {digits(readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day, lang)}</>, lead: <span className="ap-quick"><Glyph name="truck" /></span> };
-            return o.status === "requested" ? <PhotoRow key={o.id} {...row} testId="open-order" /> : <PhotoRow key={o.id} {...row} href={`/sr/deliver?order=${o.id}`} testId="open-order" right={<span className="ap-link">{t("deliverNow")}</span>} />;
+            return o.status === "requested" || stop === "start" ? <PhotoRow key={o.id} {...row} testId="open-order" /> : <PhotoRow key={o.id} {...row} href={`/sr/deliver?order=${o.id}`} testId="open-order" right={<span className="ap-link">{t("deliverNow")}</span>} />;
           })}
-          <PhotoRow href={`/sr/collect?shop=${id}`} testId="pay-open" lead={<span className="ap-quick"><Glyph name="cash" /></span>} name={(s.owed ?? 0) > 0 ? t("owesAmount", { amount: money(s.owed ?? 0, lang) }) : t("payOpen")} right={(s.owed ?? 0) > 0 ? <span className="ap-link">{t("takeMoney")}</span> : undefined} />
+          <PhotoRow href={stop === "start" ? undefined : `/sr/collect?shop=${id}`} testId="pay-open" lead={<span className="ap-quick"><Glyph name="cash" /></span>} name={(s.owed ?? 0) > 0 ? t("owesAmount", { amount: money(s.owed ?? 0, lang) }) : t("payOpen")} right={(s.owed ?? 0) > 0 && stop !== "start" ? <span className="ap-link">{t("takeMoney")}</span> : undefined} />
         </div>
         <Reasons reasons={s.reasons ?? []} owed={0} promised={null} lang={lang} />
         {!s.picture && <label className="ap-row cursor-pointer"><Glyph name="shop" />{t("shopPhoto")}<input type="file" accept="image/*" capture="environment" className="sr-only" data-testid="shop-photo" onChange={(e) => void picture(e.target.files?.[0])} /></label>}
         {problem && <ErrorBox error={problem} />}
       </div>
-      <Foot><Btn big onClick={start} loading={busy} disabled={!ready} testId="start-visit">{busy ? t("startingVisit") : open ? t("continueVisit") : isDone(s) ? t("visitAgain") : t("startVisit")}</Btn></Foot>
+      <Foot>{stop ? <Btn big href="/sr/shops" icon="go" testId="go-start">{t(stop === "start" ? "startWork" : "startAgain")}</Btn> : <Btn big onClick={start} loading={busy} disabled={!ready} testId="start-visit">{busy ? t("startingVisit") : open ? t("continueVisit") : isDone(s) ? t("visitAgain") : t("startVisit")}</Btn>}</Foot>
     </SheetPhoto>
   );
 }

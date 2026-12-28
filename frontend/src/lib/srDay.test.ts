@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dotState, elapsed, endPayload, endProblem, isDone, jobsText, movedCount, needsComment, nextStop, routeChanges, routeMark, stopsOf, type Stop } from "./srDay";
+import { dotState, elapsed, endPayload, endProblem, isDone, jobsText, movedCount, needsComment, nextStop, routeChanges, routeMark, stopsOf, visitStop, type Stop } from "./srDay";
 import type { Plan } from "./order";
 
 const stop = (id: number, x: Partial<Stop> = {}): Stop => ({ id, name: `Shop ${id}`, owner_name: null, seq: id, visit_id: null, status: null, ...x });
@@ -49,5 +49,18 @@ describe("the salesman's day", () => {
     expect(routeChanges(old, [stop(2), stop(1)])).toEqual({ added: [], gone: [], order: true });
     expect(routeChanges(old, [stop(1), stop(3)])).toEqual({ added: ["Shop 3"], gone: ["Shop 2"], order: false });
     expect(routeChanges("", [stop(3)])).toEqual({ added: ["Shop 3"], gone: [], order: false });
+  });
+});
+
+describe("a visit before Start work", () => {
+  const at = { status: "on_time" };
+  it("stops until the work has started, and again after it ended", () => {
+    expect(visitStop({ attendance: null }, false)).toBe("start");
+    expect(visitStop({ attendance: at, ended_at: null }, false)).toBeNull();
+    expect(visitStop({ attendance: at, ended_at: "2026-12-28T10:00:00Z" }, false)).toBe("again");
+  });
+  it("is allowed without internet, and while nothing is known", () => {
+    expect(visitStop({ attendance: null }, true)).toBeNull();
+    expect(visitStop(undefined, false)).toBeNull();
   });
 });

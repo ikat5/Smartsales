@@ -672,5 +672,47 @@
   "blocked": "",
   "evidence": "mobile/android TrackService.onFix; compiled, unit tests and lint",
   "notes": "Not tried on a real phone."
+ },
+ {
+  "id": "I1",
+  "title": "Orders in sync between salesman and shop owner",
+  "apps": "salesman, shop owner",
+  "depends_on": [],
+  "acceptance": [
+   "an order of a shop appears at the salesmen of its dealer within 10 seconds, also when the shop is not on the list of today",
+   "an order the salesman wrote appears in the shop owner's portal within 10 seconds"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_people.py, frontend/e2e/people-sync.spec.ts",
+  "notes": "The page asks again every 10 seconds; there is no permanent connection."
+ },
+ {
+  "id": "I2",
+  "title": "No visit without Start work",
+  "apps": "salesman",
+  "depends_on": [],
+  "acceptance": [
+   "with internet the server refuses visits, deliveries, money and returns before Start work",
+   "a visit kept without internet is taken and the dealer checks it"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_people.py, frontend/e2e/people-sync.spec.ts",
+  "notes": "Not tried on a real phone."
+ },
+ {
+  "id": "I3",
+  "title": "The company removes dealers, salesmen and shops",
+  "apps": "company",
+  "depends_on": [],
+  "acceptance": [
+   "the company reads what the removal changes before it confirms",
+   "the login stops, open orders are cancelled, history stays"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_people.py, migration 0020, frontend/e2e/people-sync.spec.ts",
+  "notes": ""
  }
 ]

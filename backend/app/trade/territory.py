@@ -175,7 +175,7 @@ def end(conn, cid, row_id: int, reason: str, today: date, at: datetime, user_id)
 
 
 def _dealers(conn, cid) -> list[dict]:
-    return [dict(r) for r in conn.execute(text("select id, code, name, area, active, st_x(point) lon, st_y(point) lat from dealers where company_id = :c order by name, id"), {"c": cid}).mappings()]
+    return [dict(r) for r in conn.execute(text("select id, code, name, area, active, st_x(point) lon, st_y(point) lat from dealers where company_id = :c and removed_at is null order by name, id"), {"c": cid}).mappings()]
 
 
 def _markets(conn, cid, dealer_id: int | None = None) -> list[dict]:

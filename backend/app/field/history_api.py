@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from app.clock import now, today
 from app.db import get_engine
-from app.field.orders import Line
+from app.field.orders import Line, open_orders
 from app.field.orders_api import QTY, _dealer, _tag, happened
 from app.security import CompanyCtx, company_for
 from app.shops import orders as shop_orders
@@ -39,6 +39,15 @@ def sr_shops(c: CompanyCtx = SR, at: datetime = Depends(now)):
         shops = shop_orders.dealer_shops(conn, c.id, did)
         owes = balances(conn, c.id, did, [s["id"] for s in shops]) if shops else {}
         return [{**s, "owed": (owes.get(s["id"]) or {}).get("owed")} for s in shops]
+
+
+@router.get("/open-orders")
+def sr_open_orders(c: CompanyCtx = SR, at: datetime = Depends(now)):
+    """Every open order of the shops of the salesman's dealer, the newest first: also of shops that are not on today's list."""
+    with get_engine().connect() as conn:
+        shops = {s["id"]: s for s in shop_orders.dealer_shops(conn, c.id, _dealer(conn, c, at))}
+        found = open_orders(conn, c.id, list(shops)) if shops else {}
+    return sorted(({**o, "shop_id": i, "shop": shops[i]["name"], "market": shops[i]["market"]} for i, os in found.items() for o in os), key=lambda o: -o["id"])
 
 
 @router.post("/shops/{shop_id}/orders", status_code=201)

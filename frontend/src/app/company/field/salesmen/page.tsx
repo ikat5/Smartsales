@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { RemovePerson } from "@/components/RemovePerson";
 import { useSession } from "@/components/Shell";
 import { StatusPill } from "@/components/kit/status-pill";
 import { TagBadge } from "@/components/Tag";
@@ -70,6 +71,7 @@ function Row({ m, dealers, readOnly, reload }: { m: Salesman; dealers: DealerRow
         <span className="font-medium">{m.name ?? m.ext_id}</span><span className="text-slate-500">{m.ext_id}</span>
         <TagBadge tag={m.source_tag} source="Entered by your team" />
         {m.has_login && <StatusPill status="good" label="Has login" />}
+        {!readOnly && <span className="ml-auto"><RemovePerson kind="salesman" id={m.id} name={m.name ?? m.ext_id} onRemoved={reload} /></span>}
       </div>
       {!readOnly && (
         <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto]">

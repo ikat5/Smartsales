@@ -187,10 +187,12 @@ def receivables(conn, cid, day: date) -> dict:
     """What all dealers owe, and the balanced books behind it."""
     rows, orders, p = rows_of(conn, cid), _orders(conn, cid), policy(conn, cid)
     out = []
-    for d in conn.execute(text("select id, code, name, active, credit_limit from dealers where company_id = :c order by name, id"), {"c": cid}).mappings():
+    for d in conn.execute(text("select id, code, name, active, credit_limit, removed_at from dealers where company_id = :c order by name, id"), {"c": cid}).mappings():
         mine = rows.get(d["id"], [])
         open_, advance = settle(mine)
         balance = balance_of(mine)
+        if d["removed_at"] and not balance:
+            continue  # a removed dealer stays here only while money is open
         out.append({k: d[k] for k in ("id", "code", "name", "active")} | {
             "sent": float(sum((r["debit"] for r in mine if r["kind"] == "delivery"), ZERO)), "paid": float(sum((r["credit"] for r in mine if r["method"] != "adjust"), ZERO)), "balance": float(balance),
             "advance": float(advance), "unpriced": sum(r["unpriced"] for r in mine), "last_paid": max((r["day"] for r in mine if r["kind"] == "payment" and not r["reversed"]), default=None),

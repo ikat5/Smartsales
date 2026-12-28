@@ -91,7 +91,7 @@ def duplicates(conn, cid, a: dict) -> list[dict]:
     radius = float(get_erp_config()["duplicate_radius_m"].value)
     rows = conn.execute(text("""
         with o as (
-            select 'shop' kind, id, name, owner_name, phone, geom from shops where company_id = :c and id is distinct from :shop
+            select 'shop' kind, id, name, owner_name, phone, geom from shops where company_id = :c and removed_at is null and id is distinct from :shop
             union all select 'request', id, shop_name, owner_name, phone, point from shop_applications
             where company_id = :c and id <> :a and status not in ('approved', 'rejected')),
         far as (select o.*, st_distance(geom::geography, st_setsrid(st_point(:x, :y), 4326)::geography) m from o)
@@ -259,7 +259,7 @@ def eligible_salesmen(conn, c: CompanyCtx, today: date) -> list[dict]:
     """Management may send anyone; a dealer only its own salesmen and those who worked in its markets in the last 60 days."""
     own = "" if c.principal.role == "company_user" else """ and (m.dealer_id = :d or exists (select 1 from sr_assignments a join markets k on k.id = a.market_id
         where a.company_id = m.company_id and a.salesman_id = m.id and k.dealer_id = :d and a.day >= :since))"""
-    return [dict(r) for r in conn.execute(text(f"select m.id, m.name from salesmen m where m.company_id = :c{own} order by m.name"),
+    return [dict(r) for r in conn.execute(text(f"select m.id, m.name from salesmen m where m.company_id = :c and m.removed_at is null{own} order by m.name"),
                                           {"c": c.id, "d": c.principal.dealer_id, "since": today - timedelta(days=60)}).mappings()]
 
 

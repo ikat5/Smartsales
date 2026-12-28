@@ -28,7 +28,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 REAL = "coalesce((c.profile->>'simulated')::boolean, false) = false"
 STATS = f"""select c.id, c.slug, c.name, c.created_at,
     (select count(*) from users u where u.company_id = c.id) users,
-    (select count(*) from shops s where s.company_id = c.id) shops,
+    (select count(*) from shops s where s.company_id = c.id and s.removed_at is null) shops,
     (select count(*) from products p where p.company_id = c.id) products,
     (select count(*) from sales_weekly w where w.company_id = c.id) sales_rows,
     (select count(distinct week_start) from sales_weekly w where w.company_id = c.id) sales_weeks,
@@ -62,9 +62,9 @@ def company_detail(cid: UUID, _: Principal = Depends(require_admin)):
         coalesce((select json_agg(u order by coalesce(u.email, u.phone)) from (select id, email, phone, role,
                   salesman_id, dealer_id, created_at from users where company_id = s.id) u), '[]') users,
         coalesce((select json_agg(sm order by sm.name) from (select id, ext_id, name, phone from salesmen
-                  where company_id = s.id) sm), '[]') salesmen,
+                  where company_id = s.id and removed_at is null) sm), '[]') salesmen,
         coalesce((select json_agg(dl order by dl.name) from (select id, code, name, area, phone from dealers
-                  where company_id = s.id) dl), '[]') dealers,
+                  where company_id = s.id and removed_at is null) dl), '[]') dealers,
         coalesce((select json_agg(x) from (select kind, filename, rows, status, created_at from uploads
                   where company_id = s.id order by created_at desc limit 20) x), '[]') uploads,
         coalesce((select json_agg(r) from (select distinct on (engine) engine, status, finished_at from engine_runs

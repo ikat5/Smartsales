@@ -62,3 +62,12 @@ The owner answered the open questions: payments of dealers are recorded, there i
 - **Attendance** is the dealer's work now. The company's menu, first page, live map and alert list no longer show it for salesmen who have a dealer. The records and the report endpoints stay. Old addresses lead to Salesmen.
 - **Offline:** app 1.7 records no position without internet, so the walked line has a gap there. Visits, orders and money are still kept on the phone and sent later.
 - **Company maps** use one colour for dealers and the name on each area, because many dealers cannot have colours that everybody can tell apart. A dealer without a registered place is a hollow circle in the middle of its markets; that place is never used for anything else.
+
+## Start work, orders in sync, removing people (2026-12-28)
+- **Start work first:** with internet the server refuses a visit, a delivery, money and returns before Start work. After End work a new visit needs a new start; money and goods can still be written, because the day's end needs them.
+- **Without internet** the start may have been impossible, so a visit kept on the phone is taken. It is not counted as checked: the dealer sees "Visited before Start work, without internet" and decides. The time it happened is the phone's own statement, as for all offline work.
+- **Not behind Start work:** an order by phone for a shop, and signing up a new shop. Neither says that the salesman was at a shop on the list.
+- **Orders appear by themselves** because the open page asks again every 10 seconds and when the person comes back to it. The salesman sees all open orders of the dealer's shops; those not on today's list are shown apart and cannot be delivered from there.
+- **Removing** a dealer, a salesman or a shop deletes the login and hides the person (`removed_at`). Orders, money, stock and visits stay, so old reports do not change. Open orders of a removed dealer or shop are cancelled with a reason; the orders a removed salesman wrote go on. The code and mobile number are free for a new person.
+- A removed dealer with an open balance stays in the list of what dealers owe.
+- There is no button to bring a removed person back.

@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 from sqlalchemy import text
 
-from tests.test_day_plan_api import D, clock, get, plan, send, w  # noqa: F401
+from tests.test_day_plan_api import D, begin, clock, get, plan, send, w  # noqa: F401
 from tests.test_day_plan_api import _clock  # noqa: F401
 from tests.test_distribution_flow import answer, book, bring, cl, entry, goods, key, level, shop_order, visit, x  # noqa: F401
 
@@ -175,6 +175,7 @@ def test_shop_settings_close_and_warn(x):
 
 
 def test_why_no_order_and_when_to_come_back(x):
+    begin(x)
     v = send(x, "s1", "POST", "/field/sr/visits", {"shop_id": x.shop["a1"], "lon": x.lon, "lat": x.lat})
     end = f"/field/sr/visits/{v['id']}/end"
     send(x, "s1", "POST", end, {"outcome": "no_need", "lines": [{"product_id": x.p, "qty": 1}]}, 422)
@@ -204,6 +205,7 @@ def test_proof_photos_and_place(x):
     oid = shop_order(x, {x.p: 1})["id"]
     answer(x, oid)
     picture(x, "d1", f"/trade/dealer/orders/{oid}/photos", 409)
+    begin(x)
     bring(x, oid, {x.p: 1}, who="s1", lon=91.8, lat=24.9)
     p = picture(x, "s1", f"/field/sr/orders/{oid}/photos")
     picture(x, "s2", f"/field/sr/orders/{oid}/photos", 404)

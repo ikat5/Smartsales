@@ -23,7 +23,7 @@ import { appBridge, inPhoneApp, oneLang } from "@/lib/phoneApp";
 import { progress, type RouteMap } from "@/lib/routeMap";
 import { dotState, isDone, lateOrders, movedCount, nextStop, readyOrders, stopsOf, type Stop } from "@/lib/srDay";
 import { initials } from "@/lib/supply";
-import { useApi } from "@/lib/useApi";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { useAppWork } from "@/lib/useAppWork";
 import { getPosition } from "@/lib/useLocation";
 import type { SrToday } from "../DayState";
@@ -61,9 +61,10 @@ export default function DailyWorkPage() {
   const morePlan = plan.reload, waits = !!plan.data && !plan.data.market && !!today.data && !today.data.market;
   useEffect(() => { // the dealer has not assigned a route: look again, so that it appears by itself
     if (!waits) return;
-    const id = setInterval(() => { if (document.visibilityState === "visible") { again(); morePlan(); refresh(); } }, 30_000);
+    const id = setInterval(() => { if (document.visibilityState === "visible") { again(); refresh(); } }, 30_000);
     return () => clearInterval(id);
-  }, [waits, again, morePlan, refresh]);
+  }, [waits, again, refresh]);
+  useRefresh(ORDERS_MS, morePlan); // an order that a shop sends now
   const appState = app?.state;
   useEffect(() => { if (appState) { again(); refresh(); } }, [appState, again, refresh]); // the app started or ended the work
 

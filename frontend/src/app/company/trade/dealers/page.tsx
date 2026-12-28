@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { RemovePerson } from "@/components/RemovePerson";
+import { useSession } from "@/components/Shell";
 import { Credentials } from "@/components/Credentials";
 import { PlacePicker } from "@/components/ShopForm";
 import { MapLegend } from "@/components/kit/map-legend";
@@ -26,6 +28,7 @@ const FIELDS: { key: keyof DealerForm; label: string; max: number; required?: bo
 ];
 
 export default function DealersPage() {
+  const { readOnly } = useSession();
   const { data, error, reload } = useApi<Dealer[]>("/trade/dealers");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | "new" | null>(null);
@@ -68,7 +71,7 @@ export default function DealersPage() {
                 testId="dealers"
                 head={["Code", "Name", "Area", "Phone", "Login", "Source", ""]}
                 rows={found.map((d) => [d.code, d.active === false ? `${d.name} (not active)` : d.name, areaOf(d), <span key="p" className="whitespace-nowrap">{d.phone ?? "–"}</span>, d.logins.length ? "Yes" : "No", <TagBadge key="t" tag={d.source_tag} source="Dealer list" />,
-                  <button key="o" className="text-sm text-teal-800 underline" aria-label={`Open ${d.name}`} onClick={() => show(d.id)}>Open</button>])}
+                  <span key="o" className="flex items-center gap-3"><button className="text-sm text-teal-800 underline" aria-label={`Open ${d.name}`} onClick={() => show(d.id)}>Open</button>{!readOnly && <RemovePerson kind="dealer" id={d.id} name={d.name} onRemoved={() => { setOpen(null); reload(); areas.reload(); }} />}</span>])}
               />
             </Card>
           )}

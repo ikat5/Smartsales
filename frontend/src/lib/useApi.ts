@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "./api";
 import { clearCopies, isOffline, keepCopy, readCopy } from "./outbox";
 
@@ -51,3 +51,16 @@ export function useApi<T>(path: string | null) {
   // notFound: the API has no results yet for this company (404), shown as an empty state, not an error
   return { data, error: err && err.status !== 404 ? err.message : null, notFound: err?.status === 404, loading, reload, copyOf: got?.path === path ? got.copyOf : undefined };
 }
+
+/** Asks again every `ms` while the page is on the screen, and at once when the person comes back to it. */
+export function useRefresh(ms: number, ...reloads: (() => void)[]) {
+  const all = useRef(reloads);
+  useEffect(() => { all.current = reloads; });
+  useEffect(() => {
+    const go = () => { if (document.visibilityState === "visible") all.current.forEach((f) => f()); };
+    const id = setInterval(go, ms);
+    document.addEventListener("visibilitychange", go);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", go); };
+  }, [ms]);
+}
+export const ORDERS_MS = 10_000; // orders of the other side appear within this time
