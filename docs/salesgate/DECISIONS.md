@@ -1,6 +1,7 @@
 # Decisions and questions
 
 ## Questions for the owner
+All five were answered on 2026-12-28; see "Areas, payments, holidays, emergencies, claims" at the end.
 1. **Deployment.** The new screens need migrations 0016, 0017 and 0018 on the live database (they only add), then a push. Recommendation: do it on a quiet evening, migrations first.
 2. **Where does a dealer's route start?** Dealers have no saved place. Now the route starts at the start point of the market. Options: add a place to each dealer (recommended), or keep it.
 3. **Weekly holiday.** Default is Friday, a setting of each dealer. Is that right for all?
@@ -30,3 +31,17 @@
 **Dealer.** The plan opens from "Routes" on the home page; the other pages from "Other pages". Language, look and sign-out are in Settings. The order board, totals, filters and printing are behind "All orders and printing" on phones. The day of the plan is picked in the title bar. A shop without a salesman goes to the salesman on screen; others from the stop's sheet. Details of a salesman are under Details. Balanced books are under the report.
 
 **Shop owner.** Status, corrections, photos, history and settings are on Me. Products are the home page, with the search. The cart stays on the phone and has its own page. Cancel, order again, history and invoices are on the tracking page. The details of an account line, and "this is wrong", open on a tap. "I paid" opens as a sheet. The limit warning is on the cart page. There is no discount line, because the system has no such function.
+
+## Areas, payments, holidays, emergencies, claims (2026-12-28)
+The owner answered the open questions: payments of dealers are recorded, there is no SMS provider, the company registers where a dealer is, and the company sets the holidays.
+
+- **An invoice** is what a dealer was sent on one day (the liftings). Payments live in the cash book that was there already (`dealer_cash`), with new columns; there is no second payment table. A payment pays the invoice it names, then the oldest one.
+- **Taking back** writes an opposite entry. Money a salesman hands to the dealer in the evening is marked and is not a payment to the company.
+- **Credit limit:** the company chooses if open and approved orders count, and if the limit can be passed with a second yes.
+- **Claims:** the number on file is shown as a hint only. Until the dealer says how it was checked, the account sees nothing of the shop. Only the company moves a shop that has an account.
+- **Areas:** what counts for the rest of the system stays `markets.dealer_id`; `dealer_territories` keeps who had what, since when and why. A change for a later day is applied when somebody opens a page on or after that day, because the free server has no timed jobs. Distances in a suggestion are straight distance times the detour factor.
+- **Holidays:** no weekday is a holiday by itself. The migration keeps the weekly days that dealers had saved, as company holidays for those dealers. A dealer who never saved that setting had Friday by default; that default is gone.
+- **Emergencies:** the old "report a problem" goes through the same code. A report never touches the attendance; missed shops of that day get the reason "emergency". Goods and cash stay with the salesman in the books until the other one has counted them. Evidence is supporting information, not proof.
+- A dealer can still enter leave for a salesman. That is not a holiday.
+- **Where reporting is on the salesman's first page:** a round button at the top. A line above the next shop pushed the main button under the menu; the line now shows only when a report is open or goods wait to be counted.
+- **Video evidence** is at most 8 MB. App 1.5 offers the camera for a short video of low quality; app 1.4 offers photos only.

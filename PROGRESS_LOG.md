@@ -711,3 +711,13 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** migrations `0016`, `0017`, `0018` (new tables and nullable columns only), only on a local test database. The live database does not have them.
 - **Checks:** 1299 server tests, 642 unit tests, browser tests with a faked server, Android build, unit tests and lint. 31 server tests need reference data that the local database lacks; they fail in the same way on the commit before.
 - **Not done:** not deployed, not pushed. Nothing was tried on a real phone. The claim of a shop by SMS and the credit limit of dealers wait for the owner. The demo seeder does not fill the new tables.
+
+
+## 2026-12-28 · Payments of dealers, areas, holidays, emergencies, claims without SMS (ikat5 session)
+- **Request:** the owner's additional phase, then the live migration, the merge of `salesgate-android` into `main` and the deployment.
+- **Done:** dealers' payments to the company in the existing cash book, with invoices, advances, taking back, a credit limit and receivables; the company suggests, edits and publishes dealer areas from a day on, with history; the company sets holidays, one day or weekly; a salesman reports an emergency also without internet, the dealer pauses the route, moves the shops and follows goods and cash that change hands; an owner claims a shop and the dealer checks it, without SMS. Decisions: `docs/salesgate/DECISIONS.md`.
+- **Changed for users:** Friday is no longer a holiday by itself. Weekly days off that a dealer had saved became company holidays for that dealer; all other holidays must be entered by the company.
+- **Database:** migration `0019` (new tables and nullable columns, no data removed), tested up, down and up with sample rows.
+- **Found and fixed by the checks:** the new emergency line pushed the salesman's main button under the menu; the holidays pushed sign-out off a computer screen; large amounts ran out of their box at 360 px.
+- **Checks:** the server suite has no new failure against the commit before (73 tests fail there too, because the local database lacks reference data or because files disturb each other in the long run; the Kaggle test failed once under load and passes alone); 650 unit tests; browser tests with a faked server: 463 pass, 15 are skipped by their own rules, and the two that failed pass after the fix; types, lint and build. The upgrade `0014` to `0019` ran on a local database.
+- **Not tested:** `live.spec.ts` and `live-erp.spec.ts` (need a login), a real phone, large system text, a message to a closed phone about an emergency.

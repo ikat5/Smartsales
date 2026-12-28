@@ -1,4 +1,8 @@
-NEXT: the owner answers the questions in DECISIONS.md. First the deployment (migrations 0016 to 0018, then the push), because the app shows the live website; then a test of app 1.4 on a real phone, and of all screens with large system text.
+NEXT: the owner tests the live site and app 1.5 on a real phone (an emergency with a video, a report without internet, large system text), and the company enters its holidays.
+
+## 2026-12-28, additional phase
+- **Built:** F1 payments of dealers, F2 claims without SMS, F3 dealer areas, F4 holidays, F5 emergencies. This also closes C3 and D1.
+- **Pictures:** `screens/shots/n-*.png`; made by `scripts/screens/net.mjs`.
 
 ## 2026-12-28
 - **Built:** the look of the three apps (A1 to A5), routes, visits and missed shops (B1 to B7), company orders with challan and damaged goods (C6), morning goods (C7), following a delivery (C8), a recorded yes above a shop's credit limit (D1), balanced books (D2), four suggestions (E1 to E4). C1, C2, C4, C5 and D3 to D5 worked before; their tests pass.

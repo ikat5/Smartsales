@@ -223,10 +223,10 @@
    "dealer approves",
    "owner claims by SMS"
   ],
-  "passes": false,
-  "blocked": "Claim by SMS code needs an SMS provider and key from the owner (question 5). The rest works.",
-  "evidence": "backend/tests/test_shops_api.py",
-  "notes": "Everything except the blocked part works and is tested."
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_shop_claims.py",
+  "notes": "The owner decided: no SMS. The dealer checks the claim (F2)."
  },
  {
   "id": "C4",
@@ -320,10 +320,10 @@
    "shop: a recorded yes above the limit",
    "dealer: limit with the company"
   ],
-  "passes": false,
-  "blocked": "The limit of a dealer with the company needs records of dealers' payments (question 4). The limit of shops works.",
+  "passes": true,
+  "blocked": "",
   "evidence": "backend/tests/test_morning.py",
-  "notes": "Everything except the blocked part works and is tested."
+  "notes": "The limit of a dealer with the company came with the payments (F1)."
  },
  {
   "id": "D2",
@@ -435,6 +435,84 @@
   "passes": true,
   "blocked": "",
   "evidence": "backend/tests/test_morning.py",
+  "notes": ""
+ },
+ {
+  "id": "F1",
+  "title": "Payments of dealers to the company",
+  "apps": "company, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "part and advance payments, named invoices",
+   "one transfer is booked once",
+   "a wrong payment is taken back with a reason, never deleted",
+   "the credit limit counts open and approved orders by the company's rules",
+   "the books balance"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_dealer_accounts.py, frontend/e2e/network.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "F2",
+  "title": "Claim of a shop without SMS",
+  "apps": "shop, dealer, company",
+  "depends_on": [],
+  "acceptance": [
+   "the dealer says how it was checked",
+   "two accounts cannot get one shop",
+   "a phone number alone gives nothing"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_shop_claims.py, frontend/e2e/network.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "F3",
+  "title": "Dealer areas set by the company",
+  "apps": "company, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "suggest, change, publish from a day",
+   "history is kept",
+   "the salesmen's routes stay the dealer's work"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_territory.py, frontend/e2e/network.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "F4",
+  "title": "Holidays set by the company",
+  "apps": "company, dealer, salesman",
+  "depends_on": [],
+  "acceptance": [
+   "one day or weekly, for all, some dealers or areas",
+   "no route on a holiday, everything else open",
+   "no weekday is a holiday by itself"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_territory.py, frontend/e2e/network.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "F5",
+  "title": "Emergencies of salesmen",
+  "apps": "salesman, dealer, company",
+  "depends_on": [],
+  "acceptance": [
+   "works without internet",
+   "never marks absent",
+   "orders stay, shops move once",
+   "goods and cash move only after the other salesman counted"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_emergencies.py, frontend/e2e/network.spec.ts",
   "notes": ""
  }
 ]
