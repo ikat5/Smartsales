@@ -13,9 +13,10 @@ from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.pictures import SHOP
 from app.trade.day_plan import PlanMarket, PlanShop, Rules, build
-from app.trade import missed_store
+from app.trade import missed_store, territory
 from app.trade.change_log import log_change
 from app.trade.dues import DUES, PROMISE
+from app.trade.holidays import Calendar
 
 SHOPS_SQL = f"""select distinct on (s.id) s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.tier, {SHOP} picture, st_x(s.geom) lon, st_y(s.geom) lat, rs.seq,
         r.id route_id, r.market_id, k.name market, coalesce(u.owed, 0) owed, {PROMISE} promised_day,
@@ -65,6 +66,8 @@ def _load(conn, cid, dealer_id: int, day: date) -> tuple[list[dict], list[dict],
     last = conn.execute(text("select max(day) from dealer_day_plans where dealer_id = :d and day < :day and day >= cast(:day as date) - 7"), p).scalar()
     p |= {"last": last, "last_start": _start(last) if last else None}
     markets, men = ([dict(r) for r in conn.execute(text(q), p).mappings()] for q in (MARKETS_SQL, MEN_SQL))
+    off = Calendar(conn, cid, dealer_id)
+    markets = [m | {"holiday": off.market(day, m["id"])} for m in markets]
     shops = [dict(r) | {"owed": float(r["owed"]), "promised_day": r["promised_day"] if r["owed"] > 0 else None,
                         "last_visit": r["last_visit"] and r["last_visit"].astimezone(DHAKA).date()}
              for r in conn.execute(text(SHOPS_SQL), p).mappings()]
@@ -73,7 +76,7 @@ def _load(conn, cid, dealer_id: int, day: date) -> tuple[list[dict], list[dict],
 
 def _suggest(shops: list[dict], markets: list[dict], men: list[dict], day: date):
     return build([PlanShop(**{k: v for k, v in s.items() if k not in ("name", "phone", "picture", "market")}) for s in shops],
-                 [PlanMarket(m["id"], tuple(m["closed_days"]), tuple(m["haat_days"]), m["ready"]) for m in markets],
+                 [PlanMarket(m["id"], tuple({*m["closed_days"], *([day.weekday()] if m["holiday"] else [])}), tuple(m["haat_days"]), m["ready"]) for m in markets],
                  {m["id"]: set(m["usual"]) for m in men}, day, _rules())
 
 
@@ -106,6 +109,8 @@ def ensure(conn, cid, dealer_id: int, day: date, at: datetime) -> None:
     if _saved(conn, dealer_id, day):
         return
     shops, markets, men = _load(conn, cid, dealer_id, day)
+    if markets and all(m["holiday"] for m in markets):
+        return  # a holiday of the company: no route by itself
     men = [m for m in men if m["market_id"] is None]  # a market the company gave before the dealer took over stays
     lists, scored = _suggest(shops, markets, men, day)
     _write(conn, cid, dealer_id, day, lists, [m["id"] for m in men], {s["id"]: (s["route_id"], scored[s["id"]][1]) for s in shops}, at, None, "real")
@@ -116,6 +121,7 @@ def ensure_for_salesman(cid, salesman_id: int, day: date, at: datetime) -> None:
     with get_engine().begin() as conn:
         dealer_id = conn.execute(text("select dealer_id from salesmen where id = :s and company_id = :c"), {"s": salesman_id, "c": cid}).scalar()
         if dealer_id is not None:
+            territory.apply_due(conn, cid, at.astimezone(DHAKA).date(), at)
             missed_store.roll(conn, cid, dealer_id, at)
             ensure(conn, cid, dealer_id, day, at)
 
@@ -176,6 +182,8 @@ def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list
             raise HTTPException(422, f"Pick one of your markets for {name}.")
         if not places[mid]["ready"]:
             raise HTTPException(422, f"{places[mid]['name']} has no starting point yet, so {name} cannot start work there. Ask the company to set it.")
+        if places[mid]["holiday"] and not team[sid]["checked_in"] and mid != team[sid]["market_id"]:
+            raise HTTPException(409, f"The company set a holiday in {places[mid]['name']} on this day: {places[mid]['holiday']}. Ask the company if you must work.")
         if not ids:
             raise HTTPException(422, f"Give {name} at least one shop, or a day off.")
     done: dict[int, set[int]] = {}
@@ -204,18 +212,19 @@ def _lists(conn, cid, day: date, men: list[int]) -> dict[int, list[int]]:
     return out
 
 
-def hand_over(conn, cid, dealer_id: int, giver: int, taker: int, day: date) -> int:
-    """A salesman cannot go on (vehicle, road, illness): another one takes the shops that nobody visited today. Returns how many."""
+def hand_over(conn, cid, dealer_id: int, giver: int, taker: int, day: date, shops: list[int] | None = None) -> int:
+    """A salesman cannot go on (vehicle, road, illness): another one takes the shops that nobody visited today, or only `shops` of them. Returns how many.
+    An order and a due belong to the shop, so they go along and exist once."""
     _lock(conn, dealer_id, day)
     men = {m["id"]: m for m in (dict(r) for r in conn.execute(text(MEN_SQL), {"c": cid, "d": dealer_id, "day": day}).mappings())}
     if giver == taker or giver not in men or taker not in men:
         raise HTTPException(422, "Pick two of your own salesmen.")
-    p = {"c": cid, "day": day, "g": giver, "t": taker, "a": _start(day), "b": _start(day + timedelta(days=1))}
+    p = {"c": cid, "day": day, "g": giver, "t": taker, "a": _start(day), "b": _start(day + timedelta(days=1)), "ids": shops}
     if men[taker]["market_id"] and not conn.execute(text("select 1 from sr_day_shops where salesman_id = :t and day = :day limit 1"), p).scalar():
         raise HTTPException(409, f"{men[taker]['name']} has a whole market today, not a list. Save the plan of today first.")
     if conn.execute(text("select 1 from sr_day_ends where day = :day and salesman_id in (:g, :t) limit 1"), p).scalar():
         raise HTTPException(409, "One of them already finished the day. Missed shops are on the page of the next route.")
-    n = conn.execute(text("""update sr_day_shops z set salesman_id = :t, pos = z.pos + 1000 where z.company_id = :c and z.day = :day and z.salesman_id = :g and not exists (
+    n = conn.execute(text("""update sr_day_shops z set salesman_id = :t, pos = z.pos + 1000 where z.company_id = :c and z.day = :day and z.salesman_id = :g and (cast(:ids as bigint[]) is null or z.shop_id = any(:ids)) and not exists (
         select 1 from visits v where v.company_id = :c and v.shop_id = z.shop_id and v.visit_ts >= :a and v.visit_ts < :b)"""), p).rowcount
     if not n:
         raise HTTPException(409, f"{men[giver]['name']} has no shop left to give away today.")

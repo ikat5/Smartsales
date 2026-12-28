@@ -45,6 +45,15 @@ WORDS = {
     "missed_ask": ("বাদ পড়া দোকান, উত্তর দিন", "Missed shops need your answer"),
     "missed_auto": ("উত্তর না পাওয়ায় দোকানটি পরের দিনে গেছে", "No answer came, so the shop moved to a later day"),
     "hand_over_accepted": ("ডিলার আপনার জমা মেনে নিয়েছেন", "The dealer accepted your hand-over"),
+    "em_pause": ("ডিলার আপনার রুট থামিয়েছেন", "The dealer paused your route"),
+    "em_resume": ("আপনার রুট আবার চালু", "Your route goes on"),
+    "em_assist": ("ডিলার সাহায্যের ব্যবস্থা করেছেন", "The dealer arranged help"),
+    "em_reassign": ("ডিলার আপনার বাকি দোকান অন্যজনকে দিয়েছেন", "The dealer gave your remaining shops to another salesman"),
+    "em_resolve": ("ডিলার জরুরি রিপোর্ট বন্ধ করেছেন", "The dealer closed your emergency"),
+    "em_shops": ("আপনি অন্য সেলসম্যানের দোকান পেয়েছেন", "You got the shops of another salesman"),
+    "em_transfer": ("মাল বা টাকা বুঝে নিন", "Count the goods or cash you were given"),
+    "em_transfer_confirmed": ("মাল বা টাকা বুঝে নেওয়া হয়েছে", "The goods or cash were counted and taken"),
+    "em_transfer_refused": ("মাল বা টাকার হিসাব মেলেনি", "The goods or cash did not match"),
     "plan": ("ডিলার আপনার প্ল্যান সেভ করেছেন", "The dealer saved your plan"),
 }
 

@@ -13,7 +13,8 @@ from app.db import get_engine
 from app.field.orders import Line
 from app.security import CompanyCtx, company_for, normalize_phone
 from app.shops import orders as shop_orders
-from app.trade import closing, day_plan_store, dues, messages, missed_store, period, photos, receipts, returned, stock
+from app.trade import closing, day_plan_store, dues, emergencies, messages, missed_store, period, photos, receipts, returned, stock
+from app.trade.holidays import Calendar
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
 DEALER = Depends(company_for("dealer"))
@@ -96,9 +97,11 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
         owing = [r for r in dues.balances(conn, c.id, did).values() if r["owed"] > 0]
         due = [r for r in owing if r["promised_day"] and r["promised_day"] <= day]
         goods = stock.view(conn, c.id, did, at)
-        problems = conn.execute(text("""select coalesce(m.name, m.ext_id) as salesman, m.phone, g.ts, g.detail->>'what' what, g.detail->>'note' note from alerts g
+        problems = conn.execute(text("""select coalesce(m.name, m.ext_id) as salesman, m.phone, g.ts, g.detail->>'what' what, g.detail->>'note' note, (g.detail->>'emergency')::bigint id from alerts g
             join salesmen m on m.id = g.salesman_id where g.company_id = :c and m.dealer_id = :d and g.day = :day and g.kind = 'problem_report'
             order by g.id desc"""), p).mappings().all()
+        urgent = [r for r in emergencies.listing(conn, c.id, did)["rows"] if r["status"] != "resolved"]
+        holiday = Calendar(conn, c.id, did).dealer(day)
         n = conn.execute(text("""select (select count(*) from returns where company_id = :c and dealer_id = :d and status = 'requested') returns,
             (select count(*) from sr_closings where company_id = :c and dealer_id = :d and accepted_at is null) closings,
             (select count(*) from shop_applications where company_id = :c and dealer_id = :d and status in ('pending', 'visited')) shops,
@@ -115,7 +118,7 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
             left join orders o on o.company_id = :c and o.dealer_id = :d and o.status <> 'cancelled' and o.order_day = g.d::date left join order_lines l on l.order_id = o.id group by 1 order by 1"""), p).mappings().all()
         missed = missed_store.asks(conn, c.id, did)
         arrived = len(receipts.waiting(conn, c.id, did, day))
-    return {"day": day, "orders": dict(o), "salesmen": [dict(m) for m in men], "problems": [dict(x) for x in problems],
+    return {"day": day, "orders": dict(o), "salesmen": [dict(m) for m in men], "problems": [dict(x) for x in problems], "emergencies": urgent, "holiday": holiday,
             "money": {"owed": round(sum(r["owed"] for r in owing), 2), "due": round(sum(r["owed"] for r in due), 2), "due_shops": len(due)},
             "stock": {"tracked": goods["tracked"], "low": [x["name"] for x in goods["products"] if x["low"]] if goods["tracked"] else []},
             "returns": n["returns"], "closings": n["closings"], "new_shops": n["shops"], "messages": n["messages"], "morning": n["morning"], "receipts": arrived, "plan_saved": bool(n["planned"]),

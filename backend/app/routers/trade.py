@@ -1,5 +1,6 @@
 """Lane B: trade endpoints. Registered in app.main; add routes here, logic in app/trade/."""
 from dataclasses import replace
+from datetime import datetime
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from app.clock import now
 from app.db import get_engine
 from app.report_frame import ReportQuery, fetch, report_defaults, report_query, respond
 from app.security import CompanyCtx, assert_own_dealer, company, company_for, create_user, writable_company
@@ -14,8 +16,10 @@ from app.trade import cash_api, dealers, inbox_api, sales
 from app.trade.company_api import router as company_router
 from app.trade.company_orders_api import router as company_orders_router
 from app.trade.day_plan_api import router as day_plan_router
+from app.trade.dealer_accounts_api import router as dealer_accounts_router
 from app.trade.dealer_map_router import router as dealer_map_router
 from app.trade.delivery_router import router as delivery_router
+from app.trade.emergencies_api import router as emergencies_router
 from app.trade.live_api import router as live_router
 from app.trade.missed_api import router as missed_router
 from app.trade.morning_api import router as morning_router
@@ -23,6 +27,7 @@ from app.trade.ops_api import router as ops_router
 from app.trade.liftings_api import router as liftings_router
 from app.trade.reports_router import reports_router
 from app.trade.supply_api import router as supply_router
+from app.trade.territory_api import router as territory_router
 
 router = APIRouter(prefix="/trade", tags=["trade"])
 router.include_router(inbox_api.router)
@@ -35,6 +40,9 @@ router.include_router(live_router)  # the own salesmen now, on the map
 router.include_router(ops_router)  # stock, returns, day closings, shop accounts
 router.include_router(morning_router)  # morning goods, balanced books, suggestions
 router.include_router(company_orders_router)  # the dealer buys from the company
+router.include_router(dealer_accounts_router)  # what dealers owe the company, payments, credit
+router.include_router(territory_router)  # which dealer serves which area, and the company's holidays
+router.include_router(emergencies_router)  # a salesman cannot go on
 router.include_router(company_router)  # prices, receipts, all dealers, who did what
 router.include_router(dealer_map_router)  # B7: dealer supply map
 router.include_router(reports_router)  # B6
@@ -137,11 +145,11 @@ class MarketsIn(BaseModel):
 
 
 @router.put("/dealers/{dealer_id}/markets")
-def set_dealer_markets(dealer_id: int, body: MarketsIn, c: CompanyCtx = Depends(writable_company)):
+def set_dealer_markets(dealer_id: int, body: MarketsIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         _dealer(conn, c.id, dealer_id)
         try:
-            dealers.set_markets(conn, c.id, dealer_id, body.market_ids)
+            dealers.set_markets(conn, c.id, dealer_id, body.market_ids, at, c.principal.user_id)
         except ValueError as e:
             raise HTTPException(422, str(e))
         return _dealer(conn, c.id, dealer_id)

@@ -31,14 +31,16 @@ def differences(expected: dict[int, int], counted: dict[int, int]) -> list[dict]
 
 
 def _money(conn, cid, salesman_id: int, dealer_id: int, until: datetime) -> dict[str, Decimal]:
-    """{method: amount} this salesman took since the last accepted closing: at deliveries and as payments."""
+    """{method: amount} this salesman took since the last accepted closing: at deliveries, as payments, and cash that went over in an emergency."""
     since = conn.execute(text("select max(submitted_at) from sr_closings where salesman_id = :s and dealer_id = :d and accepted_at is not null"),
                          {"s": salesman_id, "d": dealer_id}).scalar() or LONG_AGO
     return dict(conn.execute(text("""select method, sum(amount) from (
             select g.method, g.paid amount from shop_ledger g where g.company_id = :c and g.dealer_id = :d and g.salesman_id = :s
               and g.paid <> 0 and g.at > :a and g.at <= :b
             union all select t.method, t.amount_collected from delivery_trips t join orders o on o.id = t.order_id
-              where t.company_id = :c and o.dealer_id = :d and t.salesman_id = :s and t.amount_collected > 0 and t.at > :a and t.at <= :b) x
+              where t.company_id = :c and o.dealer_id = :d and t.salesman_id = :s and t.amount_collected > 0 and t.at > :a and t.at <= :b
+            union all select 'cash', case when e.to_salesman_id = :s then e.cash else -e.cash end from emergency_transfers e
+              where e.company_id = :c and e.dealer_id = :d and :s in (e.from_salesman_id, e.to_salesman_id) and e.status = 'confirmed' and e.cash > 0 and e.answered_at > :a and e.answered_at <= :b) x
         group by method"""), {"c": cid, "d": dealer_id, "s": salesman_id, "a": since, "b": until}).all())
 
 
@@ -105,7 +107,7 @@ def accept(conn, cid, dealer_id: int, closing_id: int, note: str | None, day: da
     stock.move(conn, cid, dealer_id, "count", "count", "dealer", {x["product_id"]: max(x["counted"] - x["expected"], 0) for x in rows}, **p)
     name = conn.execute(text("select coalesce(name, ext_id) from salesmen where id = :s"), {"s": sid}).scalar()
     if z["cash_counted"]:
-        conn.execute(text("""insert into dealer_cash (company_id, day, dealer_id, cash_in, cash_out, note, source_tag) values (:c, :day, :d, :a, 0, :n, :t)"""),
+        conn.execute(text("""insert into dealer_cash (company_id, day, dealer_id, cash_in, cash_out, note, kind, source_tag) values (:c, :day, :d, :a, 0, :n, 'closing', :t)"""),
                      dict(c=cid, day=day, d=dealer_id, a=z["cash_counted"], n=f"{name}, {z['day']}", t=z["source_tag"]))
     conn.execute(text("update sr_closings set accepted_at = :at, accepted_by = :u, dealer_note = :n where id = :i"),
                  {"at": at, "u": user_id, "n": note or None, "i": closing_id})

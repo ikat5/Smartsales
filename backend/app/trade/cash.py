@@ -39,7 +39,8 @@ DAILY_TRADE = Report("daily-trade", keys=[DAY], measures=[
     Column("sales", "Total sales", "money"), Column("cash_in", "Cash in", "money"), Column("cash_out", "Cash out", "money")])
 
 ENTRY_SQL = """
-    select c.id, c.day, c.dealer_id, d.code dealer_code, d.name dealer, c.cash_in, c.cash_out, c.note, c.source_tag
+    select c.id, c.day, c.dealer_id, d.code dealer_code, d.name dealer, c.cash_in, c.cash_out, c.note, c.source_tag,
+           c.kind, c.method, c.reference, c.reverses_id, exists (select 1 from dealer_cash z where z.reverses_id = c.id) reversed
     from dealer_cash c join dealers d on d.id = c.dealer_id and d.company_id = c.company_id
     where c.company_id = :cid and c.day between :date_from and :date_to and (cast(:d as int) is null or c.dealer_id = :d)
     order by c.day desc, c.id desc"""

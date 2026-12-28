@@ -2,18 +2,19 @@
 
 Management writes and reads everything; a dealer reads only its own cash book, and who it is comes from the token."""
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
-from app.clock import today
+from app.clock import now, today
 from app.db import get_engine
 from app.report_frame import ReportQuery, fetch, report_defaults, respond
 from app.security import CompanyCtx, assert_own_dealer, company, company_for, writable_company
 from app.trade import cash, dealers
+from app.trade.change_log import log_change
 
 router = APIRouter()
 MONEY = {"max_digits": 14, "decimal_places": 2, "ge": 0}
@@ -62,12 +63,16 @@ def add_cash(body: CashIn, today_: date = Depends(today), c: CompanyCtx = Depend
 
 
 @router.delete("/cash/{entry_id}", status_code=204)
-def delete_cash(entry_id: int, c: CompanyCtx = Depends(writable_company)):
-    """Remove a wrong entry; the cash book has no edit, so a mistake is deleted and entered again."""
+def delete_cash(entry_id: int, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
+    """Remove a plain entry of this page; it stays in the change log. Payments of a dealer's account and hand-overs are only taken back (POST …/reverse)."""
     with get_engine().begin() as conn:
-        gone = conn.execute(text("delete from dealer_cash where company_id = :cid and id = :id"), {"cid": c.id, "id": entry_id})
-    if not gone.rowcount:
-        raise HTTPException(404, "Cash entry not found.")
+        r = conn.execute(text("select x.*, d.name from dealer_cash x join dealers d on d.id = x.dealer_id where x.company_id = :cid and x.id = :id for update of x"), {"cid": c.id, "id": entry_id}).mappings().first()
+        if r is None:
+            raise HTTPException(404, "Cash entry not found.")
+        if r["kind"] or conn.execute(text("select 1 from dealer_cash where reverses_id = :id"), {"id": entry_id}).scalar():
+            raise HTTPException(409, "This entry belongs to the dealer's account. Take it back with a reason instead.")
+        conn.execute(text("delete from dealer_cash where id = :id"), {"id": entry_id})
+        log_change(conn, c.id, at, c.principal.user_id, "cash_deleted", r["name"], {k: r[k] for k in ("day", "cash_in", "cash_out", "note")}, tag=r["source_tag"])
     return Response(status_code=204)
 
 

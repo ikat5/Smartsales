@@ -35,6 +35,7 @@ class DecideIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     lines: list[AnswerLine] = Field(min_length=1, max_length=500)
     answer: str | None = Field(None, max_length=500)
+    limit_ok: bool = False  # approve although the dealer goes over the credit limit
 
 
 class SendIn(BaseModel):
@@ -79,7 +80,7 @@ def all_orders(c: CompanyCtx = Depends(company)):
 @router.post("/company-orders/{order_id}/decide")
 def decide(order_id: int, body: DecideIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
-        orders.decide(conn, c.id, order_id, {x.product_id: x.cartons for x in body.lines}, body.answer or None, at, c.principal.user_id)
+        orders.decide(conn, c.id, order_id, {x.product_id: x.cartons for x in body.lines}, body.answer or None, at, c.principal.user_id, body.limit_ok)
         return orders.of_company(conn, c.id)
 
 

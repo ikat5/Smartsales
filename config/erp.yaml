@@ -93,9 +93,9 @@ place_near_m:
 day_close_time:
   {value: "22:00", unit: Bangladesh time, source: "Owner's rules of 2026-12-28, step B4: the server closes a day that nobody finished", as_of: 2026-12-28, tag: estimated}
 route_rules:
-  value: {extra_km: 2, extra_min: 15, early_min: 15, near_km: 2, most: 25, many: 8, end: "18:00", weekly_off: [4]}
-  unit: "km, minutes, shops, Bangladesh time, weekdays (Monday = 0)"
-  source: "Owner's rules of 2026-12-28, section 5: a missed shop joins a route when it adds no more than this; Friday is the weekly holiday"
+  value: {extra_km: 2, extra_min: 15, early_min: 15, near_km: 2, most: 25, many: 8, end: "18:00"}
+  unit: "km, minutes, shops, Bangladesh time"
+  source: "Owner's rules of 2026-12-28, section 5: a missed shop joins a route when it adds no more than this. Holidays are not here: the company sets them (table holidays)"
   as_of: 2026-12-28
   tag: estimated
 visit_accuracy_m:
@@ -108,3 +108,20 @@ buy_cover_days:
   {value: 14, unit: days, source: "Our assumption: a suggested company order fills the store for two weeks at the pace of the last 14 days", as_of: 2026-12-28, tag: estimated}
 late_pay_days:
   {value: 30, unit: days, source: "Our assumption: a bill open longer than this is a sign of a late payment", as_of: 2026-12-28, tag: estimated}
+# Dealers and the company (2026-12-28). A company changes the credit policy on its page "Dealer accounts".
+dealer_credit_policy:
+  value: {count_requests: true, count_approved: true, block: false}
+  unit: "what counts against a dealer's credit limit beside the unpaid balance"
+  source: "Owner's request of 2026-12-28: open requests and approved, unsent orders count; above the limit a second yes is needed"
+  as_of: 2026-12-28
+  tag: estimated
+territory_rules:
+  value: {keep_km: 5, load_weight: 0.5, reach_km: 40}
+  unit: "km by road (straight line x road_detour), share"
+  source: "Our assumption: a market changes its dealer only for this much less way; a dealer with twice the usual shops counts as 1.5 times as far; farther than the reach nobody is suggested"
+  as_of: 2026-12-28
+  tag: estimated
+claim_radius_m:
+  {value: 300, unit: m, source: "Our assumption: an owner can claim only a shop this near to the own pin on the map", as_of: 2026-12-28, tag: estimated}
+emergency_evidence_mb:
+  {value: 8, unit: MB, source: "Our assumption: half a minute of video from a phone; the free database is small", as_of: 2026-12-28, tag: estimated}

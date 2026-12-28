@@ -1,4 +1,5 @@
 """SR order taking endpoints (C3). Mounted under /field by routers/field.py. Who, when, prices and the dealer are the server's."""
+import secrets
 from datetime import date, datetime, timedelta
 from typing import Literal
 
@@ -7,14 +8,13 @@ from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 
 from app.clock import now, today
-from app.alerts import write_alert
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field import orders
 from app.field.proof import Proof
 from app.field.sr_day import sr_with_plan
 from app.security import CompanyCtx, company_for
-from app.trade import closing, dues, handover, invoices, period, photos, refill, returned
+from app.trade import closing, dues, emergencies, handover, invoices, period, photos, refill, returned
 from app.trade.delivering import DeliverIn, FailedIn, deliver, fail, open_lines, open_order
 from app.trade.delivery import allowed_return_reasons
 
@@ -138,19 +138,11 @@ def sr_offline_visit(body: OfflineVisitIn, c: CompanyCtx = SR, ended: datetime =
 
 
 @router.post("/problem", status_code=201)
-def sr_problem(body: ProblemIn, c: CompanyCtx = SR, at: datetime = Depends(happened)):
-    """A broken vehicle, a closed road, an accident. The dealer sees it on the page of today, management in the alerts."""
-    if body.what == "other" and not (body.note or "").strip():
-        raise HTTPException(422, "Write what happened.")
+def sr_problem(body: ProblemIn, c: CompanyCtx = SR, at: datetime = Depends(happened), sent: datetime = Depends(now)):
+    """The short report of an older app, also one that still waits on a phone. It becomes an emergency like the others."""
+    key = body.client_key or f"old-{secrets.token_hex(12)}"
     with get_engine().begin() as conn:
-        if body.client_key:
-            conn.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"problem:{c.id}:{body.client_key}"})
-            if conn.execute(text("select 1 from alerts where company_id = :c and salesman_id = :s and kind = 'problem_report' and detail->>'key' = :k"),
-                            {"c": c.id, "s": c.principal.salesman_id, "k": body.client_key}).first():
-                return {"ok": True}
-        market = orders.today_market(conn, c.id, c.principal.salesman_id, today(at))
-        write_alert(conn, c.id, "problem_report", ts=at, source_tag=_tag(c), salesman_id=c.principal.salesman_id, market_id=market and market["id"],
-                    detail={"what": body.what, "note": (body.note or "").strip()} | ({"key": body.client_key} if body.client_key else {}))
+        emergencies.report(conn, c.id, c.principal.salesman_id, emergencies.ReportIn(type=body.what, note=body.note, client_key=key), at, sent, c.principal.user_id, _tag(c))
     return {"ok": True}
 
 

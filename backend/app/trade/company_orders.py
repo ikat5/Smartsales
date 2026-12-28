@@ -3,13 +3,14 @@
 Sending writes a lifting, so the goods the dealer then counts (receipts.py), the reports and the forecast use one record."""
 import json
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from math import ceil
 
 from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.pictures import PRODUCT
-from app.trade import liftings, receipts, stock
+from app.trade import dealer_accounts, liftings, receipts, stock
 from app.trade import prices as price_list
 from app.trade.change_log import log_change
 
@@ -66,6 +67,8 @@ def of_company(conn, cid) -> list[dict]:
 def ask(conn, cid, dealer_id: int, wanted: dict[int, int], note: str | None, client_key: str, at: datetime, today: date, user_id, tag: str) -> int:
     """One order. The price of today is written into it. The same key again is the same order."""
     stock.lock(conn, dealer_id)
+    if not conn.execute(text("select active from dealers where id = :d"), {"d": dealer_id}).scalar():
+        raise HTTPException(409, "The company set your account to inactive. Call the company.")
     old = conn.execute(text("select id from company_orders where dealer_id = :d and client_key = :k"), {"d": dealer_id, "k": client_key}).scalar()
     if old:
         return old
@@ -95,9 +98,11 @@ def cancel(conn, cid, dealer_id: int, order_id: int) -> None:
     conn.execute(text("update company_orders set status = 'cancelled' where id = :o"), {"o": order_id})
 
 
-def decide(conn, cid, order_id: int, approved: dict[int, int], answer: str | None, at: datetime, user_id) -> None:
-    """`approved`: product -> cartons. Every carton is all, zero everywhere is none. Less than asked needs a word to the dealer."""
+def decide(conn, cid, order_id: int, approved: dict[int, int], answer: str | None, at: datetime, user_id, limit_ok: bool = False) -> None:
+    """`approved`: product -> cartons. Every carton is all, zero everywhere is none. Less than asked needs a word to the dealer.
+    `limit_ok`: yes, although the dealer goes over the credit limit; the company's policy can forbid that."""
     o = _one(conn, cid, order_id)
+    dealer_accounts.lock(conn, o["dealer_id"])
     if o["status"] != "asked":
         raise HTTPException(409, "This order is already answered.")
     if approved.keys() != {x["product_id"] for x in o["lines"]}:
@@ -108,9 +113,14 @@ def decide(conn, cid, order_id: int, approved: dict[int, int], answer: str | Non
     if any(x["approved"] < x["cartons"] for x in lines) and not answer:
         raise HTTPException(422, "Write why the dealer gets less; the dealer sees it.")
     status = "approved" if any(approved.values()) else "rejected"
+    over, policy = dealer_accounts.over_limit(conn, cid, o["dealer_id"], sum((Decimal(str(x["price"])) * x["approved"] for x in lines), Decimal(0)), order_id)
+    if status == "approved" and over and policy.block:
+        raise HTTPException(409, f"This order takes {o['dealer']} ৳{over:,.2f} over the credit limit, and your credit policy does not allow that. Approve less, book a payment, or raise the limit.")
+    if status == "approved" and over and not limit_ok:
+        raise HTTPException(428, f"This order takes {o['dealer']} ৳{over:,.2f} over the credit limit. Approve that, or send less.")
     conn.execute(text("update company_orders set status = :s, lines = cast(:l as jsonb), answer = :a, decided_at = :at, decided_by = :u where id = :o"),
                  {"s": status, "l": json.dumps(lines), "a": answer, "at": at, "u": user_id, "o": order_id})
-    log_change(conn, cid, at, user_id, f"company_order_{status}", o["dealer"], o["lines"], lines, answer)
+    log_change(conn, cid, at, user_id, f"company_order_{status}", o["dealer"], o["lines"], lines, "; ".join(x for x in (answer, f"৳{over:,.2f} over the credit limit" if status == "approved" and over else None) if x) or None)
 
 
 def send(conn, cid, order_id: int, day: date, today: date, at: datetime, user_id) -> str:

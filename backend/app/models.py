@@ -501,6 +501,9 @@ class Dealer(Base):
     phone: Mapped[str | None] = mapped_column(String(32))
     address: Mapped[str | None] = mapped_column(Text)
     source_tag: Mapped[str] = _tag()
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))  # the registered place of business
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    credit_limit: Mapped[float | None] = mapped_column(Numeric(14, 2))  # what the dealer may owe the company; empty: no limit
 
 
 class Lifting(Base):
@@ -522,8 +525,11 @@ class Lifting(Base):
 
 
 class DealerCash(Base):
+    """The company's cash book, and with `liftings` the account of each dealer (trade/dealer_accounts.py). Money between dealer and company:
+    cash_in = paid, cash_out = given back, `due` = an older due (plus) or a credit (minus) without cash. A mistake gets an opposite row."""
     __tablename__ = "dealer_cash"
-    __table_args__ = (Index("ix_dealer_cash_company_dealer_day", "company_id", "dealer_id", "day"),)
+    __table_args__ = (Index("ix_dealer_cash_company_dealer_day", "company_id", "dealer_id", "day"),
+                      UniqueConstraint("company_id", "client_key", name="uq_dealer_cash_key"), UniqueConstraint("reverses_id", name="uq_dealer_cash_reverses"))
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
     day: Mapped[date] = mapped_column(Date)
@@ -532,6 +538,15 @@ class DealerCash(Base):
     cash_out: Mapped[float] = mapped_column(Numeric(14, 2), server_default="0")
     note: Mapped[str | None] = mapped_column(Text)
     source_tag: Mapped[str] = _tag()
+    kind: Mapped[str | None] = mapped_column(String(10))  # closing (a salesman's money, not the dealer's payment) | payment | opening | credit | reversal; empty: written on the cash page
+    due: Mapped[float] = mapped_column(Numeric(14, 2), server_default="0")
+    method: Mapped[str | None] = mapped_column(String(16))
+    reference: Mapped[str | None] = mapped_column(String(64))
+    allocations: Mapped[list | None] = mapped_column(JSONB)  # [{day, amount}]: the invoices this payment is for; the rest pays the oldest first
+    reverses_id: Mapped[int | None] = mapped_column(ForeignKey("dealer_cash.id", ondelete="CASCADE", name="fk_dealer_cash_reverses"))
+    client_key: Mapped[str | None] = mapped_column(String(64))
+    at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    entered_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_dealer_cash_entered_by"))
 
 
 class Market(Base):
@@ -992,6 +1007,7 @@ class ShopApplication(Base):
     photos: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # [{id, type}]; bytes in `blobs`
     created_at: Mapped[datetime] = _created()
     source_tag: Mapped[str] = _tag()
+    claim_shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL", name="fk_shop_applications_claim"))  # the owner says: this shop is mine
 
 
 class ShopVerification(Base):
@@ -1152,6 +1168,7 @@ class RecordPhoto(Base):
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
     return_id: Mapped[int | None] = mapped_column(ForeignKey("returns.id", ondelete="CASCADE"))
     receipt_id: Mapped[int | None] = mapped_column(ForeignKey("lifting_receipts.id", ondelete="CASCADE", name="fk_record_photos_receipt_id"))  # damaged goods from the company
+    emergency_id: Mapped[int | None] = mapped_column(ForeignKey("emergencies.id", ondelete="CASCADE", name="fk_record_photos_emergency_id"))
     type: Mapped[str] = mapped_column(String(32))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     entered_by: Mapped[uuid.UUID | None] = _entered_by()
@@ -1193,4 +1210,117 @@ class LocationView(Base):
     salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
     day: Mapped[date] = mapped_column(Date)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
+
+
+# ---------- Dealer areas, holidays, emergencies (migration 0019) ----------
+class DealerTerritory(Base):
+    """The company gives a dealer a market, an upazila, a district or a drawn area from a day on. Rows are never changed except for `to_day`,
+    so they are the history. `markets.dealer_id` follows them (trade/territory.py). No dealer: nobody serves it from that day."""
+    __tablename__ = "dealer_territories"
+    __table_args__ = (Index("ix_dealer_territories_company_day", "company_id", "from_day"), Index("ix_dealer_territories_dealer", "dealer_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(8))  # market | area | upazila | district
+    market_id: Mapped[int | None] = mapped_column(ForeignKey("markets.id", ondelete="CASCADE"))
+    unit_id: Mapped[str | None] = mapped_column(ForeignKey("admin_units.id"))
+    boundary = mapped_column(Geometry("POLYGON", srid=4326, spatial_index=False))
+    name: Mapped[str] = mapped_column(String(200))
+    from_day: Mapped[date] = mapped_column(Date)
+    to_day: Mapped[date | None] = mapped_column(Date)
+    origin: Mapped[str] = mapped_column(String(10))  # existing (from before this table) | suggested | manual
+    reason: Mapped[str | None] = mapped_column(String(500))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_dealer_territories_by"))
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # empty: the day has not come
+    source_tag: Mapped[str] = _tag()
+
+
+class Holiday(Base):
+    """A holiday the company set: one day, or a weekday from a day on. Without dealers and areas it counts for everybody."""
+    __tablename__ = "holidays"
+    __table_args__ = (Index("ix_holidays_company", "company_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    name: Mapped[str] = mapped_column(String(80))
+    day: Mapped[date | None] = mapped_column(Date)
+    weekday: Mapped[int | None] = mapped_column(Integer)  # Monday = 0
+    from_day: Mapped[date | None] = mapped_column(Date)  # a weekly holiday counts between these days
+    to_day: Mapped[date | None] = mapped_column(Date)
+    dealers: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # dealer ids
+    areas: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # ids of districts and upazilas
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
+
+
+class Emergency(Base):
+    """A salesman cannot go on, or not easily. Place, time, words and pictures support the report; none of them proves it."""
+    __tablename__ = "emergencies"
+    __table_args__ = (UniqueConstraint("salesman_id", "client_key", name="uq_emergencies_key"), Index("ix_emergencies_company_day", "company_id", "day"),
+                      Index("ix_emergencies_dealer", "dealer_id", "day"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    market_id: Mapped[int | None] = mapped_column(ForeignKey("markets.id", ondelete="SET NULL"))
+    day: Mapped[date] = mapped_column(Date)
+    type: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(String(500))
+    point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False))  # empty: the phone gave no position
+    accuracy_m: Mapped[float | None] = mapped_column(Float)
+    mocked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it happened; received_at is later when there was no internet
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    can_continue: Mapped[bool | None] = mapped_column(Boolean)
+    needs: Mapped[str] = mapped_column(String(8))  # none | help | vehicle
+    status: Mapped[str] = mapped_column(String(20))  # reported | dealer_notified | under_review | assistance_arranged | route_reassigned | resolved
+    affected: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))  # ids of the shops that were still to visit
+    client_key: Mapped[str] = mapped_column(String(64))
+    first_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # the dealer's first answer
+    interrupted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_status: Mapped[str | None] = mapped_column(String(12))  # resumed | not_resumed, when the day was closed
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolution: Mapped[str | None] = mapped_column(String(500))
+    source_tag: Mapped[str] = _tag()
+
+
+class EmergencyEvent(Base):
+    """Every step of an emergency: who, when, what and why. Only added to."""
+    __tablename__ = "emergency_events"
+    __table_args__ = (Index("ix_emergency_events_company_emergency", "company_id", "emergency_id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    emergency_id: Mapped[int] = mapped_column(ForeignKey("emergencies.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_emergency_events_user"))
+    role: Mapped[str] = mapped_column(String(16))
+    action: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))  # after this step
+    note: Mapped[str | None] = mapped_column(String(500))
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    source_tag: Mapped[str] = _tag()
+
+
+class EmergencyTransfer(Base):
+    """Goods and cash from the stopped salesman to another one. Nothing moves in the books before the receiver counted and agreed."""
+    __tablename__ = "emergency_transfers"
+    __table_args__ = (UniqueConstraint("dealer_id", "client_key", name="uq_emergency_transfers_key"), Index("ix_emergency_transfers_company", "company_id", "emergency_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    emergency_id: Mapped[int] = mapped_column(ForeignKey("emergencies.id", ondelete="CASCADE"))
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    from_salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    to_salesman_id: Mapped[int] = mapped_column(ForeignKey("salesmen.id", ondelete="CASCADE"))
+    lines: Mapped[list] = mapped_column(JSONB)  # [{product_id, qty}]
+    cash: Mapped[float] = mapped_column(Numeric(14, 2), server_default="0")
+    status: Mapped[str] = mapped_column(String(10))  # asked | confirmed | refused
+    client_key: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_emergency_transfers_created_by"))
+    created_role: Mapped[str] = mapped_column(String(16))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answered_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_emergency_transfers_answered_by"))
+    note: Mapped[str | None] = mapped_column(String(500))
     source_tag: Mapped[str] = _tag()

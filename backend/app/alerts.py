@@ -17,7 +17,7 @@ KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, al
     "visit_long": "Long visit",                # shop, minutes, planned_min
     "failed_push": "Failed push",              # count (products the SR could not sell that day)
     "high_wastage": "High wastage",            # pct
-    "problem_report": "Problem on the way",    # what (vehicle|road|accident|other), note
+    "problem_report": "Problem on the way",    # what (a type of trade/emergencies.py), note, emergency (its id)
     "phone_incident": "Phone or network problem",  # what (phone|network|other), note
     "shop_request": "New shop request",        # shop
     "shop_missed": "Shop missed again",        # shop, days

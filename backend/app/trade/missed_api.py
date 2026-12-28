@@ -15,6 +15,7 @@ from app.security import CompanyCtx, company
 from app.trade import missed_store as store
 from app.trade.change_log import log_change
 from app.trade.day_plan_api import DEALER, WRITER
+from app.trade.holidays import Calendar
 
 router = APIRouter(tags=["trade"])
 DOUBT_DAYS = 14
@@ -59,7 +60,7 @@ class NumbersIn(BaseModel):
     most: int = Field(ge=1, le=200)
     many: int = Field(ge=1, le=200)
     end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    weekly_off: list[Annotated[int, Field(ge=0, le=6)]] = Field(max_length=6)
+    weekly_off: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(None, max_length=7)  # an older page still sends it; the company sets the holidays
     visit_radius_m: float = Field(ge=20, le=1000)
     visit_accuracy_m: float = Field(ge=10, le=500)
 
@@ -160,6 +161,9 @@ def remove_day_off(row_id: int, c: CompanyCtx = WRITER, day: date = Depends(toda
 def _numbers(conn, dealer_id: int) -> dict:
     n = store.numbers(conn, dealer_id)
     lim = limits(n)
+    cid = conn.execute(text("select company_id from dealers where id = :d"), {"d": dealer_id}).scalar()
+    # only to read: the company sets the holidays
+    n |= {"weekly_off": sorted({h["weekday"] for h in Calendar(conn, cid, dealer_id).rows if h["weekday"] is not None and not h["areas"] and (not h["dealers"] or dealer_id in h["dealers"]) and not h["to_day"]})}
     return n | {"visit_radius_m": lim.radius_m, "visit_accuracy_m": lim.accuracy_m, "day_close_time": get_erp_config()["day_close_time"].value}
 
 
@@ -171,7 +175,7 @@ def route_settings(c: CompanyCtx = DEALER):
 
 @router.put("/dealer/route-settings")
 def set_route_settings(body: NumbersIn, c: CompanyCtx = WRITER, at: datetime = Depends(now)):
-    did, new = c.principal.dealer_id, body.model_dump() | {"weekly_off": sorted(set(body.weekly_off))}
+    did, new = c.principal.dealer_id, body.model_dump(exclude={"weekly_off"})
     with get_engine().begin() as conn:
         old = _numbers(conn, did)
         conn.execute(text("""insert into dealer_route_settings (dealer_id, company_id, numbers, source_tag) values (:d, :c, cast(:n as jsonb), 'real')

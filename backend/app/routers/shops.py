@@ -92,6 +92,19 @@ class DecideIn(BaseModel):
     route_id: int | None = Field(None, gt=0)
 
 
+class ClaimIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    shop_id: int | None = None  # empty: take the claim back
+    note: str | None = Field(None, max_length=500)
+
+
+class LinkIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    verified_how: Literal["visit", "call", "papers"] | None = None
+    reason: str | None = Field(None, max_length=500)
+    replace: bool = False  # the shop leaves the account it has; only the company
+
+
 class VisitIn(Place):
     checklist: dict[str, bool]
     note: str | None = Field(None, max_length=500)
@@ -161,7 +174,7 @@ def my_shop(c: CompanyCtx = Depends(owner)):
         a = _mine(conn, c)
         log = store.events(conn, c.id, a["id"])
     show = ("shop_name", "owner_name", "phone", "address", "shop_type", "lon", "lat", "accuracy_m", "location_source", "status", "photos",
-            "created_at", "due_day", "dealer", "area", "source_tag")
+            "created_at", "due_day", "dealer", "area", "source_tag", "claim_shop_id", "claim_shop")
     return {**{k: a[k] for k in show}, "can_order": c.principal.shop_id is not None, "editable": a["status"] in EDITABLE,
             # the note of an approval is about possible duplicates: only for reviewers
             "timeline": [{"ts": e["ts"], "kind": e["kind"], "reason": None if e["kind"] == "approved" else e["reason"]} for e in log]}
@@ -171,6 +184,20 @@ def my_shop(c: CompanyCtx = Depends(owner)):
 def correct_my_shop(body: ShopIn, c: CompanyCtx = Depends(owner), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         store.resubmit(conn, c, body, at)
+    return my_shop(c)
+
+
+@router.get("/me/claimable")
+def shops_near_me(c: CompanyCtx = Depends(owner)):
+    with get_engine().connect() as conn:
+        return store.claimable(conn, c)
+
+
+@router.put("/me/claim")
+def claim_shop(body: ClaimIn, c: CompanyCtx = Depends(owner), at: datetime = Depends(now)):
+    """This shop is mine. The dealer checks it; until then nothing of the shop is shown."""
+    with get_engine().begin() as conn:
+        store.claim(conn, c, body.shop_id, body.note or None, at)
     return my_shop(c)
 
 
@@ -345,7 +372,7 @@ def one_application(app_id: int, c: CompanyCtx = Depends(reviewer), at: datetime
         markets = conn.execute(text("select id, name from markets where company_id = :c and dealer_id is not null order by name"),
                                {"c": c.id}).mappings().all() if c.principal.role == "company_user" else []
         return {**a, "events": store.events(conn, c.id, app_id), "visits": store.visits(conn, c.id, app_id),
-                "duplicates": store.duplicates(conn, c.id, a), "salesmen": store.eligible_salesmen(conn, c, today(at)),
+                "duplicates": store.duplicates(conn, c.id, a), "claim": store.claim_facts(conn, c.id, a), "salesmen": store.eligible_salesmen(conn, c, today(at)),
                 "routes": [dict(r) for r in routes], "markets": [dict(r) for r in markets]}
 
 
@@ -370,6 +397,14 @@ def decide(app_id: int, body: DecideIn, c: CompanyCtx = Depends(review_writer), 
     with get_engine().begin() as conn:
         out = store.decide(conn, c, app_id, body.decision, body.reason or None, body.route_id, at)
     clear_auth_cache()  # the owner may order at once
+    return out
+
+
+@router.post("/applications/{app_id}/link")
+def approve_claim(app_id: int, body: LinkIn, c: CompanyCtx = Depends(review_writer), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        out = store.link(conn, c, app_id, body.verified_how, body.reason or None, body.replace, at)
+    clear_auth_cache()  # the new owner may order at once, and an old one no more
     return out
 
 

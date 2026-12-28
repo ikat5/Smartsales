@@ -33,8 +33,10 @@ def place_index(units: list[dict], localities: list[dict]) -> dict[str, list[dic
 
 
 def locate_dealer(dealer: dict, index: dict[str, list[dict]], served: list[tuple[float, float]]) -> dict:
-    """Where a dealer is, as well as the records tell. Dealers have no stored coordinates, so it is never exact:
+    """Where a dealer is, as well as the records tell. The registered place when there is one; else it is not exact:
     the place their address or area names, else the middle of the shops they serve, else nowhere."""
+    if dealer.get("lon") is not None:
+        return dict(lon=dealer["lon"], lat=dealer["lat"], upazila=None, district=None, location="exact", location_note="The place the company registered.")
     parts = [_norm(x) for field in ("address", "area") for x in re.split(r"[,;\n]", dealer.get(field) or "")]
     for part in filter(None, parts):
         found = index.get(part, [])
@@ -129,7 +131,7 @@ def opportunity(lon: float, lat: float, net: dict, reach_km: float, direct_km: f
 
 
 # ---------- database ----------
-DEALERS_SQL = "select id, code, name, area, address, phone, source_tag from dealers where company_id = :c order by code"
+DEALERS_SQL = "select id, code, name, area, address, phone, source_tag, st_x(point) lon, st_y(point) lat from dealers where company_id = :c order by code"
 # A shop on several routes: the route of a market that has a dealer first, then the oldest.
 SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, s.shop_type, s.source_tag, s.attrs->>'address' as address,
         s.gps_imputed, st_x(s.geom) lon, st_y(s.geom) lat, un.name area, up.name upazila, di.name district, r.route, r.market_id, r.market, r.dealer_id

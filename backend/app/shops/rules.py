@@ -14,6 +14,8 @@ STEPS = {
     "assigned": (("pending", "assigned"), "assigned", "A salesman can be sent only while the request waits for its visit."),
     "visited": (("assigned",), "visited", "This request has no open visit."),
     "approve": (("visited",), "approved", "A salesman must visit the shop before you approve it."),
+    "claimed": (EDITABLE, "pending", "This request can no longer be changed."),
+    "link": (("pending", "assigned", "visited"), "approved", "This request is already decided."),
     "reject": (("pending", "assigned", "visited"), "rejected", "This request is already decided."),
     "revisit": (("visited",), "pending", "There is no visit to repeat."),
 }

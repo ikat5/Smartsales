@@ -14,10 +14,11 @@ from app.field.checkin import distance_m
 from app.field.store import refresh_auto_fence
 from app.security import CompanyCtx
 from app.shops.rules import MAX_PHOTO_BYTES, duplicate_signs, image_type, next_status, phone_tail
+from app.trade.change_log import log_change
 
 APP_SQL = """select a.id, a.user_id, a.shop_id, a.shop_name, a.owner_name, a.phone, a.address, a.shop_type,
     st_x(a.point) lon, st_y(a.point) lat, a.accuracy_m, a.location_source, a.located_at, a.market_id, a.dealer_id, a.salesman_id,
-    a.due_day, a.status, a.photos, a.created_at, a.source_tag, k.name market, d.name dealer, m.name salesman, u.name area
+    a.due_day, a.status, a.photos, a.created_at, a.source_tag, a.claim_shop_id, (select coalesce(z.name, z.ext_id) from shops z where z.id = a.claim_shop_id) claim_shop, k.name market, d.name dealer, m.name salesman, u.name area
     from shop_applications a left join markets k on k.id = a.market_id left join dealers d on d.id = a.dealer_id
     left join salesmen m on m.id = a.salesman_id left join admin_units u on u.id = a.union_or_ward_id
     where a.company_id = :c"""
@@ -158,10 +159,88 @@ def resubmit(conn, c: CompanyCtx, body, at: datetime) -> None:
     to = step(a["status"], "resubmitted")
     conn.execute(text("""update shop_applications set shop_name = :shop, owner_name = :owner, address = :address, shop_type = :type,
         point = st_setsrid(st_point(:x, :y), 4326), accuracy_m = :acc, location_source = :src, located_at = :at, union_or_ward_id = :unit,
-        upazila_id = :upazila, h3 = :h3, market_id = :m, dealer_id = :d, salesman_id = null, due_day = null, status = :st
+        upazila_id = :upazila, h3 = :h3, market_id = :m, dealer_id = :d, salesman_id = null, due_day = null, claim_shop_id = null, status = :st
         where id = :a"""), dict(st=to, a=a["id"], **_place_params(conn, c.id, body, at)))
     before = {k: a[k] for k in ("shop_name", "owner_name", "address", "shop_type", "lon", "lat")}
     add_event(conn, c.id, a["id"], "resubmitted", at, c.principal.user_id, "shop", a["source_tag"], body.message, {"before": before})
+
+
+# ---------- the shop is in the company's list already ----------
+def _serves(conn, cid, shop_id: int):
+    """(market, dealer) of a shop on the routes."""
+    r = conn.execute(text("""select r.market_id, k.dealer_id from route_shops rs join routes r on r.id = rs.route_id join markets k on k.id = r.market_id
+        where rs.company_id = :c and rs.shop_id = :s order by k.dealer_id is null, r.id limit 1"""), {"c": cid, "s": shop_id}).first()
+    return (r.market_id, r.dealer_id) if r else (None, None)
+
+
+def claimable(conn, c: CompanyCtx) -> list[dict]:
+    """Shops near the owner's own pin. Only names and distances: who the owner is, is for the dealer to find out."""
+    a = get_app(conn, c.id, "a.user_id = :u", u=c.principal.user_id)
+    rows = conn.execute(text("""select id, coalesce(name, ext_id) as name, st_distance(geom::geography, st_setsrid(st_point(:x, :y), 4326)::geography) m from shops
+        where company_id = :c and closed is null and st_dwithin(geom::geography, st_setsrid(st_point(:x, :y), 4326)::geography, :r) order by m, id limit 20"""),
+                        {"c": c.id, "x": a["lon"], "y": a["lat"], "r": float(get_erp_config()["claim_radius_m"].value)}).mappings()
+    return [{"id": r["id"], "name": r["name"], "distance_m": round(r["m"])} for r in rows]
+
+
+def claim(conn, c: CompanyCtx, shop_id: int | None, note: str | None, at: datetime) -> None:
+    """The owner says: this shop is mine. The dealer who serves the shop must find out; nothing is given before."""
+    a = get_app(conn, c.id, "a.user_id = :u", True, u=c.principal.user_id)
+    to = step(a["status"], "claimed")
+    if shop_id is None:
+        market, dealer = nearest_market(conn, c.id, a["lon"], a["lat"])
+    else:
+        if shop_id not in {s["id"] for s in claimable(conn, c)}:
+            raise HTTPException(422, "Pick a shop from the list. If yours is not there, correct the place on the map first.")
+        market, dealer = _serves(conn, c.id, shop_id)
+        market, dealer = (market, dealer) if dealer else (a["market_id"], a["dealer_id"])
+    conn.execute(text("""update shop_applications set claim_shop_id = :s, market_id = :m, dealer_id = :d, salesman_id = null, due_day = null, status = :st where id = :a"""),
+                 {"s": shop_id, "m": market, "d": dealer, "st": to, "a": a["id"]})
+    add_event(conn, c.id, a["id"], "claimed" if shop_id else "claim_dropped", at, c.principal.user_id, "shop", a["source_tag"], note, {"shop_id": shop_id, "dealer_id": dealer})
+
+
+def claim_facts(conn, cid, a: dict) -> dict | None:
+    """What the dealer needs to check a claim. A matching number is a hint, not a proof."""
+    if a["claim_shop_id"] is None:
+        return None
+    s = conn.execute(text("""select id, coalesce(name, ext_id) as name, owner_name, phone, attrs->>'address' address, st_distance(geom::geography, st_setsrid(st_point(:x, :y), 4326)::geography) m
+        from shops where id = :s and company_id = :c"""), {"s": a["claim_shop_id"], "c": cid, "x": a["lon"], "y": a["lat"]}).mappings().one()
+    return {**{k: s[k] for k in ("id", "name", "owner_name", "phone", "address")}, "distance_m": None if s["m"] is None else round(s["m"]),
+            "same_phone": bool(phone_tail(a["phone"])) and phone_tail(a["phone"]) == phone_tail(s["phone"]),
+            "has_account": bool(conn.execute(text("select 1 from users where company_id = :c and shop_id = :s limit 1"), {"c": cid, "s": s["id"]}).scalar()),
+            "rivals": [dict(r) for r in conn.execute(text("""select id, owner_name, phone, created_at from shop_applications where company_id = :c and claim_shop_id = :s and id <> :a
+                and status in ('pending', 'assigned', 'visited') order by id"""), {"c": cid, "s": s["id"], "a": a["id"]}).mappings()]}
+
+
+def link(conn, c: CompanyCtx, app_id: int, verified_how: str | None, reason: str | None, replace: bool, at: datetime) -> dict:
+    """The claim is true: the account gets the shop that exists, with its orders and dues. No second shop is made."""
+    a = reviewed_app(conn, c, app_id, True)
+    to = step(a["status"], "link")
+    shop = a["claim_shop_id"]
+    if shop is None or a["user_id"] is None:
+        raise HTTPException(409, "This request does not claim a shop you already have.")
+    if verified_how is None or not reason:
+        raise HTTPException(422, "Write how you checked that this person owns the shop. A phone number alone proves nothing.")
+    conn.execute(text("select id from shops where id = :s for update"), {"s": shop})  # two claims of one shop: one after the other
+    facts = claim_facts(conn, c.id, a)
+    if facts["rivals"]:
+        raise HTTPException(409, f"{len(facts['rivals'])} more account(s) claim this shop. Check them and reject the wrong ones first.")
+    who = (at, c.principal.user_id, c.principal.role)
+    old = conn.execute(text("select id from users where company_id = :c and shop_id = :s"), {"c": c.id, "s": shop}).scalars().all()
+    if old and c.principal.role != "company_user":
+        raise HTTPException(409, "This shop has an account already. Only the company can give it to another person.")
+    if old and not replace:
+        raise HTTPException(428, "This shop has an account already. Confirm that the shop goes to the new person; the old account then sees nothing of it.")
+    for u in old:
+        conn.execute(text("update users set shop_id = null where id = :u"), {"u": u})
+        for i, tag in conn.execute(text("select id, source_tag from shop_applications where user_id = :u and status = 'approved'"), {"u": u}).all():
+            conn.execute(text("update shop_applications set status = 'rejected' where id = :i"), {"i": i})
+            add_event(conn, c.id, i, "rejected", *who, tag, f"The shop went to another person: {reason}"[:500])
+    market, _ = _serves(conn, c.id, shop)
+    conn.execute(text("update shop_applications set status = :st, shop_id = :s, market_id = coalesce(:m, market_id) where id = :a"), {"st": to, "s": shop, "m": market, "a": app_id})
+    conn.execute(text("update users set shop_id = :s where id = :u and company_id = :c"), {"s": shop, "u": a["user_id"], "c": c.id})
+    add_event(conn, c.id, app_id, "approved", *who, a["source_tag"], reason, {"shop_id": shop, "claim": True, "verified_how": verified_how, "replaced": [str(u) for u in old]})
+    log_change(conn, c.id, at, c.principal.user_id, "shop_claim_approved", facts["name"], {"accounts": len(old)}, {"owner": a["owner_name"], "verified_how": verified_how}, reason, a["source_tag"])
+    return {"status": to, "shop_id": shop}
 
 
 def route_to_market(conn, c: CompanyCtx, app_id: int, market_id: int, at: datetime) -> None:
@@ -233,6 +312,8 @@ def register(conn, c: CompanyCtx, body, photos: list[tuple[bytes, str]], at: dat
 
 def decide(conn, c: CompanyCtx, app_id: int, decision: str, reason: str | None, route_id: int | None, at: datetime) -> dict:
     a = reviewed_app(conn, c, app_id, True)
+    if decision == "approve" and a["claim_shop_id"] is not None:
+        raise HTTPException(409, "This owner claims a shop you already have. Confirm or reject that claim; do not make a second shop.")
     to = step(a["status"], decision)
     who = (at, c.principal.user_id, c.principal.role, a["source_tag"])
     if decision != "approve":
@@ -241,6 +322,8 @@ def decide(conn, c: CompanyCtx, app_id: int, decision: str, reason: str | None, 
         conn.execute(text("update shop_applications set status = :st, salesman_id = null, due_day = null where id = :a"),
                      {"st": to, "a": app_id})
         add_event(conn, c.id, app_id, "rejected" if decision == "reject" else "revisit", *who, reason)
+        if decision == "reject" and a["claim_shop_id"] is not None:
+            log_change(conn, c.id, at, c.principal.user_id, "shop_claim_rejected", a["claim_shop"], {"owner": a["owner_name"]}, None, reason, a["source_tag"])
         return {"status": to}
     market = conn.execute(text("""select r.market_id from routes r join markets k on k.id = r.market_id where r.id = :r
                                   and r.company_id = :c and k.dealer_id = :d"""), dict(r=route_id, c=c.id, d=a["dealer_id"])).scalar()

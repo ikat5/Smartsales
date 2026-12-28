@@ -28,6 +28,8 @@ SQL = {
         union all select z.submitted_at, 'hand_over', coalesce(m.name, m.ext_id), z.note from sr_closings z join salesmen m on m.id = z.salesman_id where z.company_id = :c and z.dealer_id = :me
         union all select a.ts, 'problem', coalesce(m.name, m.ext_id), a.detail->>'note' from alerts a join salesmen m on m.id = a.salesman_id
           where a.company_id = :c and m.dealer_id = :me and a.kind = 'problem_report'
+        union all select x.answered_at, 'em_transfer_' || x.status, coalesce(m.name, m.ext_id), x.note from emergency_transfers x join salesmen m on m.id = x.to_salesman_id
+          where x.company_id = :c and x.dealer_id = :me and x.answered_at is not null
         union all select x.created_at, 'missed_twice', {SHOP}, null from missed_shops x join shops s on s.id = x.shop_id where x.company_id = :c and x.dealer_id = :me and x.missed_days = 2 and x.status <> 'undone'
         union all select max(x.asked_at), 'missed_ask', case when count(*) = 1 then min({SHOP}) else count(*)::text end, null from missed_shops x join shops s on s.id = x.shop_id
           where x.company_id = :c and x.dealer_id = :me and x.asked_at is not null and x.status <> 'undone' group by x.salesman_id, x.from_day
@@ -36,7 +38,12 @@ SQL = {
           where e.company_id = :c and o.salesman_id = :me and e.actor_role in ('dealer', 'company_user') and e.status in ('placed', 'cancelled')
         union all select z.accepted_at, 'hand_over_accepted', to_char(z.cash_counted, 'FM999999990.00'), z.dealer_note from sr_closings z where z.company_id = :c and z.salesman_id = :me and z.accepted_at is not null
         union all select p.saved_at, 'plan', p.day::text, null from dealer_day_plans p join salesmen m on m.dealer_id = p.dealer_id where p.company_id = :c and m.id = :me and p.confirmed_by is not null
-          and exists (select 1 from sr_day_shops z where z.salesman_id = m.id and z.day = p.day)""",
+          and exists (select 1 from sr_day_shops z where z.salesman_id = m.id and z.day = p.day)
+        union all select v.at, 'em_' || v.action, '', v.note from emergency_events v join emergencies e on e.id = v.emergency_id
+          where v.company_id = :c and e.salesman_id = :me and v.role in ('dealer', 'company_user') and v.action in ('pause', 'resume', 'assist', 'reassign', 'resolve')
+        union all select v.at, 'em_shops', coalesce(m.name, m.ext_id), v.note from emergency_events v join emergencies e on e.id = v.emergency_id join salesmen m on m.id = e.salesman_id
+          where v.company_id = :c and v.action = 'reassign' and (v.detail->>'to')::int = :me
+        union all select x.created_at, 'em_transfer', coalesce(m.name, m.ext_id), null from emergency_transfers x join salesmen m on m.id = x.from_salesman_id where x.company_id = :c and x.to_salesman_id = :me""",
 }
 
 

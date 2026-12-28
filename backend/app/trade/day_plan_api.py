@@ -10,7 +10,7 @@ from app.clock import now, today
 from app.db import get_engine
 from app.security import CompanyCtx, company_for
 from app.trade import day_plan_store as store
-from app.trade import dues, missed_store
+from app.trade import dues, missed_store, territory
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
 DEALER = Depends(company_for("dealer"))
@@ -56,6 +56,7 @@ def day_plan(day: date | None = None, c: CompanyCtx = DEALER, at: datetime = Dep
     day = day or current + timedelta(days=1)
     with get_engine().begin() as conn:
         if not c.is_demo:
+            territory.apply_due(conn, c.id, current, at)
             missed_store.roll(conn, c.id, c.principal.dealer_id, at)
         if not c.is_demo and day >= current:
             store.ensure(conn, c.id, c.principal.dealer_id, day, at)

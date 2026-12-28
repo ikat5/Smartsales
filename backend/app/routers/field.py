@@ -28,12 +28,16 @@ from app.field.visit_alerts_api import router as visit_alerts_router
 from app.report_frame import Column, Report, ReportQuery, fetch, report_query, respond
 from app.road_lines import roads_through
 from app.security import CompanyCtx, clear_auth_cache, company, company_for, create_user, normalize_phone, writable_company
+from app.trade import territory
+from app.trade.emergencies_api import sr_router as emergencies_router
+from app.trade.holidays import Calendar
 
 router = APIRouter(prefix="/field", tags=["field"])
 router.include_router(tracking_router)  # C4: ping, live list, one SR's day
 router.include_router(demo_router)  # the SR's route map and the demo mode
 router.include_router(directions_router)  # the road way to the market or a shop
 router.include_router(breach_router)  # C5: breach report
+router.include_router(emergencies_router)  # the salesman cannot go on
 router.include_router(orders_router)  # C3: SR orders, visits, returns
 router.include_router(day_end_router)  # the salesman finishes the day
 router.include_router(visit_alerts_router)  # C6: visit time settings, report
@@ -51,8 +55,9 @@ def sr_today(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now))
     with get_engine().connect() as conn:
         m, a = today_market(conn, c.id, sid, day), attendance_of(conn, c.id, sid, day)
         ended = ended_at(conn, c.id, sid, day) if a else None
-        name = conn.execute(text("select name from salesmen where id = :s and company_id = :c"), {"s": sid, "c": c.id}).scalar()
-    return {"day": day, "name": name, "market": m["name"] if m else None, "attendance": a, "ended_at": ended}
+        me = conn.execute(text("select name, dealer_id from salesmen where id = :s and company_id = :c"), {"s": sid, "c": c.id}).first()
+        name, holiday = me and me.name, me and Calendar(conn, c.id, me.dealer_id).dealer(day)
+    return {"day": day, "name": name, "holiday": holiday, "market": m["name"] if m else None, "attendance": a, "ended_at": ended}
 
 
 @router.post("/sr/check-in")
@@ -186,30 +191,36 @@ def _check_market(conn, c: CompanyCtx, body: MarketIn, market_id: int = 0):
                     {"c": c.id, "n": body.name, "i": market_id}).first():
         raise HTTPException(409, f"A market called '{body.name}' already exists; markets need distinct names.")
     if body.dealer_id is not None:
-        _need(conn, "select 1 from dealers where id = :d and company_id = :c", "Dealer", 422, d=body.dealer_id, c=c.id)
+        _need(conn, "select 1 from dealers where id = :d and company_id = :c and active", "Active dealer", 422, d=body.dealer_id, c=c.id)
 
 
-_SET = """name = :name, dealer_id = :dealer_id, start_radius_m = :start_radius_m, work_start = :work_start,
+_SET = """name = :name, start_radius_m = :start_radius_m, work_start = :work_start,
           work_end = :work_end, start_point = st_setsrid(st_point(:lon, :lat), 4326)"""
 
 
 @router.post("/markets", status_code=201)
-def create_market(body: MarketIn, c: CompanyCtx = Depends(writable_company)):
+def create_market(body: MarketIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         _check_market(conn, c, body)
         mid = conn.execute(text("""insert into markets (company_id, source_tag, name, dealer_id, start_radius_m, work_start,
-                work_end, start_point) values (:c, :t, :name, :dealer_id, :start_radius_m, :work_start, :work_end,
+                work_end, start_point) values (:c, :t, :name, null, :start_radius_m, :work_start, :work_end,
                 st_setsrid(st_point(:lon, :lat), 4326)) returning id"""), {**body.model_dump(), "c": c.id, "t": TAG}).scalar()
+        # no dealer named: the one whose published area holds the market
+        dealer = body.dealer_id or next((m["inside"] for m in territory._markets(conn, c.id) if m["id"] == mid), None)
+        if dealer:
+            territory.record(conn, c.id, [mid], dealer, today(at), at, c.principal.user_id, "manual", None, TAG)
     return {"id": mid}
 
 
 @router.put("/markets/{market_id}")
-def update_market(market_id: int, body: MarketIn, c: CompanyCtx = Depends(writable_company)):
+def update_market(market_id: int, body: MarketIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
-        _need(conn, "select 1 from markets where id = :i and company_id = :c", "Market", i=market_id, c=c.id)
+        old = _need(conn, "select dealer_id from markets where id = :i and company_id = :c for update", "Market", i=market_id, c=c.id)
         _check_market(conn, c, body, market_id)
         conn.execute(text(f"update markets set {_SET} where id = :id and company_id = :c"),
                      {**body.model_dump(), "id": market_id, "c": c.id})
+        if body.dealer_id != old.dealer_id:
+            territory.record(conn, c.id, [market_id], body.dealer_id, today(at), at, c.principal.user_id, "manual", None, TAG)
     return {"id": market_id}
 
 

@@ -74,3 +74,12 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Morning goods (hand-over)** | Goods a dealer gives a salesman for the day; the salesman counts them, and the dealer accepts a difference. | `handovers` |
 | **Balanced books** | Every sale, payment, return and discount written on two sides, worked out from the records; equal to what shops owe. | `app/trade/books.py` |
 | **Suggestion** | A tip from the dealer's own records with its reason. It changes nothing by itself. | `app/trade/tips.py` |
+| **Invoice of a dealer** | The goods the company sent a dealer on one day, with what is still unpaid. | `app/trade/dealer_accounts.py` |
+| **Receivables** | What all dealers owe the company, by age. | `GET /trade/receivables` |
+| **Advance** | Money a dealer paid above what it owes; it pays the next invoice. | `app/trade/dealer_accounts.py`, `settle` |
+| **Used credit (exposure)** | What a dealer owes plus the orders the company's rules count. Compared with the credit limit. | `app/trade/dealer_accounts.py`, `exposure` |
+| **Dealer area (territory)** | The markets, or an upazila, district or drawn area, the company gives a dealer from a day on. Not the daily route of a salesman. | `dealer_territories` |
+| **Holiday** | A day or weekday without routes, set by the company for all, some dealers or some areas. | `holidays` |
+| **Claim of a shop** | An owner says a shop in the list is theirs. It gives nothing until the dealer has checked it. | `shop_applications.claim_shop_id` |
+| **Emergency** | A salesman's report that the work is stopped or hard: breakdown, accident, blocked road and others. | `emergencies` |
+| **Stock or cash transfer** | Goods or cash from one salesman to another in an emergency. It counts only after the other one confirms. | `emergency_transfers` |

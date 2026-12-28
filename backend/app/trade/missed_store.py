@@ -14,6 +14,7 @@ from app.clock import DHAKA
 from app.erp_config import get_erp_config
 from app.trade.change_log import log_change
 from app.trade.dues import balances
+from app.trade.holidays import Calendar
 from app.trade.missed import LOOK_DAYS, Rules, Stop, free_days, group_of, place, share, suggest_day, who_passes
 
 SALESMAN_REASONS = ("no_time", "road", "rain", "vehicle", "market_closed", "other")  # besides: not_given (the server closed the day), refused (by the dealer)
@@ -64,13 +65,15 @@ def _shop(conn, cid, shop_id: int) -> dict:
 
 
 def _free(conn, dealer_id: int, salesman_id: int, shop: dict, after: date) -> list[date]:
-    return free_days(after, set(numbers(conn, dealer_id)["weekly_off"]), _days_off(conn, dealer_id, salesman_id), set(shop["closed_days"]))
+    cid = conn.execute(text("select company_id from dealers where id = :d"), {"d": dealer_id}).scalar()
+    off = Calendar(conn, cid, dealer_id).off(after, LOOK_DAYS, shop["market_id"])  # the company's holidays; no day is one by itself
+    return free_days(after, set(), _days_off(conn, dealer_id, salesman_id) | off, set(shop["closed_days"]))
 
 
 # ---------- closing a day ----------
 def missed_in_a_row(conn, cid, shop_id: int, day: date) -> int:
     """Missed stops since the last verified or approved visit, up to this day. Another salesman does not start the count again."""
-    return conn.execute(text("""select count(distinct z.day) from sr_day_shops z where z.company_id = :c and z.shop_id = :s and z.result = 'missed' and z.day <= :d
+    return conn.execute(text("""select count(distinct z.day) from sr_day_shops z where z.company_id = :c and z.shop_id = :s and z.result = 'missed' and z.miss_reason is distinct from 'holiday' and z.day <= :d
         and z.day > coalesce((select max((v.visit_ts at time zone 'Asia/Dhaka')::date) from visits v where v.company_id = :c and v.shop_id = :s and v.visit_ts < :hi
             and (v.decision = 'approved' or (v.decision is null and (v.verdict is null or v.verdict = 'verified')))), '-infinity')"""),
                         {"c": cid, "s": shop_id, "d": day, "hi": bounds(day)[1]}).scalar()
@@ -99,16 +102,24 @@ def close_day(conn, cid, salesman_id: int, day: date, at: datetime, by: str, rea
     lo, hi = bounds(day)
     conn.execute(text("""update visits set verdict = 'incomplete', verdict_why = 'no_end' where company_id = :c and salesman_id = :s and visit_ts >= :lo and visit_ts < :hi
         and left_at is null and arrive_point is not null and verdict is null"""), {"c": cid, "s": salesman_id, "lo": lo, "hi": hi})
+    conn.execute(text("""update emergencies set end_status = case when interrupted_at is null then 'worked_on' when resumed_at is not null
+        or exists (select 1 from visits v where v.company_id = :c and v.salesman_id = :s and v.visit_ts > interrupted_at and v.visit_ts < :hi) then 'resumed' else 'not_resumed' end
+        where company_id = :c and salesman_id = :s and day = :d and end_status is null"""), {"c": cid, "s": salesman_id, "d": day, "hi": hi})
     stops = stops_of(conn, cid, salesman_id, day)
     missed = [s for s in stops if is_missed(s)]
+    worked = len(missed) < len(stops) or conn.execute(text("select 1 from attendance where salesman_id = :s and day = :d"), {"s": salesman_id, "d": day}).scalar()
+    unsaid = "not_given"
+    if not worked and dealer_id is not None and Calendar(conn, cid, dealer_id).dealer(day):
+        unsaid = "holiday"  # the company closed a day that was planned already
+    elif conn.execute(text("select 1 from emergencies where company_id = :c and salesman_id = :s and day = :d limit 1"), {"c": cid, "s": salesman_id, "d": day}).scalar():
+        unsaid = "emergency"  # a report must not count against the salesman
     for s in stops:
-        why, note = reasons.get(s["shop_id"], ("refused" if s["decision"] == "refused" else "not_given", None)) if is_missed(s) else (None, None)
+        why, note = reasons.get(s["shop_id"], ("refused" if s["decision"] == "refused" else unsaid, None)) if is_missed(s) else (None, None)
         conn.execute(text("update sr_day_shops set result = :r, miss_reason = :w, miss_note = :n where salesman_id = :s and day = :d and shop_id = :i"),
                      {"r": "missed" if is_missed(s) else "visited", "w": why, "n": note, "s": salesman_id, "d": day, "i": s["shop_id"]})
     if dealer_id is None or not stops:
         return True
-    worked = len(missed) < len(stops) or conn.execute(text("select 1 from attendance where salesman_id = :s and day = :d"), {"s": salesman_id, "d": day}).scalar()
-    problem = "no_work" if not worked else "many" if len(missed) > numbers(conn, dealer_id)["many"] else None
+    problem = None if unsaid == "holiday" else "no_work" if not worked else "many" if len(missed) > numbers(conn, dealer_id)["many"] else None
     for s in missed:
         _send_on(conn, cid, dealer_id, salesman_id, s["shop_id"], day, at, tag, problem)
     for s in stops:

@@ -137,6 +137,7 @@ def test_5_a_full_route_loses_nobody(w):  # noqa: F811
 
 def test_6_thursday_moves_to_saturday(w):  # noqa: F811
     clock(THU, 8)
+    send(w, "boss", "POST", "/trade/holidays", {"name": "Weekly holiday", "weekday": 4}, 201)  # Friday, because this company says so
     plan(w, (w.sr[0], "A", ["a1", "a2"]), day=THU)
     start(w)
     visit(w, "a1", outcome="no_need")
@@ -342,9 +343,9 @@ def test_a_visit_needs_a_comment_when_nobody_can_check_it(w):  # noqa: F811
 
 def test_numbers_belong_to_the_dealer(w):  # noqa: F811
     n = get(w, "d1", "/trade/dealer/route-settings")
-    assert (n["extra_km"], n["most"], n["weekly_off"], n["visit_radius_m"], n["visit_accuracy_m"]) == (2, 25, [4], 100, 50)
+    assert (n["extra_km"], n["most"], n["weekly_off"], n["visit_radius_m"], n["visit_accuracy_m"]) == (2, 25, [], 100, 50)  # no day is a holiday by itself
     new = {k: v for k, v in n.items() if k != "day_close_time"} | {"most": 30, "weekly_off": [5, 5]}
-    assert send(w, "d1", "PUT", "/trade/dealer/route-settings", new)["weekly_off"] == [5]
+    assert send(w, "d1", "PUT", "/trade/dealer/route-settings", new)["weekly_off"] == []  # the company sets holidays, not the dealer
     assert get(w, "d2", "/trade/dealer/route-settings")["most"] == 25
     send(w, "d1", "PUT", "/trade/dealer/route-settings", new | {"most": 0}, 422)
     for path in ("/trade/dealer/missed", "/trade/dealer/visits/doubtful", "/trade/dealer/route-settings", "/trade/dealer/days-off", "/trade/dealer/missed/report"):

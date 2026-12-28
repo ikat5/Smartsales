@@ -1,11 +1,14 @@
 """Dealers of a company: contact, the markets they serve (their area) and their logins."""
 import re
+from datetime import datetime
 
 from sqlalchemy import text
 
+from app.clock import DHAKA
 from app.security import normalize_phone
+from app.trade import territory
 
-SELECT = """select d.id, d.code, d.name, d.area, d.phone, d.address, d.source_tag,
+SELECT = """select d.id, d.code, d.name, d.area, d.phone, d.address, d.source_tag, d.active, st_x(d.point) lon, st_y(d.point) lat, d.credit_limit::float credit_limit,
     coalesce((select json_agg(json_build_object('id', m.id, 'name', m.name) order by m.name, m.id) from markets m
               where m.dealer_id = d.id and m.company_id = d.company_id), '[]') markets,
     coalesce((select json_agg(coalesce(u.phone, u.email) order by u.created_at) from users u
@@ -31,12 +34,15 @@ def one_dealer(conn, cid, dealer_id: int) -> dict | None:
     return dict(r) if r else None
 
 
-def set_markets(conn, cid, dealer_id: int, market_ids: list[int]) -> None:
+def set_markets(conn, cid, dealer_id: int, market_ids: list[int], at: datetime, user_id) -> None:
     """The dealer serves exactly these markets. A market has one dealer, so it leaves the dealer it had."""
     known = set(conn.execute(text("select id from markets where company_id = :cid and id = any(:ids)"),
                              {"cid": cid, "ids": market_ids}).scalars())
     if unknown := sorted(set(market_ids) - known):
         raise ValueError(f"Unknown market: {', '.join(map(str, unknown))}.")
-    conn.execute(text("""update markets set dealer_id = case when id = any(:ids) then cast(:d as int) end
-                         where company_id = :cid and (dealer_id = :d or id = any(:ids))"""),
-                 {"cid": cid, "d": dealer_id, "ids": market_ids})
+    if not conn.execute(text("select active from dealers where id = :d"), {"d": dealer_id}).scalar() and market_ids:
+        raise ValueError("This dealer is not active. Set it to active first.")
+    gone = list(conn.execute(text("select id from markets where company_id = :cid and dealer_id = :d and id <> all(:ids)"), {"cid": cid, "d": dealer_id, "ids": market_ids}).scalars())
+    for ids, to in ((gone, None), (market_ids, dealer_id)):
+        if ids:
+            territory.record(conn, cid, ids, to, at.astimezone(DHAKA).date(), at, user_id, "manual", None, "real")
