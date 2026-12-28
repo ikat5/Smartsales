@@ -743,3 +743,4 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** no change.
 - **Checks:** the server suite has no new failure against the state before; 664 unit tests; browser tests with a faked server: 471 pass, 15 are skipped by their own rules; types, lint, build; Android unit tests and lint.
 - **Not tested:** a real phone, the live site with a login (`live.spec.ts`, `live-erp.spec.ts`).
+- **App 1.7 on expo.dev:** built on the laptop with the same key as 1.6 and uploaded: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/fb4bd6d0-ffb8-42f0-8e90-f9752448dafa
