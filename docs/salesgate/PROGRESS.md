@@ -1,4 +1,4 @@
-NEXT: the owner says yes to the push of `main`; then the new screens are live. After that the owner tries app 1.6 on a real phone: Start work, End work, an order for a shop.
+NEXT: the owner tries app 1.6 on a real phone with the live site: Start work, End work, an order for a shop, past days.
 
 ## 2026-12-28, dashboards
 - **Built:** G1 dashboard of the salesman with the graph of past days, G2 daily work on one page, G3 order for a shop without a visit, G4 dashboards of the dealer and the shop owner. App 1.6: Start and End work are buttons of the page.
