@@ -2,8 +2,10 @@ import { translate, type Lang } from "./i18n";
 
 export type CashEntry = {
   id: number; day: string; dealer_id: number; dealer_code: string; dealer: string;
-  cash_in: number; cash_out: number; note: string | null; source_tag: string;
+  cash_in: number; cash_out: number; note: string | null; source_tag: string; kind?: string | null; method?: string | null; reference?: string | null; reversed?: boolean;
 };
+/** Only a plain entry can be deleted; a payment is taken back on the dealer's account, and a hand-over belongs to its closing. */
+export const canDelete = (e: CashEntry) => !e.kind && !e.reversed;
 export type CashBook = { entries: CashEntry[]; cash_in: number; cash_out: number };
 export type DailyRow = { day: string; lifted: number; cartons: number; sales: number; cash_in: number; cash_out: number };
 

@@ -8,7 +8,7 @@ export type ShopDetails = { shop_name: string; owner_name: string; phone: string
 export type Spot = { lon: number; lat: number; accuracy_m: number | null; location_source: "gps" | "pin" };
 export type MyShop = ShopDetails & Spot & {
   status: AppStatus; photos: Photo[]; due_day: string | null; dealer: string | null; area: string | null;
-  can_order: boolean; editable: boolean; timeline: { ts: string; kind: string; reason: string | null }[];
+  can_order: boolean; editable: boolean; claim_shop_id?: number | null; claim_shop?: string | null; timeline: { ts: string; kind: string; reason: string | null }[];
 };
 export type ShopProduct = Product & { category: string | null; mrp: number | null; source_tag: string; in_stock?: boolean | null };
 export type ShopOrderStatus = "requested" | "placed" | "delivered" | "part_delivered" | "cancelled";
@@ -22,7 +22,12 @@ export type Request = ShopDetails & Spot & {
   id: number; status: AppStatus; market_id: number | null; market: string | null; dealer: string | null; salesman: string | null; salesman_id: number | null;
   due_day: string | null; area: string | null; photos: Photo[]; created_at: string;
 };
+export type Claim = {
+  id: number; name: string; owner_name: string | null; phone: string | null; address: string | null; distance_m: number | null; same_phone: boolean; has_account: boolean;
+  rivals: { id: number; owner_name: string; phone: string; created_at: string }[];
+};
 export type RequestDetail = Request & {
+  claim?: Claim | null;
   events: { ts: string; kind: string; actor_role: string; reason: string | null }[];
   visits: { id: number; visited_at: string; distance_m: number; accuracy_m: number | null; checklist: Record<string, boolean>; note: string | null; photos: Photo[]; salesman: string | null }[];
   duplicates: { kind: "shop" | "request"; id: number; name: string | null; owner_name: string | null; distance_m: number | null; signs: string[] }[];
@@ -41,7 +46,7 @@ export const APP_STATUS: Record<AppStatus, { label: Key; text: Key; status: Stat
 
 const EVENTS: Record<string, Key> = {
   submitted: "evSubmitted", resubmitted: "evResubmitted", routed: "evRouted", assigned: "evAssigned", visited: "evVisited", revisit: "evRevisit",
-  approved: "evApproved", rejected: "evRejected",
+  approved: "evApproved", rejected: "evRejected", claimed: "evClaimed", claim_dropped: "evClaimDropped",
 };
 export const eventKey = (kind: string): Key | null => EVENTS[kind] ?? null;
 

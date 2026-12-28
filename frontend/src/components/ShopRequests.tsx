@@ -10,7 +10,7 @@ import { stamp } from "@/lib/format";
 import { translate, type Key, type Lang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits } from "@/lib/order";
-import { APP_STATUS, eventKey, FAR_M, isOpen, mapLink, optionLabel, type Request, type RequestDetail } from "@/lib/shop";
+import { APP_STATUS, eventKey, FAR_M, isOpen, mapLink, optionLabel, type Claim as ShopClaim, type Request, type RequestDetail } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
 import { LoadFailed } from "@/app/sr/LoadFailed";
 
@@ -63,15 +63,55 @@ function Decide({ d, lang, company, onDone }: { d: RequestDetail; lang: Lang; co
           <Button size="lg" onClick={() => run("assign", "assign", "POST", { salesman_id: salesman, due_day: due || null })} disabled={!!busy} loading={busy === "assign"} testId="req-assign">{t(d.status === "assigned" ? "reqReassign" : "reqAssign")}</Button>
         </div>
       ) : <Notice kind="warn">{t("reqNoSalesmen")}</Notice>)}
-      {d.status === "visited" && <Select label={t("reqRoute")} value={route} onChange={setRoute} testId="req-route" options={d.routes.length ? d.routes.map((r) => ({ value: r.id, label: `${r.name} (${r.market})` })) : [{ value: 0, label: "–" }]} />}
+      {d.status === "visited" && !d.claim && <Select label={t("reqRoute")} value={route} onChange={setRoute} testId="req-route" options={d.routes.length ? d.routes.map((r) => ({ value: r.id, label: `${r.name} (${r.market})` })) : [{ value: 0, label: "–" }]} />}
       <Field label={t("reqReason")} hint={t("reqReasonHelp")}><input className={big} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="req-reason" /></Field>
       {problem && <ErrorBox error={problem} />}
       <div className="flex flex-wrap gap-2">
-        {d.status === "visited" && <Button size="lg" onClick={() => decide("approve")} disabled={!!busy || !route} loading={busy === "approve"} testId="req-approve">{t("reqApprove")}</Button>}
+        {d.status === "visited" && !d.claim && <Button size="lg" onClick={() => decide("approve")} disabled={!!busy || !route} loading={busy === "approve"} testId="req-approve">{t("reqApprove")}</Button>}
         {d.status === "visited" && <Button size="lg" kind="secondary" onClick={() => decide("revisit")} disabled={!!busy || !reason.trim()} loading={busy === "revisit"} testId="req-revisit">{t("reqRevisit")}</Button>}
         <Button size="lg" kind="danger" onClick={() => decide("reject")} disabled={!!busy || !reason.trim()} loading={busy === "reject"} testId="req-reject">{t("reqReject")}</Button>
       </div>
     </div>
+  );
+}
+
+const HOW = ["visit", "call", "papers"] as const;
+/** The owner says that a shop of our list is theirs. The dealer checks it with other means than the phone number, and answers. */
+function ClaimCheck({ d, claim, lang, company, onDone }: { d: RequestDetail; claim: ShopClaim; lang: Lang; company: boolean; onDone: (closed: boolean) => void }) {
+  const t = texts(lang);
+  const [how, setHow] = useState<(typeof HOW)[number]>("visit");
+  const [reason, setReason] = useState("");
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const stop = claim.rivals.length > 0 || (claim.has_account && !company);
+  async function save() {
+    if (!reason.trim()) return setProblem(t("reqReasonHelp"));
+    if (claim.has_account && !sure) return setSure(true);
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api(`/shops/applications/${d.id}/link`, { method: "POST", json: { verified_how: how, reason: reason.trim(), replace: sure } });
+      toast.success(t("reqDone"));
+      onDone(true);
+    } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  }
+  return (
+    <section className="space-y-3 rounded-xl border border-hairline-strong p-4" data-testid="claim-check">
+      <h3 className="font-semibold text-ink">{t("clmBox", { shop: claim.name })}</h3>
+      <p className="text-ink">{t("clmFile")}: {[claim.owner_name, claim.phone && digits(claim.phone, lang), claim.address, claim.distance_m != null && digits(t("wayM", { m: claim.distance_m }), lang)].filter(Boolean).join(", ") || "–"}</p>
+      {claim.phone && <p className="text-ink-2">{t(claim.same_phone ? "clmSame" : "clmOtherNo")}</p>}
+      <p className="text-ink-2">{t("clmCheck")}</p>
+      {claim.has_account && <Notice kind="warn">{t("clmHas")}</Notice>}
+      {claim.rivals.length > 0 && <Notice kind="warn">{t("clmRivals", { names: claim.rivals.map((r) => `${r.owner_name} (${digits(r.phone, lang)})`).join(", ") })}</Notice>}
+      {isOpen(d) && !stop && <>
+        <Select label={t("clmHow")} value={how} onChange={setHow} testId="claim-how" options={HOW.map((h) => ({ value: h, label: t(`clmh_${h}`) }))} />
+        <Field label={t("reqReason")}><input className={big} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="claim-reason" /></Field>
+        {sure && <Notice kind="warn">{t("clmMove")}</Notice>}
+        {problem && <ErrorBox error={problem} />}
+        <Button size="lg" onClick={save} loading={busy} testId="claim-ok">{t("clmOk")}</Button>
+      </>}
+    </section>
   );
 }
 
@@ -112,6 +152,7 @@ function Detail({ id, lang, company, onDone }: { id: number; lang: Lang; company
           <PhotoRow base={base} photos={v.photos} lang={lang} />
         </section>
       ))}
+      {d.claim && <ClaimCheck d={d} claim={d.claim} lang={lang} company={company} onDone={(closed) => { req.reload(); onDone(closed); }} />}
       <Decide key={`${d.status}-${d.market_id}-${d.salesman_id}`} d={d} lang={lang} company={company} onDone={(closed) => { req.reload(); onDone(closed); }} />
       <section>
         <h3 className="font-semibold text-ink">{t("appHistory")}</h3>

@@ -44,7 +44,7 @@ export const canReverse = (e: Entry) => (e.kind === "payment" || e.kind === "old
 export type DealerToday = {
   day: string; orders: { waiting: number; today: number; late: number }; money: { owed: number; due: number; due_shops: number };
   salesmen: { id?: number; name: string; market: string | null; checked_in_at: string | null; ended: boolean; shops: number; visited: number }[];
-  stock: { tracked: boolean; low: string[] }; returns: number; closings: number; new_shops: number; messages?: number; receipts?: number; morning?: number;
+  stock: { tracked: boolean; low: string[] }; returns: number; closings: number; new_shops: number; emergencies?: import("./emergency").Emergency[]; holiday?: string | null; messages?: number; receipts?: number; morning?: number;
   problems?: { salesman: string; phone: string | null; ts: string; what: "vehicle" | "road" | "accident" | "other"; note: string | null }[]; plan_saved: boolean; plan_auto_at: string;
   asks?: import("./dealerApp").Ask[]; doubtful?: number; sales?: { today: number; week_ago: number; days: number[] };
 };

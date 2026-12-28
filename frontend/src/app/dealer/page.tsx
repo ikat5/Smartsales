@@ -16,7 +16,7 @@ import { useLang, type Key } from "@/lib/i18n";
 import { digits, money } from "@/lib/order";
 import { useApi } from "@/lib/useApi";
 
-const MORE: [string, GlyphName, Key][] = [["/dealer/morning", "box", "moGoods"], ["/dealer/tips", "check", "tipTitle"], ["/dealer/account", "shop", "accounts"], ["/dealer/missed", "route", "mrTitle"], ["/dealer/visits", "warn", "dvTitle"], ["/dealer/returns", "undo", "returns"], ["/dealer/shops", "shop", "shopRequests"], ["/dealer/messages", "bell", "msgTitle"], ["/dealer/receipts", "truck", "rcTitle"], ["/dealer/report", "receipt", "rpTitle"], ["/dealer/cash", "wallet", "cashBook"], ["/dealer/map", "map", "map"], ["/dealer/settings", "me", "meSettings"]];
+const MORE: [string, GlyphName, Key][] = [["/dealer/morning", "box", "moGoods"], ["/dealer/tips", "check", "tipTitle"], ["/dealer/emergencies", "warn", "emTitle"], ["/dealer/area", "map", "arTitle"], ["/dealer/company-account", "wallet", "caTitle"], ["/dealer/account", "shop", "accounts"], ["/dealer/missed", "route", "mrTitle"], ["/dealer/visits", "warn", "dvTitle"], ["/dealer/returns", "undo", "returns"], ["/dealer/shops", "shop", "shopRequests"], ["/dealer/messages", "bell", "msgTitle"], ["/dealer/receipts", "truck", "rcTitle"], ["/dealer/report", "receipt", "rpTitle"], ["/dealer/cash", "wallet", "cashBook"], ["/dealer/map", "map", "map"], ["/dealer/settings", "me", "meSettings"]];
 
 /** The dealer's first page: today's sales, the four things done every day, the team. What waits comes below, each line with its page. */
 export default function DealerTodayPage() {
@@ -58,7 +58,14 @@ export default function DealerTodayPage() {
         <nav aria-label={t("tdMore")} className="grid grid-cols-4 gap-1">
           {quick.map(([href, icon, key, count]) => <Link key={href} href={href} className="flex min-h-[84px] flex-col items-center gap-2 text-center text-sm font-medium" data-testid="quick"><span className="ap-quick"><Glyph name={icon} />{count > 0 && <b>{n(count)}</b>}</span>{t(key)}</Link>)}
         </nav>
-        {!!d.problems?.length && (
+        {d.holiday && <p className="ap-text text-ink" data-testid="holiday">{t("holToday", { name: d.holiday })}</p>}
+        {!!d.emergencies?.length && (
+          <section><h2 className="ap-heading">{t("tdProblems")}</h2><ul>
+            {d.emergencies.map((e) => <li key={e.id}><PhotoRow testId="emergency-row" href={`/dealer/emergencies?id=${e.id}`} name={e.salesman} lead={<span className="text-watch-700"><Glyph name="warn" /></span>}
+              fact={<>{t(`emt_${e.type}`)} · {digits(clock(e.reported_at), lang)}<span className="block">{t(`ems_${e.status}`)}</span></>} right={<Glyph name="right" size={18} />} /></li>)}
+          </ul></section>
+        )}
+        {!d.emergencies && !!d.problems?.length && (
           <section><h2 className="ap-heading">{t("tdProblems")}</h2><ul>
             {d.problems.map((p) => <li key={p.ts + p.salesman} data-testid="problem"><PhotoRow name={p.salesman} lead={<span className="text-watch-700"><Glyph name="warn" /></span>} fact={<>{t(`prob_${p.what}`)} · {digits(clock(p.ts), lang)}{p.note && <span className="block break-words">{p.note}</span>}</>}
               right={p.phone ? <a className="ap-round bg-[var(--c-soft)] text-[var(--c-text,var(--c))]" aria-label={t("call")} href={`tel:${p.phone}`}><Glyph name="phone" /></a> : undefined} /></li>)}

@@ -1,8 +1,9 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Page, Stat, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
-import { cashPayload, taka, type CashBook, type DailyRow } from "@/lib/cash";
+import { canDelete, cashPayload, taka, type CashBook, type DailyRow } from "@/lib/cash";
 import type { Dealer } from "@/lib/dealers";
 import { longDate } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
@@ -63,7 +64,7 @@ export default function CashPage() {
       {dealers.data && (
         <>
           <Today key={version} />
-          <Card title="New entry">
+          <Card title="New entry" aside={<Link className="underline" href="/company/trade/accounts">Bank or mobile payment, or for one invoice</Link>}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Dealer">
                 <select className={inputCls} value={dealerId} onChange={(e) => { setDealerId(e.target.value); setSaved(false); }} data-testid="cash-dealer">
@@ -89,8 +90,8 @@ export default function CashPage() {
               <Table testId="cash-entries" head={["Date", "Dealer", "Cash in", "Cash out", "Note", ""]}
                 align={["left", "left", "right", "right", "left", "right"]}
                 foot={["Total", "", taka(book.data.cash_in), taka(book.data.cash_out), "", ""]}
-                rows={book.data.entries.map((e) => [e.day, `${e.dealer_code} · ${e.dealer}`, taka(e.cash_in), taka(e.cash_out), e.note ?? "–",
-                  <Button key={e.id} kind="secondary" onClick={() => remove(e.id)} testId="delete-cash">Delete</Button>])} />
+                rows={book.data.entries.map((e) => [e.day, `${e.dealer_code} · ${e.dealer}`, taka(e.cash_in), taka(e.cash_out), [e.method && e.kind !== "closing" && e.method, e.reference, e.note].filter(Boolean).join(", ") || "–",
+                  canDelete(e) ? <Button key={e.id} kind="secondary" onClick={() => remove(e.id)} testId="delete-cash">Delete</Button> : e.kind === "closing" ? "Hand-over" : <Link key={e.id} className="underline" href="/company/trade/accounts">Account</Link>])} />
             </Card>
           ))}
         </>

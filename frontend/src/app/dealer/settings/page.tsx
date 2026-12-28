@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AppPage } from "@/components/app/AppPage";
 import { Settings } from "@/components/app/MeParts";
+import { MyHolidays } from "@/components/app/MyHolidays";
 import { Btn, PhotoRow } from "@/components/app/patterns";
 import { Glyph } from "@/components/app/Glyph";
 import { Details, ErrorBox, Field, Loading, Select, inputCls } from "@/components/ui";
@@ -10,7 +11,6 @@ import { api } from "@/lib/api";
 import { longDay } from "@/lib/appLook";
 import type { DayOff, RouteNumbers } from "@/lib/dealerApp";
 import type { DealerToday } from "@/lib/dealerOps";
-import { flip, weekday } from "@/lib/dayPlan";
 import { useLang, type Key } from "@/lib/i18n";
 import { dhakaToday } from "@/lib/inbox";
 import { digits } from "@/lib/order";
@@ -51,7 +51,7 @@ function DaysOff() {
 }
 
 function RouteRules({ first }: { first: RouteNumbers }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const [d, setD] = useState(first);
   const [text, setText] = useState(() => Object.fromEntries(NUMBERS.map((k) => [k, String(first[k])])));
   const [busy, setBusy] = useState(false);
@@ -61,15 +61,12 @@ function RouteRules({ first }: { first: RouteNumbers }) {
     if (NUMBERS.some((k) => !text[k].trim() || !Number.isFinite(numbers[k]))) return setProblem(t("rsNumber"));
     setBusy(true);
     setProblem(null);
-    try { await api("/trade/dealer/route-settings", { method: "PUT", json: { ...numbers, end: d.end, weekly_off: d.weekly_off } }); toast.success(t("rsSaved")); } catch (e) { setProblem((e as Error).message); }
+    try { await api("/trade/dealer/route-settings", { method: "PUT", json: { ...numbers, end: d.end } }); toast.success(t("rsSaved")); } catch (e) { setProblem((e as Error).message); }
     setBusy(false);
   }
   return (
     <section>
       <h2 className="ap-heading">{t("rsTitle")}</h2>
-      <p className="ap-text mt-2">{t("rsWeekly")}</p>
-      <div role="group" aria-label={t("rsWeekly")} className="flex flex-wrap gap-1.5 py-2">{[0, 1, 2, 3, 4, 5, 6].map((n) => <button key={n} type="button" aria-pressed={d.weekly_off.includes(n)} onClick={() => setD({ ...d, weekly_off: flip(d.weekly_off, n) })}
-        className="min-h-12 min-w-12 rounded-full bg-subtle px-2 text-ink-2 aria-pressed:bg-ink aria-pressed:font-semibold aria-pressed:text-surface">{weekday(n, lang)}</button>)}</div>
       <Field label={t("rsEnd")}><input type="time" className={inputCls} value={d.end} onChange={(e) => setD({ ...d, end: e.target.value })} /></Field>
       <Details summary={t("rsMore")}><div className="space-y-3">{NUMBERS.map((k) => <Field key={k} label={t(`rs_${k}` as Key)}><input inputMode="decimal" className={inputCls} value={text[k]} onChange={(e) => setText({ ...text, [k]: e.target.value })} data-testid={`rs-${k}`} /></Field>)}</div></Details>
       {problem && <ErrorBox error={problem} />}
@@ -83,6 +80,7 @@ export default function DealerSettingsPage() {
   const { data, error, reload } = useApi<RouteNumbers>("/trade/dealer/route-settings");
   return (
     <AppPage title={t("meSettings")} back="/dealer" ready={!!data || !!error}>
+      <MyHolidays />
       <DaysOff />
       {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what={t("rsTitle")} /> : <RouteRules first={data} />}
       <Settings role="dealer" />

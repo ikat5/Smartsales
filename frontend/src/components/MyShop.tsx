@@ -53,6 +53,35 @@ function Correction({ shop, types, onSaved, onCancel }: { shop: MyShop; types: s
   );
 }
 
+type Near = { id: number; name: string; distance_m: number };
+/** The shop is in the company's list already. Picking it gives nothing: the dealer must find out first. */
+function Claim({ shop, onSaved }: { shop: MyShop; onSaved: () => void }) {
+  const { t, lang } = useLang();
+  const [find, setFind] = useState(false);
+  const near = useApi<Near[]>(find ? "/shops/me/claimable" : null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function pick(shop_id: number | null) {
+    setBusy(true);
+    setProblem(null);
+    try { await api("/shops/me/claim", { method: "PUT", json: { shop_id } }); setFind(false); onSaved(); } catch (e) { setProblem((e as Error).message); }
+    setBusy(false);
+  }
+  return (
+    <Card title={shop.claim_shop ? undefined : t("clmTitle")}>
+      <div className="space-y-3" data-testid="claim">
+        {shop.claim_shop ? <><p className="text-ink">{t("clmWaits", { shop: shop.claim_shop })}</p><Button size="lg" kind="secondary" onClick={() => pick(null)} loading={busy} testId="claim-drop">{t("clmDrop")}</Button></> : <>
+          <p className="text-ink-2">{t("clmText")}</p>
+          {!find ? <Button size="lg" kind="secondary" onClick={() => setFind(true)} testId="claim-find">{t("clmFind")}</Button>
+            : near.error ? <ErrorBox error={near.error} onRetry={near.reload} /> : !near.data ? <Loading what={t("clmFind")} /> : !near.data.length ? <p className="text-ink">{t("clmNone")}</p>
+            : <ul className="divide-y divide-hairline">{near.data.map((s) => <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 py-2"><span className="min-w-0 break-words text-ink">{s.name}, {digits(t("wayM", { m: s.distance_m }), lang)}</span><Button size="lg" kind="secondary" disabled={busy} onClick={() => pick(s.id)} testId="claim-pick">{t("clmMine")}</Button></li>)}</ul>}
+        </>}
+        {problem && <ErrorBox error={problem} />}
+      </div>
+    </Card>
+  );
+}
+
 /** The state of the sign-up, the details of the shop, its photos and the settings. */
 export function MyShop() {
   const { t, lang } = useLang();
@@ -81,6 +110,7 @@ export function MyShop() {
       </Card>
       {editing && d.editable && site.data && <Correction shop={d} types={site.data.shop_types} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); shop.reload(); }} />}
       {editing && site.error && <LoadFailed error={site.error} onRetry={site.reload} />}
+      {d.status !== "approved" && d.claim_shop_id !== undefined && <Claim shop={d} onSaved={shop.reload} />}
       <Card title={t("photos")}>
         <div className="space-y-4">
           <PhotoRow base="/shops/me/photos" photos={d.photos} lang={lang} onRemove={d.editable ? (id) => void photo(api(`/shops/me/photos/${id}`, { method: "DELETE" })) : undefined} />

@@ -8,6 +8,10 @@ export default function CompanyTradePage() {
       <div className="grid gap-4 sm:grid-cols-2">
         {([["overview", "Dealers at a glance", "Waiting and late orders, what shops owe, overdue payments, low stock and open answers of each dealer."],
           ["orders", "Orders from dealers", "Dealers ask for cartons. Approve all, a part or none, then send the goods with a challan."],
+          ["accounts", "Dealer accounts", "What each dealer owes the company, how old it is, payments by cash, bank or mobile, and the credit limit."],
+          ["areas", "Dealer areas", "Which dealer serves which market or area. Ask for a suggestion, change it, publish it from a day."],
+          ["holidays", "Holidays", "One day or every week, for all dealers, some dealers or some areas. No route is planned on them."],
+          ["emergencies", "Emergencies", "Breakdowns and accidents that salesmen reported, what the dealer did, and how long it took."],
           ["prices", "Products and prices", "Set a price that starts on a day, add a picture, or stop selling a product. Old orders keep their price."],
           ["receipts", "Goods received", "What each dealer counted when the goods arrived, against what was sent."],
           ["missed", "Missed shops", "Shops that were planned but not visited, by salesman, with the reason, and those that still wait."],

@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Credentials } from "@/components/Credentials";
+import { PlacePicker } from "@/components/ShopForm";
 import { TagBadge } from "@/components/Tag";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { areaOf, emptyDealer, formOf, searchDealers, type Dealer, type DealerForm } from "@/lib/dealers";
 import { newPassword } from "@/lib/password";
+import type { Spot } from "@/lib/shop";
 import { useApi } from "@/lib/useApi";
 
 type MarketRow = { id: number; name: string; dealer_id: number | null };
@@ -47,7 +49,7 @@ export default function DealersPage() {
               <Table
                 testId="dealers"
                 head={["Code", "Name", "Area", "Phone", "Login", "Source", ""]}
-                rows={found.map((d) => [d.code, d.name, areaOf(d), <span key="p" className="whitespace-nowrap">{d.phone ?? "–"}</span>, d.logins.length ? "Yes" : "No", <TagBadge key="t" tag={d.source_tag} source="Dealer list" />,
+                rows={found.map((d) => [d.code, d.active === false ? `${d.name} (not active)` : d.name, areaOf(d), <span key="p" className="whitespace-nowrap">{d.phone ?? "–"}</span>, d.logins.length ? "Yes" : "No", <TagBadge key="t" tag={d.source_tag} source="Dealer list" />,
                   <button key="o" className="text-sm text-teal-800 underline" aria-label={`Open ${d.name}`} onClick={() => { setOpen(d.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Open</button>])}
               />
             </Card>
@@ -92,6 +94,7 @@ function DealerCard({ dealer, onClose, onSaved }: { dealer?: Dealer; onClose: ()
       {dealer && (
         <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 lg:grid-cols-2">
           <MarketPicker dealer={dealer} busy={busy} save={(market_ids) => send(`/trade/dealers/${dealer.id}/markets`, "PUT", { market_ids }, "Markets saved.")} />
+          <PlaceForm dealer={dealer} onSaved={() => onSaved(dealer)} />
           <LoginForm dealer={dealer} busy={busy} save={(json) => send(`/trade/dealers/${dealer.id}/login`, "POST", json, "Login created.")} />
         </div>
       )}
@@ -122,6 +125,33 @@ function MarketPicker({ dealer, busy, save }: { dealer: Dealer; busy: boolean; s
           <div className="mt-3"><Button kind="secondary" disabled={busy} onClick={() => void save([...ids])} testId="save-markets">Save markets</Button></div>
         </>
       )}
+    </section>
+  );
+}
+
+/** Where the business is, and if the dealer works with the company. The areas page needs both. */
+function PlaceForm({ dealer, onSaved }: { dealer: Dealer; onSaved: () => void }) {
+  const [spot, setSpot] = useState<Spot | null>(dealer.lon != null && dealer.lat != null ? { lon: dealer.lon, lat: dealer.lat, accuracy_m: null, location_source: "pin" } : null);
+  const [active, setActive] = useState(dealer.active !== false);
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    setErr(null); setMsg(null);
+    try {
+      await api(`/trade/dealers/${dealer.id}/place`, { method: "PUT", json: { lon: spot?.lon ?? null, lat: spot?.lat ?? null, active } });
+      setMsg("Saved."); onSaved();
+    } catch (e) { setErr((e as Error).message); }
+  }
+  return (
+    <section className="space-y-3" data-testid="dealer-place">
+      <h3 className="text-sm font-semibold text-ink">Place and status</h3>
+      <p className="text-sm text-ink-2">{spot ? `Registered at ${spot.lat.toFixed(5)}, ${spot.lon.toFixed(5)}.` : "The place of the business is not registered yet."} {!open && <button type="button" className="underline" onClick={() => setOpen(true)} data-testid="place-open">{spot ? "Change it" : "Set it"}</button>}</p>
+      {open && <PlacePicker lang="en" spot={spot} onChange={setSpot} title="Where is the business?" help="Search the address, or tap the place on the map. You can drag the marker." />}
+      <label className="flex min-h-10 items-center gap-3 text-sm text-ink"><input type="checkbox" className="h-5 w-5" checked={active} onChange={() => setActive(!active)} data-testid="dealer-active" />Works with the company</label>
+      {err && <ErrorBox error={err} />}
+      {msg && <p className="text-sm text-good-700" role="status">{msg}</p>}
+      <Button kind="secondary" onClick={save} testId="place-save">Save place and status</Button>
     </section>
   );
 }

@@ -183,9 +183,11 @@ test("the shop cancels an order that waits, after one more question", async ({ p
 test("a problem on the way goes to the dealer", async ({ page }) => {
   const sent: Sent[] = [];
   await open(page, "sr", "/sr/me", sent, { "/field/sr/today": { name: "Kamal", market: "Colony Bazar", attendance: null }, "/field/sr/route-map": { demo: false, market: { name: "Colony Bazar", fence: null }, shops: [], path: [] } });
-  await page.getByText(en.probTitle).click();
+  await page.getByTestId("to-emergency").click();
+  await page.getByTestId("problem-what").selectOption("tyre");
+  await page.getByTestId("answer-yes").click();
   await page.getByTestId("problem-note").fill("Flat tyre");
   await page.getByTestId("problem-send").click();
   await expect(page.getByText(en.probSent)).toBeVisible();
-  expect(sent).toEqual([{ path: "/field/sr/problem", body: { what: "vehicle", note: "Flat tyre", client_key: expect.any(String) } }]);
+  expect(sent).toEqual([{ path: "/field/sr/emergencies", body: { type: "tyre", note: "Flat tyre", can_continue: true, needs: "none", photos: [], client_key: expect.any(String), here: { lon: 91.8687, lat: 24.8949, accuracy: expect.any(Number), phone_at: expect.any(String) } } }]);
 });

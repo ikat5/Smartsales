@@ -1,7 +1,7 @@
 import { matcher } from "./search";
 
 export type Market = { id: number; name: string };
-export type Dealer = { id: number; code: string; name: string; area: string | null; phone: string | null; address: string | null; markets: Market[]; logins: string[]; source_tag: string };
+export type Dealer = { id: number; code: string; name: string; area: string | null; phone: string | null; address: string | null; markets: Market[]; logins: string[]; source_tag: string; active?: boolean; lon?: number | null; lat?: number | null; credit_limit?: number | null };
 export type DealerForm = { code: string; name: string; area: string; phone: string; address: string };
 
 export const emptyDealer: DealerForm = { code: "", name: "", area: "", phone: "", address: "" };

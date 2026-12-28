@@ -14,7 +14,7 @@ import { getPosition } from "@/lib/useLocation";
 const big = `${inputCls} !min-h-12 !text-base`;
 /** The place of the shop: the phone's position, a tap on the map, or the marker dragged. It counts after "Use this place".
  *  `address` is what the form holds: an empty one, or one filled from here before, is filled again; typed text is only offered a better one. */
-export function PlacePicker({ lang, spot, onChange, address = "", onAddress }: { lang: Lang; spot: Spot | null; onChange: (s: Spot) => void; address?: string; onAddress?: (a: string) => void }) {
+export function PlacePicker({ lang, spot, onChange, address = "", onAddress, title, help }: { title?: string; help?: string; lang: Lang; spot: Spot | null; onChange: (s: Spot) => void; address?: string; onAddress?: (a: string) => void }) {
   const t = (k: Key, v?: Record<string, string | number>) => digits(translate(lang, k, v), lang);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -74,12 +74,12 @@ export function PlacePicker({ lang, spot, onChange, address = "", onAddress }: {
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-lg font-semibold text-ink">{t("placeTitle")}</legend>
-      <p className="text-base text-ink-2">{t("placeHelp")}</p>
+      <legend className="text-lg font-semibold text-ink">{title ?? t("placeTitle")}</legend>
+      <p className="text-base text-ink-2">{help ?? t("placeHelp")}</p>
       <PlaceSearch lang={lang} onPick={(p) => { pin({ lng: p.lon, lat: p.lat }); map?.jumpTo({ center: [p.lon, p.lat], zoom: 16 }); }} />
       <Button kind="secondary" size="lg" onClick={gps} loading={busy} testId="use-gps">{t(busy ? "placeFinding" : "placeGps")}</Button>
       {problem && <p role="alert" className="text-base text-problem-700">{problem}</p>}
-      <MapView onReady={ready} className="h-72" label={t("placeTitle")} {...(start.current ? { center: [start.current.lon, start.current.lat] as [number, number], zoom: 15 } : {})} />
+      <MapView onReady={ready} className="h-72" label={title ?? t("placeTitle")} {...(start.current ? { center: [start.current.lon, start.current.lat] as [number, number], zoom: 15 } : {})} />
       <div role="status" className="space-y-1 text-base text-ink">
         <p data-testid="place-state">{!here ? t("placeMissing") : here.location_source === "gps" ? t("placeGpsSet", { m: here.accuracy_m ?? 0 }) : t("placePinSet")}</p>
         {here && <p className="text-ink-2" data-testid="place-point">{t("placePoint", { lat: here.lat.toFixed(5), lon: here.lon.toFixed(5) })}</p>}
