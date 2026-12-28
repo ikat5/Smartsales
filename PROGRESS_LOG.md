@@ -731,3 +731,4 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Database:** no change.
 - **Checks:** the server suite has no new failure against the state before; 659 unit tests; browser tests with a faked server: all pass, 15 are skipped by their own rules; types, lint, build; Android unit tests and lint.
 - **Not done:** not on the live site; the owner decides about the push. `live.spec.ts` and `live-erp.spec.ts` were not run (they need a login). Nothing was tried on a real phone, so the new Start work button of the app is tested only with a stand-in for the app.
+- **App 1.6 is not on expo.dev:** the free plan's Android builds for this month are used up until 2027-01-01. The APK was built on the laptop with `:app:assembleRelease` and signed with the same key as the earlier apps (certificate compared with app 1.4), so it should install as an update. It was not installed on a phone.
