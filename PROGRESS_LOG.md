@@ -744,3 +744,4 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Checks:** the server suite has no new failure against the state before; 664 unit tests; browser tests with a faked server: 471 pass, 15 are skipped by their own rules; types, lint, build; Android unit tests and lint.
 - **Not tested:** a real phone, the live site with a login (`live.spec.ts`, `live-erp.spec.ts`).
 - **App 1.7 on expo.dev:** built on the laptop with the same key as 1.6 and uploaded: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/fb4bd6d0-ffb8-42f0-8e90-f9752448dafa
+- **Live since 2026-12-28, 15:50:** `salesgate-android` was merged into `main` (`d073504`) and pushed to both remotes. The new pages answer, and the new endpoints ask for a sign-in; nothing was checked with a login.
