@@ -360,7 +360,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 photoAsked = got
                 return try {
                     @Suppress("DEPRECATION") // the replacement needs AndroidX
-                    startActivityForResult(photoIntent(), PHOTO)
+                    startActivityForResult(photoIntent(p.acceptTypes.any { it.startsWith("video") }), PHOTO)
                     true
                 } catch (e: android.content.ActivityNotFoundException) {
                     android.util.Log.w("Salesgate", "no app for photos", e)
@@ -442,16 +442,20 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     // ---- photos of a shop, for the file fields of the website ----
     /** The camera, or a picture already on the phone. Below Android 10 only the second: the camera would need a storage permission there. */
-    private fun photoIntent(): Intent {
-        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+    private fun photoIntent(video: Boolean): Intent {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (video) "*/*" else "image/*")
+        if (video) pick.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
         val both = Intent.createChooser(pick, null)
         if (Build.VERSION.SDK_INT >= 29) {
             cameraFile = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Salesgate")
             })
-            if (cameraFile != null) both.putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                .putExtra(MediaStore.EXTRA_OUTPUT, cameraFile).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)))
+            val take = mutableListOf<Intent>()
+            if (cameraFile != null) take += Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraFile).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            // short and small: the server takes 8 MB
+            if (video) take += Intent(MediaStore.ACTION_VIDEO_CAPTURE).putExtra(MediaStore.EXTRA_DURATION_LIMIT, 20).putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0)
+            if (take.isNotEmpty()) both.putExtra(Intent.EXTRA_INITIAL_INTENTS, take.toTypedArray())
         }
         return both
     }
