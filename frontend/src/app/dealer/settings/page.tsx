@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppPage } from "@/components/app/AppPage";
-import { Settings } from "@/components/app/MeParts";
+import { MenuRow, Settings } from "@/components/app/MeParts";
 import { MyHolidays } from "@/components/app/MyHolidays";
 import { Btn, PhotoRow } from "@/components/app/patterns";
 import { Glyph } from "@/components/app/Glyph";
@@ -80,6 +80,7 @@ export default function DealerSettingsPage() {
   const { data, error, reload } = useApi<RouteNumbers>("/trade/dealer/route-settings");
   return (
     <AppPage title={t("meSettings")} back="/dealer" ready={!!data || !!error}>
+      <MenuRow icon="map" label={t("officeTitle")} href="/dealer/office" />
       <MyHolidays />
       <DaysOff />
       {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what={t("rsTitle")} /> : <RouteRules first={data} />}

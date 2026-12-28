@@ -734,3 +734,12 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **App 1.6 is not on expo.dev:** the free plan's Android builds for this month are used up until 2027-01-01. The APK was built on the laptop with `:app:assembleRelease` and signed with the same key as the earlier apps (certificate compared with app 1.4), so it should install as an update. It was not installed on a phone.
 - **Live since 2026-12-28, 13:13:** `salesgate-android` was merged into `main` (`47f91f7`) and pushed to both remotes. The new pages answer, and the new endpoints ask for a sign-in; nothing was checked with a login.
 - **App 1.6 on expo.dev:** the APK built on the laptop was uploaded there: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/ccb87017-0ca2-42bd-87b4-1e0cd5f70250
+
+
+## 2026-12-28 · Start at the dealer's office, assigning routes, attendance for the dealer, maps of dealers (ikat5 session)
+- **Request:** attendance and left market move from the company to the dealer; the dealer sees salesmen live; a salesman sees shops only after the dealer assigns them; old dues and late deliveries in colours; the order of shops is free; two names for the two kinds of orders; work starts at the dealer's office; no tracking offline; call and message from the team page; a box to assign the route in one tap; dealers and areas marked on the company's maps.
+- **Done:** H1 to H7 in `docs/salesgate/features.json`, decisions in `docs/salesgate/DECISIONS.md`. New endpoints: `GET /trade/dealer/attendance`, `PUT /trade/dealer/office`. App 1.7 (version code 8).
+- **Cause of the empty live map:** Start work was accepted only at the market's start point, so a start at the office was refused and no position was stored.
+- **Database:** no change.
+- **Checks:** the server suite has no new failure against the state before; 664 unit tests; browser tests with a faked server: 471 pass, 15 are skipped by their own rules; types, lint, build; Android unit tests and lint.
+- **Not tested:** a real phone, the live site with a login (`live.spec.ts`, `live-erp.spec.ts`).

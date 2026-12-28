@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from app.trade.holidays import HolidayIn, counts
 from app.trade.territory import Rules, suggest
-from tests.test_day_plan_api import D, _clock, cl, clock, get, names, plan, send, w  # noqa: F401
+from tests.test_day_plan_api import D, _clock, cl, clock, get, names, night_rule, plan, send, w  # noqa: F401
 from tests.test_missed_api import moves, stops
 
 R = Rules(keep_km=5, load_weight=0.5, reach_km=40, detour=1.3)
@@ -159,13 +159,13 @@ def holiday(w, code=201, **kw):  # noqa: F811
     return send(w, "boss", "POST", "/trade/holidays", {"name": "Eid"} | {k: str(v) if isinstance(v, date) else v for k, v in kw.items()}, code)
 
 
-def test_friday_is_a_working_day_until_the_company_says_otherwise(w):  # noqa: F811
+def test_friday_is_a_working_day_until_the_company_says_otherwise(w, night_rule):  # noqa: F811
     fri = date(2027, 3, 5)
     clock(fri - timedelta(1), 21)
     assert get(w, "d1", f"/trade/dealer/day-plan?day={fri}")["status"] == "auto"
 
 
-def test_no_route_by_itself_on_a_holiday_and_the_rest_works(w):  # noqa: F811
+def test_no_route_by_itself_on_a_holiday_and_the_rest_works(w, night_rule):  # noqa: F811
     holiday(w, day=NEXT)
     holiday(w, day=NEXT, code=409)
     clock(D, 21)

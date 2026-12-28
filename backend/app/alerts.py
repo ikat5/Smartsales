@@ -24,6 +24,11 @@ KINDS = {  # kind: label. The comment names the `detail` keys the bell shows, al
 }
 
 
+# A dealer watches the hours of the own salesmen (page /dealer/attendance), so the company is not told about them.
+HOURS_KINDS = ("geofence_exit", "late_arrival", "on_time_arrival", "work_ended")
+NOT_THE_DEALERS = f"""not (a.kind in {HOURS_KINDS} and exists (select 1 from salesmen w where w.id = a.salesman_id and w.dealer_id is not null))"""
+
+
 def write_alert(conn, company_id, kind: str, *, ts: datetime, source_tag: str, salesman_id: int | None = None,
                 market_id: int | None = None, route_id: int | None = None, detail: dict | None = None) -> int:
     """Store one alert and return its id. `ts` is the server's time of the event; its day is the Bangladesh date."""
@@ -43,14 +48,14 @@ def write_alert(conn, company_id, kind: str, *, ts: datetime, source_tag: str, s
 def list_alerts(conn, company_id, *, day: date | None = None, kind: str | None = None, salesman_id: int | None = None,
                 market_id: int | None = None, limit: int = 50) -> list[dict]:
     """Newest first."""
-    rows = conn.execute(text("""
+    rows = conn.execute(text(f"""
         select a.id, a.day, a.ts, a.kind, a.detail, a.seen_at, a.source_tag, a.salesman_id, a.market_id, a.route_id,
                m.name sr, m.phone sr_phone, k.name market, r.name route
         from alerts a
         left join salesmen m on m.id = a.salesman_id and m.company_id = a.company_id
         left join markets k on k.id = a.market_id and k.company_id = a.company_id
         left join routes r on r.id = a.route_id and r.company_id = a.company_id
-        where a.company_id = :cid
+        where a.company_id = :cid and {NOT_THE_DEALERS}
           and (cast(:day as date) is null or a.day = :day)
           and (cast(:kind as text) is null or a.kind = :kind)
           and (cast(:sr as integer) is null or a.salesman_id = :sr)
@@ -61,7 +66,7 @@ def list_alerts(conn, company_id, *, day: date | None = None, kind: str | None =
 
 
 def unread_count(conn, company_id) -> int:
-    return conn.execute(text("select count(*) from alerts where company_id = :cid and seen_at is null"),
+    return conn.execute(text(f"select count(*) from alerts a where a.company_id = :cid and a.seen_at is null and {NOT_THE_DEALERS}"),
                         {"cid": company_id}).scalar()
 
 
@@ -80,4 +85,4 @@ REPORT_SQL = f"""
     from alerts a
     left join salesmen m on m.id = a.salesman_id and m.company_id = a.company_id
     left join markets k on k.id = a.market_id and k.company_id = a.company_id
-    where a.company_id = :cid and a.day between :date_from and :date_to"""
+    where a.company_id = :cid and a.day between :date_from and :date_to and {NOT_THE_DEALERS}"""

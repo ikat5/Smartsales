@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import text
 
 from app.clock import DHAKA
-from tests.test_day_plan_api import cl, clock, get, plan, send, w  # noqa: F401  the company of the plan tests
+from tests.test_day_plan_api import cl, clock, get, night_rule, plan, send, w  # noqa: F401  the company of the plan tests
 
 THU, FRI, SAT = date(2027, 3, 4), date(2027, 3, 5), date(2027, 3, 6)
 MON, TUE, WED = date(2027, 3, 1), date(2027, 3, 2), date(2027, 3, 3)
@@ -135,7 +135,7 @@ def test_5_a_full_route_loses_nobody(w):  # noqa: F811
     assert list(stops(w, TUE)) == full and [(a["shop"], a["problem"]) for a in p["asks"]] == [("a2", "full")]
 
 
-def test_6_thursday_moves_to_saturday(w):  # noqa: F811
+def test_6_thursday_moves_to_saturday(w, night_rule):  # noqa: F811
     clock(THU, 8)
     send(w, "boss", "POST", "/trade/holidays", {"name": "Weekly holiday", "weekday": 4}, 201)  # Friday, because this company says so
     plan(w, (w.sr[0], "A", ["a1", "a2"]), day=THU)

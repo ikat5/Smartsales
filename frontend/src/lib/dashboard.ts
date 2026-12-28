@@ -13,21 +13,21 @@ type ProductionToday = {
   recent_days: { day: string; output_kg: number }[];
 };
 /** What the endpoints returned. A part that is missing did not load; `shop` is null for a company with no uploaded sales, whose sales are then its dealer lifting. */
-export type Inputs = { alerts?: AlertList; production?: ProductionToday; trade?: ReportData; attendance?: ReportData; shop?: ShopSales | null };
-export type Attention = { id: "alerts" | "production" | "trade" | "attendance"; status: Exclude<Status, "good">; text: string; href: string; action: string };
+export type Inputs = { alerts?: AlertList; production?: ProductionToday; trade?: ReportData; shop?: ShopSales | null };
+export type Attention = { id: "alerts" | "production" | "trade"; status: Exclude<Status, "good">; text: string; href: string; action: string };
 export type Kpi = { id: string; label: string; value: number | null; unit: "bdt" | "kg" | "count"; delta: { text: string; dir: "up" | "down" | "same" } | null; sub?: string; link?: { href: string; text: string }; tag: string };
 
 /** Today's date in Bangladesh as YYYY-MM-DD, whatever the computer's own zone. */
 export const dhakaToday = (now: Date) => now.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
 
-const PART_NAME = { alerts: "alerts", production: "production", trade: "trade", attendance: "field", shop: "shop sales" } as const;
+const PART_NAME = { alerts: "alerts", production: "production", trade: "trade", shop: "shop sales" } as const;
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 const rowOf = (r: ReportData | undefined, day: string): ReportRow | undefined => r?.rows.find((x) => x.day === day);
 const dayBefore = (day: string) => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 
 export function attention(inputs: Inputs, today: string) {
   const found: Attention[] = [];
-  const { alerts, production, trade, attendance } = inputs;
+  const { alerts, production, trade } = inputs;
   if (alerts) {
     const n = alerts.items.filter((a) => !a.seen_at && isProblem(a)).length;
     if (n) found.push({ id: "alerts", status: "problem", text: plural(n, "unread alert", "unread alerts"), href: "/company/alerts", action: "See alerts" });
@@ -37,8 +37,6 @@ export function attention(inputs: Inputs, today: string) {
     else if (production.high_wastage) found.push({ id: "production", status: "problem", text: `Wastage was ${pct(production.wastage_pct)}, above the ${production.threshold_pct != null ? pct(production.threshold_pct, 0) + " " : ""}limit`, href: "/company/factory", action: "See production" });
   }
   if (trade && !num(rowOf(trade, today)?.lifted)) found.push({ id: "trade", status: "watch", text: "No dealer has lifted stock today", href: "/company/trade/lifting", action: "Record lifting" });
-  const row = attendance?.rows[0];
-  if (row && num(row.assigned) > 0 && num(row.present) === 0) found.push({ id: "attendance", status: "watch", text: `No salesman has checked in yet (${num(row.assigned)} expected)`, href: "/company/field/attendance", action: "See attendance" });
 
   const items = [...found.filter((i) => i.status === "problem"), ...found.filter((i) => i.status === "watch")];
   const notLoaded = (Object.keys(PART_NAME) as (keyof Inputs)[]).filter((k) => inputs[k] === undefined).map((k) => PART_NAME[k]);
@@ -68,18 +66,16 @@ function lastCashKpi(trade: ReportData | undefined, today: string): Kpi {
 }
 
 export function kpis(inputs: Inputs, today: string): Kpi[] {
-  const { production, trade, attendance } = inputs;
+  const { production, trade } = inputs;
   const now = rowOf(trade, today);
   const prev = rowOf(trade, dayBefore(today));
   const tag = (r?: { source_tag?: unknown } | null) => String(r?.source_tag ?? "estimated");
   const money = (id: string, label: string, key: string): Kpi => ({ id, label, unit: "bdt", value: now ? num(now[key]) : null, delta: now ? deltaSentence(num(now[key]), prev ? num(prev[key]) : null, "yesterday") : null, tag: tag(now) });
   const out = production?.exists ? production.output_kg : null;
   const lastOut = production?.recent_days.filter((d) => d.day < today).sort((a, b) => b.day.localeCompare(a.day))[0]?.output_kg;
-  const att = attendance?.rows[0];
   return [
     inputs.shop === null ? money("sales", "Sales today", "sales") : shopSalesKpi(inputs.shop, today),
     num(now?.cash_in) > 0 ? money("cash", "Cash in today", "cash_in") : lastCashKpi(trade, today),
     { id: "output", label: "Output today", unit: "kg", value: out, delta: deltaSentence(out, lastOut, "yesterday"), tag: tag(production) },
-    { id: "present", label: "Salesmen present", unit: "count", value: att ? num(att.present) : null, delta: null, sub: att ? `of ${num(att.assigned)} expected` : undefined, tag: tag(att) },
   ];
 }

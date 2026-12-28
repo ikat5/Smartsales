@@ -108,7 +108,8 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
             (select count(*) from shop_messages where company_id = :c and dealer_id = :d and status = 'open') messages,
             (select count(*) from handovers h where h.company_id = :c and h.dealer_id = :d and h.confirmed_at is not null and h.settled_at is null
                and exists (select 1 from jsonb_array_elements(h.lines) x where x->>'qty' <> x->>'counted')) morning,
-            (select confirmed_by is not null from dealer_day_plans where dealer_id = :d and day = :next) planned"""), p).mappings().one()
+            (select confirmed_by is not null from dealer_day_plans where dealer_id = :d and day = :next) planned,
+            exists (select 1 from dealer_day_plans where dealer_id = :d and day = :day) assigned, (select point is not null from dealers where id = :d) office"""), p).mappings().one()
         doubts = conn.execute(text("""select count(*) from visits v join salesmen m on m.id = v.salesman_id where v.company_id = :c and m.dealer_id = :d and v.verdict <> 'verified'
             and v.decision is null and v.visit_ts > :since"""), p | {"since": at - timedelta(days=14)}).scalar()
         sold = conn.execute(text("""select coalesce(sum(l.qty * l.unit_price) filter (where o.order_day = :day), 0) today,
@@ -123,7 +124,7 @@ def dealer_today(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
             "stock": {"tracked": goods["tracked"], "low": [x["name"] for x in goods["products"] if x["low"]] if goods["tracked"] else []},
             "returns": n["returns"], "closings": n["closings"], "new_shops": n["shops"], "messages": n["messages"], "morning": n["morning"], "receipts": arrived, "plan_saved": bool(n["planned"]),
             "asks": missed, "doubtful": doubts, "sales": {"today": float(sold["today"]), "week_ago": float(sold["week_ago"]), "days": [float(x["amount"]) for x in by_day]},
-            "plan_auto_at": day_plan_store.auto_at(day + timedelta(days=1))}
+            "assigned_today": n["assigned"], "office": bool(n["office"]), "plan_auto_at": day_plan_store.auto_at(day + timedelta(days=1)) if day_plan_store.by_itself() else None}
 
 
 # ---------- stock ----------

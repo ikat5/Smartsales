@@ -1,23 +1,58 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { NewsBell } from "@/components/NewsBell";
 import { useSession } from "@/components/Shell";
 import { DayChart } from "@/components/app/DayChart";
 import { Glyph } from "@/components/app/Glyph";
-import { PersonRing, PhotoRow } from "@/components/app/patterns";
+import { Btn, PersonRing, PhotoRow } from "@/components/app/patterns";
+import { SetOffice } from "@/components/app/SetOffice";
 import { Tiles, type Tile } from "@/components/app/Tiles";
 import { StatusPill } from "@/components/kit/status-pill";
 import { ErrorBox, Loading, Page } from "@/components/ui";
 import { clock } from "@/lib/alerts";
+import { api } from "@/lib/api";
 import { longDay, ringTone } from "@/lib/appLook";
+import { toDraft, toPlanPayload, type DayPlan } from "@/lib/dayPlan";
 import type { Dealer } from "@/lib/dealers";
 import { curve, questions } from "@/lib/dealerApp";
 import type { DealerToday } from "@/lib/dealerOps";
 import { useLang, type Key } from "@/lib/i18n";
+import { dhakaToday } from "@/lib/inbox";
 import { digits, money } from "@/lib/order";
 import { barDay, daysBefore } from "@/lib/pastDays";
 import { useApi } from "@/lib/useApi";
+
+/** One tap gives every salesman the suggested shops of today; the dealer changes them on the next page. */
+function AssignBox({ done, onDone }: { done: boolean; onDone: () => void }) {
+  const { t } = useLang();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function assign() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const plan = await api<DayPlan>(`/trade/dealer/day-plan?day=${dhakaToday()}`), json = toPlanPayload(plan.day, toDraft(plan));
+      if (plan.status === "suggested" && json.salesmen.length) { // an empty list is no route: the dealer fills it on the next page
+        await api("/trade/dealer/day-plan", { method: "PUT", json });
+        toast.success(t("routeSent"));
+        onDone();
+      }
+      router.push("/dealer/plan");
+    } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  }
+  return (
+    <section className={done ? "ap-now !mx-0 space-y-2 !p-4" : "ap-need space-y-3"} data-testid="assign-box">
+      <div><h2 className="ap-heading">{t("todayRoute")}</h2><p className="ap-text text-ink">{t(done ? "assignedYes" : "assignedNo")}</p></div>
+      {problem && <ErrorBox error={problem} />}
+      {!done && <Btn icon="route" onClick={assign} loading={busy} testId="assign-now">{t("assignRoute")}</Btn>}
+      <Link href="/dealer/plan" className="ap-link">{t("seeRoute")}</Link>
+    </section>
+  );
+}
 
 /** The dealer's first page: today's sales, every function as a box, the team, the sales of the week. What waits comes below, each line with its page. */
 export default function DealerTodayPage() {
@@ -48,6 +83,7 @@ export default function DealerTodayPage() {
   const tiles: Tile[] = [
     { href: "/dealer/orders", icon: "receipt", label: t("orders"), tone: "green", count: d.orders.waiting },
     { href: "/dealer/plan", icon: "route", label: t("routesShort"), tone: "navy", count: asks },
+    { href: "/dealer/attendance", icon: "timer", label: t("attTitle"), tone: "green" },
     { href: "/dealer/closings", icon: "hand", label: t("tabClosing"), tone: "sun", count: d.closings },
     { href: "/dealer/buy", icon: "truck", label: t("buyShort"), tone: "green" },
     { href: "/dealer/account", icon: "shop", label: t("accounts"), tone: "navy" },
@@ -82,6 +118,8 @@ export default function DealerTodayPage() {
         {line && <svg viewBox="0 0 360 104" preserveAspectRatio="none" className="ap-curve" aria-hidden><path d={line.area} fill="var(--navy-700)" /><path d={line.line} fill="none" stroke="var(--navy-100)" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>}
       </div>
       <div className="ap-sheet"><div className="ap-screen !px-0 !pt-0 space-y-7" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
+        {d.office === false && <SetOffice />}
+        {d.assigned_today !== undefined && d.salesmen.length > 0 && !(d.holiday && !d.assigned_today) && <AssignBox done={d.assigned_today} onDone={reload} />}
         <Tiles items={tiles} label={t("homeTab")} />
         {d.holiday && <p className="ap-text text-ink" data-testid="holiday">{t("holToday", { name: d.holiday })}</p>}
         {!!d.emergencies?.length && (

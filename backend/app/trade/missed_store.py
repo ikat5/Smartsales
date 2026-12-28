@@ -165,8 +165,8 @@ def _planned(conn, dealer_id: int, day: date) -> bool:
 def routes_on(conn, cid, dealer_id: int, day: date) -> tuple[dict[int, list[Stop]], dict[int, tuple], dict[int, time]]:
     """({salesman: stops in walking order}, {salesman: where the day starts}, {salesman: when it starts}) of a saved plan."""
     routes, homes, starts = {}, {}, {}
-    for r in conn.execute(text("""select m.id, st_x(k.start_point) lon, st_y(k.start_point) lat, k.work_start
-            from salesmen m join sr_assignments a on a.salesman_id = m.id and a.day = :day join markets k on k.id = a.market_id
+    for r in conn.execute(text("""select m.id, st_x(coalesce(k.start_point, o.point)) lon, st_y(coalesce(k.start_point, o.point)) lat, k.work_start
+            from salesmen m join sr_assignments a on a.salesman_id = m.id and a.day = :day join markets k on k.id = a.market_id join dealers o on o.id = m.dealer_id
             where m.company_id = :c and m.dealer_id = :d and exists (select 1 from sr_day_shops z where z.salesman_id = m.id and z.day = :day)
               and not exists (select 1 from sr_day_ends e where e.salesman_id = m.id and e.day = :day) order by m.id"""), {"c": cid, "d": dealer_id, "day": day}):
         routes[r.id], homes[r.id], starts[r.id] = [], (r.lon, r.lat), _start(r.work_start)

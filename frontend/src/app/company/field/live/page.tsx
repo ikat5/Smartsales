@@ -16,7 +16,7 @@ const REFRESH_MS = 30_000, DEMO_REFRESH_MS = 4_000; // in click mode a manager w
 const dot = (id: string, color: string | unknown[], r = 6) => ({ id, type: "circle", paint: { "circle-radius": r, "circle-color": color, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 } });
 
 // Same colours as the layers below; problems are red (NFR-08).
-const key = (mark: ReturnType<typeof markFor>) => [[mark.live, "Salesman, inside the market"], [mark.missed, "Salesman, outside the market"], [mark.visited, "Shop visited"], [mark.pending, "Visit outside the market"], [mark.missed, "Shop not visited"], [mark.chain, "Way the salesman went (location points)"], [mark.visited, "Shops visited in order, along the roads"]];
+const key = (mark: ReturnType<typeof markFor>) => [[mark.live, "Salesman"], [mark.visited, "Shop visited"], [mark.pending, "Visit outside the market"], [mark.missed, "Shop not visited"], [mark.chain, "Way the salesman went (location points)"], [mark.visited, "Shops visited in order, along the roads"]];
 
 export default function CompanyFieldLivePage() {
   const mark = markFor(useTheme());
@@ -41,7 +41,7 @@ export default function CompanyFieldLivePage() {
   useEffect(() => {
     if (!map || !srs) return;
     setLayer(map, "fence", fc(d?.fence ? [{ type: "Feature", geometry: d.fence, properties: {} }] : []), [{ id: "fence-l", type: "line", paint: { "line-color": mark.depot, "line-width": 1.5, "line-dasharray": [3, 2] } }]);
-    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", ["case", ["==", ["get", "out"], 1], mark.missed, mark.live], 8), nameLayer("srs-t", 1.2)]);
+    setLayer(map, "srs", srPoints(srs, sel), [dot("srs-c", mark.live, 8), nameLayer("srs-t", 1.2)]);
     setLayer(map, "path", pathLine(d?.path ?? []), [{ id: "path-l", type: "line", paint: { "line-color": mark.chain, "line-width": 3 } }, arrowLayer("path-a", mark.chain)]);
     setLayer(map, "visit-line", lines([d?.visit_path ?? []]), [{ id: "visit-line-l", type: "line", layout: { "line-join": "round" }, paint: { "line-color": mark.visited, "line-width": 3 } }, arrowLayer("visit-line-a", mark.visited)]);
     setLayer(map, "visited", shopPoints(d?.visits.filter((v) => !v.outside) ?? []), [dot("visited-c", mark.visited), nameLayer("visited-t")]);
@@ -66,7 +66,7 @@ export default function CompanyFieldLivePage() {
       </form>
       {live.error ? <ErrorBox error={live.error} onRetry={live.reload} /> : !srs ? <Loading what="Live map" /> : (
         <>
-          <p role="status" className="sr-only">{srs.length} salesmen shown, {srs.filter((s) => s.outside_fence).length} outside the market. Updated every {demo ? 4 : 30} seconds.</p>
+          <p role="status" className="sr-only">{srs.length} salesmen shown. Updated every {demo ? 4 : 30} seconds.</p>
           <MapView onReady={setMap} className="h-[320px] sm:h-[460px]" />
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-700" aria-label="Map key">
             {key(mark).map(([color, word]) => <li key={word} className="flex items-center gap-1.5"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: color }} />{word}</li>)}
@@ -79,7 +79,7 @@ export default function CompanyFieldLivePage() {
             <Card title={`${q ? "Search result" : "Salesmen today"} (${srs.length})`} className="mt-3">
               <Table head={["Salesman", "Mobile", "Market", "Last location", ""]} testId="live-list" rows={srs.map((s) => [
                 s.name ?? `#${s.salesman_id}`, s.phone ?? "–", s.market ?? "–",
-                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}<span className="ml-2 inline-flex flex-wrap gap-1">{!s.checked_in && s.assigned && <StatusPill status="watch" label="Not checked in" />}{s.outside_fence ? <StatusPill status="problem" label="Outside the market" /> : s.checked_in && !s.ended_at && <StatusPill status="good" label="In market" />}{s.ended_at && <StatusPill status="good" label={`Finished work ${hhmm(s.ended_at)}`} />}</span></span>,
+                <span key="l">{agoLabel(s.last_ping_at, now)}{s.last_ping_at && <TagBadge tag={s.source_tag} />}</span>,
                 <Button key="b" kind="secondary" onClick={() => setSel(s.salesman_id)}>Show day</Button>])} />
             </Card>
           )}

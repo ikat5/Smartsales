@@ -29,7 +29,7 @@ test("live page: list, search by mobile, one salesman's day, no overflow at 360 
   await page.setViewportSize({ width: 360, height: 800 });
   await open(page);
   await expect(page.getByTestId("live-list")).toContainText("Hasan");
-  await expect(page.getByTestId("live-list")).toContainText("Outside the market");
+  await expect(page.getByTestId("live-list")).not.toContainText("Outside the market"); // the dealer watches that
   await page.getByTestId("live-search").fill("01711000001");
   await page.getByTestId("live-search-go").click();
   await expect(page.getByTestId("live-list")).toContainText("01711000001");

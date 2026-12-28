@@ -1,4 +1,9 @@
-NEXT: the owner tries app 1.6 on a real phone with the live site: Start work, End work, an order for a shop, past days.
+NEXT: the owner decides about the push. Then the dealer sets the office on the map, and the owner tries app 1.7 on a real phone.
+
+## 2026-12-28, office and assigning
+- **Built:** H1 to H7 in `features.json`. App 1.7.
+- **Pictures:** `screens/shots/h-*.png`; made by `scripts/screens/office.mjs`.
+- **Found and fixed by the checks:** the notice "not sent yet" was below the list; the dealer's page Map had no salesmen; the salesman's bottom menu still said "Orders" for deliveries.
 
 ## 2026-12-28, dashboards
 - **Built:** G1 dashboard of the salesman with the graph of past days, G2 daily work on one page, G3 order for a shop without a visit, G4 dashboards of the dealer and the shop owner. App 1.6: Start and End work are buttons of the page.

@@ -15,6 +15,7 @@ from app.security import CompanyCtx, assert_own_dealer, company, company_for, cr
 from app.trade import cash_api, dealers, inbox_api, sales
 from app.trade.company_api import router as company_router
 from app.trade.company_orders_api import router as company_orders_router
+from app.trade.attendance_api import router as attendance_router
 from app.trade.day_plan_api import router as day_plan_router
 from app.trade.dealer_accounts_api import router as dealer_accounts_router
 from app.trade.dealer_map_router import router as dealer_map_router
@@ -34,6 +35,7 @@ router.include_router(inbox_api.router)
 router.include_router(liftings_router)  # B2
 router.include_router(cash_api.router)  # B3
 router.include_router(delivery_router)  # B5
+router.include_router(attendance_router)  # when the dealer's salesmen started, ended and left the market
 router.include_router(day_plan_router)  # the dealer's daily plan, and what shops owe
 router.include_router(missed_router)  # missed shops, doubtful visits, days off
 router.include_router(live_router)  # the own salesmen now, on the map

@@ -10,7 +10,7 @@ from app.clock import now, today
 from app.db import get_engine
 from app.security import CompanyCtx, company, company_for, writable_company
 from app.trade import holidays, territory
-from app.trade.day_plan_api import DEALER
+from app.trade.day_plan_api import DEALER, WRITER as OWN
 
 router = APIRouter(tags=["trade"])
 READER, WRITER = Depends(company), Depends(writable_company)
@@ -88,6 +88,20 @@ def end(row_id: int, body: EndIn, c: CompanyCtx = WRITER, at: datetime = Depends
 def register_place(dealer_id: int, body: PlaceIn, c: CompanyCtx = WRITER, at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         territory.register(conn, c.id, dealer_id, body.lon, body.lat, body.active, at, c.principal.user_id)
+    return body
+
+
+class OfficeIn(BaseModel):
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+
+
+@router.put("/dealer/office")
+def set_office(body: OfficeIn, c: CompanyCtx = OWN, at: datetime = Depends(now)):
+    """The dealer's own place on the map. Salesmen start their work there."""
+    with get_engine().begin() as conn:
+        active = conn.execute(text("select active from dealers where id = :d and company_id = :c"), {"d": c.principal.dealer_id, "c": c.id}).scalar()
+        territory.register(conn, c.id, c.principal.dealer_id, body.lon, body.lat, bool(active), at, c.principal.user_id)
     return body
 
 

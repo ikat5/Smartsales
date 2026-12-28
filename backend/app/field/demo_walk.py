@@ -12,7 +12,7 @@ from sqlalchemy import text
 from app.clock import DHAKA, now, today
 from app.db import get_engine
 from app.field import orders
-from app.field.attendance import check_in_sr, on_list, today_market
+from app.field.attendance import check_in_sr, on_list, start_places, today_market
 from app.field.breach_api import sync_breach
 from app.field.sr_day import sr_with_plan
 from app.pictures import SHOP
@@ -80,7 +80,7 @@ def day_map(cid, sid: int, day: date) -> dict:
     done = sorted((s for s in shops if s["visited_at"]), key=lambda s: s["visited_at"])
     lines = shop_lines([[(s["id"], s["lon"], s["lat"]) for s in done], *routes.values()], stored)
     return out | dict(market=dict(name=m["name"], lon=m["lon"], lat=m["lat"], fence=fence and json.loads(fence)), path=[dict(x) for x in path],
-                      shops=[{k: v for k, v in x.items() if k != "route_id"} | dict(visited=x["visited_at"] is not None) for x in shops],
+                      start=next(iter(start_places(m)), None), shops=[{k: v for k, v in x.items() if k != "route_id"} | dict(visited=x["visited_at"] is not None) for x in shops],
                       plan_paths=lines[1:], visit_path=lines[0])  # the roads between the shops, in route order
 
 

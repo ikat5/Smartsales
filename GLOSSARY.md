@@ -41,7 +41,8 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Verification visit** | A salesman's check of a shop request on the spot: position, checklist, photos, note. It cannot be changed afterwards. | `shop_verifications` |
 | **Requested order** | An order a shop sent itself and the dealer has not answered. It is no sale and is not delivered; the dealer's yes makes it `placed`. | `orders.status` = `requested` |
 | **Site company** | The one company this website serves, set by `SITE_COMPANY`. Shop sign-ups go to it. | `app/config.py` |
-| **Day plan** | The dealer's lists for one day: which salesman visits which shops. *Suggested* until it is saved, *confirmed* when the dealer saved it, *auto* when the night rule did. | `app/trade/day_plan_store.py` |
+| **Day plan** | The dealer's lists for one day: which salesman visits which shops. *Suggested* until it is saved, *confirmed* when the dealer saved it, *auto* when the night rule did (off since 2026-12-28). The dealer's button is called "Assign route". | `app/trade/day_plan_store.py` |
+| **Office** | The dealer's own place on the map (`dealers.point`), set by the dealer or the company. Salesmen may start their work there. | `app/trade/territory_api.py`, `app/field/attendance.py` |
 | **Dues (baki)** | What a shop owes its dealer: delivered goods minus money collected, plus older dues, minus later payments. A delivery without a collected amount is unknown, not unpaid. | `app/trade/dues.py` |
 | **Promised day** | The day a shop said it will pay. One is open per shop; a new one replaces it, and full payment closes it. | `shop_ledger.promised_day` |
 | **Haat day** | The weekly bazar day of a market, entered by the dealer. | `markets.haat_days` |

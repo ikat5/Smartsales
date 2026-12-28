@@ -35,14 +35,14 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
     },
     {
       href: "/company/field", label: "Field", group: "Operate", icon: "eye",
-      pages: [{ href: "/company/field", label: "Markets" }, { href: "/company/field/routes", label: "Field routes" }, { href: "/company/field/salesmen", label: "Salesmen" }, { href: "/company/field/live", label: "Live map" }, { href: "/company/field/attendance", label: "Attendance" }, { href: "/company/field/breaches", label: "Left the market" }, { href: "/company/field/visit-time", label: "Visit time" }],
+      pages: [{ href: "/company/field", label: "Markets" }, { href: "/company/field/routes", label: "Field routes" }, { href: "/company/field/salesmen", label: "Salesmen" }, { href: "/company/field/live", label: "Live map" }, { href: "/company/field/visit-time", label: "Visit time" }],
     },
     { href: "/company/upload", label: "Data", group: "Data", icon: "upload" },
   ],
   production: [{ href: "/production", label: "Production" }],
   // the dealer's other pages (returns, closings, shop accounts, new shops, cash, map) open from Today
   dealer: [{ href: "/dealer", label: "Home", tr: "homeTab", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/live", label: "Team", tr: "tabTeam" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }, { href: "/dealer/dues", label: "Money", tr: "tabMoney" }],
-  sr: [{ href: "/sr", label: "Home", tr: "homeTab", exact: true }, { href: "/sr/shops", label: "Daily work", tr: "dailyWork" }, { href: "/sr/orders", label: "Orders", tr: "orders" }, { href: "/sr/closing", label: "Goods", tr: "tabGoods" }, { href: "/sr/me", label: "Me", tr: "tabMe" }],
+  sr: [{ href: "/sr", label: "Home", tr: "homeTab", exact: true }, { href: "/sr/shops", label: "Daily work", tr: "dailyWork" }, { href: "/sr/orders", label: "Deliveries", tr: "tabDeliver" }, { href: "/sr/closing", label: "Goods", tr: "tabGoods" }, { href: "/sr/me", label: "Me", tr: "tabMe" }],
   shop: [{ href: "/shop", label: "Home", tr: "homeTab", exact: true }, { href: "/shop/goods", label: "Goods", tr: "goodsTab" }, { href: "/shop/orders", label: "Orders", tr: "orders" }, { href: "/shop/account", label: "Account", tr: "tabAccount" }, { href: "/shop/me", label: "Me", tr: "tabMe" }],
 };
 

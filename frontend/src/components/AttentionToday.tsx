@@ -16,7 +16,7 @@ import { StatusPill } from "./kit/status-pill";
 import { useSession } from "./Shell";
 import { TagBadge } from "./Tag";
 
-const SOURCE: Record<string, string> = { cash: "Cash book", output: "Production entry", present: "Attendance report" };
+const SOURCE: Record<string, string> = { cash: "Cash book", output: "Production entry" };
 
 /** "What needs attention today" and today's figures, from the alerts, production, trade and field endpoints the app already has. */
 export function AttentionToday({ week }: { week?: { sales: number[]; cash: number[] } }) {
@@ -28,19 +28,18 @@ export function AttentionToday({ week }: { week?: { sales: number[]; cash: numbe
   const { prevFrom, to } = rangeDates(today, 30);
   const trade = useApi<ReportData>(`/trade/reports/daily-trade?date_from=${prevFrom}&date_to=${to}`); // the dashboard page asks for the same days
   const shop = useApi<ShopSales>(hasSales ? shopSalesPath(30) : null);
-  const attendance = useApi<ReportData>(`/field/reports/attendance?date_from=${today}&date_to=${today}`);
-  const all = [alerts, production, trade, attendance, ...(hasSales ? [shop] : [])];
+  const all = [alerts, production, trade, ...(hasSales ? [shop] : [])];
   const settled = !!company && all.every((h) => h.data !== undefined || h.error !== null || h.notFound);
 
   if (!settled) {
     return (
       <>
         <Skeleton className="min-h-44 rounded-2xl sm:col-span-2 lg:col-span-4" />
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="min-h-32 rounded-2xl lg:col-span-3" />)}
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="min-h-32 rounded-2xl lg:col-span-4" />)}
       </>
     );
   }
-  const inputs: Inputs = { alerts: alerts.data, production: production.data, trade: trade.data, attendance: attendance.data, shop: hasSales ? shop.data : null };
+  const inputs: Inputs = { alerts: alerts.data, production: production.data, trade: trade.data, shop: hasSales ? shop.data : null };
   const lines = week && { ...week, sales: hasSales ? (shop.data?.rows ?? []).slice(-7).map((r) => r.sales) : week.sales };
   const a = attention(inputs, today);
   const worst = a.items[0]?.status ?? (a.notLoaded.length ? null : "good");
@@ -76,7 +75,7 @@ export function AttentionToday({ week }: { week?: { sales: number[]; cash: numbe
       </section>
       <div className="contents" data-testid="kpis">
         {kpis(inputs, today).map((k) => (
-          <div key={k.id} className="min-h-32 min-w-0 lg:col-span-3 [&>div]:h-full">
+          <div key={k.id} className="min-h-32 min-w-0 lg:col-span-4 [&>div]:h-full">
             <KpiTile label={k.label} value={<span className="flex items-center justify-between gap-2"><Figure value={k.value} unit={k.unit} />{lines && (k.id === "sales" || k.id === "cash") && lines[k.id].some((v) => v > 0) && <Sparkline values={lines[k.id]} label={`${k.label}, last 7 days`} />}</span>} delta={k.delta} sub={<>{k.sub ?? (k.value == null ? "Nothing recorded yet today" : "")} {k.link && <><Link href={k.link.href} className="font-medium text-ink underline">{k.link.text}</Link>{" "}</>}{k.value != null && <TagBadge tag={k.tag} source={SOURCE[k.id] ?? (hasSales ? "Uploaded sales file" : "Trade daily report")} date={today} />}</>} />
           </div>
         ))}

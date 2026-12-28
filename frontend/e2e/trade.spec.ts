@@ -62,6 +62,7 @@ for (const width of [1280, 360]) {
     const sent: unknown[] = [];
     await open(page, "/company/trade/dealers", (url, r) => {
       if (url.pathname.endsWith("/field/markets")) return { json: [{ id: 5, name: "Colony Bazar", dealer_id: 1 }] };
+      if (url.pathname.endsWith("/trade/territories")) return { json: { dealers: [{ id: 1, code: "D1", name: DEALER.name, active: true, lon: null, lat: null, near: { lon: 91.87, lat: 24.9 } }], markets: [], areas: [], waiting: [], history: [] } };
       if (r.request().method() === "GET") return { json: dealers };
       const path = url.pathname.split("/trade")[1];
       const body = r.request().postDataJSON();
@@ -71,6 +72,7 @@ for (const width of [1280, 360]) {
       dealers = [DEALER, made];
       return { json: made };
     });
+    await expect(page.getByTestId("no-place")).toContainText(`Set the place of ${DEALER.name}`);
     await page.getByTestId("add-dealer").click();
     const form = page.getByTestId("dealer-form");
     await form.getByLabel("Dealer code").fill("D1");
@@ -88,7 +90,7 @@ for (const width of [1280, 360]) {
     await page.getByRole("button", { name: "Create login" }).click();
     await expect(page.getByTestId("cred-phone")).toHaveText("01711111111");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    await page.getByLabel("Search").fill("rahman");
+    await page.getByLabel("Search", { exact: true }).fill("rahman");
     await expect(page.getByTestId("dealers")).not.toContainText("Karim Store");
   });
 }

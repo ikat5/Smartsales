@@ -53,3 +53,12 @@ The owner answered the open questions: payments of dealers are recorded, there i
 - **End work and Finish day** stay two things: the first stops the location, the second gives the reasons for missed shops.
 - **An order for a shop without a visit** has the salesman's name on it, needs a "yes" of the shop in person or by phone, and waits for the dealer's answer. It counts in the salesman's sales of that day, not as a visit.
 - **Sales of a past day** are the value of the orders the salesman took that day, without cancelled ones: the same rule as on the day-end page.
+
+## Office, assigning, hours (2026-12-28)
+- **Where work starts:** the dealer's office (`dealers.point`) or the start point of the market, whichever is nearer. Before, only the market counted, so a start at the office was refused and the dealer's map stayed empty.
+- **Positions** count from Start work. Before, everything ahead of the office hours was dropped. After the office hours nothing is stored, as before.
+- **Left the market:** when work started outside the market, the way there does not count. A later exit does.
+- **No route by itself:** the rule that turned the suggestion into the plan at 21:00 is off (`plan_by_itself` in `config/erp.yaml`). Its code and tests stay. This is the owner's decision; a dealer who forgets to assign has salesmen without shops.
+- **Attendance** is the dealer's work now. The company's menu, first page, live map and alert list no longer show it for salesmen who have a dealer. The records and the report endpoints stay. Old addresses lead to Salesmen.
+- **Offline:** app 1.7 records no position without internet, so the walked line has a gap there. Visits, orders and money are still kept on the phone and sent later.
+- **Company maps** use one colour for dealers and the name on each area, because many dealers cannot have colours that everybody can tell apart. A dealer without a registered place is a hollow circle in the middle of its markets; that place is never used for anything else.

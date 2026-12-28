@@ -134,7 +134,7 @@ def test_ping_after_check_in_is_stored_with_the_server_time_and_the_interval(wor
     assert (p["lon"], p["lat"]) == pytest.approx((91.871, 24.901))
 
 
-@pytest.mark.parametrize("when,reason", [((10, 0), "not_checked_in"), ((8, 59), "before_work_start"), ((18, 1), "after_work_end")])
+@pytest.mark.parametrize("when,reason", [((10, 0), "not_checked_in"), ((18, 1), "after_work_end")])
 def test_ping_outside_hours_or_before_check_in_is_accepted_and_dropped(world, eng, track, day, when, reason):
     if reason != "not_checked_in":
         check_in(eng, world, track["hasan"], day, 8, 30)
@@ -143,6 +143,15 @@ def test_ping_outside_hours_or_before_check_in_is_accepted_and_dropped(world, en
     assert (r.status_code, r.json()["stored"], r.json()["reason"]) == (200, False, reason)
     assert rows(eng, "select 1 from location_pings where salesman_id = :s and ts between :a and :b",
                 s=track["hasan"], a=bd(day, 0), b=bd(day, 23)) == []
+
+
+def test_work_that_starts_before_the_office_hours_counts_from_start_work(world, eng, track, day):
+    """Owner, 2026-12-28: the salesman starts at the dealer's office in the morning, and the dealer sees them from then on."""
+    check_in(eng, world, track["hasan"], day, 8, 30)
+    at(day, 8, 59)
+    assert ping(world, track["h_hasan"], lon=91.871, lat=24.901).json()["stored"] is True
+    r = send(world, track["h_hasan"], [pt(bd(day, 8, 28)), pt(bd(day, 8, 40))])
+    assert r.json()["stored"] == 1  # nothing from before Start work
 
 
 @pytest.mark.parametrize("body", [{}, {"lon": 91.8}, {"lat": 24.9}, {"lon": "abc", "lat": 24.9}, {"lon": 91.8, "lat": None},
@@ -383,10 +392,10 @@ def test_offline_points_keep_their_own_times_and_a_repeat_adds_nothing(world, en
     at(day, 11)
     batch = [pt(bd(day, 10, 5)), pt(bd(day, 10)), pt(bd(day, 10)), pt(bd(day, 8, 55)), pt(bd(day, 12)), pt(bd(day, 10) - timedelta(days=9000))]
     r = send(world, track["h_hasan"], batch)
-    assert r.json() == {"interval_s": 60, "stored": 2, "reason": None, "stop": False}, r.text  # not: repeat, before 9:00, future, too old
+    assert r.json() == {"interval_s": 60, "stored": 3, "reason": None, "stop": False}, r.text  # not: repeat, future, too old
     assert send(world, track["h_hasan"], batch).json()["stored"] == 0
     p = world["client"].get(f"/field/live/{track['hasan']}", headers=world["h_a"]).json()["path"]
-    assert [datetime.fromisoformat(x["ts"]) for x in p] == [bd(day, 10), bd(day, 10, 5)]
+    assert [datetime.fromisoformat(x["ts"]) for x in p] == [bd(day, 8, 55), bd(day, 10), bd(day, 10, 5)]
 
 
 def test_an_empty_batch_tells_the_phone_when_to_stop(world, eng, track, day):

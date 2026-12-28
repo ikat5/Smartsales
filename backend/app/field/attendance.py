@@ -6,12 +6,14 @@ from sqlalchemy import text
 
 from app.alerts import write_alert
 from app.erp_config import get_erp_config
-from app.field.checkin import BD, check_in
+from app.field.checkin import BD, check_in, distance_m
 
 # shortcut: the radius and work start come from config/erp.yaml unless the market sets its own; a per-company
 # override in companies.profile can be added here when a company needs one.
-TODAY_MARKET = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start, m.work_end
+TODAY_MARKET = """select m.id, m.name, m.dealer_id, st_x(m.start_point) lon, st_y(m.start_point) lat, m.start_radius_m, m.work_start, m.work_end,
+                  d.name office, st_x(d.point) office_lon, st_y(d.point) office_lat
                   from sr_assignments a join markets m on m.id = a.market_id and m.company_id = a.company_id
+                  left join dealers d on d.id = m.dealer_id and d.company_id = m.company_id
                   where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 ATTENDANCE = """select status, checked_in_at, distance_m from attendance
                 where company_id = :cid and salesman_id = :sid and day = :day"""
@@ -19,6 +21,11 @@ ATTENDANCE = """select status, checked_in_at, distance_m from attendance
 
 def today_market(conn, company_id, salesman_id: int, day: date):
     return conn.execute(text(TODAY_MARKET), dict(cid=company_id, sid=salesman_id, day=day)).mappings().first()
+
+
+def start_places(m) -> list[dict]:
+    """Where today's work may start: the dealer's office, where the salesman comes in the morning, or the start point of the market."""
+    return [p for p in ({"name": m["office"], "lon": m["office_lon"], "lat": m["office_lat"]}, {"name": m["name"], "lon": m["lon"], "lat": m["lat"]}) if p["lon"] is not None]
 
 
 def on_list(sid: str, day: str, market: str) -> str:
@@ -63,10 +70,12 @@ def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: 
     market = today_market(conn, company_id, salesman_id, day)
     if market is None:
         raise HTTPException(409, "No market is assigned to you today. Ask your dealer or manager to assign one.")
-    if market["lon"] is None:
-        raise HTTPException(409, f"{market['name']} has no starting point yet. Ask your manager to set it.")
+    places = start_places(market)
+    if not places:
+        raise HTTPException(409, f"{market['name']} has no starting point yet. Ask your dealer to set the office on the map.")
     cfg = get_erp_config()
-    radius = market["start_radius_m"] or cfg["start_radius_m"].value
+    place = min(places, key=lambda p: distance_m((lon, lat), (p["lon"], p["lat"])))
+    radius = (place["name"] == market["name"] and market["start_radius_m"]) or cfg["start_radius_m"].value
     work_start = market["work_start"] or time.fromisoformat(cfg["work_start"].value)
     done = attendance_of(conn, company_id, salesman_id, day)
     reply = dict(market=market["name"], radius_m=radius, work_start=work_start.strftime("%H:%M"))
@@ -76,9 +85,9 @@ def check_in_sr(conn, company_id, salesman_id: int, lon: float, lat: float, at: 
                      dict(at=at.isoformat(), cid=company_id, sid=salesman_id, day=day))
         return reply | dict(result="already", status=done["status"], checked_in_at=done["checked_in_at"],
                             distance_m=done["distance_m"])
-    r = check_in((lon, lat), (market["lon"], market["lat"]), radius, work_start, at)
+    r = check_in((lon, lat), (place["lon"], place["lat"]), radius, work_start, at)
     if not r.inside:
-        return reply | dict(result="too_far", status=None, checked_in_at=None, distance_m=r.distance_m)
+        return reply | dict(market=place["name"], result="too_far", status=None, checked_in_at=None, distance_m=r.distance_m)
     inserted = conn.execute(text("""insert into attendance (salesman_id, day, company_id, checked_in_at, status, point,
                                     distance_m, source_tag) values (:sid, :day, :cid, :at, :status,
                                     st_setsrid(st_makepoint(:lon, :lat), 4326), :d, :tag)

@@ -50,7 +50,7 @@ test("the phone menu is a drawer with the same grouped pages, and the current pa
 
 test("the dashboard answers first: problems in red before watch items, with a next action", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await open(page, { "/factory/production": { day: TODAY, exists: true, output_kg: 700, wastage_pct: 20.85, high_wastage: true, threshold_pct: 15, source_tag: "simulated", recent_days: [] }, "/field/reports/attendance": report([{ assigned: 6, present: 0, late: 0 }]) });
+  await open(page, { "/factory/production": { day: TODAY, exists: true, output_kg: 700, wastage_pct: 20.85, high_wastage: true, threshold_pct: 15, source_tag: "simulated", recent_days: [] }, "/trade/reports/daily-trade": report([]) });
   const panel = page.getByTestId("attention");
   await expect(panel).toContainText("2 things need your attention today");
   const items = panel.locator("li");

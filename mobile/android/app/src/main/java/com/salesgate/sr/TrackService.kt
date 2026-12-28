@@ -15,6 +15,8 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -34,6 +36,8 @@ private const val BATCH = 200 // the server's limit
 
 fun Context.hasFineLocation() = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 fun Context.locations(): LocationManager = getSystemService(LocationManager::class.java)
+fun Context.isOnline() = getSystemService(ConnectivityManager::class.java)
+    .run { getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true }
 fun LocationManager.isOn() = if (Build.VERSION.SDK_INT >= 28) isLocationEnabled else isProviderEnabled(LocationManager.GPS_PROVIDER)
 
 @SuppressLint("MissingPermission") // every caller checks hasFineLocation first
@@ -67,7 +71,7 @@ private fun Context.note(text: Int = R.string.on): Notification {
 /** Tracking could not go on by itself: a message that opens the app. */
 fun Context.askToOpen() = getSystemService(NotificationManager::class.java).notify(NOTE + 1, note(R.string.restart))
 
-/** Runs from Start work to Stop work, also with the screen off: collects positions and sends them; what cannot be sent waits. */
+/** Runs from Start work to Stop work, also with the screen off: collects positions while there is internet and sends them; what the server did not take waits. */
 class TrackService : Service() {
     private val store get() = (application as App).store
     private val points get() = (application as App).points
@@ -111,6 +115,7 @@ class TrackService : Service() {
     private fun onFix(l: Location) {
         val sinceMs = last?.let { (l.elapsedRealtimeNanos - it.elapsedRealtimeNanos) / 1_000_000 } ?: 0
         if (store.work != Work.ON || !keep(l.accuracy, last?.distanceTo(l), sinceMs, intervalMs)) return
+        if (!isOnline()) return // the owner's rule: no route is recorded without internet
         last = l
         val ageMs = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
         points.add(Point(store.serverNow() - ageMs, l.latitude, l.longitude, l.accuracy,

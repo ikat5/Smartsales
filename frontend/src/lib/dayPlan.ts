@@ -10,7 +10,7 @@ export type PlanShop = {
 export type PlanMarket = { id: number; name: string; closed_days: number[]; haat_days: number[]; ready: boolean };
 export type DayPlan = {
   asks?: import("./dealerApp").Ask[];
-  day: string; status: "suggested" | "auto" | "confirmed"; auto_at: string; markets: PlanMarket[];
+  day: string; status: "suggested" | "auto" | "confirmed"; auto_at: string | null; markets: PlanMarket[];
   salesmen: { id: number; name: string; checked_in: boolean; market_id: number | null; shops: PlanShop[] }[]; rest: PlanShop[];
 };
 export type Draft = Record<number, { market_id: number; shops: number[] }>; // a salesman who is missing has a day off

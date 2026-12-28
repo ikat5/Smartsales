@@ -193,11 +193,24 @@ ROWS = """select t.id, t.dealer_id, d.name dealer, t.kind, t.market_id, t.unit_i
     st_asgeojson(t.boundary)::json boundary from dealer_territories t left join dealers d on d.id = t.dealer_id left join users u on u.id = t.published_by where t.company_id = :c"""
 
 
+# the drawn border, or the border of the upazila or district; 0.001 degrees is about 100 m, enough for the whole map
+AREA_SHAPE = "(select st_asgeojson(coalesce(t.boundary, st_simplifypreservetopology(a.geom, 0.001)), 5) from (select 1) one left join admin_units a on a.id = t.unit_id)"
+
+
+def _middle(markets: list[dict]) -> dict | None:
+    """The middle of a dealer's markets: where to look for a dealer whose place nobody registered. Never used as the place itself."""
+    known = [m for m in markets if m["lon"] is not None]
+    return {k: sum(m[k] for m in known) / len(known) for k in ("lon", "lat")} if known else None
+
+
 def overview(conn, cid) -> dict:
     """The map of the company: dealers, markets, areas that count now, decisions that wait, and the last 200 changes."""
     p = {"c": cid}
-    return {"dealers": _dealers(conn, cid), "markets": _markets(conn, cid),
-            "areas": [dict(r) for r in conn.execute(text(ROWS + " and t.kind <> 'market' and t.applied_at is not null and t.to_day is null order by t.name, t.id"), p).mappings()],
+    markets = _markets(conn, cid)
+    fences = dict(conn.execute(text("select id, st_asgeojson(fence, 6)::json from markets where company_id = :c and fence is not null"), p).all())
+    dealers = [d | {"near": None if d["lon"] is not None else _middle([m for m in markets if m["dealer_id"] == d["id"]])} for d in _dealers(conn, cid)]
+    return {"dealers": dealers, "markets": [m | {"fence": fences.get(m["id"])} for m in markets],
+            "areas": [dict(r) for r in conn.execute(text(ROWS.replace("st_asgeojson(t.boundary)", AREA_SHAPE) + " and t.kind <> 'market' and t.applied_at is not null and t.to_day is null order by t.name, t.id"), p).mappings()],
             "waiting": [dict(r) for r in conn.execute(text(ROWS + " and t.applied_at is null and t.to_day is null order by t.from_day, t.id"), p).mappings()],
             "history": [dict(r) for r in conn.execute(text(ROWS + " order by t.published_at desc, t.id desc limit 200"), p).mappings()]}
 

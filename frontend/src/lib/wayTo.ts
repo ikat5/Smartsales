@@ -1,14 +1,14 @@
 // The way from the SR to the next place (POST /field/sr/directions): which place, when to ask again, and how to write a distance.
 import type { Key, Lang } from "./i18n";
 import { digits } from "./order";
-import { nextShop, type RouteMap } from "./routeMap";
+import { nextShop, startOf, type RouteMap } from "./routeMap";
 
 export type Way = { key: string; km: number; minutes: number | null; kind: string; path: number[][] };
 type Place = { lon: number; lat: number };
 
-/** A shop the SR picked; else the market's start until work starts; else the next shop not visited. `key` is "start" or the shop's id. */
-export function target(d: Pick<RouteMap, "market" | "shops">, working: boolean, chosen: number | null): (Place & { key: string; name: string }) | null {
-  const m = d.market;
+/** A shop the SR picked; else the place where work starts until work starts; else the next shop not visited. `key` is "start" or the shop's id. */
+export function target(d: Pick<RouteMap, "market" | "shops" | "start">, working: boolean, chosen: number | null): (Place & { key: string; name: string }) | null {
+  const m = startOf(d);
   const start = m?.lon == null || m.lat == null ? null : { key: "start", name: m.name, lon: m.lon, lat: m.lat };
   const s = d.shops.find((x) => x.id === chosen) ?? (working || !start ? nextShop(d.shops) : null);
   if (s) return { key: String(s.id), name: s.name, lon: s.lon, lat: s.lat };

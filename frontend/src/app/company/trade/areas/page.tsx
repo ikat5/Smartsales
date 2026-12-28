@@ -1,14 +1,18 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/components/Shell";
 import { TerritoryMap } from "@/components/TerritoryMap";
+import { MapLegend } from "@/components/kit/map-legend";
+import { markFor } from "@/lib/supply";
+import { useTheme } from "@/lib/theme";
 import { Button, Card, Details, Empty, ErrorBox, Field, Loading, Notice, Page, Select, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { longDate, num, plural } from "@/lib/format";
 import { useUnits } from "@/lib/geo";
 import { dhakaToday } from "@/lib/inbox";
-import { changed, suggested, WHY, type Pick, type Suggestion, type Territories, type Territory } from "@/lib/territory";
+import { changed, companyMap, suggested, WHY, withoutPlace, type Pick, type Suggestion, type Territories, type Territory } from "@/lib/territory";
 import { useApi } from "@/lib/useApi";
 
 type Item = { kind: string; dealer_id: number | null; [k: string]: unknown };
@@ -44,11 +48,8 @@ export default function AreasPage() {
   const [corners, setCorners] = useState<[number, number][]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const see = useMemo(() => ({
-    dealers: (d?.dealers ?? []).flatMap((x) => (x.active && x.lon != null && x.lat != null ? [{ lon: x.lon, lat: x.lat, name: x.name }] : [])),
-    dots: (d?.markets ?? []).flatMap((x) => (x.lon != null && x.lat != null ? [{ lon: x.lon, lat: x.lat, name: x.name, tone: x.dealer_id ? "mine" as const : "none" as const }] : [])),
-    areas: (d?.areas ?? []).flatMap((x) => (x.boundary ? [x.boundary] : [])),
-  }), [d]);
+  const [only, setOnly] = useState(0);
+  const mark = markFor(useTheme()), see = useMemo(() => (d ? companyMap(d, only) : null), [d, only]);
   if (error) return <Page title="Dealer areas"><ErrorBox error={error} onRetry={reload} /></Page>;
   if (!d) return <Loading what="Loading areas" />;
   const active = d.dealers.filter((x) => x.active), options = [NOBODY, ...active.map((x) => ({ value: x.id, label: x.name }))];
@@ -72,8 +73,11 @@ export default function AreasPage() {
   return (
     <Page title="Dealer areas" back={{ href: "/company/trade", label: "Trade" }} intro="Which dealer serves which market. Dealers see their area; the daily routes of their salesmen stay their own work.">
       <Card title="Map">
-        <TerritoryMap {...see} drawn={how === "area" ? corners : undefined} onCorner={how === "area" && !readOnly ? (p) => setCorners((c) => [...c, p]) : undefined} label="Dealers, markets and areas" />
-        <p className="mt-2 text-sm text-ink-2">Large: dealers. Small: markets; red has no dealer. {d.dealers.some((x) => x.active && x.lon == null) && "Some dealers have no place yet: set it on the Dealers page."}</p>
+        <div className="mb-3 max-w-sm"><Select label="Show the area of" value={only} onChange={setOnly} testId="area-only" options={[{ value: 0, label: "All dealers" }, ...active.map((x) => ({ value: x.id, label: x.name }))]} /></div>
+        <TerritoryMap {...see!} focus={only} drawn={how === "area" ? corners : undefined} onCorner={how === "area" && !readOnly ? (p) => setCorners((c) => [...c, p]) : undefined} label="Dealers, markets and areas" className="h-[360px] sm:h-[480px]" />
+        <MapLegend items={[{ color: mark.dealer, label: "Dealer, at the registered place" }, { color: mark.dealer, label: "Dealer without a registered place, shown in the middle of its markets", shape: "ring" }, { color: mark.dealer, label: "Market or area of a dealer, with its name", shape: "area" },
+          { color: mark.shop, label: "Market without a drawn border" }, { color: mark.missed, label: "Market without a dealer", shape: "area" }, ...(only ? [{ color: mark.other, label: "Other dealers" }] : [])]} />
+        {withoutPlace(d).length > 0 && <p className="mt-2 text-sm text-ink-2" data-testid="no-place">Without a registered place: {withoutPlace(d).map((x) => x.name).join(", ")}. <Link className="underline" href="/company/trade/dealers">Set it on the Dealers page</Link>.</p>}
       </Card>
       {!readOnly && (
         <Card title="When does it count?">

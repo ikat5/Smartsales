@@ -3,7 +3,7 @@ import io
 
 from PIL import Image
 
-from tests.test_day_plan_api import _clock, cl, get, plan, w  # noqa: F401  (the company of the plan tests)
+from tests.test_day_plan_api import D, _clock, cl, get, plan, w  # noqa: F401  (the company of the plan tests)
 
 
 def jpg(color="red"):
@@ -40,7 +40,7 @@ def test_a_product_picture_reaches_the_salesman(w):  # noqa: F811
 
 def test_a_shop_picture_is_set_by_its_own_salesman(w):  # noqa: F811
     path = f"/pictures/shops/{w.shop['a1']}"
-    plan(w, (w.sr[0], "A", ["a1"]))
+    plan(w, (w.sr[0], "A", ["a1"]), day=D)
     v = put(w, "s1", path)["picture"]
     shop = get(w, "s1", "/field/sr/routes")["routes"][0]["shops"][0]
     assert shop["picture"] == v and get(w, "s1", "/field/sr/route-map")["shops"][0]["picture"] == v

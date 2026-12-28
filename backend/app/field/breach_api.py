@@ -21,7 +21,8 @@ router = APIRouter(tags=["field"])  # included by routers/field.py, which adds t
 
 # a dealer may put a shop of another market on the list; that day the salesman has to leave the market, so no alert
 MARKET_SQL = """select k.id, (k.fence is not null and not exists (select 1 from sr_day_shops z join routes r on r.id = z.route_id
-                       where z.salesman_id = a.salesman_id and z.day = a.day and r.market_id <> k.id)) has_fence, k.work_start, k.work_end
+                       where z.salesman_id = a.salesman_id and z.day = a.day and r.market_id <> k.id)) has_fence, k.work_start, k.work_end,
+                       exists (select 1 from attendance t where t.salesman_id = a.salesman_id and t.day = a.day and not st_covers(k.fence, t.point)) from_office
                 from sr_assignments a join markets k on k.id = a.market_id and k.company_id = a.company_id
                 where a.company_id = :cid and a.salesman_id = :sid and a.day = :day"""
 PINGS_SQL = """select p.ts, st_covers(k.fence, p.point) inside from location_pings p, markets k
@@ -45,6 +46,8 @@ def sync_breach(conn, company_id, salesman_id: int, day: date, at: datetime, tag
     if m is None or not m["has_fence"]:
         return
     pings = [(r["ts"], bool(r["inside"])) for r in conn.execute(text(PINGS_SQL), p | dict(mid=m["id"])).mappings()]
+    while m["from_office"] and pings and not pings[0][1]:  # the way from the dealer's office to the market: nobody left what they had not reached
+        pings.pop(0)
     start = m["work_start"] or time.fromisoformat(get_erp_config()["work_start"].value)
     found, _ = find_breaches(pings, time.min, time.max) if all_day else find_breaches(pings, start, m["work_end"] or time.max)
     out = bool(found) and found[-1].open_at_close

@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MLMap, MapMouseEvent } from "maplibre-gl";
-import { Legend, MapView, esc, fitTo, setLayer } from "@/components/MapView";
+import { Btn } from "@/components/app/patterns";
+import { Legend, MapView, esc, fitTo, nameLayer, setLayer } from "@/components/MapView";
 import { useSession } from "@/components/Shell";
 import { TagBadge } from "@/components/Tag";
 import { StatusPill } from "@/components/kit/status-pill";
@@ -17,7 +18,9 @@ import {
 } from "@/lib/dealerMap";
 import { num } from "@/lib/format";
 import { useLang } from "@/lib/i18n";
+import { livePoints, type Live } from "@/lib/live";
 import { mapChrome } from "@/lib/mapTheme";
+import { markFor } from "@/lib/supply";
 import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
@@ -25,6 +28,7 @@ export default function DealerMapPage() {
   const { t } = useLang();
   const { me } = useSession();
   const { data, error, loading, reload } = useApi<DealerMapData>(me.dealer_id ? "/trade/dealer/map" : null);
+  const live = useApi<Live>(me.dealer_id ? "/trade/dealer/live" : null), men = live.data?.salesmen, again = live.reload;
   const [marketId, setMarketId] = useState<number>(0);
   const [routeId, setRouteId] = useState<number>(0);
   const [map, setMap] = useState<MLMap | null>(null);
@@ -81,6 +85,16 @@ export default function DealerMapPage() {
     themed.current = theme;
   }, [map, data, visibleRoutes, theme, chrome]);
 
+  useEffect(() => {
+    const id = setInterval(() => document.visibilityState === "visible" && again(), 20_000);
+    return () => clearInterval(id);
+  }, [again]);
+  useEffect(() => { // after the routes, so the salesmen are on top
+    if (!map || !men || !data) return;
+    const mark = markFor(theme);
+    setLayer(map, "dealer-men", livePoints(men), [{ id: "dealer-men-c", type: "circle", paint: { "circle-radius": 14, "circle-color": ["case", ["==", ["get", "old"], 1], mark.other, mark.live], "circle-stroke-color": chrome.markerStroke, "circle-stroke-width": 3 } }, nameLayer("dealer-men-t", 1.3)]);
+  }, [map, men, data, visibleRoutes, theme, chrome]);
+
   const onReady = useCallback((m: MLMap) => {
     setMap(m);
     m.on("click", (e: MapMouseEvent) => {
@@ -107,6 +121,7 @@ export default function DealerMapPage() {
   return (
     <Page title={t("map")} intro={t("mapIntro")} icon="route" ready={!!data || !!error}>
       {error && <ErrorBox error={error} onRetry={reload} />}
+      <div className="mb-4"><Btn kind="soft" icon="team" href="/dealer/live">{t("seeLive")}</Btn></div>
       {!data && !error && loading && <Loading what={t("loading")} />}
       {data && data.markets.length === 0 && <Empty title={t("mapEmpty")}>{t("mapEmptyText")}</Empty>}
       {data && data.markets.length > 0 && (

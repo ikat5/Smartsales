@@ -12,6 +12,7 @@ from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
 from app.field import orders
+from app.field.attendance import start_places
 from app.road_lines import light
 from app.security import CompanyCtx, company_for
 from app.trade.supply import ROAD, STRAIGHT
@@ -49,7 +50,9 @@ def road_way(a: tuple[float, float], b: tuple[float, float]) -> dict:
 def directions(body: FromIn, c: CompanyCtx = Depends(company_for("sr")), at: datetime = Depends(now)):
     with get_engine().connect() as conn:
         to = m = orders._market_or_409(conn, c.id, c.principal.salesman_id, today(at))
-        if body.shop_id is not None:
+        if body.shop_id is None:
+            to = next(iter(start_places(m)), m)
+        else:
             to = orders._shop_on_market(conn, c.id, m["id"], body.shop_id, c.principal.salesman_id, today(at))
     if to["lon"] is None:
         raise HTTPException(409, "This place has no position on the map yet. Ask your manager to set it.")

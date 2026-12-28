@@ -45,7 +45,7 @@ export default function SrHomePage() {
   const tiles: Tile[] = [
     { href: "/sr/shops", icon: "route", label: t("dailyWork"), tone: "green" },
     { href: "/sr/new-order", icon: "receipt", label: t("shopOrder"), tone: "sun" },
-    { href: "/sr/orders", icon: "truck", label: t("orders"), tone: "navy" },
+    { href: "/sr/orders", icon: "truck", label: t("bringOrders"), tone: "navy" },
     { href: "/sr/history", icon: "calendar", label: t("pastWork"), tone: "green" },
     { href: "/sr/closing", icon: "box", label: t("goGoods"), tone: "navy" },
     { href: "/sr/verify", icon: "shop", label: t("meNewShops"), tone: "sun" },

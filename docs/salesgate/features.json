@@ -574,5 +574,103 @@
   "blocked": "",
   "evidence": "frontend/e2e/dashboards.spec.ts",
   "notes": "The goods of the shop owner moved from the first page to /shop/goods."
+ },
+ {
+  "id": "H1",
+  "title": "Work starts at the dealer's office, and the dealer sees the salesman from then on",
+  "apps": "salesman, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "Start work counts within 100 m of the office or of the market's start point",
+   "positions count from Start work, also before the office hours",
+   "the dealer sets the office on the map"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_dealer_office.py, frontend/e2e/dealer-office.spec.ts",
+  "notes": "The dealer must set the office once."
+ },
+ {
+  "id": "H2",
+  "title": "The dealer assigns the route each day",
+  "apps": "dealer, salesman",
+  "depends_on": [],
+  "acceptance": [
+   "without the dealer the salesman sees 'not assigned yet'",
+   "one tap sends the suggested list, then the dealer adds, removes and moves shops"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_dealer_office.py, frontend/e2e/dealer-office.spec.ts, backend/tests/test_day_plan_api.py",
+  "notes": "The night rule is off by config plan_by_itself."
+ },
+ {
+  "id": "H3",
+  "title": "Attendance and left market are in the dealer's app",
+  "apps": "dealer, company",
+  "depends_on": [],
+  "acceptance": [
+   "page /dealer/attendance for the own salesmen only",
+   "no such page, number or alert for the company"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_dealer_office.py, frontend/e2e/dealer-office.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "H4",
+  "title": "Team page: live place, state, call, WhatsApp and message",
+  "apps": "dealer",
+  "depends_on": [],
+  "acceptance": [
+   "a reason when there is no place",
+   "salesmen also on /dealer/map"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/e2e/dealer-office.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "H5",
+  "title": "Daily work: old due, late delivery, today's delivery and moved shops in four colours",
+  "apps": "salesman",
+  "depends_on": [],
+  "acceptance": [
+   "the order of shops is a suggestion; any shop can be chosen first",
+   "the two kinds of orders have different names"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/e2e/dealer-office.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "H6",
+  "title": "Dealers and their areas marked on the company's maps",
+  "apps": "company",
+  "depends_on": [],
+  "acceptance": [
+   "every dealer with a name; a guessed place is hollow",
+   "areas with the name of the dealer, red without one, one dealer can be picked"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/src/lib/companyMap.test.ts, backend/tests/test_dealer_office.py",
+  "notes": ""
+ },
+ {
+  "id": "H7",
+  "title": "App 1.7 records no route without internet",
+  "apps": "salesman",
+  "depends_on": [],
+  "acceptance": [
+   "no position is stored while the phone is offline"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "mobile/android TrackService.onFix; compiled, unit tests and lint",
+  "notes": "Not tried on a real phone."
  }
 ]

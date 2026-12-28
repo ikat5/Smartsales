@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.clock import now, today
 from app.db import get_engine
 from app.erp_config import get_erp_config
-from app.field.attendance import attendance_of, check_in_sr, ended_at, today_market
+from app.field.attendance import attendance_of, check_in_sr, ended_at, start_places, today_market
 from app.field.day_end_api import router as day_end_router
 from app.field.demo_walk import router as demo_router
 from app.field.directions import router as directions_router
@@ -59,7 +59,8 @@ def sr_today(c: CompanyCtx = Depends(sr_with_plan), at: datetime = Depends(now))
         ended = ended_at(conn, c.id, sid, day) if a else None
         me = conn.execute(text("select name, dealer_id from salesmen where id = :s and company_id = :c"), {"s": sid, "c": c.id}).first()
         name, holiday = me and me.name, me and Calendar(conn, c.id, me.dealer_id).dealer(day)
-    return {"day": day, "name": name, "holiday": holiday, "market": m["name"] if m else None, "attendance": a, "ended_at": ended}
+    return {"day": day, "name": name, "holiday": holiday, "market": m["name"] if m else None,
+            "start": next((p["name"] for p in start_places(m)), None) if m else None, "attendance": a, "ended_at": ended}
 
 
 @router.post("/sr/check-in")

@@ -31,7 +31,7 @@ SHOPS_SQL = f"""select distinct on (s.id) s.id, coalesce(s.name, s.ext_id) as na
     left join lateral (select min(o.order_day) first_order, max(o.order_day) last_order, count(distinct o.order_day) order_days from orders o
         where o.company_id = :c and o.shop_id = s.id and o.status <> 'cancelled' and o.order_day between cast(:day as date) - 90 and cast(:day as date) - 1) h on true
     where k.company_id = :c and k.dealer_id = :d and s.closed is null order by s.id, r.id"""
-MARKETS_SQL = """select id, name, closed_days, haat_days, (start_point is not null) ready from markets
+MARKETS_SQL = """select id, name, closed_days, haat_days, (start_point is not null or exists (select 1 from dealers d where d.id = :d and d.point is not null)) ready from markets
                  where company_id = :c and dealer_id = :d order by name, id"""
 MEN_SQL = """select m.id, coalesce(m.name, m.ext_id) as name, a.market_id, (t.salesman_id is not null) checked_in,
         (select coalesce(json_agg(distinct w.market_id), '[]') from sr_assignments w where w.salesman_id = m.id
@@ -49,6 +49,11 @@ def _rules() -> Rules:
     cfg = get_erp_config()
     return Rules(cfg["plan_points"].value, cfg["plan_visit_gap_days"].value, int(cfg["plan_shops_per_day"].value),
                  float(cfg["plan_extra_km"].value), float(cfg["plan_usual_salesman_factor"].value))
+
+
+def by_itself() -> bool:
+    """Whether the suggestion becomes the plan without the dealer. Off since 2026-12-28: a salesman sees no shops until the dealer assigns them."""
+    return bool(get_erp_config()["plan_by_itself"].value)
 
 
 def auto_at(day: date) -> datetime:
@@ -103,7 +108,7 @@ def _lock(conn, dealer_id: int, day: date) -> None:
 
 def ensure(conn, cid, dealer_id: int, day: date, at: datetime) -> None:
     """The night rule. Does nothing when the dealer saved a plan, or before the evening."""
-    if at < auto_at(day) or _saved(conn, dealer_id, day):
+    if not by_itself() or at < auto_at(day) or _saved(conn, dealer_id, day):
         return
     _lock(conn, dealer_id, day)
     if _saved(conn, dealer_id, day):
@@ -146,7 +151,7 @@ def view(conn, cid, dealer_id: int, day: date) -> dict:
     by = {s["id"]: {k: s[k] for k in ("id", "name", "phone", "picture", "lon", "lat", "market_id", "market", "owed", "promised_day")}
           | {"reasons": why[s["id"]], "visited": s["id"] in seen, "arriving": s["arriving"]} | extra.get(s["id"], {}) for s in shops}
     on = {i for _, ids in lists.values() for i in ids}
-    return {"day": day, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day),
+    return {"day": day, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day) if by_itself() else None,
             "markets": markets, "asks": missed_store.asks(conn, cid, dealer_id),
             "salesmen": [{"id": m["id"], "name": m["name"], "checked_in": m["checked_in"], "market_id": lists.get(m["id"], (None,))[0],
                           "shops": [by[i] for i in lists.get(m["id"], (None, []))[1]]} for m in men],
@@ -181,7 +186,7 @@ def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list
         if mid not in places:
             raise HTTPException(422, f"Pick one of your markets for {name}.")
         if not places[mid]["ready"]:
-            raise HTTPException(422, f"{places[mid]['name']} has no starting point yet, so {name} cannot start work there. Ask the company to set it.")
+            raise HTTPException(422, f"{places[mid]['name']} has no starting point yet, so {name} cannot start work there. Set your office on the map in Settings.")
         if places[mid]["holiday"] and not team[sid]["checked_in"] and mid != team[sid]["market_id"]:
             raise HTTPException(409, f"The company set a holiday in {places[mid]['name']} on this day: {places[mid]['holiday']}. Ask the company if you must work.")
         if not ids:

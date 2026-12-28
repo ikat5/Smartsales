@@ -161,7 +161,7 @@ test("the dealer has every function as a box, with what waits on it", async ({ p
   await expect(page.getByTestId("tile")).toHaveCount(8);
   await expect(page.getByTestId("tile").first()).toHaveText(`4${en.orders}`);
   await page.getByTestId("tiles-more").click();
-  await expect(page.getByTestId("tile")).toHaveCount(20);
+  await expect(page.getByTestId("tile")).toHaveCount(21);
   await expect(page.getByTestId("chart-bar")).toHaveCount(7);
   await expect(page.getByTestId("chart-now")).toContainText("Sunday, 20 December");
   await fits(page);

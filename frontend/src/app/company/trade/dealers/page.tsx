@@ -1,14 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Credentials } from "@/components/Credentials";
 import { PlacePicker } from "@/components/ShopForm";
+import { MapLegend } from "@/components/kit/map-legend";
 import { TagBadge } from "@/components/Tag";
+import { TerritoryMap } from "@/components/TerritoryMap";
 import { Button, Card, Empty, ErrorBox, Field, Loading, Page, Table, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { areaOf, emptyDealer, formOf, searchDealers, type Dealer, type DealerForm } from "@/lib/dealers";
 import { newPassword } from "@/lib/password";
 import type { Spot } from "@/lib/shop";
+import { markFor } from "@/lib/supply";
+import { companyMap, withoutPlace, type Territories } from "@/lib/territory";
+import { useTheme } from "@/lib/theme";
 import { useApi } from "@/lib/useApi";
 
 type MarketRow = { id: number; name: string; dealer_id: number | null };
@@ -26,6 +31,10 @@ export default function DealersPage() {
   const [open, setOpen] = useState<number | "new" | null>(null);
   const found = searchDealers(data ?? [], q);
   const chosen = data?.find((d) => d.id === open);
+  const areas = useApi<Territories>("/trade/territories"), mark = markFor(useTheme());
+  const see = useMemo(() => (areas.data ? { ...companyMap(areas.data), dots: [], zones: [] } : null), [areas.data]);
+  const show = (id: number) => { setOpen(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const lost = areas.data ? withoutPlace(areas.data) : [];
 
   return (
     <Page title="Dealers" icon="truck" back={{ href: "/company/trade", label: "Trade" }} ready={!!data} intro="Who buys from the company and delivers to shops. The markets you link to a dealer are its area.">
@@ -41,7 +50,16 @@ export default function DealersPage() {
             <p className="mt-2 text-xs text-slate-500">Many dealers at once? Upload a CSV or Excel file of the type <b>dealers</b> on the <Link href="/company/upload" className="text-teal-800 underline">Data page</Link>. Both ways fill this one list. To create a login, find the dealer and press Open.</p>
           </Card>
           {open === "new" && <DealerCard key="new" onClose={() => setOpen(null)} onSaved={(d) => { reload(); setOpen(d.id); }} />}
-          {chosen && <DealerCard key={chosen.id} dealer={chosen} onClose={() => setOpen(null)} onSaved={reload} />}
+          {chosen && <DealerCard key={chosen.id} dealer={chosen} onClose={() => setOpen(null)} onSaved={() => { reload(); areas.reload(); }} />}
+          {areas.error ? <ErrorBox error={areas.error} onRetry={areas.reload} /> : see && data.length > 0 && (
+            <Card title="Dealers on the map">
+              {see.dealers.length > 0 ? <>
+                <TerritoryMap {...see} onDealer={show} label="Dealers on the map" className="h-[320px] sm:h-[440px]" />
+                <MapLegend items={[{ color: mark.dealer, label: "Registered place; tap it to open the dealer" }, { color: mark.dealer, label: "No registered place: shown in the middle of its markets", shape: "ring" }]} />
+              </> : <p className="text-ink-2">No dealer has a place or a market on the map yet.</p>}
+              {lost.length > 0 && <div className="mt-3" data-testid="no-place"><p className="text-sm text-ink">{lost.length === 1 ? "1 dealer has" : `${lost.length} dealers have`} no registered place. Salesmen start work at the dealer, so set it:</p>
+                <div className="mt-2 flex flex-wrap gap-2">{lost.map((x) => <Button key={x.id} kind="secondary" onClick={() => show(x.id)}>Set the place of {x.name}</Button>)}</div></div>}
+            </Card>)}
           {found.length === 0 ? (
             <Empty title={data.length ? "No dealer found" : "No dealers yet"}>{data.length ? "Try another name, code or mobile number." : "Add the first dealer, or upload a list."}</Empty>
           ) : (
@@ -50,7 +68,7 @@ export default function DealersPage() {
                 testId="dealers"
                 head={["Code", "Name", "Area", "Phone", "Login", "Source", ""]}
                 rows={found.map((d) => [d.code, d.active === false ? `${d.name} (not active)` : d.name, areaOf(d), <span key="p" className="whitespace-nowrap">{d.phone ?? "–"}</span>, d.logins.length ? "Yes" : "No", <TagBadge key="t" tag={d.source_tag} source="Dealer list" />,
-                  <button key="o" className="text-sm text-teal-800 underline" aria-label={`Open ${d.name}`} onClick={() => { setOpen(d.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Open</button>])}
+                  <button key="o" className="text-sm text-teal-800 underline" aria-label={`Open ${d.name}`} onClick={() => show(d.id)}>Open</button>])}
               />
             </Card>
           )}
@@ -133,7 +151,7 @@ function MarketPicker({ dealer, busy, save }: { dealer: Dealer; busy: boolean; s
 function PlaceForm({ dealer, onSaved }: { dealer: Dealer; onSaved: () => void }) {
   const [spot, setSpot] = useState<Spot | null>(dealer.lon != null && dealer.lat != null ? { lon: dealer.lon, lat: dealer.lat, accuracy_m: null, location_source: "pin" } : null);
   const [active, setActive] = useState(dealer.active !== false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!spot); // no place yet: the map is there at once
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function save() {

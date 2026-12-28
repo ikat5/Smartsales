@@ -77,6 +77,7 @@
 .ap-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; font-weight: 600; border-radius: 999px; padding: 3px 10px 3px 8px; white-space: nowrap; }
 .ap-tag[data-tone="wait"] { background: var(--wait-bg); color: var(--wait); }
 .ap-tag[data-tone="bad"] { background: var(--bad-bg); color: var(--bad); }
+.ap-tag[data-tone="navy"] { background: var(--navy-100); color: var(--navy-ink); }
 .ap-tag[data-tone="good"] { background: var(--good-bg); color: var(--good); }
 .ap-dot { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; flex: none; font-size: 14px; font-weight: 700; background: var(--mist); }
 .ap-dot[data-tone="done"] { background: var(--c); color: var(--on-c); }

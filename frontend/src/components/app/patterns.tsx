@@ -93,10 +93,10 @@ export function FigureHead({ label, value, note, children }: { label: React.Reac
 }
 
 /** Yellow after one missed day, red from the second. */
-export function MovedTag({ days }: { days: number }) {
+export function MovedTag({ days, tone }: { days: number; tone?: "wait" }) {
   const { t, lang } = useLang();
   if (days < 1) return null;
-  return <span className="ap-tag" data-tone={days > 1 ? "bad" : "wait"} data-testid="moved"><Glyph name={days > 1 ? "waiting" : "moved"} size={14} />{days > 1 ? digits(t("movedDays", { n: days }), lang) : t("movedYesterday")}</span>;
+  return <span className="ap-tag" data-tone={tone ?? (days > 1 ? "bad" : "wait")} data-testid="moved"><Glyph name={days > 1 ? "waiting" : "moved"} size={14} />{days > 1 ? digits(t("movedDays", { n: days }), lang) : t("movedYesterday")}</span>;
 }
 export function StopDot({ n, state }: { n: number; state: "done" | "now" | "moved" | "left" }) {
   const { lang } = useLang();

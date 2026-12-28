@@ -13,7 +13,7 @@
     <string name="idle">কাজ শুরু হয়নি · Not working. Location is off.</string>
     <string name="on">লোকেশন চালু · Location is on</string>
     <string name="on_sent">লোকেশন চালু, পাঠানো %1$s · Location on, sent %1$s</string>
-    <string name="on_offline">ইন্টারনেট নেই, %1$d পয়েন্ট জমা · No internet, %1$d points kept</string>
+    <string name="on_offline">ইন্টারনেট নেই, এখন লোকেশন রাখা হচ্ছে না (%1$d পয়েন্ট জমা) · No internet, location is not recorded now (%1$d points kept)</string>
     <string name="on_gps_off">ফোনের লোকেশন (GPS) চালু করুন · Turn on location (GPS)</string>
     <string name="ending">শেষ পয়েন্ট পাঠানো হচ্ছে · Sending the last points</string>
     <string name="ended_office">অফিস সময় শেষ, লোকেশন বন্ধ · Office time is over, location is off</string>

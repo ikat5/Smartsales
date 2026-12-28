@@ -77,11 +77,12 @@ def _one(conn, c: CompanyCtx, at: datetime, salesman_id: int) -> dict:
 @router.get("")
 def live(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
     with get_engine().begin() as conn:
+        office = conn.execute(text("select name, st_x(point) lon, st_y(point) lat from dealers where id = :d and company_id = :c and point is not null"), _params(c, today(at))).mappings().first()
         men = _men(conn, c, at)
         for m in men:
             if m["last_at"]:  # a place is shown, so this is a look at it
                 looked(conn, c, m["id"], today(at), at)
-    return {"at": at, "no_contact_min": get_erp_config()["no_contact_min"].value, "salesmen": men}
+    return {"at": at, "no_contact_min": get_erp_config()["no_contact_min"].value, "office": office and dict(office), "salesmen": men}
 
 
 @router.get("/{salesman_id}")

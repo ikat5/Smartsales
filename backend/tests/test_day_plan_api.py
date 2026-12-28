@@ -66,6 +66,12 @@ def w(eng):
         c.execute(text("delete from companies where id = :i"), {"i": x.cid})
 
 
+@pytest.fixture
+def night_rule(monkeypatch):
+    """The rule that a suggestion becomes the plan at night is off for everybody (config `plan_by_itself`); its code stays tested."""
+    monkeypatch.setattr("app.trade.day_plan_store.by_itself", lambda: True)
+
+
 def get(w, who, path, code=200):
     r = cl.get(path, headers=w.h[who])
     assert r.status_code == code, r.text
@@ -102,7 +108,7 @@ def order(w, name, day, status="placed"):
     return oid
 
 
-def test_the_suggestion_is_for_tomorrow_and_nothing_is_saved_before_the_evening(w):
+def test_the_suggestion_is_for_tomorrow_and_nothing_is_saved_before_the_evening(w, night_rule):
     p = get(w, "d1", "/trade/dealer/day-plan")
     assert p["day"] == str(D + timedelta(days=1)) and p["status"] == "suggested"
     assert sorted(names(p, w.sr[0]) + names(p, w.sr[1])) == ["a1", "a2", "a3", "b1"]
@@ -113,7 +119,19 @@ def test_the_suggestion_is_for_tomorrow_and_nothing_is_saved_before_the_evening(
     assert get(w, "d1", "/trade/dealer/day-plan")["status"] == "auto"
 
 
-def test_without_the_dealer_the_salesman_still_gets_a_list_in_the_morning(w):
+def test_a_salesman_sees_no_shops_until_the_dealer_assigns_them(w):
+    clock(D + timedelta(days=1), 8)
+    p = get(w, "d1", f"/trade/dealer/day-plan?day={D + timedelta(days=1)}")
+    assert (p["status"], p["auto_at"]) == ("suggested", None) and len(names(p, w.sr[0]) + names(p, w.sr[1])) == 4
+    t = get(w, "d1", "/trade/dealer/today")
+    assert (t["assigned_today"], t["office"], t["plan_auto_at"]) == (False, False, None)
+    assert get(w, "s1", "/field/sr/today")["market"] is None and get(w, "s1", "/field/sr/routes")["routes"] == []
+    plan(w, (w.sr[0], "A", ["a1", "a2"]), day=D + timedelta(days=1))  # one tap on Assign sends the suggestion
+    assert get(w, "d1", "/trade/dealer/today")["assigned_today"] is True
+    assert [s["name"] for r in get(w, "s1", "/field/sr/routes")["routes"] for s in r["shops"]] == ["a1", "a2"]
+
+
+def test_without_the_dealer_the_salesman_still_gets_a_list_in_the_morning(w, night_rule):
     pay(w, "a2", due_added=300, promised_day=str(D + timedelta(days=1)))
     clock(D + timedelta(days=1), 8)
     assert get(w, "s1", "/field/sr/today")["market"]

@@ -10,13 +10,15 @@ export type LiveMan = {
   last_at: string | null; lon: number | null; lat: number | null; accuracy: number | null; heading: number | null; speed: number | null; source_tag: string | null;
   seen_at: string | null; waiting: number | null; refused: number | null; shops: number; done: number; next_shop: string | null; sold?: number; collected?: number; doubtful?: number;
 };
-export type Live = { at: string; no_contact_min: number; salesmen: LiveMan[] };
+export type Live = { at: string; no_contact_min: number; office?: { name: string; lon: number; lat: number } | null; salesmen: LiveMan[] };
 export type LiveDay = { salesman: LiveMan; map: RouteMap };
 
 export const LIVE_STATE: Record<LiveState, { label: Key; status: Status }> = {
   online: { label: "liveOnline", status: "good" }, no_contact: { label: "liveNoContact", status: "problem" }, not_started: { label: "liveNotStarted", status: "watch" },
   finished: { label: "liveFinished", status: "good" }, off: { label: "liveOff", status: "watch" },
 };
+/** The WhatsApp chat with a phone number of Bangladesh, written with or without the country code. */
+export const whatsApp = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^0/, "880")}`;
 export const minutesSince = (iso: string, now: string | number) => Math.max(0, Math.floor((new Date(now).getTime() - new Date(iso).getTime()) / 60_000));
 
 /** Who has a known place today. `old`: the place is not from now, so the map shows it in grey. */

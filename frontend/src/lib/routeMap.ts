@@ -4,6 +4,7 @@ import { fc, lineFeature } from "./supply";
 export type RouteShop = { id: number; name: string; lon: number; lat: number; area: string | null; visited: boolean; visited_at: string | null; result?: "open" | "ordered" | "no_order" | null; moved_from?: string | null; missed_days?: number; picture?: string | null };
 export type RouteMap = {
   demo: boolean; market: { name: string; lon?: number | null; lat?: number | null; fence: GeoJSON.Geometry | null } | null;
+  start?: { name: string; lon: number; lat: number } | null; // where work starts: the dealer's office, else the market's start point
   shops: RouteShop[]; path: { ts: string; lon: number; lat: number; accuracy?: number | null; heading?: number | null; speed?: number | null }[];
   plan_paths?: number[][][]; visit_path?: number[][]; // along real roads; empty when no road is known
 };
@@ -33,6 +34,7 @@ export const herePoint = (path: RouteMap["path"]) =>
   fc(path.slice(-1).map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: {} })));
 
 /** The place where the day starts. A market can have no shops yet; its map still shows this. */
+export const startOf = (d: Pick<RouteMap, "market" | "start">): RouteMap["market"] => (d.start ? { ...d.start, fence: null } : d.market);
 export const startPoint = (m: RouteMap["market"]) =>
   fc(m?.lon == null || m.lat == null ? [] : [{ type: "Feature", geometry: { type: "Point", coordinates: [m.lon, m.lat] }, properties: { name: m.name } }]);
 

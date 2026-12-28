@@ -66,7 +66,7 @@ async function open(page: Page, role: "company_user" | "dealer" | "sr" | "shop",
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 for (const lang of ["en", "bn"]) for (const [role, path, sign] of [
-  ["dealer", "/dealer/emergencies", "emergency-row"], ["dealer", "/dealer/emergencies?id=4", "em-act"], ["dealer", "/dealer/area", "area-market"], ["dealer", "/dealer/company-account", "account-entries"], ["dealer", "/dealer/settings", "my-holidays"],
+  ["dealer", "/dealer/emergencies", "emergency-row"], ["dealer", "/dealer/emergencies?id=4", "em-act"], ["dealer", "/dealer/area", "area-market"], ["dealer", "/dealer/attendance", "att-man"], ["dealer", "/dealer/company-account", "account-entries"], ["dealer", "/dealer/settings", "my-holidays"],
   ["sr", "/sr/emergency", "my-report"], ["sr", "/sr/me", "my-holidays"], ["company_user", "/company/trade/accounts", "receivables"], ["company_user", "/company/trade/areas", "area-markets"], ["company_user", "/company/trade/holidays", "holidays"], ["company_user", "/company/trade/emergencies", "emergencies"],
 ] as const) test(`${path} fits 360 px (${lang})`, async ({ page }) => {
   const errors: string[] = [];

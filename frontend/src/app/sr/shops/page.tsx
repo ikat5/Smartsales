@@ -21,7 +21,7 @@ import { keepCopy } from "@/lib/outbox";
 import { goodsText } from "@/lib/pastDays";
 import { appBridge, inPhoneApp, oneLang } from "@/lib/phoneApp";
 import { progress, type RouteMap } from "@/lib/routeMap";
-import { dotState, isDone, jobsText, movedCount, nextStop, readyOrders, stopsOf, type Stop } from "@/lib/srDay";
+import { dotState, isDone, lateOrders, movedCount, nextStop, readyOrders, stopsOf, type Stop } from "@/lib/srDay";
 import { initials } from "@/lib/supply";
 import { useApi } from "@/lib/useApi";
 import { useAppWork } from "@/lib/useAppWork";
@@ -58,6 +58,12 @@ export default function DailyWorkPage() {
     const id = setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
     return () => clearInterval(id);
   }, [working, refresh]);
+  const morePlan = plan.reload, waits = !!plan.data && !plan.data.market && !!today.data && !today.data.market;
+  useEffect(() => { // the dealer has not assigned a route: look again, so that it appears by itself
+    if (!waits) return;
+    const id = setInterval(() => { if (document.visibilityState === "visible") { again(); morePlan(); refresh(); } }, 30_000);
+    return () => clearInterval(id);
+  }, [waits, again, morePlan, refresh]);
   const appState = app?.state;
   useEffect(() => { if (appState) { again(); refresh(); } }, [appState, again, refresh]); // the app started or ended the work
 
@@ -87,29 +93,47 @@ export default function DailyWorkPage() {
       <Btn kind="soft" icon="receipt" href="/sr/new-order">{t("shopOrder")}</Btn>
     </AppPage>
   );
-  const market = d?.market ?? plan.data.market?.name ?? "";
+  const market = d?.market ?? plan.data.market?.name ?? "", startAt = d?.start ?? market;
   const next = nextStop(stops), done = stops.filter(isDone), left = stops.filter((s) => !isDone(s)), moved = movedCount(stops);
-  const last = done.map((s) => s.visit_ts).filter(Boolean).sort().at(-1);
-  const row = (s: Stop) => {
-    const now = s.id === next?.id, name = s.name ?? s.owner_name ?? "";
+  const day = dhakaToday(), inDue = stops.filter((s) => (s.owed ?? 0) > 0), late = stops.reduce((n, s) => n + lateOrders(s, day).length, 0);
+  /** What waits at a shop, each kind in its own colour: old due red, late delivery blue, today's delivery green, moved from an earlier day orange. */
+  const tags = (s: Stop) => {
+    const old = lateOrders(s, day).length, now = readyOrders(s).length - old, owed = s.owed ?? 0;
     return (
-      <li key={s.id} data-testid="shop-row" className={now ? "ap-now" : ""}>
-        <Link href={`/sr/shops/visit?shop=${s.id}`} className="flex min-h-[66px] items-center gap-4 py-2" data-testid="open-shop">
-          <StopDot n={stops.indexOf(s) + 1} state={dotState(s, next)} />
-          <span className="min-w-0 flex-1"><span className="ap-name block break-words">{name}</span><span className="ap-detail block break-words">{jobsText(s, lang)}</span>
+      <span className="mt-1 flex flex-wrap gap-1.5">
+        {owed > 0 && <span className="ap-tag" data-tone="bad" data-testid="tag-due"><Glyph name="cash" size={14} />{digits(t("tagDue", { collect: t("jobCollect", { amount: money(owed, lang) }) }), lang)}</span>}
+        {old > 0 && <span className="ap-tag" data-tone="navy" data-testid="tag-late"><Glyph name="truck" size={14} />{digits(t("tagLate", { n: old }), lang)}</span>}
+        {now > 0 && <span className="ap-tag" data-tone="good" data-testid="tag-today"><Glyph name="truck" size={14} />{digits(t("jobDeliver", { n: now }), lang)}</span>}
+        <MovedTag days={s.missed_days ?? 0} tone="wait" />
+      </span>
+    );
+  };
+  const last = done.map((s) => s.visit_ts).filter(Boolean).sort().at(-1);
+  const row = (s: Stop, at?: number, choose?: (shop: number) => void) => {
+    const now = s.id === (at ?? next?.id), name = s.name ?? s.owner_name ?? "";
+    return (
+      <li key={s.id} data-testid="shop-row" className={now ? "ap-now" : "flex items-center gap-1"}>
+        <Link href={`/sr/shops/visit?shop=${s.id}`} className="flex min-h-[66px] min-w-0 flex-1 items-center gap-4 py-2" data-testid="open-shop">
+          <StopDot n={stops.indexOf(s) + 1} state={now ? "now" : dotState(s, null)} />
+          <span className="min-w-0 flex-1"><span className="ap-name block break-words">{name}</span>{!s.only_jobs && <span className="ap-detail block break-words">{t("jobOrder")}</span>}{tags(s)}
             {s.orders?.map((o) => <span key={o.id} className="ap-detail block break-words" data-testid="stop-order"><b className="text-ink">{digits(goodsText(o.items) || o.order_no, lang)}</b> · {money(o.left_total ?? o.total, lang)} · {t(orderStatusKey(o.status))}</span>)}
-            {waiting.has(s.id) && <span className="ap-tag" data-tone="wait" data-testid="shop-waiting"><Glyph name="mobile" size={14} />{t("offShop")}</span>}
-            {now && <MovedTag days={s.missed_days ?? 0} />}</span>
-          {now ? <Photo name={name} path={s.picture} /> : <MovedTag days={s.missed_days ?? 0} />}
+            {waiting.has(s.id) && <span className="ap-tag" data-tone="wait" data-testid="shop-waiting"><Glyph name="mobile" size={14} />{t("offShop")}</span>}</span>
+          {now && <Photo name={name} path={s.picture} />}
         </Link>
+        {choose && !now && !isDone(s) && <button type="button" className="ap-round" aria-label={t("goFirst", { shop: name })} onClick={() => { choose(s.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} data-testid="go-first"><Glyph name="go" size={20} /></button>}
         {now && <div className="-mt-3 text-right"><Link href={`/sr/shops/visit?shop=${s.id}`} className="ap-link">{t(s.status === "open" ? "continueVisit" : "goShop")}</Link></div>}
       </li>
     );
   };
-  const list = !stops.length ? <div data-testid="no-shops"><Empty title={t("noShopsGiven")}>{t("noShopsGivenText")}</Empty></div> : (
+  const list = (at?: number, choose?: (shop: number) => void) => !stops.length ? <div data-testid="no-shops"><Empty title={t("noShopsGiven")}>{t("noShopsGivenText")}</Empty></div> : (
     <section>
       <h2 className="ap-heading">{digits(t("todayShops", { n: stops.length }), lang)}</h2>
       {moved > 0 && <p className="ap-detail">{digits(t("rtSub", { n: stops.length - moved, m: moved }), lang)}</p>}
+      <p className="ap-detail">{t("orderFree")}</p>
+      {(inDue.length > 0 || late > 0) && <div className="flex flex-wrap gap-1.5 py-2" data-testid="old-work">
+        {inDue.length > 0 && <span className="ap-tag" data-tone="bad"><Glyph name="cash" size={14} />{digits(t("sumDue", { amount: money(inDue.reduce((n, s) => n + s.owed!, 0), lang), n: inDue.length }), lang)}</span>}
+        {late > 0 && <span className="ap-tag" data-tone="navy"><Glyph name="truck" size={14} />{digits(t("tagLate", { n: late }), lang)}</span>}
+      </div>}
       <ol>
         {done.length > 0 && (
           <li>
@@ -120,8 +144,8 @@ export default function DailyWorkPage() {
             </button>
           </li>
         )}
-        {showDone && done.map(row)}
-        {left.map(row)}
+        {showDone && done.map((s) => row(s, at))}
+        {left.map((s) => row(s, at, choose))}
       </ol>
     </section>
   );
@@ -151,8 +175,8 @@ export default function DailyWorkPage() {
         {d?.ended_at ? (
           <><div data-testid="work-ended"><h2 className="ap-heading">{t("workEnded")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/day-end" testId="finish-day">{t("finishDay")}</Btn>{app?.state === "idle" && start("startAgain")}</>
         ) : !at ? (
-          <>{place}{!demo && (app ? <><p className="ap-detail">{t("goStart", { market })}</p>{start("startWork")}</> : phoneApp ? <p className="ap-text">{t("nextStartWork", { market })}</p>
-            : <><p className="ap-detail">{t("goStart", { market })}</p><Btn icon="go" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("startWork")}</Btn></>)}</>
+          <>{place}{!demo && (app ? <><p className="ap-detail">{t("goStart", { market: startAt })}</p>{start("startWork")}</> : phoneApp ? <p className="ap-text">{t("nextStartWork", { market: startAt })}</p>
+            : <><p className="ap-detail">{t("goStart", { market: startAt })}</p><Btn icon="go" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("startWork")}</Btn></>)}</>
         ) : goal?.shop ? (
           <>
             {place}
@@ -175,7 +199,7 @@ export default function DailyWorkPage() {
     : !phoneApp && next && <Btn kind="bad" href="/sr/day-end" testId="end-work">{t("endWork")}</Btn>);
 
   if (!route.data?.market || !route.data.shops) return ( // no internet, or a market without a place on the map: the list works without the map
-    <AppPage title={t("dailyWork")} sub={market} intro={`${date}${market ? `, ${market}` : ""}`}>{notes}{step(null)}{end}{list}</AppPage>
+    <AppPage title={t("dailyWork")} sub={market} intro={`${date}${market ? `, ${market}` : ""}`}>{notes}{step(null)}{end}{list()}</AppPage>
   );
   const p = progress(route.data.shops);
   const top = (<div className="flex items-center gap-2">
@@ -186,5 +210,5 @@ export default function DailyWorkPage() {
     </Link>
     <Link href="/sr/emergency" className="ap-round ap-float" aria-label={t("emReport")} data-testid="report-emergency"><span className="text-watch-700"><Glyph name="warn" /></span></Link>
   </div>);
-  return <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={() => { today.reload(); plan.reload(); }} top={top} sheet={(goal) => <div className="space-y-6">{notes}<div>{step(goal)}{end && <div className="pt-2">{end}</div>}</div>{list}</div>} />;
+  return <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={() => { today.reload(); plan.reload(); }} top={top} sheet={(goal, choose) => <div className="space-y-6">{notes}<div>{step(goal)}{end && <div className="pt-2">{end}</div>}</div>{list(goal?.shop?.id, choose)}</div>} />;
 }

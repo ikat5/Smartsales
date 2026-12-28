@@ -15,6 +15,9 @@ export const nextStop = (stops: Stop[]) => stops.find((s) => s.status === "open"
 export const movedCount = (stops: Stop[]) => stops.filter((s) => !!s.moved_from).length;
 export const dotState = (s: Stop, next: Stop | null) => (isDone(s) ? "done" : s.id === next?.id ? "now" : s.moved_from ? "moved" : "left");
 
+/** Accepted orders whose day has passed. */
+export const lateOrders = (s: Stop, today: string) => readyOrders(s).filter((o) => o.delivery_day < today);
+
 /** What there is to do at a shop: "Deliver, collect ৳ 2,400". Without a delivery or a due: take an order. */
 export function jobsText(s: Stop, lang: Lang): string {
   const n = readyOrders(s).length, owes = (s.owed ?? 0) > 0;

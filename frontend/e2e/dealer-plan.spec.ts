@@ -7,7 +7,7 @@ test.use({ viewport: { width: 360, height: 740 }, permissions: ["geolocation"], 
 const shop = (id: number, name: string, more = {}) => ({ id, name, phone: "+8801712345678", market_id: 1, market: "Colony Bazar", owed: 0, promised_day: null, reasons: [], visited: false, ...more });
 const day = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" });
 const PLAN = () => ({
-  day: day(1), status: "suggested", auto_at: `${day(0)}T15:00:00Z`,
+  day: day(0), status: "suggested", auto_at: null,
   markets: [{ id: 1, name: "Colony Bazar", closed_days: [4], haat_days: [], ready: true }, { id: 2, name: "River Bazar", closed_days: [], haat_days: [], ready: false }],
   salesmen: [{ id: 1, name: "Karim", checked_in: false, market_id: 1, shops: [shop(7, "Rahim Store", { owed: 500, promised_day: day(1), reasons: [{ code: "promise_today" }, { code: "goods_arrive" }] }), shop(8, "Second Store")] },
     { id: 2, name: "Jamal", checked_in: false, market_id: null, shops: [] }],
@@ -24,7 +24,8 @@ test("the dealer changes the suggestion and saves it", async ({ page }) => {
     if (r.request().method() === "PUT") { sent.push(r.request().postDataJSON()); return { ...PLAN(), status: "confirmed" }; }
     return { ...PLAN(), status: sent.length ? "confirmed" : "suggested" };
   });
-  await expect(page.getByTestId("plan-status")).toContainText("becomes the plan at 21:00");
+  await expect(page.getByTestId("plan-status")).toContainText(en.planOpen);
+  await expect(page.getByTestId("plan-save")).toHaveText(en.assignRoute);
   await expect(page.getByTestId("plan-of-1")).toContainText(en.whyPromiseToday);
   await page.getByText("Market of Karim", { exact: true }).first().click();
   await expect(page.getByText("River Bazar has no starting point yet")).toBeVisible();
@@ -38,7 +39,7 @@ test("the dealer changes the suggestion and saves it", async ({ page }) => {
   await fits(page);
   await page.getByTestId("plan-save").click();
   await expect(page.getByTestId("plan-status")).toContainText(en.planConfirmed);
-  expect(sent).toEqual([{ day: day(1), salesmen: [{ salesman_id: 1, market_id: 1, shop_ids: [7, 9] }, { salesman_id: 2, market_id: 1, shop_ids: [8] }] }]);
+  expect(sent).toEqual([{ day: day(0), salesmen: [{ salesman_id: 1, market_id: 1, shop_ids: [7, 9] }, { salesman_id: 2, market_id: 1, shop_ids: [8] }] }]);
 });
 
 test("the dealer marks a haat day", async ({ page }) => {

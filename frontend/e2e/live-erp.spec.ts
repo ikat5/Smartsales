@@ -37,7 +37,7 @@ test("management opens a page of each lane at 360 px; simulated numbers carry a 
   await page.getByLabel("Password", { exact: true }).fill(CO.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/company", { timeout: 90_000 });
-  for (const path of ["/company/factory", "/company/trade/reports/sr-orders", "/company/trade/dealers", "/company/field/attendance"]) {
+  for (const path of ["/company/factory", "/company/trade/reports/sr-orders", "/company/trade/dealers", "/company/trade/areas"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible({ timeout: 90_000 });
     await expect(page.locator("[data-tag='simulated']").first(), `${path} shows a simulated badge`).toBeVisible({ timeout: 90_000 });

@@ -4,7 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
 import { hhmm } from "@/lib/tracking";
 
-export type SrToday = { name: string | null; market: string | null; attendance: { status: "on_time" | "late"; checked_in_at: string; distance_m: number } | null; ended_at?: string | null; holiday?: string | null };
+export type SrToday = { name: string | null; market: string | null; start?: string | null; attendance: { status: "on_time" | "late"; checked_in_at: string; distance_m: number } | null; ended_at?: string | null; holiday?: string | null };
 
 /** Checked in or not, when, and whether the work has ended. */
 export function DayState({ d }: { d: SrToday }) {

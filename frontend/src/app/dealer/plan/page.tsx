@@ -7,7 +7,7 @@ import { StopsMap } from "@/components/StopsMap";
 import { AppPage } from "@/components/app/AppPage";
 import { Glyph } from "@/components/app/Glyph";
 import { MenuRow } from "@/components/app/MeParts";
-import { AnswerNeeded, Btn, Foot, MovedTag, PhotoRow, Switch } from "@/components/app/patterns";
+import { AnswerNeeded, Btn, Foot, MovedTag, PhotoRow, Segments, Switch } from "@/components/app/patterns";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/kit/drawer";
 import { StatusPill } from "@/components/kit/status-pill";
 import { Button, Details, Empty, ErrorBox, Field, Loading, Notice, Page, Select, inputCls } from "@/components/ui";
@@ -88,9 +88,11 @@ function Editor({ plan, reload }: { plan: DayPlan; reload: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const draft = edited ?? toDraft(plan), shops = allShops(plan), asks = questions(plan.asks ?? []);
   const free = restOf(plan, draft).filter((s) => `${s.name} ${s.market}`.toLowerCase().includes(find.trim().toLowerCase()));
-  const time = new Date(plan.auto_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
+  const time = plan.auto_at && new Date(plan.auto_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" });
   const m = plan.salesmen.find((x) => x.id === man) ?? plan.salesmen[0], mine = draft[m.id], list = (mine?.shops ?? []).map((id) => shops.get(id)).filter((s) => !!s);
   const moved = movedShops(plan, m.id), q = asks.find((a) => (a.to_salesman_id ?? a.salesman_id) === m.id) ?? asks[0], chosen = open === null ? null : shops.get(open);
+
+  const title = plan.day === today ? `${m.name}: ${t("todayRoute")}` : t("nextRouteOf", { name: m.name });
 
   async function run(act: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -112,7 +114,7 @@ function Editor({ plan, reload }: { plan: DayPlan; reload: () => void }) {
     await api("/trade/dealer/day-plan", { method: "PUT", json: { ...toPlanPayload(plan.day, draft), ...(removed.length ? { removed } : {}) } });
     setEdited(null);
     setWhy({});
-  }, t("planSaved"));
+  }, t(plan.status === "suggested" ? "routeSent" : "planSaved"));
   /** A moved shop leaves the route only with a reason; any other shop goes at once. */
   function remove(s: PlanShop) {
     setOpen(null);
@@ -124,10 +126,11 @@ function Editor({ plan, reload }: { plan: DayPlan; reload: () => void }) {
 
   return (
     <>
+      <div data-testid="plan-status"><Notice kind={edited || plan.status === "suggested" ? "warn" : plan.status === "confirmed" ? "success" : "info"}>{edited ? t("planChanged") : plan.status === "suggested" && !time ? t("planOpen") : say(SAY[plan.status], { time: time ?? "" })}</Notice></div>
       {plan.salesmen.length > 1 && <div role="tablist" aria-label={t("tdMen")} className="ap-tabs">{plan.salesmen.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === m.id} onClick={() => setMan(x.id)} data-testid={`man-${x.id}`}>{x.name}</button>)}</div>}
       <div data-testid={`plan-of-${m.id}`} className="space-y-6">
-        {list.length > 0 && <div className="-mx-5"><StopsMap stops={list} label={t("nextRouteOf", { name: m.name })} /></div>}
-        <div><h2 className="ap-title break-words">{t("nextRouteOf", { name: m.name })}</h2><p className="ap-detail" data-testid="plan-count">{digits(longDay(plan.day, lang), lang)}, {mine ? say("planShops", { n: mine.shops.length }) : t("planOff")}{m.checked_in && `, ${t("planStarted")}`}</p></div>
+        {list.length > 0 && <div className="-mx-5"><StopsMap stops={list} label={title} /></div>}
+        <div><h2 className="ap-title break-words">{title}</h2><p className="ap-detail" data-testid="plan-count">{digits(longDay(plan.day, lang), lang)}, {mine ? say("planShops", { n: mine.shops.length }) : t("planOff")}{m.checked_in && `, ${t("planStarted")}`}</p></div>
         {q && (
           <AnswerNeeded busy={busy} name={isShared(q) ? q.salesman : q.shop} path={shops.get(q.shop_id)?.picture}
             problem={isShared(q) ? say(q.problem === "many" ? "askMany" : "askNoWork", { n: q.n, day: day(q.from_day) }) : say(`ask_${q.problem as "far"}`, { n: q.missed_days })}
@@ -150,7 +153,6 @@ function Editor({ plan, reload }: { plan: DayPlan; reload: () => void }) {
             {list.map((s, i) => <StopRow key={s.id} s={s} n={i + 1} locked={s.visited} onOpen={() => setOpen(s.id)} />)}
           </Reorder.Group></section>}
       </div>
-      <div data-testid="plan-status"><Notice kind={edited ? "warn" : plan.status === "confirmed" ? "success" : "info"}>{edited ? t("planChanged") : say(SAY[plan.status], { time })}</Notice></div>
       <Details summary={say("planRest", { n: restOf(plan, draft).length })}>
         <p className="mb-3 text-ink-2">{t("planRestText")}</p>
         <Field label={t("planFind")}><input type="search" className={inputCls} value={find} onChange={(e) => setFind(e.target.value)} data-testid="plan-find" /></Field>
@@ -170,7 +172,7 @@ function Editor({ plan, reload }: { plan: DayPlan; reload: () => void }) {
         {plan.markets.map((k) => <MarketDays key={k.id} m={k} onSaved={reload} />)}
       </Details>
       <MenuRow icon="calendar" label={t("rsTitle")} href="/dealer/settings" />
-      <Foot>{problem && <div className="mb-2"><ErrorBox error={problem} /></div>}<Btn onClick={save} loading={busy} disabled={plan.status === "confirmed" && !edited} testId="plan-save">{t("saveRoute")}</Btn></Foot>
+      <Foot>{problem && <div className="mb-2"><ErrorBox error={problem} /></div>}<Btn onClick={save} loading={busy} disabled={plan.status === "confirmed" && !edited} testId="plan-save">{t(plan.status === "suggested" ? "assignRoute" : "saveRoute")}</Btn></Foot>
 
       <Drawer open={!!chosen} onOpenChange={(o) => { if (!o) setOpen(null); }} showSwipeHandle>
         <DrawerContent lang={lang}><DrawerHeader><DrawerTitle className="ap-heading">{chosen?.name}</DrawerTitle></DrawerHeader>
@@ -230,14 +232,15 @@ function HandOver({ plan, onMoved }: { plan: DayPlan; onMoved: () => void }) {
 export default function DealerPlanPage() {
   const { t, lang } = useLang();
   const today = dhakaToday();
-  const [day, setDay] = useState(() => addDays(today, 1));
+  const [day, setDay] = useState(today);
   const { data, error, reload } = useApi<DayPlan>(`/trade/dealer/day-plan?day=${day}`);
   if (data && data.day === day && !data.salesmen.length) return <Page title={t("dayPlan")}><Empty title={t("planNoMen")}>{t("planNoMenText")}</Empty></Page>;
   return (
-    <AppPage title={t("dayPlan")} back="/dealer" ready={!!data || !!error}
+    <AppPage title={t("assignRoute")} back="/dealer" ready={!!data || !!error}
       action={<label className="relative mr-3 flex min-h-12 items-center gap-2 font-semibold"><Glyph name="calendar" size={20} />{digits((readableDay(day, today, lang) || day).split(", ").at(-1)!, lang)}<input type="date" aria-label={t("planDay")} className="absolute inset-0 opacity-0" min={today} max={addDays(today, 7)} value={day} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* an old browser opens it by itself */ } }} onChange={(e) => isDay(e.target.value) && setDay(e.target.value)} data-testid="plan-day" /></label>}>
+      <Segments label={t("planDay")} testId="plan-days" value={day} onChange={setDay} options={[today, addDays(today, 1)].map((d) => ({ value: d, label: digits(readableDay(d, today, lang)!.split(", ")[0], lang) }))} />
       {error ? <ErrorBox error={error} onRetry={reload} /> : !data || data.day !== day ? <Loading what={t("loading")} />
-        : <>{day === today && data.salesmen.length > 1 && <HandOver plan={data} onMoved={reload} />}<Editor key={day} plan={data} reload={reload} /></>}
+        : <>{day === today && data.status !== "suggested" && data.salesmen.length > 1 && <HandOver plan={data} onMoved={reload} />}<Editor key={day} plan={data} reload={reload} /></>}
     </AppPage>
   );
 }

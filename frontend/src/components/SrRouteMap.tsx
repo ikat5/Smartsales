@@ -13,7 +13,7 @@ import { useLang } from "@/lib/i18n";
 import { digits } from "@/lib/order";
 import { minutesSince } from "@/lib/live";
 import { course, glide, rest, type Course } from "@/lib/moving";
-import { nextShop, progress, startPoint, type RouteMap } from "@/lib/routeMap";
+import { nextShop, progress, startOf, startPoint, type RouteMap } from "@/lib/routeMap";
 import { betterWay, distanceText, inView, metres, needWay, roadLine, target, type Way } from "@/lib/wayTo";
 import { fc, lineFeature, markFor } from "@/lib/supply";
 import { fencePoints } from "@/lib/tracking";
@@ -28,7 +28,7 @@ export type Goal = { name: string; shop: RouteMap["shops"][number] | null; way: 
 
 /** The map fills the top of the page: where the SR is now, the road way to the market or the next shop, today's shops and the way walked. `top` floats on it,
  * `sheet` lies below it. Everything else about the map is behind one button. In click mode a tap moves the SR there. */
-export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: RouteMap; working: boolean; reload: () => void; onMoved: () => void; top: React.ReactNode; sheet: (goal: Goal | null) => React.ReactNode }) {
+export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: RouteMap; working: boolean; reload: () => void; onMoved: () => void; top: React.ReactNode; sheet: (goal: Goal | null, choose: (shop: number) => void) => React.ReactNode }) {
   const { t, lang } = useLang();
   const [map, setMap] = useState<MLMap | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +132,7 @@ export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: Rou
   useEffect(() => { // until the phone has found its position: the market
     if (!map || fitted.current || fittedTo.current) return;
     fitted.current = true;
-    fitTo(map, [...d.shops.map((s) => [s.lon, s.lat] as [number, number]), ...startPoint(d.market).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number]), ...fencePoints(d.market?.fence), ...d.path.map((p) => [p.lon, p.lat] as [number, number])], 40, 16); // one salesman on foot: street level
+    fitTo(map, [...d.shops.map((s) => [s.lon, s.lat] as [number, number]), ...startPoint(startOf(d)).features.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number]), ...fencePoints(d.market?.fence), ...d.path.map((p) => [p.lon, p.lat] as [number, number])], 40, 16); // one salesman on foot: street level
   }, [map, d]);
 
   const wholeRoute = () => {
@@ -143,7 +143,7 @@ export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: Rou
   };
   const done = progress(d.shops);
   const near = ahead && ahead.off < OFF_M ? ahead.share : 1; // on the road the distance shrinks without asking the road server
-  const placeName = goal && (goal.key === "start" ? d.market?.name : goal.name);
+  const placeName = goal?.name;
 
   const choose = (id: number) => { setChosen(id); setFollow("all"); setMore(false); };
   if (!d.market) return null;
@@ -168,7 +168,7 @@ export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: Rou
         <div className="ap-grab" />
         {d.demo && <div className="mb-3"><Notice>{t("demoHelp")}</Notice></div>}
         {problem && <div className="mb-3"><ErrorBox error={problem} /></div>}
-        {sheet(goal && placeName ? { name: placeName, shop: d.shops.find((s) => String(s.id) === goal.key) ?? null, way: wayText } : null)}
+        {sheet(goal && placeName ? { name: placeName, shop: d.shops.find((s) => String(s.id) === goal.key) ?? null, way: wayText } : null, choose)}
         {d.demo && next && <div className="mt-3"><Button size="lg" kind="secondary" loading={busy} testId="demo-next" onClick={() => send("step", { shop_id: next.id })}>{t("demoNext", { shop: next.name })}</Button></div>}
       </div>
       <Drawer open={more} onOpenChange={setMore} showSwipeHandle>

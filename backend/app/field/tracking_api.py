@@ -52,6 +52,12 @@ class EndIn(BaseModel):
     ts: AwareDatetime | None = None  # when Stop was tapped; the phone may have been offline. Default: now
 
 
+def _start(hrs, a, cfg) -> time:
+    """Positions count from the start of the office hours, or from the salesman's own Start work when that is earlier."""
+    first = (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value)
+    return min(first, a["checked_in_at"].astimezone(DHAKA).time()) if a else first
+
+
 def _span(day: date) -> dict:
     return dict(lo=datetime.combine(day, time.min, DHAKA), hi=datetime.combine(day, time.max, DHAKA))
 
@@ -83,8 +89,8 @@ def sr_ping(body: PingIn, c: CompanyCtx = Depends(company_for("sr")), at: dateti
     reply = dict(interval_s=cfg["ping_interval_s"].value)
     with get_engine().begin() as conn:
         hrs = conn.execute(text(HOURS_SQL), dict(cid=c.id, sid=sid, day=day)).mappings().first()
-        why = "work_ended" if ended_at(conn, c.id, sid, day) else drop_reason(at, attendance_of(conn, c.id, sid, day) is not None,
-                          (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value), hrs and hrs["work_end"])
+        a = attendance_of(conn, c.id, sid, day)
+        why = "work_ended" if ended_at(conn, c.id, sid, day) else drop_reason(at, a is not None, _start(hrs, a, cfg), hrs and hrs["work_end"])
         if why:
             return reply | dict(stored=False, reason=why)
         tag = "simulated" if c.is_demo else "real"
@@ -106,7 +112,7 @@ def _store_day(conn, c: CompanyCtx, day: date, points: list[PointIn], at: dateti
     hrs = conn.execute(text(HOURS_SQL), dict(cid=c.id, sid=sid, day=day)).mappings().first()
     a, tag = attendance_of(conn, c.id, sid, day), "simulated" if c.is_demo else "real"
     rule = (a and a["checked_in_at"], ended_at(conn, c.id, sid, day) if a else None,
-            (hrs and hrs["work_start"]) or time.fromisoformat(cfg["work_start"].value), hrs and hrs["work_end"])
+            _start(hrs, a, cfg), hrs and hrs["work_end"])
     keep = sorted((p for p in points if late_point_reason(p.ts, at, *rule) is None), key=lambda p: p.ts)
     if keep:
         # one statement: a batch sent again after a lost reply adds nothing, as its times are already there

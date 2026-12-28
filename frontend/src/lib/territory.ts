@@ -1,11 +1,11 @@
 // Dealer areas and holidays: shapes of /trade/territories and /trade/holidays, and what a page does with them.
 export type Place = { lon: number | null; lat: number | null };
-export type AreaDealer = Place & { id: number; code: string; name: string; active: boolean };
-export type AreaMarket = Place & { id: number; name: string; dealer_id: number | null; shops: number; upazila: string | null; district: string | null };
+export type AreaDealer = Place & { id: number; code: string; name: string; active: boolean; near?: { lon: number; lat: number } | null };
+export type AreaMarket = Place & { id: number; name: string; dealer_id: number | null; shops: number; upazila: string | null; district: string | null; fence?: GeoJSON.Geometry | null };
 export type Kind = "market" | "area" | "upazila" | "district";
 export type Territory = {
   id: number; dealer_id: number | null; dealer: string | null; kind: Kind; name: string; from_day: string; to_day: string | null; origin: string; reason: string | null; published_at: string; published_by: string | null;
-  applied: boolean; boundary: GeoJSON.Polygon | null;
+  applied: boolean; boundary: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
 };
 export type Territories = { dealers: AreaDealer[]; markets: AreaMarket[]; areas: Territory[]; waiting: Territory[]; history: Territory[] };
 export type Why = "area" | "keep" | "near" | "balance" | "far" | "no_place";
@@ -18,6 +18,26 @@ export type MyTerritory = {
   markets: (Place & { id: number; name: string; upazila: string | null; district: string | null; since: string | null; shops: { id: number; name: string; phone: string | null; lon: number | null; lat: number | null }[] })[];
   areas: { id: number; kind: Kind; name: string; from_day: string; applied: boolean; boundary: GeoJSON.Polygon | null }[];
 };
+
+export type MapDealer = { id?: number; lon: number; lat: number; name: string; guess?: boolean; quiet?: boolean };
+export type Zone = { shape: GeoJSON.Geometry; name: string; tone: "mine" | "none" | "quiet" };
+/** What the company's map shows: every working dealer (a registered place, or the middle of its markets as a guess) and each market or area with the name of its dealer.
+ *  `only`: the dealer picked on the page; the others stay, but quiet. */
+export function companyMap(d: Territories, only = 0) {
+  const name = new Map(d.dealers.map((x) => [x.id, x.name]));
+  const tone = (dealer: number | null) => (dealer === null ? "none" as const : only && dealer !== only ? "quiet" as const : "mine" as const);
+  const whose = (place: string, dealer: number | null) => `${place}\n${name.get(dealer ?? 0) ?? "No dealer"}`;
+  return {
+    dealers: d.dealers.filter((x) => x.active).flatMap((x): MapDealer[] => {
+      const at = x.lon != null && x.lat != null ? { lon: x.lon, lat: x.lat } : x.near;
+      return at ? [{ id: x.id, lon: at.lon, lat: at.lat, name: x.name, guess: x.lon == null, quiet: !!only && only !== x.id }] : [];
+    }),
+    dots: d.markets.flatMap((x) => (x.lon != null && x.lat != null && !x.fence ? [{ lon: x.lon, lat: x.lat, name: whose(x.name, x.dealer_id), tone: tone(x.dealer_id) === "quiet" ? "other" as const : x.dealer_id ? "mine" as const : "none" as const }] : [])),
+    zones: [...d.areas.flatMap((x): Zone[] => (x.boundary ? [{ shape: x.boundary, name: whose(x.name, x.dealer_id), tone: tone(x.dealer_id) }] : [])),
+      ...d.markets.flatMap((x): Zone[] => (x.fence ? [{ shape: x.fence, name: whose(x.name, x.dealer_id), tone: tone(x.dealer_id) }] : []))],
+  };
+}
+export const withoutPlace = (d: Territories) => d.dealers.filter((x) => x.active && x.lon == null);
 
 export type Pick = Record<number, number | null>; // market: the dealer chosen on the page, null = nobody
 /** Only the markets whose dealer changes. */
