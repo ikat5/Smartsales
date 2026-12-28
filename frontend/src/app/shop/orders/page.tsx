@@ -23,7 +23,7 @@ export default function ShopOrdersPage() {
   const failed = shop.error ?? orders.error;
   if (failed) return <LoadFailed error={failed} onRetry={() => { shop.reload(); orders.reload(); }} />;
   if (!shop.data || (open && !orders.data)) return <Loading what={t("orders")} />;
-  if (!orders.data?.length) return <AppPage title={t("orders")}><Empty title={t("ordersEmpty")} action={open && <LinkButton href="/shop" size="lg">{t("buy")}</LinkButton>}>{t(open ? "myOrdersEmptyText" : "notYetOrder")}</Empty></AppPage>;
+  if (!orders.data?.length) return <AppPage title={t("orders")}><Empty title={t("ordersEmpty")} action={open && <LinkButton href="/shop/goods" size="lg">{t("buy")}</LinkButton>}>{t(open ? "myOrdersEmptyText" : "notYetOrder")}</Empty></AppPage>;
   const part = (title: Key, rows: ShopOrder[]) => rows.length > 0 && (
     <section><h2 className="ap-heading">{t(title)}</h2><ul>{rows.map((o) => (
       <li key={o.id}><PhotoRow testId="shop-order" href={`/shop/orders/track?order=${o.id}`} name={money(o.total, lang)} lead={o.lines[0] ? <Photo name={o.lines[0].name} path={products?.find((p) => p.id === o.lines[0].product_id)?.picture} /> : <Glyph name="receipt" />}

@@ -45,7 +45,7 @@ export default function DayEndPage() {
   return (
     <div className="ap-dark">
       <div className="ap-head !px-0 !pt-0">
-        <AppBar title={t("endTitle")} back="/sr" />
+        <AppBar title={t("endTitle")} back="/sr/shops" />
         <div className="mx-auto flex max-w-[600px] items-center gap-5 px-6 pb-2 pt-2">
           <Ring done={d.visited} all={d.planned} size={116} color="var(--sun-500)" track="var(--ring-track)"><span className="ap-stat">{digits(`${pct}%`, lang)}</span></Ring>
           <div className="min-w-0"><h2 className="ap-stat" data-testid="end-count">{digits(t("endOf", { done: d.visited, n: d.planned }), lang)}</h2><p className="ap-text opacity-85">{t("endSold", { amount: money(d.sold, lang) })}</p>{d.collected > 0 && <p className="ap-text opacity-85">{t("endTook", { amount: money(d.collected, lang) })}</p>}</div>

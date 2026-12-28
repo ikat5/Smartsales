@@ -61,7 +61,7 @@ test("every new page fits 360 px in both languages", async ({ page }) => {
   for (const lang of ["bn", "en"]) {
     for (const [role, path, seen] of [
       ["dealer", "/dealer", "waiting"], ["dealer", "/dealer/stock", "stock-row"], ["dealer", "/dealer/account", "shop-row"], ["dealer", "/dealer/account?shop=7", "entry"], ["dealer", "/dealer/account/order?shop=7", "product-row"],
-      ["dealer", "/dealer/closings", "closing"], ["dealer", "/dealer/returns", "decide"], ["sr", "/sr/closing", "book-cash"], ["sr", "/sr/deliver?order=1", "delivery-form-1"], ["shop", "/shop/account", "entry"], ["shop", "/shop", "product-row"], ["sr", "/sr/verify/new", "register-send"],
+      ["dealer", "/dealer/closings", "closing"], ["dealer", "/dealer/returns", "decide"], ["sr", "/sr/closing", "book-cash"], ["sr", "/sr/deliver?order=1", "delivery-form-1"], ["shop", "/shop/account", "entry"], ["shop", "/shop", "tile"], ["shop", "/shop/goods", "product-row"], ["sr", "/sr", "tile"], ["sr", "/sr/verify/new", "register-send"],
     ] as const) {
       await open(page, role, path, [], {}, lang);
       await expect(page.getByTestId(seen).first()).toBeVisible();

@@ -14,7 +14,7 @@ export default function MonthPage() {
   if (!d) return <Loading what={t("moTitle")} />;
   const n = (v: number) => digits(String(v), lang);
   return (
-    <Page title={t("moTitle")} back={{ href: "/sr", label: t("today") }}>
+    <Page title={t("moTitle")} back={{ href: "/sr", label: t("homeTab") }}>
       <Card>
         <dl className="grid grid-cols-2 gap-4" data-testid="month-sums">
           {([["moVisits", n(d.visits)], ["moOrders", n(d.visits_with_order)], ["moSold", money(d.amount, lang)], ["moMoney", money(d.collected, lang)]] as [Key, string][]).map(([k, v]) => (

@@ -16,6 +16,8 @@ export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/news": { unread: 0, items: [] },
   "/shops/me/refill": { needed: 3, products: [] },
   "/shops/me/orders/9/invoices": { order: { order_no: "261220-9", order_day: "2026-12-20", shop: "Rahim Store", owner_name: "Rahim", shop_phone: null, dealer: "D1", dealer_phone: null, dealer_address: null, company: "Test company", source_tag: "simulated" }, invoices: [{ number: "261220-9/1", at: "2026-12-21T05:00:00Z", lines: [{ product_id: 1, sku: "S", name: "Soap", qty: 2, unit_price: 10.5, amount: 21 }], total: 21, paid: 10, method: "cash" }] },
+  "/field/sr/history": { days: [{ day: "2026-12-19", planned: 10, visited: 8, orders: 3, sold: 2400, collected: 900 }, { day: "2026-12-20", planned: 10, visited: 5, orders: 2, sold: 1200, collected: 0 }] },
+  "/field/sr/history/2026-12-20": { day: "2026-12-20", visits: [{ id: 1, shop_id: 7, shop: "Rahim Store", at: "2026-12-20T04:00:00Z", left_at: null, productive: false, outcome: "no_need" }], orders: [], missed: [] },
   "/field/sr/month": { month: "2026-12", products: [], amount: 0, visits: 0, visits_with_order: 0, collected: 0 },
   "/trade/dealer/period": { date_from: "2026-12-01", date_to: "2026-12-20", sales: 0, collected: 0, credits: 0, older_dues: 0, orders: 0, cancelled: 0, failed: 0, products: [], shops: [], salesmen: [], money: [] },
   "/trade/overview": { day: "2026-12-20", dealers: [] },

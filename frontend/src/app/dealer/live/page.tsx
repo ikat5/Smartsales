@@ -107,7 +107,7 @@ function Team() {
           <h1 className="ap-name min-w-0 flex-1 truncate">{n("teamWorking", { n: working, all: men.length })}</h1>
         </div></div>
       </div>
-      <div className="ap-sheet"><div className="ap-screen !p-0 space-y-4" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
+      <div className="ap-sheet"><div className="ap-screen !px-0 !pt-0 space-y-4" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
         {live.error && <ErrorBox error={live.error} onRetry={live.reload} />}
         {day.error && <ErrorBox error={day.error} onRetry={day.reload} />}
         {!man ? <ul>{men.map((m) => (

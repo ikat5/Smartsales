@@ -112,9 +112,9 @@ test("the salesman goes on, and hands over no more than he holds", async ({ page
   await expect.poll(() => sent[1]).toEqual({ method: "POST", path: "/field/sr/emergencies/4/transfers", body: { lines: [{ product_id: 1, qty: 4 }], cash: 200, to_salesman_id: 6, client_key: expect.any(String) } });
 });
 
-test("an open emergency on the first page leaves the main button free", async ({ page }) => {
+test("an open emergency on the daily page leaves the main button free", async ({ page }) => {
   const stop = { id: 7, name: "Rahim Store", lon: 91.87, lat: 24.9, area: "Ward 1", visited: false, visited_at: null };
-  await open(page, "sr", "/sr", [], { "/field/sr/today": { name: "Kamal", market: "Colony Bazar", attendance: { status: "on_time", checked_in_at: AT, distance_m: 5 }, ended_at: null },
+  await open(page, "sr", "/sr/shops", [], { "/field/sr/today": { name: "Kamal", market: "Colony Bazar", attendance: { status: "on_time", checked_in_at: AT, distance_m: 5 }, ended_at: null },
     "/field/sr/route-map": { demo: false, market: { name: "Colony Bazar", fence: null }, shops: [stop], path: [] }, "POST /field/sr/directions": { km: 1.2, minutes: 3, kind: "road", path: [[91.8687, 24.8949], [91.87, 24.9]] } });
   await expect(page.getByText(/1[.]2 km/)).toBeVisible();
   await expect(page.getByTestId("emergency-line")).toContainText(en.emt_tyre);

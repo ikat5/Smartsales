@@ -83,3 +83,5 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Claim of a shop** | An owner says a shop in the list is theirs. It gives nothing until the dealer has checked it. | `shop_applications.claim_shop_id` |
 | **Emergency** | A salesman's report that the work is stopped or hard: breakdown, accident, blocked road and others. | `emergencies` |
 | **Stock or cash transfer** | Goods or cash from one salesman to another in an emergency. It counts only after the other one confirms. | `emergency_transfers` |
+| **Daily work** | The salesman's page of the day: date, map, next step, today's shops with their orders, Start and End work. | `frontend/src/app/sr/shops/page.tsx` |
+| **Order for a shop** | An order a salesman writes for a shop of the dealer without a visit. The dealer answers it. | `app/field/history_api.py` |

@@ -21,7 +21,7 @@ await ctx.route("**/api/**", (r) => { const p = new URL(r.request().url()).pathn
 await ctx.addInitScript(([l, th]) => { localStorage.setItem("ss_lang", l); localStorage.setItem("salesgate-theme", th); localStorage.setItem("ss_token", "t"); localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "sr", company_id: "c", company_slug: "c", salesman_id: 1 })); }, [lang, theme]);
 await Promise.all(Object.entries(pages).filter(([n]) => !only || only.split(",").includes(n)).map(async ([n, u]) => {
   const p = await ctx.newPage(); p.on("pageerror", (e) => console.log(n, "ERROR", e.message.slice(0, 200)));
-  await p.goto("http://localhost:3000" + u); await p.waitForTimeout(3500);
+  await p.goto((process.env.BASE ?? "http://localhost:3000") + u); await p.waitForTimeout(3500);
   if (n === "why") { await p.getByTestId("ask-why").click(); await p.waitForTimeout(300); }
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) console.log(n, "too wide by", wide);
   await p.screenshot({ path: `${S}/shots/${n}.png` });

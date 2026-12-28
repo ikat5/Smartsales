@@ -61,15 +61,15 @@ function YourOrder() {
   const failed = shop.error ?? products.error ?? (again ? orders.error : null);
   if (failed) return <LoadFailed error={failed} onRetry={() => { shop.reload(); products.reload(); orders.reload(); }} />;
   if (!shop.data || !ready || (open && !products.data)) return <Loading what={t("yourOrder")} />;
-  if (!open || !products.data) return <AppPage title={t("yourOrder")} back="/shop"><Empty title={t("notYetOrder")} action={<LinkButton href="/shop" size="lg">{t("myShop")}</LinkButton>} /></AppPage>;
+  if (!open || !products.data) return <AppPage title={t("yourOrder")} back="/shop"><Empty title={t("notYetOrder")} action={<LinkButton href="/shop/goods" size="lg">{t("myShop")}</LinkButton>} /></AppPage>;
   const lines = reviewLines(cart, products.data), total = cartTotal(cart, products.data), picture = new Map(products.data.map((p) => [p.id, p.picture]));
   const over = cartOver(account?.credit_limit, account?.owed, (orders.data ?? []).filter(isOpenOrder).reduce((s, o) => s + o.total, 0), cart, products.data);
   return (
-    <AppPage title={t("yourOrder")} back="/shop">
+    <AppPage title={t("yourOrder")} back="/shop/goods">
       {dropped.length > 0 && <Notice kind="warn">{t("againDropped", { names: dropped.join(", ") })}</Notice>}
       {!lines.length ? <Empty title={t("cartEmpty")} /> : <ul data-testid="review-lines">{lines.map((l) => <li key={l.id}><PhotoRow name={l.name} strong={money(l.amount, lang)} photo={{ name: l.name, path: picture.get(l.id), size: 64 }}
         right={<Stepper product={l.name} qty={l.qty} onChange={(n) => change(setQty(cart, l.id, Math.min(n, 10_000)))} />} /></li>)}</ul>}
-      <MenuRow icon="plus" label={t("moreGoods")} href="/shop" testId="more-goods" />
+      <MenuRow icon="plus" label={t("moreGoods")} href="/shop/goods" testId="more-goods" />
       <Refill path="/shops/me/refill" cart={cart} onChange={change} />
       {lines.length > 0 && <div className="flex items-baseline justify-between gap-3"><h2 className="ap-heading">{t("totalWord")}</h2><b className="ap-title" data-testid="total">{money(total, lang)}</b></div>}
       {over > 0 && <Notice kind="warn"><span data-testid="limit-over">{t("limitOver", { amount: money(over, lang), limit: digits(money(account?.credit_limit ?? 0, lang), lang) })}</span></Notice>}

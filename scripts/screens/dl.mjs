@@ -40,7 +40,7 @@ await ctx.route("**/api/**", (r) => { const u = new URL(r.request().url()), p = 
 await ctx.addInitScript(([l, th]) => { localStorage.setItem("ss_lang", l); localStorage.setItem("salesgate-theme", th); localStorage.setItem("ss_token", "t"); localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "dealer", company_id: "c", company_slug: "c", dealer_id: 1 })); }, [lang, theme]);
 await Promise.all(Object.entries(pages).filter(([n]) => !only || only.split(",").includes(n)).map(async ([n, u]) => {
   const p = await ctx.newPage(); p.on("pageerror", (e) => console.log(n, "ERROR", e.message.slice(0, 200)));
-  await p.goto("http://localhost:3000" + u); await p.waitForTimeout(4000);
+  await p.goto((process.env.BASE ?? "http://localhost:3000") + u); await p.waitForTimeout(4000);
   if (n === "dmorn") await p.getByTestId("give-man").first().click();
   if (n === "dbuy2") for (const i of [0, 1, 2]) await p.getByTestId("buy-row").nth(i).getByTestId("qty-more").click();
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) console.log(n, "too wide by", wide);

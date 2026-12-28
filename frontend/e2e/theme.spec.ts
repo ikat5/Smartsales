@@ -35,6 +35,9 @@ function collectRoutes(): Entry[] {
   add("/company/trade/reports/daily-trade", "company_user");
   add("/sr/shops/order", "sr");
   add("/sr/month", "sr");
+  add("/sr/history", "sr");
+  add("/sr/new-order", "sr");
+  add("/shop/goods", "shop");
   add("/shop/invoice?order=9", "shop");
   add("/sr/emergency", "sr");
   for (const p of ["messages", "receipts", "report", "morning", "tips", "emergencies", "area", "company-account"]) add(`/dealer/${p}`, "dealer");

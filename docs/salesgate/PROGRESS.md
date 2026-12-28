@@ -1,4 +1,9 @@
-NEXT: the owner tests the live site and app 1.5 on a real phone (an emergency with a video, a report without internet, large system text), and the company enters its holidays.
+NEXT: the owner says yes to the push of `main`; then the new screens are live. After that the owner tries app 1.6 on a real phone: Start work, End work, an order for a shop.
+
+## 2026-12-28, dashboards
+- **Built:** G1 dashboard of the salesman with the graph of past days, G2 daily work on one page, G3 order for a shop without a visit, G4 dashboards of the dealer and the shop owner. App 1.6: Start and End work are buttons of the page.
+- **Pictures:** `screens/shots/home-*.png`, `daily*.png`, `order-*.png`, `history.png`; made by `scripts/screens/home.mjs`.
+- **Found and fixed by the checks:** the last button of a page with a map, and the last rows of the first page, the shop's account and the dealer's live page, lay under the bottom menu.
 
 ## 2026-12-28, additional phase
 - **Built:** F1 payments of dealers, F2 claims without SMS, F3 dealer areas, F4 holidays, F5 emergencies. This also closes C3 and D1.

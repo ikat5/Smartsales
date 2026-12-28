@@ -1,27 +1,29 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { NewsBell } from "@/components/NewsBell";
 import { useSession } from "@/components/Shell";
-import { MenuRow } from "@/components/app/MeParts";
-import { Glyph, type GlyphName } from "@/components/app/Glyph";
+import { DayChart } from "@/components/app/DayChart";
+import { Glyph } from "@/components/app/Glyph";
 import { PersonRing, PhotoRow } from "@/components/app/patterns";
+import { Tiles, type Tile } from "@/components/app/Tiles";
 import { StatusPill } from "@/components/kit/status-pill";
-import { Details, ErrorBox, Loading, Page } from "@/components/ui";
+import { ErrorBox, Loading, Page } from "@/components/ui";
 import { clock } from "@/lib/alerts";
-import { ringTone } from "@/lib/appLook";
+import { longDay, ringTone } from "@/lib/appLook";
 import type { Dealer } from "@/lib/dealers";
 import { curve, questions } from "@/lib/dealerApp";
 import type { DealerToday } from "@/lib/dealerOps";
 import { useLang, type Key } from "@/lib/i18n";
 import { digits, money } from "@/lib/order";
+import { barDay, daysBefore } from "@/lib/pastDays";
 import { useApi } from "@/lib/useApi";
 
-const MORE: [string, GlyphName, Key][] = [["/dealer/morning", "box", "moGoods"], ["/dealer/tips", "check", "tipTitle"], ["/dealer/emergencies", "warn", "emTitle"], ["/dealer/area", "map", "arTitle"], ["/dealer/company-account", "wallet", "caTitle"], ["/dealer/account", "shop", "accounts"], ["/dealer/missed", "route", "mrTitle"], ["/dealer/visits", "warn", "dvTitle"], ["/dealer/returns", "undo", "returns"], ["/dealer/shops", "shop", "shopRequests"], ["/dealer/messages", "bell", "msgTitle"], ["/dealer/receipts", "truck", "rcTitle"], ["/dealer/report", "receipt", "rpTitle"], ["/dealer/cash", "wallet", "cashBook"], ["/dealer/map", "map", "map"], ["/dealer/settings", "me", "meSettings"]];
-
-/** The dealer's first page: today's sales, the four things done every day, the team. What waits comes below, each line with its page. */
+/** The dealer's first page: today's sales, every function as a box, the team, the sales of the week. What waits comes below, each line with its page. */
 export default function DealerTodayPage() {
   const { t, lang } = useLang();
   const { me } = useSession();
+  const [picked, setPicked] = useState<string | null>(null);
   const { data: d, error, reload } = useApi<DealerToday>(me.dealer_id ? "/trade/dealer/today" : null);
   const profile = useApi<Dealer>(me.dealer_id ? `/trade/dealers/${me.dealer_id}` : null).data; // only the name; the page works without it
   if (!me.dealer_id) return <Page title={t("today")}><ErrorBox error={t("dealerNotLinked")} /></Page>;
@@ -43,7 +45,32 @@ export default function DealerTodayPage() {
     ["/dealer/shops", "shopRequests", d.new_shops && n(d.new_shops), false],
     ["/dealer/stock", "tdLow", d.stock.low.length && d.stock.low.slice(0, 3).join(", ") + (d.stock.low.length > 3 ? ` +${n(d.stock.low.length - 3)}` : ""), true],
   ] as [string, Key, string | 0, boolean][]).filter((x): x is [string, Key, string, boolean] => !!x[2]);
-  const quick: [string, GlyphName, Key, number][] = [["/dealer/orders", "receipt", "orders", d.orders.waiting], ["/dealer/buy", "truck", "buyShort", 0], ["/dealer/plan", "route", "routesShort", asks], ["/dealer/closings", "hand", "tabClosing", d.closings]];
+  const tiles: Tile[] = [
+    { href: "/dealer/orders", icon: "receipt", label: t("orders"), tone: "green", count: d.orders.waiting },
+    { href: "/dealer/plan", icon: "route", label: t("routesShort"), tone: "navy", count: asks },
+    { href: "/dealer/closings", icon: "hand", label: t("tabClosing"), tone: "sun", count: d.closings },
+    { href: "/dealer/buy", icon: "truck", label: t("buyShort"), tone: "green" },
+    { href: "/dealer/account", icon: "shop", label: t("accounts"), tone: "navy" },
+    { href: "/dealer/returns", icon: "undo", label: t("returns"), tone: "rose", count: d.returns },
+    { href: "/dealer/morning", icon: "box", label: t("moGoods"), tone: "sun", count: d.morning },
+    { href: "/dealer/report", icon: "book", label: t("rpTitle"), tone: "green" },
+    { href: "/dealer/shops", icon: "plus", label: t("shopRequests"), tone: "navy", count: d.new_shops },
+    { href: "/dealer/messages", icon: "bell", label: t("msgTitle"), tone: "sun", count: d.messages },
+    { href: "/dealer/receipts", icon: "check", label: t("rcTitle"), tone: "green", count: d.receipts },
+    { href: "/dealer/company-account", icon: "wallet", label: t("caTitle"), tone: "navy" },
+    { href: "/dealer/cash", icon: "cash", label: t("cashBook"), tone: "green" },
+    { href: "/dealer/missed", icon: "moved", label: t("mrTitle"), tone: "rose" },
+    { href: "/dealer/visits", icon: "alert", label: t("dvTitle"), tone: "rose", count: d.doubtful },
+    { href: "/dealer/emergencies", icon: "warn", label: t("emTitle"), tone: "rose", count: d.emergencies?.length },
+    { href: "/dealer/area", icon: "map", label: t("arTitle"), tone: "navy" },
+    { href: "/dealer/map", icon: "go", label: t("map"), tone: "green" },
+    { href: "/dealer/tips", icon: "up", label: t("tipTitle"), tone: "sun" },
+    { href: "/dealer/settings", icon: "me", label: t("meSettings"), tone: "navy" },
+  ];
+  const week = (sales?.days ?? []).slice(-7).map((v, i, all) => {
+    const day = daysBefore(d.day, all.length - 1 - i), b = barDay(day, lang);
+    return { key: day, label: `${b.week}\n${b.date}`, title: digits(longDay(day, lang), lang), value: v, text: money(v, lang) };
+  });
   return (
     <div data-ready="1">
       <div className="ap-head relative !pb-24">
@@ -54,10 +81,8 @@ export default function DealerTodayPage() {
         </div>
         {line && <svg viewBox="0 0 360 104" preserveAspectRatio="none" className="ap-curve" aria-hidden><path d={line.area} fill="var(--navy-700)" /><path d={line.line} fill="none" stroke="var(--navy-100)" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>}
       </div>
-      <div className="ap-sheet"><div className="ap-screen !p-0 space-y-7" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
-        <nav aria-label={t("tdMore")} className="grid grid-cols-4 gap-1">
-          {quick.map(([href, icon, key, count]) => <Link key={href} href={href} className="flex min-h-[84px] flex-col items-center gap-2 text-center text-sm font-medium" data-testid="quick"><span className="ap-quick"><Glyph name={icon} />{count > 0 && <b>{n(count)}</b>}</span>{t(key)}</Link>)}
-        </nav>
+      <div className="ap-sheet"><div className="ap-screen !px-0 !pt-0 space-y-7" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
+        <Tiles items={tiles} label={t("homeTab")} />
         {d.holiday && <p className="ap-text text-ink" data-testid="holiday">{t("holToday", { name: d.holiday })}</p>}
         {!!d.emergencies?.length && (
           <section><h2 className="ap-heading">{t("tdProblems")}</h2><ul>
@@ -78,13 +103,13 @@ export default function DealerTodayPage() {
               fact={!m.market ? t("tdMenOff") : !m.checked_in_at ? t("tdMenNot") : digits(t("dayOf", { done: m.visited, n: m.shops }), lang) + (m.ended ? `, ${t("tdMenEnded")}` : "")} right={<Glyph name="right" size={18} />} /></li>)}
           </ul>}
         </section>
+        {week.length > 1 && <section className="space-y-3"><h2 className="ap-heading">{t("salesDays")}</h2><DayChart label={t("salesDays")} bars={week} value={picked} onChange={setPicked} /></section>}
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="ap-heading">{t("tdWaiting")}</h2><Link href="/dealer/plan" className="flex min-h-12 items-center gap-2 text-sm">{t("tdPlan")}<StatusPill status={d.plan_saved ? "good" : "watch"} label={t(d.plan_saved ? "tdPlanSaved" : "tdPlanOpen")} testId="plan-state" /></Link></div>
           {!waiting.length ? <p className="ap-text text-ink-2">{t("tdNothing")}</p> : <ul>
             {waiting.map(([href, key, value, urgent]) => <li key={key}><Link href={href} className="flex min-h-14 items-center justify-between gap-3 py-2" data-testid="waiting"><span className="min-w-0 break-words text-ink">{t(key)}</span><span className={`min-w-0 break-words text-right tabular-nums ${urgent ? "font-bold text-ink" : "text-ink-2"}`}>{value}</span></Link></li>)}
           </ul>}
         </section>
-        <Details summary={t("tdMore")}><nav aria-label={t("tdMore")}>{MORE.map(([href, icon, key]) => <MenuRow key={href} href={href} icon={icon} label={t(key)} />)}</nav></Details>
       </div></div>
     </div>
   );

@@ -47,7 +47,7 @@ export default function ShopAccountPage() {
         {a.promised_day && <p className="ap-text">{t("paysOn", { day: day(a.promised_day) })}</p>}
         <div className="mt-4 pb-2"><Btn icon="hand" onClick={() => setPaying(true)} testId="i-paid">{t("msgPay")}</Btn></div>
       </div></div>
-      <div className="ap-sheet"><div className="ap-screen !p-0 space-y-5" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
+      <div className="ap-sheet"><div className="ap-screen !px-0 !pt-0 space-y-5" style={{ paddingBottom: "calc(24px + var(--menu, 64px))" }}>
         {a.unknown > 0 && <Notice kind="warn">{digits(t("accUnknown", { n: a.unknown }), lang)}</Notice>}
         {!!told.data?.length && <Details summary={digits(t("msgMineN", { n: told.data.length }), lang)}><ul className="space-y-4">{told.data.map((m) => <li key={m.id}><MessageRow m={m} /></li>)}</ul></Details>}
         <section><h2 className="ap-heading">{t("accEntries")}</h2>

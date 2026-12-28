@@ -19,7 +19,7 @@ const J = {
   "/shops/me/account": { owed: 2400, promised_day: "2026-12-31", unknown: 0, credit_limit: null, entries: [e(1, "delivery", "2026-12-24", 1900, 0), e(2, "payment", "2026-12-21", 0, 1500, "cash"), e(3, "return", "2026-12-21", 0, 200, "return"), e(4, "delivery", "2026-12-17", 2200, 0)] },
   "/shops/me/returns": { reasons: [], returns: [] }, "/shops/me/refill": { needed: 3, products: [{ product_id: 4, name: "Milk candy", qty: 6, state: "due", gap_days: 7, since_days: 8, times: 5 }] }, "/shops/me/messages": [],
 };
-const pages = { shome: "/shop", scart: "/shop/buy?again=9", strack: "/shop/orders/track?order=9", sacc: "/shop/account", sorders: "/shop/orders", sme: "/shop/me" };
+const pages = { shome: "/shop/goods", scart: "/shop/buy?again=9", strack: "/shop/orders/track?order=9", sacc: "/shop/account", sorders: "/shop/orders", sme: "/shop/me" };
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1.5 });
 await ctx.route("**/api/**", (r) => { const u = new URL(r.request().url()), p = u.pathname.replace("/api", "");
@@ -28,7 +28,7 @@ await ctx.route("**/api/**", (r) => { const u = new URL(r.request().url()), p = 
 await ctx.addInitScript(([l, th]) => { localStorage.setItem("ss_lang", l); localStorage.setItem("salesgate-theme", th); localStorage.setItem("ss_token", "t"); localStorage.setItem("ss_me", JSON.stringify({ user_id: "u", email: null, role: "shop", company_id: "c", company_slug: "c" })); }, [lang, theme]);
 await Promise.all(Object.entries(pages).filter(([n]) => !only || only.split(",").includes(n)).map(async ([n, u]) => {
   const p = await ctx.newPage(); p.on("pageerror", (e) => console.log(n, "ERROR", e.message.slice(0, 200)));
-  await p.goto("http://localhost:3000" + u); await p.waitForTimeout(4000);
+  await p.goto((process.env.BASE ?? "http://localhost:3000") + u); await p.waitForTimeout(4000);
   if (n === "shome") await p.getByTestId("product-row").first().getByTestId("qty-more").click();
   const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) console.log(n, "too wide by", wide);
   await p.screenshot({ path: `${S}/shots/${n}.png`, fullPage: ["scart"].includes(n) });

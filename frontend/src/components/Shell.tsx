@@ -7,6 +7,7 @@ import { session, type Me, stopPush } from "@/lib/api";
 import { setLang, useLang } from "@/lib/i18n";
 import { SPRING_PILL } from "@/lib/motion";
 import { followEdges } from "@/lib/phoneApp";
+import { useAppWork } from "@/lib/useAppWork";
 import { NAV, activeItem, groupNav, homeFor, jumpTargets, visible, type NavItem } from "@/lib/nav";
 import { RAIL_KEY, parseRail, railValue } from "@/lib/rail";
 import { initials } from "@/lib/supply";
@@ -224,9 +225,9 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
 }
 
 const TAB_ICON: Record<string, GlyphName> = {
-  "/sr": "map", "/sr/shops": "route", "/sr/orders": "receipt", "/sr/closing": "box", "/sr/me": "me",
+  "/sr": "home", "/sr/shops": "route", "/sr/orders": "receipt", "/sr/closing": "box", "/sr/me": "me",
   "/dealer": "home", "/dealer/orders": "receipt", "/dealer/live": "team", "/dealer/stock": "box", "/dealer/dues": "wallet",
-  "/shop": "shop", "/shop/orders": "receipt", "/shop/account": "book", "/shop/me": "me",
+  "/shop": "home", "/shop/goods": "box", "/shop/orders": "receipt", "/shop/account": "book", "/shop/me": "me",
 };
 const ROLE_KEY = { sr: "roleSr", dealer: "roleDealer", shop: "roleShop", production: "roleDealer" } as const;
 
@@ -259,6 +260,7 @@ function AppShell({ role, nav, active, children }: { role: AppRole; nav: NavItem
   const path = usePathname();
   const wide = useWide();
   usePushNews(role);
+  useAppWork(); // the Android app hides its own Start work bar once a page has asked it
   useLayoutEffect(() => { // on <html>, so that drawers and messages outside the page have the look too
     document.documentElement.dataset.app = role;
     const stop = followEdges();

@@ -44,7 +44,7 @@ export function NewsBell({ role }: { role: string }) {
     <Popover open={open} onOpenChange={toggle}>
       <PopoverTrigger aria-label={unread ? `${t("news")}, ${digits(t("newsNew", { n: unread }), lang)}` : t("news")} data-testid="news-bell" className="relative grid h-12 w-12 place-items-center rounded-full">
         <Icon name="bell" />
-        {unread > 0 && <span data-testid="news-count" className="absolute -right-1 -top-1 min-w-5 rounded-full bg-ink px-1 text-center text-xs font-semibold leading-5 tabular-nums text-canvas">{digits(badge(unread), lang)}</span>}
+        {unread > 0 && <span data-testid="news-count" className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-ink px-1 text-center text-xs font-semibold leading-5 tabular-nums text-canvas">{digits(badge(unread), lang)}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" lang={lang} data-testid="news" className="w-[min(24rem,calc(100vw-1.5rem))] gap-0 p-0 text-base">
         <h2 className="border-b border-line px-4 py-3 font-semibold text-ink">{t("news")}</h2>

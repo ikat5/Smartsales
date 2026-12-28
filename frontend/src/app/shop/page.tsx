@@ -4,69 +4,65 @@ import { Suspense, useState } from "react";
 import { MyShop } from "@/components/MyShop";
 import { NewsBell } from "@/components/NewsBell";
 import { useSession } from "@/components/Shell";
+import { DayChart } from "@/components/app/DayChart";
 import { Glyph } from "@/components/app/Glyph";
-import { Foot, Photo, PhotoRow, Stepper, TotalBar } from "@/components/app/patterns";
-import { Empty, Loading, Notice } from "@/components/ui";
-import { useRouter } from "next/navigation";
+import { PhotoRow } from "@/components/app/patterns";
+import { Tiles, type Tile } from "@/components/app/Tiles";
+import { Loading } from "@/components/ui";
+import type { Account } from "@/lib/dealerOps";
+import { orderStatusKey } from "@/lib/delivery";
 import { useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
-import { cartTotal, digits, filterProducts, money, reviewLines, setQty } from "@/lib/order";
-import { orderStatusKey } from "@/lib/delivery";
-import type { MyShop as Mine, ShopOrder, ShopProduct } from "@/lib/shop";
-import { isOpenOrder, oftenFirst } from "@/lib/shopApp";
+import { digits, money } from "@/lib/order";
+import { barDay } from "@/lib/pastDays";
+import type { MyShop as Mine, ShopOrder } from "@/lib/shop";
+import { isOpenOrder } from "@/lib/shopApp";
 import { useApi } from "@/lib/useApi";
 import { useCart } from "@/lib/useCart";
 import { LoadFailed } from "../sr/LoadFailed";
 
-const MOST = 10_000; // pieces of one product in an order, as on the server
-
+/** The shop owner's first page: what is owed, what comes, every function as a box, and the last orders as a graph. */
 function Home({ shop }: { shop: Mine }) {
   const { t, lang } = useLang();
   const { me } = useSession();
-  const router = useRouter();
-  const products = useApi<ShopProduct[]>("/shops/me/products"), orders = useApi<ShopOrder[]>("/shops/me/orders");
-  const { cart, change } = useCart(me.user_id);
-  const [find, setFind] = useState("");
-  if (products.error) return <LoadFailed error={products.error} onRetry={products.reload} />;
-  if (!products.data || (!orders.data && !orders.error)) return <Loading what={t("tabShop")} />;
-  const { list, often } = oftenFirst(products.data, orders.data ?? []), shown = filterProducts(list, find);
-  const chosen = reviewLines(cart, products.data), last = orders.data?.find((o) => o.status !== "cancelled"), coming = orders.data?.find(isOpenOrder);
+  const orders = useApi<ShopOrder[]>("/shops/me/orders"), account = useApi<Account>("/shops/me/account").data; // the boxes work without both
+  const { cart } = useCart(me.user_id);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!orders.data && !orders.error) return <Loading what={t("tabShop")} />;
+  const real = (orders.data ?? []).filter((o) => o.status !== "cancelled"), last = real[0], coming = real.find(isOpenOrder), week = real.slice(0, 7).reverse();
+  const day = (d: string) => digits(readableDay(d, dhakaToday(), lang) || d, lang);
+  const tiles: Tile[] = [
+    { href: "/shop/goods", icon: "box", label: t("buyShort"), tone: "sun" },
+    ...(last ? [{ href: `/shop/buy?again=${last.id}`, icon: "undo", label: t("againTitle"), tone: "green" } as Tile] : []),
+    ...(Object.keys(cart).length ? [{ href: "/shop/buy", icon: "receipt", label: t("yourOrder"), tone: "navy", count: Object.keys(cart).length } as Tile] : []), // the cart, only with goods in it
+    { href: "/shop/orders", icon: "truck", label: t("orders"), tone: "green" },
+    { href: "/shop/account", icon: "wallet", label: t("tabAccount"), tone: "rose" },
+    { href: "/shop/me", icon: "shop", label: t("tabShop"), tone: "navy" },
+  ];
   return (
     <div data-ready="1">
       <div className="ap-head ap-head-round">
         <div className="mx-auto max-w-[600px]">
           <div className="flex min-h-12 items-center justify-between gap-3"><h1 className="ap-title min-w-0 truncate">{shop.shop_name}</h1><NewsBell role="shop" /></div>
-          <label className="ap-search"><Glyph name="search" size={22} /><input type="search" value={find} placeholder={t("whatNeed")} aria-label={t("findProduct")} onChange={(e) => setFind(e.target.value)} data-testid="product-search" /></label>
+          {account && account.owed != null && <Link href="/shop/account" className="block" data-testid="owed"><span className="ap-text block">{t("shOwe")}</span><b className="ap-figure block">{money(account.owed, lang)}</b></Link>}
         </div>
       </div>
-      <div className="ap-screen space-y-5">
-        {coming && !find && <PhotoRow testId="coming" href={`/shop/orders/track?order=${coming.id}`} lead={<span className="ap-quick"><Glyph name="truck" /></span>} name={t(orderStatusKey(coming.status))}
-          fact={digits(`${readableDay(coming.delivery_day, dhakaToday(), lang) || coming.delivery_day}, ${money(coming.total, lang)}`, lang)} right={<Glyph name="right" size={18} />} />}
-        {last && !find && (
-          <Link href={`/shop/buy?again=${last.id}`} className="ap-again" data-testid="again"><span className="min-w-0"><b className="ap-name block">{t("againTitle")}</b><span className="block">{digits(t("nProducts", { n: last.lines.length }), lang)}, {money(last.total, lang)}</span></span>
-            <span className="flex shrink-0 -space-x-5">{last.lines.slice(0, 2).map((l) => <Photo key={l.product_id} name={l.name} path={products.data!.find((p) => p.id === l.product_id)?.picture} size={68} />)}</span></Link>)}
-        {!products.data.length ? <Empty title={t("catalogEmpty")}>{t("catalogEmptyText")}</Empty> : (
-          <section>
-            <h2 className="ap-heading mb-3">{t(find ? "searchFound" : often ? "oftenTitle" : "allGoods")}</h2>
-            {!shown.length && <Notice>{t("nothingFound")}</Notice>}
-            <ul className="grid grid-cols-2 gap-x-3.5 gap-y-5">
-              {shown.map((p) => (
-                <li key={p.id} data-testid="product-row" className="min-w-0">
-                  <div className="ap-goods"><Photo name={p.name} path={p.picture} size={128} /><span><Stepper dark product={p.name} qty={cart[p.id]?.qty ?? 0} onChange={(n) => change(setQty(cart, p.id, Math.min(n, MOST)))} /></span></div>
-                  <div className="mt-2 flex items-start justify-between gap-2"><span className="ap-name min-w-0 break-words">{p.name}</span><b className="ap-name shrink-0">{money(p.price, lang)}</b></div>
-                  {p.mrp != null && <span className="ap-detail block">{t("mrpIs", { price: money(p.mrp, lang) })}</span>}
-                  {p.case_size != null && <span className="ap-detail block">{digits(t("caseOf", { n: p.case_size }), lang)}</span>}
-                  {p.in_stock === false && <span className="ap-detail block font-semibold !text-problem-700" data-testid="in-stock">{t("notInStock")}</span>}
-                </li>))}
-            </ul>
-          </section>)}
-        {chosen.length > 0 && <><div className="h-16" aria-hidden /><Foot><TotalBar count={digits(t("nProducts", { n: chosen.length }), lang)} total={money(cartTotal(cart, products.data), lang)} action={t("reviewWord")} onClick={() => router.push("/shop/buy")} testId="review-order" /></Foot></>}
+      <div className="ap-screen space-y-7 !pt-6">
+        {coming && <PhotoRow testId="coming" href={`/shop/orders/track?order=${coming.id}`} lead={<span className="ap-quick"><Glyph name="truck" /></span>} name={t(orderStatusKey(coming.status))}
+          fact={`${day(coming.delivery_day)}, ${money(coming.total, lang)}`} right={<Glyph name="right" size={18} />} />}
+        <Tiles items={tiles} label={t("homeTab")} />
+        {week.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3"><h2 className="ap-heading">{t("lastOrders")}</h2><Link href="/shop/orders" className="ap-link">{t("seeAll")}</Link></div>
+            <DayChart label={t("lastOrders")} value={picked} onChange={setPicked} bars={week.map((o) => { const b = barDay(o.order_day, lang); return { key: String(o.id), label: `${b.date}\n${b.month}`, title: `${day(o.order_day)}, ${t(orderStatusKey(o.status))}`, value: o.total, text: money(o.total, lang) }; })} />
+          </section>
+        )}
       </div>
     </div>
   );
 }
 
-/** Goods to order. A shop that is not approved yet sees the state of its request here. */
+/** A shop that is not approved yet sees the state of its request here. */
 export default function ShopPage() {
   const { t } = useLang();
   const shop = useApi<Mine>("/shops/me"); // asked anew: the approval may be newer than the sign-in on this phone

@@ -723,3 +723,11 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Not tested:** `live.spec.ts` and `live-erp.spec.ts` (need a login), a real phone, large system text, a message to a closed phone about an emergency.
 - **Live since 2026-12-28, 11:51:** migrations `0015` to `0019` ran on the live database (it was at `0014`), `salesgate-android` was merged into `main` (`cba34b5`) and pushed; pages and endpoints were checked without a login.
 - **App 1.5** (version code 6) was built on expo.dev: https://expo.dev/accounts/ikat5/projects/salesgate-salesman/builds/9adad183-b281-4c30-82aa-1cee2075dfa1
+
+
+## 2026-12-28 · Dashboards in the three apps, daily work, orders for a shop (ikat5 session)
+- **Request:** no permanent "Start work" header; after sign-in a dashboard with boxes in Bangla; daily work with date, map, shops, orders and Start work, and End work only after the start; a graph of past days; a message when the dealer has assigned no shops; the same style for dealer and shop owner; a separate page to find a shop and order for it; a new APK.
+- **Done:** see G1 to G4 in `docs/salesgate/features.json`, decisions in `docs/salesgate/DECISIONS.md`. New endpoints: `GET /field/sr/shops`, `POST /field/sr/shops/{id}/orders`, `GET /field/sr/history`, `GET /field/sr/history/{day}`; the route list also has the goods of each order. App 1.6 (version code 7).
+- **Database:** no change.
+- **Checks:** the server suite has no new failure against the state before; 659 unit tests; browser tests with a faked server: all pass, 15 are skipped by their own rules; types, lint, build; Android unit tests and lint.
+- **Not done:** not on the live site; the owner decides about the push. `live.spec.ts` and `live-erp.spec.ts` were not run (they need a login). Nothing was tried on a real phone, so the new Start work button of the app is tested only with a stand-in for the app.

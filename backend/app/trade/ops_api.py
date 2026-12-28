@@ -196,9 +196,7 @@ def reverse_entry(entry_id: int, body: ReasonIn, c: CompanyCtx = WRITER, at: dat
 def my_shops(c: CompanyCtx = DEALER):
     """The shops of the dealer's markets, to pick one."""
     with get_engine().connect() as conn:
-        return [dict(r) for r in conn.execute(text("""select distinct s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.owner_name, s.closed, s.credit_limit::float8 credit_limit, k.name market from markets k
-            join routes r on r.market_id = k.id join route_shops rs on rs.route_id = r.id join shops s on s.id = rs.shop_id
-            where k.company_id = :c and k.dealer_id = :d order by 2, 1"""), {"c": c.id, "d": c.principal.dealer_id}).mappings()]
+        return shop_orders.dealer_shops(conn, c.id, c.principal.dealer_id)
 
 
 @router.get("/products")

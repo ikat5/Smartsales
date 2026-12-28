@@ -66,7 +66,7 @@ test("a shop sees a suggestion, the stock and its limit while it orders", async 
     if (p === "/shops/me/account") return { owed: 40, promised_day: null, unknown: 0, credit_limit: 100, entries: [] };
     return undefined;
   });
-  await page.goto("/shop");
+  await page.goto("/shop/goods");
   await expect(page.getByTestId("in-stock")).toHaveText(en.notInStock);
   await page.goto("/shop/buy");
   await expect(page.getByTestId("refill")).toHaveCount(1);

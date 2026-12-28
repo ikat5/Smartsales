@@ -26,14 +26,22 @@ def catalog(conn, cid, day: date, dealer_id: int | None = None) -> list[dict]:
     return [{**r, "price": float(r["price"]), "mrp": None if r["mrp"] is None else float(r["mrp"]), "in_stock": None if free is None else free.get(r["id"], 0) > 0} for r in rows]
 
 
+def dealer_shops(conn, cid, dealer_id: int) -> list[dict]:
+    """The shops of the dealer's markets."""
+    return [dict(r) for r in conn.execute(text("""select distinct s.id, coalesce(s.name, s.ext_id) as name, s.phone, s.owner_name, s.closed, s.credit_limit::float8 credit_limit, k.name market from markets k
+        join routes r on r.market_id = k.id join route_shops rs on rs.route_id = r.id join shops s on s.id = rs.shop_id
+        where k.company_id = :c and k.dealer_id = :d order by 2, 1"""), {"c": cid, "d": dealer_id}).mappings()]
+
+
 def check_open(conn, shop_id: int) -> None:
     if conn.execute(text("select closed from shops where id = :s"), {"s": shop_id}).scalar():
         raise HTTPException(409, "This shop is marked as closed. The dealer must open it again before it can order.")
 
 
 def place(conn, cid, shop_id: int, user_id, client_key: str, lines: list[Line], at: datetime, day: date, tag: str, channel: str = "shop_app",
-          confirmed_how: str = "app", dealer_id: int | None = None, later: bool = False) -> int:
-    """Store the order and return its id. The same key again returns the first order. The dealer's own entry (`channel` "dealer") is accepted at once."""
+          confirmed_how: str = "app", dealer_id: int | None = None, later: bool = False, salesman_id: int | None = None) -> int:
+    """Store the order and return its id. The same key again returns the first order. The dealer's own entry (`channel` "dealer") is accepted at once.
+    `salesman_id`: the salesman who took it without a visit; it counts as his order."""
     key = f"{shop_id}:{client_key}"
     _lock(conn, f"shop-order:{key}")
     old = conn.execute(text("select id from orders where company_id = :c and client_key = :k"), {"c": cid, "k": key}).scalar()
@@ -59,14 +67,14 @@ def place(conn, cid, shop_id: int, user_id, client_key: str, lines: list[Line], 
         stock.check_free(conn, cid, way.dealer_id, {x.product_id: x.qty for x in lines})
     oid = conn.execute(text("select nextval(pg_get_serial_sequence('orders', 'id'))")).scalar()
     conn.execute(text("""insert into orders (id, company_id, order_no, shop_id, route_id, dealer_id, order_day, delivery_day, status,
-        client_key, channel, created_by, confirmed_how, source_tag)
-        values (:id, :c, :no, :s, :r, :d, :day, :dd, :st, :k, :ch, :u, :how, :tag)"""),
+        client_key, channel, created_by, confirmed_how, salesman_id, source_tag)
+        values (:id, :c, :no, :s, :r, :d, :day, :dd, :st, :k, :ch, :u, :how, :sr, :tag)"""),
                  dict(id=oid, c=cid, no=order_no(day, oid), s=shop_id, r=way.route_id, d=way.dealer_id, day=day, dd=delivery_day(day),
-                      st=status, k=key, ch=channel, u=user_id, how=confirmed_how, tag=tag))
+                      st=status, k=key, ch=channel, u=user_id, how=confirmed_how, sr=salesman_id, tag=tag))
     conn.execute(text("""insert into order_lines (order_id, product_id, company_id, qty, unit_price, source_tag)
                          values (:o, :p, :c, :q, :pr, :tag)"""),
                  [dict(o=oid, p=x.product_id, c=cid, q=x.qty, pr=price[x.product_id], tag=tag) for x in lines])
-    add_order_event(conn, cid, oid, status, at, user_id, "shop" if channel == "shop_app" else channel, tag)
+    add_order_event(conn, cid, oid, status, at, user_id, {"shop_app": "shop", "salesman": "sr"}.get(channel, channel), tag)
     return oid
 
 

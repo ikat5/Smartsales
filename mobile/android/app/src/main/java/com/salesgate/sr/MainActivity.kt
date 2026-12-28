@@ -60,7 +60,8 @@ fun Context.statusText(s: Store, waiting: Int): String = when {
     else -> getString(R.string.on)
 }
 
-/** Sign-in or shop sign-up, and then the pages of the role from the website. A salesman also gets a bar with Start and Stop work. */
+/** Sign-in or shop sign-up, and then the pages of the role from the website. The pages have Start and Stop work; a bar of the
+ * app has them too, for a salesman whose page is not there (no internet) or does not know them. */
 class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
     private val store get() = (application as App).store
     private val points get() = (application as App).points
@@ -70,6 +71,10 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     private var busy: String? = null // what the salesman waits for
     private var shownWork: Work? = null
     private var afterPermission: (() -> Unit)? = null
+    @Volatile private var workNow = "{}" // read by the page on its own thread
+    private var failed = false // the page did not open
+    private var pageHasWork = false // the open page shows Start and Stop work itself
+    private val barLater = Runnable { showBar(!pageHasWork) }
     private var joining = false // the sign-up page of a new shop is open, nobody is signed in yet
     private var photoAsked: ValueCallback<Array<Uri>>? = null
     private var cameraFile: Uri? = null
@@ -178,7 +183,7 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
 
     private fun showWork() {
         joining = false
-        showPages(bar = role == "sr")
+        showPages()
         if (role == "sr") withLocation(quiet = true) { openPages() } else {
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3) // Android itself stops asking after two refusals
@@ -187,17 +192,27 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         render()
     }
 
-    private fun showPages(bar: Boolean) {
+    private fun showPages() {
         findViewById<View>(R.id.login).visibility = View.GONE
         findViewById<View>(R.id.work).visibility = View.VISIBLE
-        findViewById<View>(R.id.bar).visibility = if (bar) View.VISIBLE else View.GONE
+        showBar(false)
+    }
+
+    private fun showBar(on: Boolean) {
+        findViewById<View>(R.id.bar).visibility = if (on && role == "sr" && !joining && store.token != null) View.VISIBLE else View.GONE
+    }
+
+    /** Without a page that has the buttons after this time, the bar comes. */
+    private fun barIn(ms: Long) {
+        main.removeCallbacks(barLater)
+        main.postDelayed(barLater, ms)
     }
 
     // ---- sign-up of a shop, on the website's page ----
     private fun showJoin() {
         joining = true
         tint(Color.WHITE, Color.WHITE)
-        showPages(bar = false)
+        showPages()
         web.loadUrl(BuildConfig.SERVER + "/join")
     }
 
@@ -308,7 +323,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
     }
 
-    /** What the website may ask the phone (frontend/src/lib/visitProof.ts and phoneApp.ts). Nothing here gives away or changes data. */
+    /** What the website may ask the phone (frontend/src/lib/visitProof.ts and phoneApp.ts). Nothing here gives away data. Start and Stop
+     * do what the buttons of this app do: Stop asks first, and only pages of our own server are opened here. */
     private inner class Bridge {
         /** The newest position of this phone came from a fake-GPS app. The server decides what that means for the visit. */
         @SuppressLint("MissingPermission")
@@ -319,6 +335,19 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             @Suppress("DEPRECATION")
             return if (Build.VERSION.SDK_INT >= 31) l.isMock else l.isFromMockProvider
         }
+
+        /** The state of the work, for a page that shows Start and Stop itself; the event ss_work tells it that this changed. */
+        @JavascriptInterface
+        fun work(): String {
+            main.post { if (!isDestroyed) { pageHasWork = true; showBar(failed) } }
+            return workNow
+        }
+
+        @JavascriptInterface
+        fun startWork() { main.post { if (!isDestroyed && role == "sr" && busy == null && store.work == Work.IDLE) this@MainActivity.startWork() } }
+
+        @JavascriptInterface
+        fun stopWork() { main.post { if (!isDestroyed && busy == null) this@MainActivity.stopWork() } }
 
         /** The colours at the top and the bottom of the page, so that it seems to run on behind the system bars. */
         @JavascriptInterface
@@ -370,7 +399,6 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             }
         }
         web.webViewClient = object : WebViewClient() {
-            private var failed = false
 
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (ours(r.url)) return isSignedOutPage(r.url).also { if (it) webSignedOut() }
@@ -384,14 +412,15 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                 if (isSignedOutPage(u)) webSignedOut() else if (joining && u.path == HOME["shop"]) joined()
             }
 
-            override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { failed = false }
+            override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) { failed = false; pageHasWork = false; barIn(20_000) } // a sleeping server takes long
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fail() }
             override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) fail() }
             override fun onPageFinished(v: WebView, url: String) {
                 if (!failed) findViewById<View>(R.id.page_error).visibility = View.GONE
+                if (!pageHasWork) barIn(5_000)
                 givePushToken()
             }
-            private fun fail() { failed = true; findViewById<View>(R.id.page_error).visibility = View.VISIBLE }
+            private fun fail() { failed = true; showBar(true); findViewById<View>(R.id.page_error).visibility = View.VISIBLE }
         }
     }
 
@@ -483,7 +512,12 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             backgroundTintList = getColorStateList(if (work == Work.IDLE) R.color.go else R.color.stop)
             alpha = if (isEnabled) 1f else 0.5f
         }
-        if (shownWork != null && shownWork != work && store.token != null && work != Work.ENDING) web.reload() // the page shows the new state
+        val now = JSONObject().put("state", work.name.lowercase()).put("busy", busy != null).put("text", busy ?: statusText(store, points.size)).toString()
+        if (now != workNow) {
+            workNow = now
+            if (pageHasWork) web.evaluateJavascript("dispatchEvent(new Event('ss_work'))", null)
+        }
+        if (!pageHasWork && shownWork != null && shownWork != work && store.token != null && work != Work.ENDING) web.reload() // the page shows the new state
         shownWork = work
     }
 

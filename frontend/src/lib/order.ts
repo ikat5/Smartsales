@@ -6,7 +6,7 @@ export type Product = { id: number; name: string; price: number; case_size: numb
 export type Cart = Record<number, { qty: number; refused: boolean }>;
 export type ShopStatus = "open" | "ordered" | "no_order" | null;
 /** An order that is not finished; the salesman brings it and does not write it a second time. */
-export type OpenOrder = { id: number; order_no: string; status: "requested" | "placed" | "part_delivered"; rest_open: boolean; channel: string; delivery_day: string; total: number; left_total?: number };
+export type OpenOrder = { id: number; order_no: string; status: "requested" | "placed" | "part_delivered"; rest_open: boolean; channel: string; delivery_day: string; total: number; left_total?: number; items?: { name: string; qty: number }[] };
 export type Due = { phone: string | null; reasons: Reason[]; owed: number | null; promised_day: string | null; orders: OpenOrder[]; credit_limit?: number | null };
 /** What the shop still gets, in money: after a part delivery that is less than the order. */
 export const toDeliver = (o: Pick<OpenOrder, "total" | "left_total">) => o.left_total ?? o.total;

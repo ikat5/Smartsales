@@ -122,9 +122,9 @@ for (const width of [1280, 360]) {
 
 test("SR pages start in Bangla and remember English", async ({ page }) => {
   await openAs(page, "sr", "/sr");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(bn.today);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(bn.homeTab);
   await page.getByTestId("language").getByText("EN").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.today);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.homeTab);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.today);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.homeTab);
 });

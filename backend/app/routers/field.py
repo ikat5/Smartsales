@@ -18,6 +18,7 @@ from app.field.attendance import attendance_of, check_in_sr, ended_at, today_mar
 from app.field.day_end_api import router as day_end_router
 from app.field.demo_walk import router as demo_router
 from app.field.directions import router as directions_router
+from app.field.history_api import router as history_router
 from app.field.geofence import parse_fence_geojson
 from app.field.breach_api import router as breach_router
 from app.field.orders_api import router as orders_router
@@ -39,6 +40,7 @@ router.include_router(directions_router)  # the road way to the market or a shop
 router.include_router(breach_router)  # C5: breach report
 router.include_router(emergencies_router)  # the salesman cannot go on
 router.include_router(orders_router)  # C3: SR orders, visits, returns
+router.include_router(history_router)  # past days, and an order for a shop without a visit
 router.include_router(day_end_router)  # the salesman finishes the day
 router.include_router(visit_alerts_router)  # C6: visit time settings, report
 

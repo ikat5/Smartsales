@@ -514,5 +514,65 @@
   "blocked": "",
   "evidence": "backend/tests/test_emergencies.py, frontend/e2e/network.spec.ts",
   "notes": ""
+ },
+ {
+  "id": "G1",
+  "title": "Dashboard of the salesman, with the graph of past days",
+  "apps": "salesman",
+  "depends_on": [],
+  "acceptance": [
+   "after sign-in: boxes with Bangla names, each opens its function",
+   "graph of shops visited and sales per day; a day opens its shops and orders",
+   "no permanent Start work bar"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/e2e/dashboards.spec.ts, backend/tests/test_sr_history.py",
+  "notes": "The bar of the Android app stays only when the page did not open, or for app 1.5 and older."
+ },
+ {
+  "id": "G2",
+  "title": "Daily work on one page",
+  "apps": "salesman",
+  "depends_on": [],
+  "acceptance": [
+   "date, route map, shops with the goods of their orders",
+   "Start work; End work only after the start",
+   "says so when the dealer has assigned no shops"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/e2e/dashboards.spec.ts, field-sr.spec.ts, live-work.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "G3",
+  "title": "Order for a shop without a visit",
+  "apps": "salesman, dealer",
+  "depends_on": [],
+  "acceptance": [
+   "search by name, owner, market or phone",
+   "only shops of the own dealer",
+   "sent twice is one order; works without internet",
+   "the dealer answers it"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_sr_history.py, frontend/e2e/dashboards.spec.ts",
+  "notes": "It is not a visit and does not change the visit status."
+ },
+ {
+  "id": "G4",
+  "title": "Dashboards of the dealer and the shop owner",
+  "apps": "dealer, shop owner",
+  "depends_on": [],
+  "acceptance": [
+   "every function as a box, with what waits",
+   "sales of the week; last orders of the shop"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "frontend/e2e/dashboards.spec.ts",
+  "notes": "The goods of the shop owner moved from the first page to /shop/goods."
  }
 ]

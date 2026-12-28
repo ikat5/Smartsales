@@ -8,7 +8,7 @@
   --sun-500: #FFC42E; --sun-100: #FFF1C9; --on-sun: #161A18;
   --paper: #FFFFFF; --mist: #F4F5F2; --hair: #E9EBE7; --ink-3: #8A918D;
   --good: #0B7A43; --good-bg: #E3F4EA; --wait: #9A4B00; --wait-bg: #FFEBD2; --bad: #BE1E2D; --bad-bg: #FDE7E8; --ring-wait: #E08A00; --ring-track: rgba(255, 255, 255, .25);
-  --float: 0 10px 28px rgba(14, 27, 20, .16);
+  --float: 0 10px 28px rgba(14, 27, 20, .16); --navy-ink: var(--navy-700);
   --app-font: "Anek Bangla", sans-serif;
   /* the names the shared parts use */
   --sg-canvas: var(--paper); --sg-surface: var(--paper); --sg-raised: var(--paper); --sg-subtle: var(--mist);
@@ -27,7 +27,7 @@
 :root[data-app].dark {
   --paper: #121513; --mist: #1E2320; --hair: #2A302C; --ink-3: #8A918D;
   --sg-ink: #F4F5F2; --sg-ink-2: #B4BBB6; --sg-ink-3: #B4BBB6; --sg-hairline-strong: #424A45;
-  --green-50: #14281F; --green-100: #1B3A2D; --navy-50: #1A2336; --navy-100: #24314D; --sun-100: #3A2F10;
+  --green-50: #14281F; --green-100: #1B3A2D; --navy-ink: #A9BFF2; --navy-50: #1A2336; --navy-100: #24314D; --sun-100: #3A2F10;
   --good: #5CD494; --good-bg: #12301F; --wait: #FFB866; --wait-bg: #3A2608; --bad: #FF8A93; --bad-bg: #3C1518;
 }
 :root[data-app="sr"].dark { --c: #0A7F5C; --c-text: #5CD4A8; }
@@ -53,7 +53,7 @@
 [lang|="bn"] :is(.ap-text, .ap-detail) { line-height: 1.5; }
 [lang|="bn"] .ap-figure { line-height: 66px; }
 [lang|="bn"] .ap-figure-xl { line-height: 90px; }
-.ap-link { font-size: 15px; font-weight: 700; color: var(--c-text, var(--c)); min-height: 48px; display: inline-flex; align-items: center; gap: 4px; }
+.ap-link { font-size: 15px; font-weight: 700; color: var(--c-text, var(--c)); min-width: 48px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 
 /* Old text classes of pages that keep their layout: never under 14 px in the apps. */
 :root[data-app] main :is(.text-xs, [class*="text-[12px]"], [class*="text-[13px]"]) { font-size: 14px; line-height: 20px; }
@@ -89,6 +89,7 @@
   background: linear-gradient(to top, var(--paper) 66%, transparent); }
 .ap-foot > * { pointer-events: auto; max-width: 600px; margin-inline: auto; }
 .ap-sheet { position: relative; z-index: 2; background: var(--paper); border-radius: 30px 30px 0 0; margin-top: -30px; padding: 20px 20px 0; }
+.ap-map + .ap-sheet { padding-bottom: calc(28px + var(--menu, 64px) + env(safe-area-inset-bottom)); } /* the last button stays above the menu */
 .ap-map .map-box { border: 0; border-radius: 0; }
 .ap-map .map-box .maplibregl-canvas-container { border-radius: 0; }
 .ap-map .maplibregl-ctrl-top-right { top: 72px; }
@@ -204,3 +205,22 @@
 :root[data-app] main :is([data-testid="map-legend"], [data-slot="collapsible"]) { border: 0; background: var(--mist); border-radius: 20px; }
 :root[data-app] main [data-slot="collapsible-trigger"] { min-height: 52px; padding-inline: 16px; font-size: 16px; border-radius: 20px; }
 :root[data-app] main [data-slot="collapsible-content"] { border: 0; padding: 4px 16px 16px; }
+
+/* The first page of an app: its functions as boxes, and the last days as bars. */
+.ap-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 2px; margin: 0 -10px; }
+.ap-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; min-height: 96px; border-radius: 20px; padding: 4px 1px; text-align: center; }
+.ap-tile:active .ap-tile-icon { transform: scale(.94); }
+.ap-tile-icon { position: relative; width: 60px; height: 60px; border-radius: 22px; display: grid; place-items: center; transition: transform 120ms var(--ease-out); }
+.ap-tile-icon[data-tone="green"] { background: var(--good-bg); color: var(--good); }
+.ap-tile-icon[data-tone="navy"] { background: var(--navy-50); color: var(--navy-ink); }
+.ap-tile-icon[data-tone="sun"] { background: var(--wait-bg); color: var(--wait); }
+.ap-tile-icon[data-tone="rose"] { background: var(--bad-bg); color: var(--bad); }
+.ap-tile-icon > b { position: absolute; right: -5px; top: -5px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #BE1E2D; color: #FFFFFF; font-size: 13px; line-height: 22px; text-align: center; }
+.ap-tile-name { font-size: 14px; line-height: 19px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+.ap-today { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; border-radius: 26px; padding: 14px 16px; background: var(--c-soft); }
+.ap-bars { display: flex; margin: 10px -10px 0; }
+.ap-bars > button { flex: 1; min-width: 0; min-height: 48px; border-radius: 14px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 18px; color: var(--sg-ink-2); }
+.ap-bars > button[aria-pressed="true"] { background: var(--mist); color: var(--sg-ink); font-weight: 700; }
+.ap-bar { height: 112px; width: 20px; margin-bottom: 6px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--sg-hairline-strong); }
+.ap-bar > i { width: 100%; border-radius: 4px 4px 0 0; background: var(--c-text, var(--c)); transition: height 300ms var(--ease-out); }
+@media (min-width: 640px) { .ap-tiles { gap: 20px 8px; } }

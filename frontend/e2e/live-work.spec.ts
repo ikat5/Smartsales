@@ -32,7 +32,7 @@ test("a server that wakes up: the page waits, says so, and shows the work withou
     await r.fulfill({ status: 500, contentType: "text/plain", body: "Internal Server Error" });
     return "handled";
   });
-  await page.goto("/sr");
+  await page.goto("/sr/shops");
   await expect(page.getByTestId("waking")).toHaveText(en.waking);
   await expect(page.getByTestId("day-pill")).toBeVisible({ timeout: 12_000 });
   expect(tries).toBe(3);
@@ -43,7 +43,7 @@ test.describe("inside the Android app", () => {
   test("an interrupted day shows what is done and left, and starts nothing twice", async ({ page }) => {
     let checkIns = 0;
     await as(page, "sr", (p) => { if (p.endsWith("/check-in")) checkIns++; return p === "/field/sr/today" ? TODAY : p === "/field/sr/route-map" ? DAY : p === "/field/sr/directions" ? { km: 1, minutes: 3, kind: "road", path: [[START.lon, START.lat], [START.lon, 24.91]] } : undefined; });
-    await page.goto("/sr");
+    await page.goto("/sr/shops");
     await page.getByTestId("map-more").click();
     await expect(page.getByTestId("progress")).toHaveText("2 of 3 shops done (67%), 1 left.");
     await expect(page.getByTestId("interrupted")).toHaveCount(0);
@@ -67,7 +67,7 @@ test("the marker moves along the road: the distance shrinks without a new questi
     if (p === "/field/sr/directions") { asked++; return { km: 1.1, minutes: 10, kind: "road", path: [[START.lon, START.lat], [START.lon, 24.905], [START.lon, 24.91]] }; }
     return p === "/field/sr/today" ? TODAY : p === "/field/sr/route-map" ? DAY : p === "/field/sr/ping" ? { interval_s: 60, stored: true, reason: null } : undefined;
   });
-  await page.goto("/sr");
+  await page.goto("/sr/shops");
   await expect(page.getByTestId("way-km")).toHaveText("1.1 km");
   await context.setGeolocation({ latitude: 24.905, longitude: START.lon, accuracy: 5 });
   await expect(page.getByTestId("way-km")).toHaveText("550 m");

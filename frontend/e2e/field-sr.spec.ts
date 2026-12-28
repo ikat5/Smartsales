@@ -17,6 +17,7 @@ const PLAN = {
   }],
 };
 
+const DAYS = Array.from({ length: 28 }, (_, i) => ({ day: new Date(Date.UTC(2026, 10, 23 + i)).toISOString().slice(0, 10), planned: 6, visited: i % 7, orders: i % 5, sold: i * 900, collected: i * 300 }));
 const TODAY = { value: { name: null as string | null, market: "Colony Bazar", attendance: null as unknown } };
 
 const shop = (id: number, name: string, lon: number) => ({ id, name, lon, lat: 24.9, area: "Ward 1", visited: false, visited_at: null as string | null });
@@ -27,6 +28,9 @@ async function openAs(page: Page, path: string, ended: unknown[] = [], permissio
   await page.route("**/api/**", async (r) => {
     const p = new URL(r.request().url()).pathname.replace("/api", "");
     if (p === "/field/sr/routes") return r.fulfill({ json: PLAN });
+    if (p === "/field/sr/shops") return r.fulfill({ json: [{ id: 7, name: "Rahim Store", owner_name: "Rahim", phone: "01711000001", closed: false, market: "Colony", owed: 500, credit_limit: null }] });
+    if (p === "/field/sr/history") return r.fulfill({ json: { days: DAYS.slice(-Number(new URL(r.request().url()).searchParams.get("days"))) } });
+    if (p.startsWith("/field/sr/history/")) return r.fulfill({ json: { day: p.slice(-10), visits: [{ id: 1, shop_id: 7, shop: "Rahim Store", at: "2026-12-20T03:05:00Z", left_at: null, productive: false, outcome: "no_need" }], orders: [], missed: [{ id: 8, name: "Karim Store", reason: null }] } });
     if (p === "/field/sr/products") return r.fulfill({ json: PRODUCTS });
     if (p === "/field/sr/route-map") return r.fulfill({ json: ROUTE });
     if (p === "/field/sr/today") return r.fulfill({ json: TODAY.value });
@@ -91,7 +95,7 @@ test("check in, open a shop, set two quantities, review and send: 7 taps at 360 
   let taps = 0;
   const tap = async (l: ReturnType<Page["locator"]>) => { taps++; await l.click(); };
   await page.setViewportSize({ width: 360, height: 740 });
-  await openAs(page, "/sr", ended);
+  await openAs(page, "/sr/shops", ended);
   await tap(page.getByTestId("check-in"));
   await expect(page.getByTestId("check-in-reply")).toContainText("সময়মতো");
   await tap(page.getByTestId("go-shop"));
@@ -111,13 +115,13 @@ test("every button, link and field is at least 48 px and every text at least 13 
   await page.setViewportSize({ width: 360, height: 740 });
   for (const lang of ["bn", "en"]) {
     await page.addInitScript((l) => localStorage.setItem("ss_lang", l), lang);
-    for (const path of ["/sr", "/sr/shops", "/sr/shops/visit?shop=7", "/sr/shops/order?visit=5&shop=7", "/sr/collect?shop=7", "/sr/orders", "/sr/me"]) {
+    for (const path of ["/sr", "/sr/history", "/sr/new-order", "/sr/new-order?shop=7", "/sr/shops", "/sr/shops/visit?shop=7", "/sr/shops/order?visit=5&shop=7", "/sr/collect?shop=7", "/sr/orders", "/sr/me"]) {
       await openAs(page, path);
       if (path.includes("/shops/order")) {
         await page.getByTestId("qty-more").first().click(); // shows the box to type in
         const bar = await page.getByTestId("bottom-bar").boundingBox();
         expect(bar && bar.y).toBeGreaterThan(370); // sticky bottom bar in thumb zone
-      } else if (path === "/sr") {
+      } else if (path === "/sr/shops") {
         const bar = await page.getByTestId("check-in").boundingBox();
         expect(bar && bar.y).toBeGreaterThan(370); // main check-in action in thumb zone
       }
@@ -159,7 +163,7 @@ test("review drawer keeps 48 px targets and closes on Escape", async ({ page }) 
 
 test("location denied: the gate shows the steps for Android and iPhone and blocks the page", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await openAs(page, "/sr", [], "denied");
+  await openAs(page, "/sr/shops", [], "denied");
   await expect(page.getByTestId("location-gate")).toContainText(bn.locAndroid1);
   await expect(page.getByTestId("location-gate")).toContainText(bn.locIphone1);
   await expect(page.getByTestId("check-in")).toHaveCount(0);
@@ -184,7 +188,7 @@ test("tap mode: a tap on a shop sends it to the server, and the route shows it a
     TODAY.value = { ...TODAY.value, attendance: { status: "on_time", checked_in_at: "2026-12-20T03:05:00Z", distance_m: 0 } };
     return r.fulfill({ json: { lon: s.lon, lat: s.lat, visit_id: 5 } });
   });
-  await page.goto("/sr");
+  await page.goto("/sr/shops");
   await expect(page.getByText(bn.demoHelp)).toBeVisible();
   await expect(page.getByTestId("check-in")).toHaveCount(0); // the first click checks in
   await page.getByTestId("map-more").click();
@@ -204,11 +208,11 @@ test("wide screen: the SR pages are listed on the left and the header names the 
   await page.setViewportSize({ width: 1280, height: 800 });
   await openAs(page, "/sr/shops");
   const side = page.getByTestId("role-sidenav");
-  await expect(side.getByRole("link", { name: bn.today })).toBeVisible();
-  await expect(side.getByRole("link", { name: bn.tabRoute, exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByTestId("role-page-title")).toHaveText(bn.tabRoute);
-  await side.getByRole("link", { name: bn.today }).click();
-  await expect(page.getByTestId("role-page-title")).toHaveText(bn.today);
+  await expect(side.getByRole("link", { name: bn.homeTab })).toBeVisible();
+  await expect(side.getByRole("link", { name: bn.dailyWork, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("role-page-title")).toHaveText(bn.dailyWork);
+  await side.getByRole("link", { name: bn.homeTab }).click();
+  await expect(page.getByTestId("role-page-title")).toHaveText(bn.homeTab);
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(side).toBeHidden();
   await expect(page.getByRole("navigation", { name: bn.tabs })).toBeVisible();
@@ -222,7 +226,7 @@ test.describe("inside the Android app", () => {
     await openAs(page, "/signin");
     await page.route("**/api/field/sr/ping", (r) => { gps++; return r.fulfill({ json: {} }); });
     await page.route("**/api/field/sr/route-map", (r) => r.fulfill({ json: { demo: true, market: { name: "Panshi", lon: 91.87, lat: 24.9, fence: null }, shops: [], path: [{ ts: "2026-12-20T03:05:00Z", lon: 91.87, lat: 24.9 }, { ts: "2026-12-20T03:06:00Z", lon: 91.871, lat: 24.9 }] } }));
-    await page.goto("/sr");
+    await page.goto("/sr/shops");
     await expect(page.getByText(bn.nextStartWork.replace("{market}", "Colony Bazar"))).toBeVisible();
     await expect(page.getByTestId("map")).toBeVisible();
     await expect(page.getByTestId("check-in")).toHaveCount(0);
@@ -248,7 +252,7 @@ for (const ua of ["browser", "Android app"]) test.describe(`far from the market,
       asked.push(b);
       return r.fulfill({ json: b.shop_id ? { km: 0.85, minutes: 2, kind: "road", path: [[b.lon, b.lat], [88.875, 25.945]] } : { km: 3.08, minutes: 4, kind: "road", path: [[b.lon, b.lat], [88.86, 25.938], [88.87, 25.94]] } });
     });
-    await page.goto("/sr");
+    await page.goto("/sr/shops");
     await expect(page.getByTestId("way")).toContainText("Panshi");
     await expect(page.getByTestId("way-km")).toHaveText("3.1 km");
     expect(asked[0]).toEqual({ lon: 88.856, lat: 25.931, shop_id: null });

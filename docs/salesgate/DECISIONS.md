@@ -45,3 +45,11 @@ The owner answered the open questions: payments of dealers are recorded, there i
 - A dealer can still enter leave for a salesman. That is not a holiday.
 - **Where reporting is on the salesman's first page:** a round button at the top. A line above the next shop pushed the main button under the menu; the line now shows only when a report is open or goods wait to be counted.
 - **Video evidence** is at most 8 MB. App 1.5 offers the camera for a short video of low quality; app 1.4 offers photos only.
+
+## Dashboards (2026-12-28)
+- **First page of each app** is a grid of boxes, eight at first and the rest behind "See more". The dealer's list "Other pages" and its four quick buttons became these boxes. The shop owner's goods moved to their own page and menu entry.
+- **Salesman:** the map, the next step and the list of shops are one page, "Daily work". The map alone is no page any more.
+- **Start and End work** are buttons of the page. The Android app does the work behind them and still asks before it stops. Its own bar comes back when the page does not open, or when the page does not know these buttons, so work can always be stopped. The new app therefore also works with the old website.
+- **End work and Finish day** stay two things: the first stops the location, the second gives the reasons for missed shops.
+- **An order for a shop without a visit** has the salesman's name on it, needs a "yes" of the shop in person or by phone, and waits for the dealer's answer. It counts in the salesman's sales of that day, not as a visit.
+- **Sales of a past day** are the value of the orders the salesman took that day, without cancelled ones: the same rule as on the day-end page.

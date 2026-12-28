@@ -164,7 +164,7 @@ export function SrRouteMap({ d, working, reload, onMoved, top, sheet }: { d: Rou
           <button type="button" className="ap-round" aria-label={t("mapMore")} data-testid="map-more" onClick={() => setMore(true)}><Glyph name="more" /></button>
         </div>
       </div>
-      <div className="ap-sheet pb-[calc(88px+env(safe-area-inset-bottom))]" data-testid="today-sheet">
+      <div className="ap-sheet" data-testid="today-sheet">
         <div className="ap-grab" />
         {d.demo && <div className="mb-3"><Notice>{t("demoHelp")}</Notice></div>}
         {problem && <div className="mb-3"><ErrorBox error={problem} /></div>}
