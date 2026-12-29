@@ -766,3 +766,4 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Not done:** not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.
 - **Known limits:** a purchase from the company is valued at the trade price, because there is no separate company price. New data appears by asking again every 10 seconds, not by push.
 - **Live since 2026-12-30, 02:06:** migration `0021` ran on the live database, `salesgate-android` was merged into `main` (`51adcfd`) and pushed to both remotes. The new pages answer and the new endpoints ask for a sign-in; nothing was checked with a login.
+- **2026-12-30, after the release:** GitHub issues #236 to #253 were closed with a pointer to the evidence. `CLAUDE.md` now holds the project context, the current state and the rule to update both after every piece of work.
