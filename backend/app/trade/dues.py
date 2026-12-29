@@ -25,12 +25,12 @@ PROMISE = """(select max(g.promised_day) from shop_ledger g where g.company_id =
 ROWS_SQL = """
         select 'delivery' kind, o.id, o.shop_id, v.delivered_at at, (v.delivered_at at time zone 'Asia/Dhaka')::date as day, o.order_no,
                (select coalesce(sum(l.delivered_qty * l.unit_price), 0) from order_lines l where l.order_id = o.id) debit, v.amount_collected credit,
-               null method, null note, null reverses_id, false reversed, null salesman
+               null method, null note, null reverses_id, false reversed, null salesman, null reference
         from deliveries v join orders o on o.id = v.order_id left join routes r on r.id = o.route_id left join markets k on k.id = r.market_id
         where v.company_id = :c and (cast(:s as bigint) is null or o.shop_id = :s) and coalesce(o.dealer_id, k.dealer_id) = :d
         union all select case when g.reverses_id is not null then 'reversal' when g.method in ('return', 'adjust') then g.method when g.paid <> 0 then 'payment' else 'older_due' end,
                g.id, g.shop_id, coalesce(g.at, g.day::timestamp at time zone 'Asia/Dhaka'), g.day, null, g.due_added, g.paid, g.method, g.note, g.reverses_id,
-               exists (select 1 from shop_ledger z where z.reverses_id = g.id), coalesce(m.name, m.ext_id)
+               exists (select 1 from shop_ledger z where z.reverses_id = g.id), coalesce(m.name, m.ext_id), g.reference
         from shop_ledger g left join salesmen m on m.id = g.salesman_id
         where g.company_id = :c and (cast(:s as bigint) is null or g.shop_id = :s) and g.dealer_id = :d and (g.paid <> 0 or g.due_added <> 0) order by at, kind, id"""
 
@@ -45,6 +45,7 @@ class EntryIn(BaseModel):
     method: Method = "cash"
     advance: bool = False  # the shop pays more than it owes, on purpose
     promised_day: date | None = None
+    reference: str | None = Field(None, max_length=64)  # transaction number of a wallet or a bank
     note: str | None = Field(None, max_length=500)
     client_key: str | None = Field(None, min_length=8, max_length=64)
 
@@ -101,15 +102,19 @@ def add_entry(conn, cid, dealer_id: int, shop_id: int, e: EntryIn, day: date, at
         if e.promised_day and e.paid >= before:
             raise HTTPException(422, "Nothing is left to pay, so no payment day is needed.")
         new = conn.execute(text("""insert into shop_ledger (company_id, dealer_id, shop_id, day, paid, due_added, promised_day, note, client_key,
-            entered_by, entered_role, source_tag, at, method, salesman_id) values (:c, :d, :s, :day, :paid, :due, :pd, :n, :k, :u, :r, :t, :at, :m, :sr) returning id"""),
+            entered_by, entered_role, source_tag, at, method, salesman_id, reference) values (:c, :d, :s, :day, :paid, :due, :pd, :n, :k, :u, :r, :t, :at, :m, :sr, :ref) returning id"""),
                            p | dict(day=day, paid=e.paid, due=e.due_added, pd=e.promised_day, n=e.note or None, k=e.client_key, u=user_id,
-                                    r=role, t=tag, at=at, m=e.method if e.paid else None, sr=salesman_id)).scalar()
+                                    r=role, t=tag, at=at, m=e.method if e.paid else None, sr=salesman_id, ref=e.reference or None)).scalar()
         if e.promised_day:
             conn.execute(text("""update shop_ledger set closed_at = :at where company_id = :c and dealer_id = :d and shop_id = :s
                                  and promised_day is not null and closed_at is null and id <> :new"""), p | {"at": at, "new": new})
         close_if_paid(conn, cid, dealer_id, shop_id, at)
     now = balances(conn, cid, dealer_id, [shop_id])[shop_id]
-    return {k: now[k] for k in ("owed", "promised_day")}
+    out = {k: now[k] for k in ("owed", "promised_day")}
+    if e.client_key and e.paid:  # the receipt: read back from the book, so a second sending shows the same one
+        r = conn.execute(text("select id, at, paid, method, reference from shop_ledger where company_id = :c and client_key = :k"), {"c": cid, "k": e.client_key}).mappings().one()
+        out["receipt"] = dict(r) | {"paid": float(r["paid"])}
+    return out
 
 
 def add_credit(conn, cid, dealer_id: int, shop_id: int, amount, note: str, day: date, at: datetime, user_id, role: str, tag: str,

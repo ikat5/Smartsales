@@ -17,6 +17,7 @@ from app.field.demo_walk import day_map
 from app.field.tracking import contact
 from app.field.tracking_api import looked
 from app.security import CompanyCtx, company_for
+from app.trade import closing, emergencies, performance, shop_accounts
 
 router = APIRouter(prefix="/dealer/live", tags=["trade"])
 DEALER = Depends(company_for("dealer"))
@@ -36,7 +37,7 @@ MEN_SQL = """select m.id, coalesce(m.name, m.ext_id) as name, m.phone, k.id mark
         where company_id = m.company_id and salesman_id = m.id and ts between :lo and :hi order by ts desc limit 1) p on true
     where m.company_id = :c and m.dealer_id = :d and (cast(:one as int) is null or m.id = :one) order by m.name, m.id"""
 # a visit counts when it has an ending; standing near a shop is no visit
-SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, exists (select 1 from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id
+SHOPS_SQL = """select s.id, coalesce(s.name, s.ext_id) as name, st_x(s.geom) lon, st_y(s.geom) lat, exists (select 1 from visits v where v.company_id = :c and v.salesman_id = :s and v.shop_id = s.id
         and v.left_at is not null and v.visit_ts between :lo and :hi) done
     from routes r join route_shops rs on rs.route_id = r.id and rs.company_id = r.company_id join shops s on s.id = rs.shop_id
     left join sr_day_shops z0 on z0.salesman_id = :s and z0.day = :day and z0.shop_id = s.id where r.company_id = :c and """ + on_list("s", "day", "m") + " order by z0.pos nulls last, r.market_id <> :m, r.id, rs.seq"
@@ -58,12 +59,14 @@ def _params(c: CompanyCtx, day: date, one: int | None = None) -> dict:
 
 def _men(conn, c: CompanyCtx, at: datetime, one: int | None = None) -> list[dict]:
     p, limit = _params(c, today(at), one), float(get_erp_config()["no_contact_min"].value)
+    did = {r["salesman_id"]: r for r in performance.rows(conn, c.id, p["day"], p["day"], p["day"], c.principal.dealer_id, one)}
     out = []
     for m in conn.execute(text(MEN_SQL), p).mappings().all():
         shops = {r["id"]: r for r in conn.execute(text(SHOPS_SQL), p | dict(s=m["id"], m=m["market_id"])).mappings()} if m["market_id"] else {}
         out.append({k: v for k, v in m.items() if k != "market_id"} | dict(
             state=contact(m["market_id"] is not None, m["checked_in_at"] is not None, m["ended_at"] is not None, m["seen_at"], at, limit),
-            shops=len(shops), done=sum(r["done"] for r in shops.values()), next_shop=next((r["name"] for r in shops.values() if not r["done"]), None)))
+            day={k: did[m["id"]][k] for k in ("state", "leave", "orders", "deliveries", "delivered_qty", "delivered_amount", "returns")},
+            stops=[{k: r[k] for k in ("id", "name", "lon", "lat", "done")} for r in shops.values()], shops=len(shops), done=sum(r["done"] for r in shops.values()), next_shop=next((r["name"] for r in shops.values() if not r["done"]), None)))
     return out
 
 
@@ -89,9 +92,14 @@ def live(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
 def live_day(salesman_id: int, c: CompanyCtx = DEALER, at: datetime = Depends(now)):
     """The map of one salesman's day: the same data as on the salesman's own map. Opening it is written down."""
     with get_engine().begin() as conn:
-        man = _one(conn, c, at, salesman_id)
+        man, did = _one(conn, c, at, salesman_id), c.principal.dealer_id
         looked(conn, c, salesman_id, today(at), at)
-    return {"salesman": man, "map": day_map(c.id, salesman_id, today(at))}
+        facts = {s["id"]: s for s in shop_accounts.shops(conn, c.id, did)}
+        urgent = [e for e in emergencies.listing(conn, c.id, did, salesman_id)["rows"] if e["status"] != "resolved" or e["day"] == today(at)]
+        goods = closing.goods_of_day(conn, c.id, did, salesman_id, today(at))
+    keep = ("owed", "promised_day", "pending", "pending_qty", "next_delivery", "last_delivery", "last_payment", "last_order")
+    return {"salesman": man | {"stops": [s | {k: facts[s["id"]][k] for k in keep if s["id"] in facts} for s in man["stops"]]}, "emergencies": urgent, "goods": goods,
+            "map": day_map(c.id, salesman_id, today(at))}
 
 
 @router.post("/{salesman_id}/incident", status_code=201)

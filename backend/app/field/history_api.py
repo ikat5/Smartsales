@@ -12,7 +12,7 @@ from app.field.orders import Line, open_orders
 from app.field.orders_api import QTY, _dealer, _tag, happened
 from app.security import CompanyCtx, company_for
 from app.shops import orders as shop_orders
-from app.trade import missed_store
+from app.trade import missed_store, performance
 from app.trade.dues import balances
 
 router = APIRouter(prefix="/sr", tags=["field"])
@@ -66,20 +66,22 @@ def sr_order_for_shop(shop_id: int, body: ShopOrderIn, c: CompanyCtx = SR, at: d
 def sr_history(days: int = Query(14, ge=1, le=60), c: CompanyCtx = SR, at: datetime = Depends(now)):
     """One row for each of the last days, today last: shops planned and visited, orders taken, money taken. A day without work has zeros."""
     b = today(at)
-    p = {"c": c.id, "s": c.principal.salesman_id, "a": b - timedelta(days=days - 1), "b": b}
     with get_engine().connect() as conn:
-        rows = conn.execute(text(f"""select d::date as day,
-            (select count(*) from sr_day_shops z where z.company_id = :c and z.salesman_id = :s and z.day = d::date) planned,
-            coalesce(v.n, 0) visited, coalesce(o.n, 0) orders, coalesce(o.v, 0)::float8 sold, (coalesce(g.v, 0) + coalesce(t.v, 0))::float8 collected
-          from generate_series(cast(:a as date), cast(:b as date), interval '1 day') d
-          left join (select (visit_ts {LOCAL} as day, count(distinct shop_id) n from visits where company_id = :c and salesman_id = :s
-                     and (visit_ts {LOCAL} between :a and :b group by 1) v on v.day = d::date
-          left join (select o.order_day as day, count(distinct o.id) n, sum(l.qty * l.unit_price) v from orders o join order_lines l on l.order_id = o.id
-                     where o.company_id = :c and o.salesman_id = :s and o.status <> 'cancelled' and o.order_day between :a and :b group by 1) o on o.day = d::date
-          left join (select (at {LOCAL} as day, sum(paid) v from shop_ledger where company_id = :c and salesman_id = :s and (at {LOCAL} between :a and :b group by 1) g on g.day = d::date
-          left join (select (at {LOCAL} as day, sum(amount_collected) v from delivery_trips where company_id = :c and salesman_id = :s and (at {LOCAL} between :a and :b group by 1) t on t.day = d::date
-          order by 1"""), p).mappings()
-        return {"days": [dict(r) for r in rows]}
+        rows = performance.rows(conn, c.id, b - timedelta(days=days - 1), b, b, salesman_id=c.principal.salesman_id)
+    return {"days": [{"day": r["day"], "planned": r["assigned"], **{k: r[k] for k in ("visited", "orders", "sold", "collected")}} for r in rows]}
+
+
+@router.get("/month-days")
+def sr_month_days(month: str | None = Query(None, pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), c: CompanyCtx = SR, at: datetime = Depends(now)):
+    """One month from its first day, until today when it is this month. A new month starts at zero; an old one never changes."""
+    day = today(at)
+    a = date.fromisoformat(f"{month}-01") if month else day.replace(day=1)
+    if a > day:
+        raise HTTPException(422, "This month has not begun.")
+    b = min((a + timedelta(days=31)).replace(day=1) - timedelta(days=1), day)
+    with get_engine().connect() as conn:
+        rows = performance.rows(conn, c.id, a, b, day, salesman_id=c.principal.salesman_id)
+    return {"month": a, "totals": performance.totals(rows), "days": rows}
 
 
 @router.get("/history/{day}")

@@ -1,7 +1,7 @@
 """Morning goods, the dealer's balanced books, and suggestions. Mounted under /trade."""
-from datetime import datetime
+from datetime import date, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.clock import now, today
 from app.db import get_engine
@@ -13,9 +13,12 @@ router = APIRouter(prefix="/dealer", tags=["trade"])
 
 
 @router.get("/morning")
-def morning_goods(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
+def morning_goods(day: date | None = None, c: CompanyCtx = DEALER, at: datetime = Depends(now)):
+    """Today, or what happened on an earlier day."""
+    if day and day > today(at):
+        raise HTTPException(422, "Pick today or an earlier day.")
     with get_engine().connect() as conn:
-        return handover.morning(conn, c.id, c.principal.dealer_id, today(at))
+        return handover.morning(conn, c.id, c.principal.dealer_id, day or today(at), past=day is not None and day < today(at))
 
 
 @router.post("/morning")

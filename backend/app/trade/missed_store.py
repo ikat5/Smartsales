@@ -81,7 +81,7 @@ def missed_in_a_row(conn, cid, shop_id: int, day: date) -> int:
 
 def stops_of(conn, cid, salesman_id: int, day: date) -> list[dict]:
     lo, hi = bounds(day)
-    return [dict(r) for r in conn.execute(text(f"""select z.shop_id, coalesce(s.name, s.ext_id) as name, z.result, z.miss_reason, z.missed_days, z.moved_from,
+    return [dict(r) for r in conn.execute(text(f"""select z.shop_id, coalesce(s.name, s.ext_id) as name, z.result, z.miss_reason, z.miss_note, z.missed_days, z.moved_from,
             v.id visit_id, v.left_at, v.outcome, v.decision from sr_day_shops z join shops s on s.id = z.shop_id left join lateral {VISIT} v on true
             where z.company_id = :c and z.salesman_id = :s and z.day = :day order by z.pos, z.route_id, z.shop_id"""),
                                           {"c": cid, "s": salesman_id, "day": day, "lo": lo, "hi": hi}).mappings()]

@@ -42,6 +42,7 @@ class PlanIn(BaseModel):
     day: date
     salesmen: list[ListIn] = Field(max_length=500)  # a salesman who is left out has a day off
     removed: list[RemovedIn] = Field(default_factory=list, max_length=500)  # moved shops the dealer takes off the route
+    early_reason: Annotated[str, Field(min_length=3, max_length=300)] | None = None  # why a later day is planned before the evening hour
 
 
 class DaysIn(BaseModel):
@@ -51,7 +52,7 @@ class DaysIn(BaseModel):
 
 @router.get("/day-plan")
 def day_plan(day: date | None = None, c: CompanyCtx = DEALER, at: datetime = Depends(now)):
-    """The plan of `day` (tomorrow by default). The day after `plan_auto_time` of the evening before is saved when it is opened."""
+    """The plan of `day` (tomorrow by default). A later day can be published from `opens_at`, the evening before. The day after `plan_auto_time` of the evening before is saved when it is opened."""
     current = today(at)
     day = day or current + timedelta(days=1)
     with get_engine().begin() as conn:
@@ -60,7 +61,7 @@ def day_plan(day: date | None = None, c: CompanyCtx = DEALER, at: datetime = Dep
             missed_store.roll(conn, c.id, c.principal.dealer_id, at)
         if not c.is_demo and day >= current:
             store.ensure(conn, c.id, c.principal.dealer_id, day, at)
-        return store.view(conn, c.id, c.principal.dealer_id, day)
+        return store.view(conn, c.id, c.principal.dealer_id, day, at)
 
 
 @router.put("/day-plan")
@@ -70,8 +71,8 @@ def save_day_plan(body: PlanIn, c: CompanyCtx = WRITER, at: datetime = Depends(n
         raise HTTPException(422, "Give each salesman one list.")
     with get_engine().begin() as conn:
         store.save(conn, c.id, c.principal.dealer_id, body.day, wanted, at, today(at), c.principal.user_id, "real",
-                   {x.shop_id: x.reason for x in body.removed})
-        return store.view(conn, c.id, c.principal.dealer_id, body.day)
+                   {x.shop_id: x.reason for x in body.removed}, body.early_reason)
+        return store.view(conn, c.id, c.principal.dealer_id, body.day, at)
 
 
 class HandOverIn(BaseModel):
@@ -83,7 +84,7 @@ class HandOverIn(BaseModel):
 def hand_over(body: HandOverIn, c: CompanyCtx = WRITER, at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         n = store.hand_over(conn, c.id, c.principal.dealer_id, body.from_salesman, body.to_salesman, today(at))
-        return {"moved": n, **store.view(conn, c.id, c.principal.dealer_id, today(at))}
+        return {"moved": n, **store.view(conn, c.id, c.principal.dealer_id, today(at), at)}
 
 
 @router.put("/markets/{market_id}/days")

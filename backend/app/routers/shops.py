@@ -115,7 +115,8 @@ class RegisterIn(VisitIn):
     owner_name: str = Field(min_length=2, max_length=200)
     address: str = Field(min_length=5, max_length=300)
     shop_type: Annotated[str, AfterValidator(_shop_type)]
-    phone: Annotated[str, AfterValidator(normalize_phone)]
+    phone: Annotated[str, AfterValidator(normalize_phone)] | None = None  # the owner may have no mobile phone
+    is_new: bool = False  # a shop with a like name is near, and this one is another shop
     location_source: Literal["gps"] = "gps"  # the salesman stands in the shop
 
 
@@ -354,9 +355,11 @@ def ask_return(body: returned.ReturnIn, c: CompanyCtx = Depends(open_shop), at: 
 
 # ---------- the reviewer: dealer or management ----------
 @router.get("/applications")
-def list_applications(c: CompanyCtx = Depends(reviewer)):
+def list_applications(c: CompanyCtx = Depends(reviewer), at: datetime = Depends(now)):
     own = " and a.dealer_id = :d" if c.principal.role == "dealer" else ""
-    with get_engine().connect() as conn:
+    with get_engine().begin() as conn:
+        if not c.is_demo:
+            store.send_waiting(conn, c.id, at)
         rows = conn.execute(text(f"{store.APP_SQL}{own} order by a.id desc limit 500"), {"c": c.id, "d": c.principal.dealer_id}).mappings()
         return [{k: v for k, v in r.items() if k != "user_id"} for r in rows]
 

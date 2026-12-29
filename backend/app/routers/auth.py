@@ -78,6 +78,8 @@ def login(body: Login):
             LOGIN_FAILURES.add(value)
         raise HTTPException(401, "Wrong email or password (check your email or mobile number).")
     LOGIN_FAILURES.clear(value)
+    with get_engine().begin() as c:
+        c.execute(text("update users set last_login_at = now() where id = :u"), {"u": u.id})
     hours = DEVICE_TOKEN_HOURS if body.device and u.role in DEVICE_ROLES else TOKEN_HOURS
     return Token(access_token=issue_token(u.id, u.role, hours), role=u.role, company_slug=u.slug)
 

@@ -35,7 +35,8 @@ MARKETS_SQL = """select id, name, closed_days, haat_days, (start_point is not nu
                  where company_id = :c and dealer_id = :d order by name, id"""
 MEN_SQL = """select m.id, coalesce(m.name, m.ext_id) as name, a.market_id, (t.salesman_id is not null) checked_in,
         (select coalesce(json_agg(distinct w.market_id), '[]') from sr_assignments w where w.salesman_id = m.id
-           and w.day between cast(:day as date) - 30 and cast(:day as date) - 1) usual
+           and w.day between cast(:day as date) - 30 and cast(:day as date) - 1) usual,
+        (select o.name from days_off o where o.dealer_id = :d and o.day = :day and (o.salesman_id is null or o.salesman_id = m.id) order by o.id limit 1) leave
     from salesmen m left join sr_assignments a on a.salesman_id = m.id and a.day = :day
     left join attendance t on t.salesman_id = m.id and t.day = :day
     where m.company_id = :c and m.dealer_id = :d order by m.name, m.id"""
@@ -59,6 +60,11 @@ def by_itself() -> bool:
 def auto_at(day: date) -> datetime:
     """From this moment the suggestion counts for `day`: the evening before."""
     return datetime.combine(day - timedelta(days=1), time.fromisoformat(get_erp_config()["plan_auto_time"].value), DHAKA)
+
+
+def opens_at(conn, dealer_id: int, day: date) -> datetime:
+    """From this moment the dealer publishes the route of `day`: the evening before, when the orders of the day are in."""
+    return datetime.combine(day - timedelta(days=1), time.fromisoformat(missed_store.numbers(conn, dealer_id).get("next_route_from") or get_erp_config()["next_route_from"].value), DHAKA)
 
 
 def _saved(conn, dealer_id: int, day: date):
@@ -131,11 +137,11 @@ def ensure_for_salesman(cid, salesman_id: int, day: date, at: datetime) -> None:
             ensure(conn, cid, dealer_id, day, at)
 
 
-def view(conn, cid, dealer_id: int, day: date) -> dict:
+def view(conn, cid, dealer_id: int, day: date, at: datetime) -> dict:
     """The saved lists of the day, or the suggestion; and every other shop of the dealer, the most urgent first."""
     saved = _saved(conn, dealer_id, day)
     shops, markets, men = _load(conn, cid, dealer_id, day)
-    lists, scored = _suggest(shops, markets, men, day)
+    lists, scored = _suggest(shops, markets, [m for m in men if not m["leave"]], day)
     why, extra = {i: r for i, (_, r) in scored.items()}, {}
     if saved:
         lists = {m["id"]: (m["market_id"], []) for m in men if m["market_id"]}
@@ -151,19 +157,22 @@ def view(conn, cid, dealer_id: int, day: date) -> dict:
     by = {s["id"]: {k: s[k] for k in ("id", "name", "phone", "picture", "lon", "lat", "market_id", "market", "owed", "promised_day")}
           | {"reasons": why[s["id"]], "visited": s["id"] in seen, "arriving": s["arriving"]} | extra.get(s["id"], {}) for s in shops}
     on = {i for _, ids in lists.values() for i in ids}
-    return {"day": day, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day) if by_itself() else None,
+    opens, late = opens_at(conn, dealer_id, day), day > at.astimezone(DHAKA).date()
+    return {"day": day, "opens_at": opens if late else None, "open": not late or at >= opens, "status": "suggested" if not saved else "confirmed" if saved["confirmed_by"] else "auto", "auto_at": auto_at(day) if by_itself() else None,
             "markets": markets, "asks": missed_store.asks(conn, cid, dealer_id),
-            "salesmen": [{"id": m["id"], "name": m["name"], "checked_in": m["checked_in"], "market_id": lists.get(m["id"], (None,))[0],
+            "salesmen": [{"id": m["id"], "name": m["name"], "checked_in": m["checked_in"], "leave": m["leave"], "market_id": lists.get(m["id"], (None,))[0],
                           "shops": [by[i] for i in lists.get(m["id"], (None, []))[1]]} for m in men],
             "rest": [by[i] for i in sorted((i for i in by if i not in on), key=lambda i: (-scored[i][0], i))]}
 
 
 def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list[int]]], at: datetime, today: date, user_id, tag: str,
-         removed: dict[int, str] | None = None) -> None:
+         removed: dict[int, str] | None = None, early_reason: str | None = None) -> None:
     """The dealer's own plan: salesman -> (market, shops). A salesman who is left out has a day off.
     `removed`: moved shops the dealer takes off, with the reason; without one a moved shop comes back by itself."""
     if not today <= day <= today + timedelta(days=7):
         raise HTTPException(422, "You can plan today and the next 7 days.")
+    if day > today and at < (opens := opens_at(conn, dealer_id, day)) and not early_reason:
+        raise HTTPException(409, f"The route of {day:%d %b} can be published from {opens:%H:%M} on {opens:%d %b}. If it must be earlier, write why.")
     _lock(conn, dealer_id, day)
     shops, markets, men = _load(conn, cid, dealer_id, day)
     before = _lists(conn, cid, day, [m["id"] for m in men])
@@ -183,6 +192,8 @@ def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list
         raise HTTPException(422, "Pick only shops on your own routes.")
     for sid, (mid, ids) in wanted.items():
         name = team[sid]["name"]
+        if team[sid]["leave"] and not team[sid]["checked_in"]:
+            raise HTTPException(409, f"{name} is on leave on this day: {team[sid]['leave']}. Give the shops to another salesman, or take the leave away first.")
         if mid not in places:
             raise HTTPException(422, f"Pick one of your markets for {name}.")
         if not places[mid]["ready"]:
@@ -204,6 +215,7 @@ def save(conn, cid, dealer_id: int, day: date, wanted: dict[int, tuple[int, list
             raise HTTPException(409, f"{m['name']} already visited {known[min(planned - set(ids))]['name']}. That shop stays on the list.")
     _, scored = _suggest(shops, markets, men, day)
     _write(conn, cid, dealer_id, day, wanted, list(team), {i: (known[i]["route_id"], scored[i][1]) for i in every}, at, user_id, tag)
+    conn.execute(text("update dealer_day_plans set early_reason = :r where dealer_id = :d and day = :day"), {"r": early_reason if day > today else None, "d": dealer_id, "day": day})
     missed_store.after_plan(conn, cid, dealer_id, day, removed or {}, at, user_id)
     if (after := _lists(conn, cid, day, list(team))) != before:
         log_change(conn, cid, at, user_id, "route", str(day), before, after, tag=tag)

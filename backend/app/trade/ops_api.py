@@ -13,7 +13,7 @@ from app.db import get_engine
 from app.field.orders import Line
 from app.security import CompanyCtx, company_for, normalize_phone
 from app.shops import orders as shop_orders
-from app.trade import closing, day_plan_store, dues, emergencies, messages, missed_store, period, photos, receipts, returned, stock
+from app.trade import closing, day_plan_store, dues, emergencies, messages, missed_store, performance, period, photos, receipts, returned, shop_accounts, stock
 from app.trade.holidays import Calendar
 
 router = APIRouter(prefix="/dealer", tags=["trade"])
@@ -217,6 +217,65 @@ def order_by_phone(shop_id: int, body: PhoneOrderIn, c: CompanyCtx = WRITER, at:
         return shop_orders.shop_orders(conn, c.id, shop_id, oid)[0]
 
 
+def _span(date_from: date | None = None, date_to: date | None = None, day: date = Depends(today)) -> tuple[date, date]:
+    """This month until today unless days are given; at most three months."""
+    b = date_to or day
+    a = date_from or b.replace(day=1)
+    if not 0 <= (b - a).days <= 92:
+        raise HTTPException(422, "Choose a first day before the last day, at most three months apart.")
+    return a, b
+
+
+@router.get("/performance")
+def salesmen_performance(span: tuple[date, date] = Depends(_span), day: date = Depends(today), c: CompanyCtx = DEALER):
+    with get_engine().connect() as conn:
+        return performance.of_dealer(conn, c.id, c.principal.dealer_id, *span, day)
+
+
+@router.get("/shop-accounts")
+def shop_accounts_list(c: CompanyCtx = DEALER):
+    """Every shop of the dealer with its orders, goods, money and next days."""
+    with get_engine().connect() as conn:
+        return shop_accounts.shops(conn, c.id, c.principal.dealer_id)
+
+
+@router.get("/shops/{shop_id}/history")
+def shop_history(shop_id: int, c: CompanyCtx = DEALER):
+    """The numbers of one shop, its orders, its returns, and who had it on the list."""
+    did = c.principal.dealer_id
+    with get_engine().connect() as conn:
+        my_shop(conn, c, shop_id)
+        own = set(conn.execute(text("select id from orders where company_id = :c and shop_id = :s and dealer_id = :d"), {"c": c.id, "s": shop_id, "d": did}).scalars())
+        return {"shop": next(iter(shop_accounts.shops(conn, c.id, did, shop_id)), None), "orders": [o for o in shop_orders.shop_orders(conn, c.id, shop_id) if o["id"] in own],
+                "returns": [r for r in returned.for_shop(conn, c.id, shop_id) if r["dealer_id"] == did], "assignments": shop_accounts.assignments(conn, c.id, did, shop_id)}
+
+
+@router.get("/cash-book")
+def cash_book(span: tuple[date, date] = Depends(_span), c: CompanyCtx = DEALER, at: datetime = Depends(now)):
+    with get_engine().connect() as conn:
+        return shop_accounts.cash_book(conn, c.id, c.principal.dealer_id, *span, at)
+
+
+@router.get("/months")
+def month_by_month(day: date = Depends(today), c: CompanyCtx = DEALER):
+    with get_engine().connect() as conn:
+        return shop_accounts.months(conn, c.id, c.principal.dealer_id, day)
+
+
+class EndDayIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    day: date
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/salesmen/{salesman_id}/end-day")
+def end_day(salesman_id: int, body: EndDayIn, c: CompanyCtx = WRITER, at: datetime = Depends(now)):
+    """The exception: a day ends although nothing was handed in. The reason stays in the log; goods and money stay with the salesman in the books."""
+    with get_engine().begin() as conn:
+        closing.end_by_dealer(conn, c.id, c.principal.dealer_id, salesman_id, body.day, body.reason, today(at), at, c.principal.user_id)
+    return {"ok": True}
+
+
 # ---------- goods from the company ----------
 @router.get("/receipts")
 def goods_to_receive(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
@@ -279,14 +338,14 @@ def shop_settings(shop_id: int, body: ShopSettingsIn, c: CompanyCtx = WRITER):
 
 # ---------- numbers over a period, proof photos ----------
 @router.get("/period")
-def period_report(date_from: date | None = None, date_to: date | None = None, c: CompanyCtx = DEALER, at: datetime = Depends(now)):
-    """This month by default."""
+def period_report(date_from: date | None = None, date_to: date | None = None, product_id: int | None = None, salesman_id: int | None = None, shop_id: int | None = None, market_id: int | None = None, c: CompanyCtx = DEALER, at: datetime = Depends(now)):
+    """This month by default, so a new month starts at zero."""
     b = date_to or today(at)
     a = date_from or b.replace(day=1)
     if not 0 <= (b - a).days <= 366:
         raise HTTPException(422, "Choose a first day before the last day, at most one year apart.")
     with get_engine().connect() as conn:
-        return period.dealer(conn, c.id, c.principal.dealer_id, a, b)
+        return period.dealer(conn, c.id, c.principal.dealer_id, a, b, product_id, salesman_id, shop_id, market_id)
 
 
 @router.post("/returns/{return_id}/photos", status_code=201)

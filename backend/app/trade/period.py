@@ -5,35 +5,54 @@ from sqlalchemy import text
 
 from app.trade import stock
 
+ON_MARKET = "exists (select 1 from route_shops rs join routes r2 on r2.id = rs.route_id where rs.shop_id = {0}.shop_id and r2.market_id = :market)"
 GOODS = """(select t.id, (t.at at time zone 'Asia/Dhaka')::date as day, o.shop_id, t.salesman_id, (x->>'product_id')::int product_id, (x->>'delivered')::int qty,
         (x->>'delivered')::int * l.unit_price amount from delivery_trips t join orders o on o.id = t.order_id left join routes r on r.id = o.route_id
         left join markets k on k.id = r.market_id cross join lateral jsonb_array_elements(t.lines) x
         join order_lines l on l.order_id = o.id and l.product_id = (x->>'product_id')::int
-    where t.company_id = :c and coalesce(o.dealer_id, k.dealer_id) = :d and t.outcome = 'delivered' and (t.at at time zone 'Asia/Dhaka')::date between :a and :b)"""
+    where t.company_id = :c and coalesce(o.dealer_id, k.dealer_id) = :d and t.outcome = 'delivered' and (t.at at time zone 'Asia/Dhaka')::date between :a and :b
+      and (cast(:product as int) is null or (x->>'product_id')::int = :product) and (cast(:man as int) is null or t.salesman_id = :man) and (cast(:shop as bigint) is null or o.shop_id = :shop)
+      and (cast(:market as int) is null or """ + ON_MARKET.format("o") + "))"
+ORDERS = "(cast(:man as int) is null or o.salesman_id = :man) and (cast(:shop as bigint) is null or o.shop_id = :shop) and (cast(:market as int) is null or " + ON_MARKET.format("o") + ") and (cast(:product as int) is null or exists (select 1 from order_lines y where y.order_id = o.id and y.product_id = :product))"
 
 
-def dealer(conn, cid, dealer_id: int, a: date, b: date) -> dict:
-    p = {"c": cid, "d": dealer_id, "a": a, "b": b}
+MAN, SHOP = "(cast(:man as int) is null or {0}.salesman_id = :man)", "(cast(:shop as bigint) is null or {0}.shop_id = :shop) and (cast(:market as int) is null or " + ON_MARKET + ")"
+LEDGER, TRIP = f"and {MAN.format('g')} and {SHOP.format('g')}", f"and {MAN.format('t')} and {SHOP.format('o')}"
+
+
+def dealer(conn, cid, dealer_id: int, a: date, b: date, product: int | None = None, man: int | None = None, shop: int | None = None, market: int | None = None) -> dict:
+    """The filters narrow goods, orders, returns and shop money. Money belongs to no product, so a product filter leaves `money` out."""
+    p = {"c": cid, "d": dealer_id, "a": a, "b": b, "product": product, "man": man, "shop": shop, "market": market}
 
     def rows(sql):
         return [{k: float(v) if k in ("amount",) else v for k, v in r.items()} for r in conn.execute(text(sql), p).mappings()]
     products = rows(f"select p.name, sum(g.qty)::int qty, sum(g.amount) amount from {GOODS} g join products p on p.id = g.product_id group by p.id, p.name having sum(g.qty) > 0 order by 3 desc, 1")
     shops = rows(f"select coalesce(s.name, s.ext_id) as name, sum(g.qty)::int qty, sum(g.amount) amount from {GOODS} g join shops s on s.id = g.shop_id group by s.id having sum(g.qty) > 0 order by 3 desc, 1 limit 100")
-    men = rows(f"select coalesce(m.name, m.ext_id) as name, count(distinct g.id)::int trips, sum(g.amount) amount from {GOODS} g left join salesmen m on m.id = g.salesman_id group by m.id order by 3 desc")
-    money = rows("""select method, sum(amount) amount from (select coalesce(g.method, 'cash') as method, g.paid amount from shop_ledger g where g.company_id = :c and g.dealer_id = :d
-              and g.day between :a and :b and g.paid <> 0 and coalesce(g.method, 'cash') not in ('return', 'adjust')
+    men = rows(f"select coalesce(m.name, m.ext_id) as name, count(distinct g.id)::int trips, sum(g.qty)::int qty, sum(g.amount) amount from {GOODS} g left join salesmen m on m.id = g.salesman_id group by m.id order by 3 desc")
+    back = rows(f"""select p.name, sum(t.qty)::int qty, sum(coalesce(t.credit, 0)) amount from returns t join products p on p.id = t.product_id where t.company_id = :c and t.dealer_id = :d and t.status = 'approved'
+        and (t.decided_at at time zone 'Asia/Dhaka')::date between :a and :b and (cast(:product as int) is null or t.product_id = :product) and (cast(:man as int) is null or t.collected_by = :man)
+        and (cast(:shop as bigint) is null or t.shop_id = :shop) and (cast(:market as int) is null or {ON_MARKET.format("t")}) group by p.id, p.name order by 2 desc, 1""")
+    money = [] if product else rows(f"""select method, sum(amount) amount from (select coalesce(g.method, 'cash') as method, g.paid amount from shop_ledger g where g.company_id = :c and g.dealer_id = :d
+              and g.day between :a and :b and g.paid <> 0 and coalesce(g.method, 'cash') not in ('return', 'adjust') {LEDGER}
             union all select coalesce(t.method, 'cash'), t.amount_collected from delivery_trips t join orders o on o.id = t.order_id left join routes r on r.id = o.route_id
-              left join markets k on k.id = r.market_id where t.company_id = :c and coalesce(o.dealer_id, k.dealer_id) = :d and t.amount_collected <> 0
+              left join markets k on k.id = r.market_id where t.company_id = :c and coalesce(o.dealer_id, k.dealer_id) = :d and t.amount_collected <> 0 {TRIP}
               and (t.at at time zone 'Asia/Dhaka')::date between :a and :b) x group by method having sum(amount) <> 0 order by 2 desc""")
-    n = conn.execute(text("""select
-        (select coalesce(sum(g.paid), 0) from shop_ledger g where g.company_id = :c and g.dealer_id = :d and g.day between :a and :b and g.method in ('return', 'adjust')) credits,
-        (select coalesce(sum(g.due_added), 0) from shop_ledger g where g.company_id = :c and g.dealer_id = :d and g.day between :a and :b) older,
+    n = conn.execute(text(f"""select
+        (select coalesce(sum(g.paid), 0) from shop_ledger g where g.company_id = :c and g.dealer_id = :d and g.day between :a and :b and g.method in ('return', 'adjust') {LEDGER}) credits,
+        (select coalesce(sum(g.due_added), 0) from shop_ledger g where g.company_id = :c and g.dealer_id = :d and g.day between :a and :b {LEDGER}) older,
         (select count(*) from delivery_trips t join orders o on o.id = t.order_id where t.company_id = :c and o.dealer_id = :d and t.outcome = 'failed'
-           and (t.at at time zone 'Asia/Dhaka')::date between :a and :b) failed,
-        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and o.order_day between :a and :b) orders,
-        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and o.order_day between :a and :b and o.status = 'cancelled') cancelled"""), p).mappings().one()
+           and (t.at at time zone 'Asia/Dhaka')::date between :a and :b {TRIP}) failed,
+        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and o.order_day between :a and :b and {ORDERS}) orders,
+        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and o.order_day between :a and :b and o.status = 'cancelled' and {ORDERS}) cancelled,
+        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and o.order_day between :a and :b and o.status = 'delivered' and {ORDERS}) completed,
+        (select count(*) from orders o where o.company_id = :c and o.dealer_id = :d and (o.status in ('requested', 'placed') or o.rest_open) and {ORDERS}) pending,
+        (select coalesce(sum(f.amount), 0) from liftings f where f.company_id = :c and f.dealer_id = :d and f.day between :a and :b) bought,
+        (select coalesce(sum(f.cartons), 0) from liftings f where f.company_id = :c and f.dealer_id = :d and f.day between :a and :b) cartons,
+        (select coalesce(sum(x.cash_in - x.cash_out), 0) from dealer_cash x where x.company_id = :c and x.dealer_id = :d and x.day between :a and :b and x.kind is distinct from 'closing'
+           and coalesce(x.kind, '') not in ('credit', 'opening')) paid_company"""), p).mappings().one()
     return {"date_from": a, "date_to": b, "sales": round(sum(x["amount"] for x in products), 2), "collected": round(sum(x["amount"] for x in money), 2), "credits": float(n["credits"]),
-            "older_dues": float(n["older"]), "orders": n["orders"], "cancelled": n["cancelled"], "failed": n["failed"], "products": products, "shops": shops, "salesmen": men, "money": money}
+            "older_dues": float(n["older"]), "orders": n["orders"], "cancelled": n["cancelled"], "failed": n["failed"], "completed": n["completed"], "pending": n["pending"], "bought": float(n["bought"]), "bought_cartons": float(n["cartons"]),
+            "paid_company": float(n["paid_company"]), "delivered_qty": sum(x["qty"] for x in products), "returned_qty": sum(x["qty"] for x in back), "returned": back, "products": products, "shops": shops, "salesmen": men, "money": money}
 
 
 def salesman_month(conn, cid, salesman_id: int, day: date) -> dict:

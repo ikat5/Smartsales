@@ -1,14 +1,18 @@
 """The end of a salesman's day (FIELD-005): cash and goods in hand against what the books expect. The dealer counts and accepts.
 The books run from the last accepted closing, so work after a closing falls into the next one."""
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
-from app.trade import stock
+from app.clock import DHAKA
+from app.field import attendance
+from app.trade import amounts, missed_store, returned, stock
+from app.trade.change_log import log_change
 
 LONG_AGO = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
@@ -18,11 +22,19 @@ class CountIn(BaseModel):
     qty: int = Field(ge=0, le=100_000)
 
 
+class MissIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    shop_id: int
+    reason: Literal[missed_store.SALESMAN_REASONS]
+    note: str | None = Field(None, max_length=300)
+
+
 class CloseIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     cash: Decimal = Field(ge=0, le=100_000_000, decimal_places=2)
     stock: list[CountIn] = Field(default_factory=list, max_length=500)
     note: str | None = Field(None, max_length=500)
+    reasons: list[MissIn] | None = Field(None, max_length=500)  # one for every missed shop; an older app sends none
 
 
 def differences(expected: dict[int, int], counted: dict[int, int]) -> list[dict]:
@@ -54,6 +66,45 @@ def _show(conn, cid, r: dict) -> dict:
             "stock": [{**x, "name": n.get(x["product_id"], "?")} for x in r["stock"]]}
 
 
+def goods_of_day(conn, cid, dealer_id: int, salesman_id: int, day: date) -> list[dict]:
+    """Per product what this salesman had on one day: from before, morning goods, extra goods, delivered, handed back, lost, and what is left.
+    Deliveries use the morning goods first, then the extra ones."""
+    lo = datetime.combine(day, time.min, tzinfo=DHAKA)
+    p = {"c": cid, "d": dealer_id, "s": salesman_id, "day": day, "lo": lo, "hi": lo + timedelta(days=1)}
+    rows = conn.execute(text("""select p.id product_id, p.name, p.ptr price,
+            coalesce(sum(case when x.dst = 'sr' then x.qty when x.src = 'sr' then -x.qty else 0 end) filter (where x.at < :lo), 0)::int before,
+            coalesce(sum(case when x.dst = 'sr' then x.qty when x.dst = 'dealer' and x.note like 'handover%' then -x.qty else 0 end) filter (where x.at >= :lo), 0)::int received,
+            coalesce(sum(x.qty) filter (where x.at >= :lo and x.src = 'sr' and x.dst = 'shop'), 0)::int delivered,
+            coalesce(sum(x.qty) filter (where x.at >= :lo and x.src = 'sr' and x.dst = 'dealer' and coalesce(x.note, '') not like 'handover%'), 0)::int handed_back,
+            coalesce(sum(x.qty) filter (where x.at >= :lo and x.src = 'sr' and x.dst in ('lost', 'damaged')), 0)::int lost,
+            coalesce(sum(case when x.dst = 'sr' then x.qty when x.src = 'sr' then -x.qty else 0 end), 0)::int remaining
+        from stock_moves x join products p on p.id = x.product_id where x.company_id = :c and x.dealer_id = :d and x.salesman_id = :s and x.at < :hi and 'sr' in (x.src, x.dst)
+        group by p.id order by p.name, p.id"""), p).mappings()
+    extra = dict(conn.execute(text("""select (x->>'product_id')::int, sum(coalesce((x->>'counted')::int, (x->>'qty')::int))::int from handovers h, jsonb_array_elements(h.lines) x
+        where h.company_id = :c and h.dealer_id = :d and h.salesman_id = :s and h.day = :day and h.extra group by 1"""), p).all())
+    out = []
+    for r in rows:
+        if not any(r[k] for k in ("before", "received", "delivered", "handed_back", "lost", "remaining")):
+            continue
+        more = min(extra.get(r["product_id"], 0), r["received"])
+        first = r["before"] + r["received"] - more
+        out.append(dict(r) | {"extra": more, "normal": first, "extra_delivered": max(r["delivered"] - first, 0), "normal_delivered": min(r["delivered"], first)})
+    return amounts.priced(out, {}, "before", "received", "extra", "normal", "delivered", "extra_delivered", "normal_delivered", "handed_back", "lost", "remaining")
+
+
+def _today(conn, cid, salesman_id: int, dealer_id: int, day: date, at: datetime) -> dict:
+    lo = datetime.combine(day, time.min, tzinfo=DHAKA)
+    taken = conn.execute(text("""select (select coalesce(sum(paid), 0) from shop_ledger where company_id = :c and dealer_id = :d and salesman_id = :s and at >= :lo and at <= :at)
+        + (select coalesce(sum(t.amount_collected), 0) from delivery_trips t join orders o on o.id = t.order_id where t.company_id = :c and o.dealer_id = :d and t.salesman_id = :s and t.at >= :lo and t.at <= :at) taken,
+        (select coalesce(sum(cash_counted), 0) from sr_closings where company_id = :c and dealer_id = :d and salesman_id = :s and accepted_at >= :lo) submitted"""),
+                         {"c": cid, "d": dealer_id, "s": salesman_id, "lo": lo, "at": at}).mappings().one()
+    stops = missed_store.stops_of(conn, cid, salesman_id, day)
+    return {"collected": float(taken["taken"]), "submitted": float(taken["submitted"]), "goods": goods_of_day(conn, cid, dealer_id, salesman_id, day),
+            "returns": returned.with_salesman(conn, cid, dealer_id, salesman_id), "ended_at": attendance.ended_at(conn, cid, salesman_id, day),
+            "closed": bool(conn.execute(text("select 1 from sr_day_ends where salesman_id = :s and day = :d"), {"s": salesman_id, "d": day}).scalar()),
+            "missed": [{"id": s["shop_id"], "name": s["name"], "reason": s["miss_reason"], "note": s["miss_note"]} for s in stops if missed_store.is_missed(s)]}
+
+
 def mine(conn, cid, salesman_id: int, dealer_id: int, at: datetime) -> dict:
     """What the salesman should hand over now, and the closing that still waits for the dealer."""
     money, goods = _money(conn, cid, salesman_id, dealer_id, at), _goods(conn, cid, dealer_id, salesman_id)
@@ -62,7 +113,41 @@ def mine(conn, cid, salesman_id: int, dealer_id: int, at: datetime) -> dict:
         where salesman_id = :s and dealer_id = :d order by id desc limit 1"""), {"s": salesman_id, "d": dealer_id}).mappings().first()
     return {"cash": float(money.get("cash", 0)), "other": {k: float(v) for k, v in money.items() if k != "cash"},
             "stock": [{"product_id": p, "name": n[p], "qty": q} for p, q in sorted(goods.items(), key=lambda x: n[x[0]])],
-            "last": last and _show(conn, cid, dict(last))}
+            "last": last and _show(conn, cid, dict(last)), "today": _today(conn, cid, salesman_id, dealer_id, at.astimezone(DHAKA).date(), at)}
+
+
+def _say_why(conn, cid, salesman_id: int, day: date, why: dict[int, tuple[str, str | None]]) -> None:
+    """The reasons wait next to the stops until the dealer accepts and the day closes."""
+    for s in missed_store.stops_of(conn, cid, salesman_id, day):
+        if not missed_store.is_missed(s) or s["result"]:
+            continue
+        reason, note = why.get(s["shop_id"], (None, None))
+        if reason is None:
+            raise HTTPException(422, f"Say why {s['name']} was missed.")
+        if reason == "other" and not note:
+            raise HTTPException(422, f"Write what happened at {s['name']}.")
+        conn.execute(text("update sr_day_shops set miss_reason = :r, miss_note = :n where company_id = :c and salesman_id = :s and day = :d and shop_id = :i"),
+                     {"r": reason, "n": note, "c": cid, "s": salesman_id, "d": day, "i": s["shop_id"]})
+
+
+def finish(conn, cid, salesman_id: int, day: date, ended: datetime, at: datetime, by: str, tag: str) -> None:
+    """The day is over: the work session stops, so the phone sends no more places, and the missed shops move on. Twice changes nothing."""
+    if attendance.attendance_of(conn, cid, salesman_id, day):
+        attendance.end_work(conn, cid, salesman_id, ended, at, day, tag)
+    said = {s["shop_id"]: (s["miss_reason"], s["miss_note"]) for s in missed_store.stops_of(conn, cid, salesman_id, day) if s["miss_reason"]}
+    missed_store.close_day(conn, cid, salesman_id, day, at, by, said, tag)
+
+
+def end_by_dealer(conn, cid, dealer_id: int, salesman_id: int, day: date, reason: str, today: date, at: datetime, user_id) -> None:
+    m = conn.execute(text("select coalesce(name, ext_id) as name, source_tag from salesmen where id = :s and company_id = :c and dealer_id = :d"), {"s": salesman_id, "c": cid, "d": dealer_id}).mappings().first()
+    if m is None:
+        raise HTTPException(404, "This is not one of your salesmen.")
+    if not today - timedelta(days=7) <= day <= today:
+        raise HTTPException(422, "Pick today or one of the last 7 days.")
+    if conn.execute(text("select 1 from sr_day_ends where salesman_id = :s and day = :d"), {"s": salesman_id, "d": day}).scalar():
+        raise HTTPException(409, "This day is already finished.")
+    finish(conn, cid, salesman_id, day, at, at, "dealer", m["source_tag"])
+    log_change(conn, cid, at, user_id, "day_ended_by_dealer", f"{m['name']}, {day}", None, None, reason)
 
 
 def submit(conn, cid, salesman_id: int, dealer_id: int, b: CloseIn, day: date, at: datetime, tag: str) -> None:
@@ -75,6 +160,8 @@ def submit(conn, cid, salesman_id: int, dealer_id: int, b: CloseIn, day: date, a
     rows = differences(goods, found)
     if (b.cash != cash or any(x["expected"] != x["counted"] for x in rows)) and not b.note:
         raise HTTPException(422, "Cash or goods differ from the books. Write why.")
+    if b.reasons is not None:
+        _say_why(conn, cid, salesman_id, day, {x.shop_id: (x.reason, x.note or None) for x in b.reasons})
     conn.execute(text("""insert into sr_closings (company_id, salesman_id, dealer_id, day, submitted_at, cash_expected, cash_counted, stock, note, source_tag)
         values (:c, :s, :d, :day, :at, :e, :n, cast(:st as jsonb), :note, :t) on conflict (salesman_id) where accepted_at is null do update set
         dealer_id = excluded.dealer_id, day = excluded.day, submitted_at = excluded.submitted_at, cash_expected = excluded.cash_expected,
@@ -111,3 +198,6 @@ def accept(conn, cid, dealer_id: int, closing_id: int, note: str | None, day: da
                      dict(c=cid, day=day, d=dealer_id, a=z["cash_counted"], n=f"{name}, {z['day']}", t=z["source_tag"]))
     conn.execute(text("update sr_closings set accepted_at = :at, accepted_by = :u, dealer_note = :n where id = :i"),
                  {"at": at, "u": user_id, "n": note or None, "i": closing_id})
+    conn.execute(text("update returns set handed_at = :at where company_id = :c and dealer_id = :d and collected_by = :s and collected_at <= :sent and handed_at is null"),
+                 {"at": at, "c": cid, "d": dealer_id, "s": sid, "sent": z["submitted_at"]})
+    finish(conn, cid, sid, z["day"], z["submitted_at"], at, "dealer", z["source_tag"])

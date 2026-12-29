@@ -94,9 +94,9 @@ def pay(w, name, who="d1", code=200, **kw):
     return send(w, who, "POST", f"{root}/shops/{w.shop[name]}/payment", kw, code)
 
 
-def plan(w, *lists, day=D + timedelta(days=1), code=200, who="d1"):
+def plan(w, *lists, day=D + timedelta(days=1), code=200, who="d1", early="planned at noon in this test"):
     return send(w, who, "PUT", "/trade/dealer/day-plan",
-                {"day": day.isoformat(), "salesmen": [{"salesman_id": s, "market_id": w.mk[m], "shop_ids": [w.shop[n] for n in ns]} for s, m, ns in lists]}, code)
+                {"day": day.isoformat(), "salesmen": [{"salesman_id": s, "market_id": w.mk[m], "shop_ids": [w.shop[n] for n in ns]} for s, m, ns in lists], "early_reason": early}, code)
 
 
 def names(p, sid):
@@ -238,7 +238,8 @@ def test_payments_and_promises(w):
         pay(w, "a1", code=422, **bad)
     key, later = secrets.token_hex(8), str(D + timedelta(days=5))
     for _ in range(2):  # the second send of the same entry changes nothing
-        assert pay(w, "a1", paid=400, promised_day=later, client_key=key) == {"owed": 600, "promised_day": later}
+        got = pay(w, "a1", paid=400, promised_day=later, client_key=key)
+        assert got.pop("receipt")["paid"] == 400 and got == {"owed": 600, "promised_day": later}
     plan(w, (w.sr[0], "A", ["a1"]), day=D)
     pay(w, "a1", "s1", due_added=5, code=422)
     pay(w, "c1", "s1", paid=5, code=403)

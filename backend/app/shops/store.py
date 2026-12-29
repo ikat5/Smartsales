@@ -18,7 +18,8 @@ from app.trade.change_log import log_change
 
 APP_SQL = """select a.id, a.user_id, a.shop_id, a.shop_name, a.owner_name, a.phone, a.address, a.shop_type,
     st_x(a.point) lon, st_y(a.point) lat, a.accuracy_m, a.location_source, a.located_at, a.market_id, a.dealer_id, a.salesman_id,
-    a.due_day, a.status, a.photos, a.created_at, a.source_tag, a.claim_shop_id, (select coalesce(z.name, z.ext_id) from shops z where z.id = a.claim_shop_id) claim_shop, k.name market, d.name dealer, m.name salesman, u.name area
+    a.due_day, a.status, a.photos, a.created_at, a.source_tag, a.claim_shop_id, (select coalesce(z.name, z.ext_id) from shops z where z.id = a.claim_shop_id) claim_shop, k.name market, d.name dealer, (select u2.last_login_at from users u2 where u2.id = a.user_id) last_login_at,
+    (select max(o.order_day) from orders o where o.company_id = a.company_id and o.shop_id = a.shop_id and o.status <> 'cancelled') last_order_day, m.name salesman, u.name area
     from shop_applications a left join markets k on k.id = a.market_id left join dealers d on d.id = a.dealer_id
     left join salesmen m on m.id = a.salesman_id left join admin_units u on u.id = a.union_or_ward_id
     where a.company_id = :c"""
@@ -47,9 +48,30 @@ def nearest_market(conn, cid, lon: float, lat: float) -> tuple[int | None, int |
                                               st_setsrid(st_point(:x, :y), 4326)::geography) / 1000 km
         from markets m where m.company_id = :c and m.dealer_id is not null and coalesce(m.fence, m.start_point) is not null
         order by km, m.id limit 1"""), {"c": cid, "x": lon, "y": lat}).first()
-    if r is None or r.km > float(get_erp_config()["dealer_reach_km"].value):
-        return None, None
-    return r.id, r.dealer_id
+    reach = float(get_erp_config()["dealer_reach_km"].value)
+    if r is not None and r.km <= reach:
+        return r.id, r.dealer_id
+    return None, _nearest_dealer(conn, cid, lon, lat, reach)
+
+
+def _nearest_dealer(conn, cid, lon: float, lat: float, reach: float) -> int | None:
+    """No market is near or none has a place on the map yet: the dealer whose office is near, else the only dealer of the company.
+    Without this a new shop waits where no dealer can see it."""
+    rows = conn.execute(text("""select id, st_distance(point::geography, st_setsrid(st_point(:x, :y), 4326)::geography) / 1000 km from dealers
+        where company_id = :c and removed_at is null order by km nulls last, id"""), {"c": cid, "x": lon, "y": lat}).all()
+    if rows and rows[0].km is not None and rows[0].km <= reach:
+        return rows[0].id
+    return rows[0].id if len(rows) == 1 else None
+
+
+def send_waiting(conn, cid, at: datetime) -> None:
+    """Requests no dealer sees: look again, as a dealer or a market may have a place on the map by now. Runs when somebody opens the list."""
+    for a in conn.execute(text("""select id, st_x(point) lon, st_y(point) lat, source_tag from shop_applications where company_id = :c and dealer_id is null and status = 'pending'
+            order by id limit 100 for update skip locked"""), {"c": cid}).mappings().all():
+        market, dealer = nearest_market(conn, cid, a["lon"], a["lat"])
+        if dealer is not None:
+            conn.execute(text("update shop_applications set market_id = :m, dealer_id = :d where id = :a"), {"m": market, "d": dealer, "a": a["id"]})
+            add_event(conn, cid, a["id"], "routed", at, None, "system", a["source_tag"], detail={"market_id": market, "dealer_id": dealer})
 
 
 def add_event(conn, cid, app_id: int, kind: str, at: datetime, actor, role: str, tag: str, reason: str | None = None, detail=None) -> None:
@@ -298,11 +320,15 @@ def record_visit(conn, c: CompanyCtx, app_id: int, body, photos: list[tuple[byte
 def register(conn, c: CompanyCtx, body, photos: list[tuple[bytes, str]], at: datetime, today: date) -> dict:
     """A salesman signs up a shop whose owner does not use the app. The salesman stands there, so the visit is done too; the dealer decides."""
     sid = c.principal.salesman_id
-    conn.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"register:{c.id}:{body.phone}"})
-    if conn.execute(text("select 1 from shop_applications where company_id = :c and phone = :p and status not in ('approved', 'rejected') limit 1"),
+    conn.execute(text("select pg_advisory_xact_lock(hashtext(:k))"), {"k": f"register:{c.id}:{body.phone or ''}"})
+    if body.phone and conn.execute(text("select 1 from shop_applications where company_id = :c and phone = :p and status not in ('approved', 'rejected') limit 1"),
                     {"c": c.id, "p": body.phone}).scalar():
         raise HTTPException(409, "A request with this mobile number already waits for the dealer.")
     app_id = create_application(conn, c.id, None, body, at, "real", c.principal.user_id, "sr")
+    if not body.phone and not body.is_new:  # no number to compare, so the salesman must look at shops with a like name nearby
+        same = [d["name"] for d in duplicates(conn, c.id, {"id": app_id, "shop_id": None, "lon": body.lon, "lat": body.lat, "phone": None, "shop_name": body.shop_name})]
+        if same:
+            raise HTTPException(428, f"A shop with a similar name is near: {', '.join(same[:3])}. Confirm that this is another shop.")
     # no market near: the market the salesman works in today
     conn.execute(text("""update shop_applications a set status = 'assigned', salesman_id = :s, due_day = :day, market_id = coalesce(a.market_id, k.id),
                          dealer_id = coalesce(a.dealer_id, k.dealer_id) from (select 1) one left join sr_assignments g on g.salesman_id = :s and g.day = :day
