@@ -714,5 +714,317 @@
   "blocked": "",
   "evidence": "backend/tests/test_people.py, migration 0020, frontend/e2e/people-sync.spec.ts",
   "notes": ""
+ },
+ {
+  "id": "J1",
+  "title": "The rest of a part delivery stays pending",
+  "apps": "Orders",
+  "depends_on": [],
+  "acceptance": [
+   "20 ordered, 15 delivered: order is part delivered, 5 stay pending for shop, salesman and dealer",
+   "Closing the rest is a separate, recorded act",
+   "The same trip sent twice counts once"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #236"
+ },
+ {
+  "id": "J2",
+  "title": "A return goes from shop to salesman to dealer",
+  "apps": "Returns",
+  "depends_on": [
+   "J1"
+  ],
+  "acceptance": [
+   "The salesman records that he took the goods; dealer stock does not change",
+   "The dealer verifies: good pieces to the store, bad ones to damaged; a rejection needs a reason",
+   "One return cannot be collected or verified twice; credit uses the price of the sale"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #237"
+ },
+ {
+  "id": "J3",
+  "title": "The dealer moves the delivery day or cancels an order",
+  "apps": "Orders",
+  "depends_on": [
+   "J1"
+  ],
+  "acceptance": [
+   "New day and cancel are kept as events with who, when and why; the shop sees them",
+   "An order with delivered goods or payment is not cancelled, only its rest is closed",
+   "Cancel changes no stock and no payment entry"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #238"
+ },
+ {
+  "id": "J4",
+  "title": "Goods of the company arrive in parts",
+  "apps": "Purchase",
+  "depends_on": [],
+  "acceptance": [
+   "Part receipts with date and note; stock grows by what was counted",
+   "Received and remaining per purchase order, expected day from the company",
+   "More than was sent needs a reason",
+   "The suggestion counts shop demand, goods on the way and a safety stock from the config"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #239"
+ },
+ {
+  "id": "J5",
+  "title": "Every quantity has its amount from the server",
+  "apps": "Money",
+  "depends_on": [
+   "J1",
+   "J2",
+   "J4"
+  ],
+  "acceptance": [
+   "One decimal function with one rounding rule",
+   "Stock, morning goods, hand-in, receipts, returns and orders carry price and amount",
+   "A product without a price shows no amount, never zero",
+   "A new price leaves old records unchanged"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #240"
+ },
+ {
+  "id": "J6",
+  "title": "The dealer's order page",
+  "apps": "Dealer app",
+  "depends_on": [
+   "J3",
+   "J4",
+   "J5"
+  ],
+  "acceptance": [
+   "Per product: ordered, available, with salesmen, delivered, on the way, suggested, state, amount",
+   "Graph of demand against stock",
+   "Add to the purchase cart from here",
+   "Shop orders and company orders in separate boxes",
+   "No delivery and no return by hand on this page"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #241"
+ },
+ {
+  "id": "J7",
+  "title": "Morning goods by date",
+  "apps": "Dealer app",
+  "depends_on": [
+   "J2",
+   "J5"
+  ],
+  "acceptance": [
+   "Opening, received, given, remaining, returned, closing per product for the chosen day",
+   "Per salesman: route, shops, demand, suggestion, given, amounts, extra products",
+   "Summary of returns that wait for the dealer",
+   "Goods count as handed over after the salesman's count"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #242"
+ },
+ {
+  "id": "J8",
+  "title": "Handing in goods and money ends the day",
+  "apps": "Salesman and dealer",
+  "depends_on": [
+   "J2",
+   "J5"
+  ],
+  "acceptance": [
+   "Received, extra, delivered, handed back, left; collected, handed in, difference; amounts",
+   "Returned goods that were paid in their own box",
+   "No separate Finish day button; the dealer's yes ends work and tracking",
+   "A difference, or an end without handing in, needs the dealer's reason"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #243"
+ },
+ {
+  "id": "J9",
+  "title": "Today's route with emergencies",
+  "apps": "Dealer app",
+  "depends_on": [],
+  "acceptance": [
+   "The route page starts with two boxes: today, next day",
+   "Emergencies inside the salesman's route with all actions",
+   "Pages for emergencies and visits to check leave the dealer's menu",
+   "Offline shows the last place and its time"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #244"
+ },
+ {
+  "id": "J10",
+  "title": "The next day's route",
+  "apps": "Dealer app",
+  "depends_on": [
+   "J9"
+  ],
+  "acceptance": [
+   "Open from 22:00 (config); before that a clear message; an override is recorded",
+   "Leave, exclude, choose salesmen",
+   "Coverage check before publishing: orders, promised payments, dues, missed shops",
+   "Unassigned shops with search and filters"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #245"
+ },
+ {
+  "id": "J11",
+  "title": "The salesman's day",
+  "apps": "Salesman app",
+  "depends_on": [
+   "J1",
+   "J5",
+   "J8"
+  ],
+  "acceptance": [
+   "Boxes: goods from the dealer, extra goods; received, delivered, returned, left, amounts",
+   "Pages for all new orders and all deliveries of the day",
+   "Payment receipt with number, before, paid, after"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #246"
+ },
+ {
+  "id": "J12",
+  "title": "My month with graphs",
+  "apps": "Salesman app",
+  "depends_on": [],
+  "acceptance": [
+   "Orders, deliveries, sales, pieces, money, visits, new shops, attendance, route completion per day",
+   "Earlier months; a new month starts at zero"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #247"
+ },
+ {
+  "id": "J13",
+  "title": "New shops reach the dealer",
+  "apps": "Shops",
+  "depends_on": [],
+  "acceptance": [
+   "A sign-up without a nearby market goes to the nearest dealer office, or the only dealer",
+   "Requests that are stuck today appear by themselves",
+   "A shop without a phone can be added; duplicates are shown",
+   "Rejection with a reason; last sign-in and last order visible"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #248"
+ },
+ {
+  "id": "J14",
+  "title": "Shop owner sees pending goods and returns",
+  "apps": "Shop app",
+  "depends_on": [
+   "J1",
+   "J2",
+   "J5"
+  ],
+  "acceptance": [
+   "Delivered and pending pieces with amounts",
+   "Return: asked, collected, verified, credit"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #249"
+ },
+ {
+  "id": "J15",
+  "title": "Attendance and performance",
+  "apps": "Dealer app",
+  "depends_on": [],
+  "acceptance": [
+   "Per salesman and day: present, visits, orders, deliveries, pieces, sales, money",
+   "Graph, comparison, month",
+   "No internet is not absence"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #250"
+ },
+ {
+  "id": "J16",
+  "title": "Accounts and cash book",
+  "apps": "Dealer app",
+  "depends_on": [
+   "J5"
+  ],
+  "acceptance": [
+   "All shops with orders, sales, payments, due, last and next dates",
+   "Cash book with every kind of entry; a payment handed over is not a second income",
+   "Settings at the bottom of the phone menu"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #251"
+ },
+ {
+  "id": "J17",
+  "title": "Reports by month and filter",
+  "apps": "Dealer app",
+  "depends_on": [
+   "J5",
+   "J16"
+  ],
+  "acceptance": [
+   "Filters: period, product, salesman, shop, area",
+   "Months side by side; history stays"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #252"
+ },
+ {
+  "id": "J18",
+  "title": "Scenarios A to J and twelve money tests",
+  "apps": "Checks",
+  "depends_on": [
+   "J1",
+   "J17"
+  ],
+  "acceptance": [
+   "Each scenario is an automated test on the server",
+   "Pictures at 360 px and desktop",
+   "No dealer sees another dealer's rows"
+  ],
+  "passes": false,
+  "blocked": "",
+  "evidence": "",
+  "notes": "issue #253"
  }
 ]

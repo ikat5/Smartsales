@@ -38,3 +38,30 @@ What the code did before the redesign, and what was added. Paths are from the re
 - Analyses run on the owner's laptop, not on the server.
 - Accuracy of the suggestions on real sales is not proven; all sales in the database are simulated.
 - Alembic reports one old difference between model and database (`sales_daily.shop_id`), from before this work.
+
+# Audit against the full distribution workflow (2026-12-30)
+
+What the owner's master prompt and the quantity-and-taka rule ask for, against the code of commit `d286678`.
+
+| Step | Works already | Gap |
+|---|---|---|
+| J1 Part delivery | Trips, delivered quantity per line, repeats by key | Without a next day the rest was closed; it must stay pending |
+| J2 Returns | Request, dealer's decision, credit, stock move | The salesman's collection and the hand-over to the dealer were not recorded |
+| J3 Dealer's orders | Accept, reject, events | No new delivery date, no cancel after acceptance |
+| J4 Company orders | Ask, approve, challan, count | One count per day: no part receipts, no expected day, suggestion ignores goods on the way |
+| J5 Amounts | Unit price copied on the order line; invoices | Stock, morning goods, hand-in and receipts show pieces only |
+| J6 Order page | Board of orders, stock page, buy page | Not on one page; the page offers "Deliver" and "Return" by hand |
+| J7 Morning goods | Need, suggestion, count by both | Only today; no opening and closing stock, no extra goods, no return summary |
+| J8 Handing in | Cash and goods against the books | A separate "Finish day"; a difference needs no word of the dealer; no breakdown |
+| J9 Today's route | Live map, day of a salesman, emergencies | Emergencies and visits to check are separate pages |
+| J10 Next day's route | Suggestion, leave, edit, save | Open at any time; no coverage check; the list of other shops has no filters |
+| J11 Salesman's day | Route map, visit, order, deliver, collect | No product boxes, no payment receipt, no list of all orders of the day |
+| J12 My month | Four sums and targets | No graphs, no earlier months |
+| J13 New shops | Sign-up, visit, approval | **Bug found:** a shop gets a dealer only from a market with a place within 15 km. Without one, `dealer_id` stays empty and no dealer sees the shop. A phone number is required |
+| J14 Shop owner | Orders, invoices, statement, returns | Pending pieces and their amount, collection of a return |
+| J15 Attendance | Days with start, end, exits | No orders, deliveries, money; no graph |
+| J16 Accounts, cash | Ledgers of shops and of the company | The shop list has no sums; the cash book has only entries with the company |
+| J17 Report | Any period | No filters, no comparison of months |
+
+Not changed, because they work: sign-in, roles, visit proof, routes on real roads, missed shops, offline queue, company
+areas, holidays, price list, books, invoices, Android tracking.
