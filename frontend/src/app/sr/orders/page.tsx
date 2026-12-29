@@ -1,41 +1,39 @@
 "use client";
+import { useState } from "react";
 import { AppPage } from "@/components/app/AppPage";
+import { Tabs } from "@/components/app/Numbers";
 import { PhotoRow } from "@/components/app/patterns";
 import { Empty, Loading } from "@/components/ui";
-import { useLang } from "@/lib/i18n";
 import { orderStatusKey } from "@/lib/delivery";
+import { useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
-import { digits, money, toDeliver, type DealerOrder, type Plan } from "@/lib/order";
-import { stopsOf } from "@/lib/srDay";
+import { digits, money, type Plan } from "@/lib/order";
+import { ORDER_TABS, inTab, stopsOf, type DayOrder, type OrderTab } from "@/lib/srDay";
 import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { LoadFailed } from "../LoadFailed";
 
-/** Open orders: what the salesman brings today, what the dealer has not answered, and orders of the dealer's other shops. */
+/** The orders of the dealer's shops: written today, to deliver, part given, delivered and cancelled. */
 export default function SrOrdersPage() {
   const { t, lang } = useLang();
-  const plan = useApi<Plan>("/field/sr/routes");
-  const more = useApi<DealerOrder[]>("/field/sr/open-orders"); // today's orders show without it
-  useRefresh(ORDERS_MS, plan.reload, more.reload);
-  if (plan.error) return <LoadFailed error={plan.error} onRetry={plan.reload} />;
-  if (!plan.data) return <Loading what={t("bringOrders")} />;
-  const all = stopsOf(plan.data).flatMap((s) => (s.orders ?? []).map((o) => ({ o, s })));
-  const here = new Set(all.map((x) => x.o.id)), others = (more.data ?? []).filter((o) => !here.has(o.id));
-  const from = (channel?: string) => channel === "shop_app" ? "orderFromApp" as const : channel === "dealer" ? "orderByDealer" as const : "orderBySalesman" as const;
-  const part = (title: string, rows: typeof all) => rows.length > 0 && (
-    <section><h2 className="ap-heading">{title}</h2><ul>{rows.map(({ o, s }) => {
-      const name = s.name ?? s.owner_name ?? "";
-      return <li key={o.id}><PhotoRow testId="sr-order" href={o.status === "requested" ? `/sr/shops/visit?shop=${s.id}` : `/sr/deliver?order=${o.id}`} name={name} photo={{ name, path: s.picture }}
-        fact={<>{o.order_no}, {digits(readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day, lang)}<span className="block">{t(o.channel === "shop_app" ? "orderFromApp" : o.channel === "dealer" ? "orderByDealer" : "orderBySr")}</span></>} right={<b className="ap-name shrink-0 tabular-nums">{money(toDeliver(o), lang)}</b>} /></li>;
-    })}</ul></section>
-  );
+  const orders = useApi<DayOrder[]>("/field/sr/day-orders"), plan = useApi<Plan>("/field/sr/routes").data; // the plan says which orders can be delivered today
+  const [tab, setTab] = useState<OrderTab>("bring");
+  useRefresh(ORDERS_MS, orders.reload);
+  if (orders.error && !orders.data) return <LoadFailed error={orders.error} onRetry={orders.reload} />;
+  if (!orders.data) return <Loading what={t("odTitle")} />;
+  const today = dhakaToday(), mine = new Map(stopsOf(plan).map((s) => [s.id, s])), day = (d: string) => digits(readableDay(d, today, lang) || d, lang), n = (v: number) => digits(String(v), lang);
+  const rows = orders.data.filter((o) => inTab(o, tab, today)).sort((a, b) => Number(mine.has(b.shop_id)) - Number(mine.has(a.shop_id))); // the shops of today's route first
+  const link = (o: DayOrder) => !mine.has(o.shop_id) ? undefined : o.status === "requested" ? `/sr/shops/visit?shop=${o.shop_id}` : o.pending_qty > 0 ? `/sr/deliver?order=${o.id}` : undefined;
   return (
-    <AppPage title={t("bringOrders")}>
-      {!all.length && !others.length && <Empty title={t("ordNone")}>{t("ordNoneText")}</Empty>}
-      {part(t("ordToBring"), all.filter((x) => x.o.status !== "requested"))}
-      {part(t("ordWaiting"), all.filter((x) => x.o.status === "requested"))}
-      {others.length > 0 && <section data-testid="other-orders"><h2 className="ap-heading">{t("ordOthers")}</h2><p className="ap-detail">{t("ordOthersText")}</p><ul>{others.map((o) => (
-        <li key={o.id}><PhotoRow testId="other-order" name={o.shop} photo={{ name: o.shop }} fact={<>{o.order_no}, {t(orderStatusKey(o.status))}<span className="block">{t(from(o.channel))}</span></>} right={<b className="ap-name shrink-0 tabular-nums">{money(toDeliver(o), lang)}</b>} /></li>
-      ))}</ul></section>}
+    <AppPage title={t("odTitle")}>
+      <Tabs<OrderTab> label={t("odTitle")} value={tab} onChange={setTab} testId="order-tabs" options={ORDER_TABS.map((v) => ({ value: v, label: t(`od_${v}`), count: v === "bring" || v === "part" || v === "new" ? orders.data!.filter((o) => inTab(o, v, today)).length : undefined }))} />
+      {!rows.length ? <Empty title={t("odNone")} /> : <ul>{rows.map((o) => (
+        <li key={o.id}><PhotoRow testId="sr-order" href={link(o)} name={o.shop} photo={{ name: o.shop, path: mine.get(o.shop_id)?.picture }} right={<b className="ap-name shrink-0 tabular-nums">{money(o.total, lang)}</b>}
+          fact={<>{o.order_no}, {day(o.delivery_day)} · {t(orderStatusKey(o.status))}
+            <span className="block">{t(o.channel === "shop_app" ? "orderFromApp" : o.channel === "dealer" ? "orderByDealer" : o.mine ? "orderBySr" : "orderBySalesman")}</span>
+            {o.lines.map((l) => <span key={l.product_id} className="block break-words">{l.name}: {l.delivered_qty == null ? t("reviewLine", { qty: n(l.qty), price: money(l.unit_price, lang) }) : t("odGot", { got: n(l.delivered_qty), n: n(l.qty) })}</span>)}
+            {o.pending_qty > 0 && o.delivered_total > 0 && <b className="block text-ink" data-testid="order-left">{t("odLeft", { n: n(o.pending_qty), amount: money(o.pending_total_value, lang) })}</b>}</>} /></li>
+      ))}</ul>}
+      {!mine.size && tab === "bring" && rows.length > 0 && <p className="ap-detail">{t("noRouteToday")}</p>}
     </AppPage>
   );
 }

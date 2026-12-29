@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Reasons } from "@/components/Reasons";
+import { ReturnRow } from "@/components/ReturnRow";
 import { AppPage } from "@/components/app/AppPage";
 import { Glyph } from "@/components/app/Glyph";
 import { PlaceMap } from "@/components/app/MapSheet";
@@ -14,7 +15,8 @@ import { translate, useLang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import type { GeoProblem } from "@/lib/location";
 import { digits, money, toDeliver, type Plan } from "@/lib/order";
-import { isOffline } from "@/lib/outbox";
+import type { Return } from "@/lib/dealerOps";
+import { QUEUED, isOffline, send } from "@/lib/outbox";
 import { inPhoneApp } from "@/lib/phoneApp";
 import { photoForm, shrinkPhoto } from "@/lib/photo";
 import type { RouteMap } from "@/lib/routeMap";
@@ -36,7 +38,7 @@ function Visit() {
   const plan = useApi<Plan>("/field/sr/routes");
   const mode = useApi<RouteMap>("/field/sr/route-map");
   const tap = !!mode.data?.demo && !inPhoneApp(); // click mode: the shop is the position, so the manager's map moves too
-  const today = useApi<SrToday>("/field/sr/today");
+  const today = useApi<SrToday>("/field/sr/today"), back = useApi<Return[]>(id ? `/field/sr/shops/${id}/returns` : null); // an error there must not stop a visit
   const offline = !!today.copyOf || !!plan.copyOf || (typeof navigator !== "undefined" && navigator.onLine === false);
   const stop = tap ? null : visitStop(today.data, offline); // click mode starts the work by itself
   useRefresh(ORDERS_MS, plan.reload, today.reload);
@@ -73,6 +75,17 @@ function Visit() {
       setBusy(false);
     }
   }
+  /** The goods the shop gives back go into the salesman's hands; the dealer checks them later. */
+  async function take(r: Return) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const sent = await send(`/field/sr/returns/${r.id}/collect`, {}, { label: `${t("rtTakeTitle")}: ${r.product}`, shop: id });
+      toast.success(t(sent === QUEUED ? "offSaved" : "rtMine"));
+      back.reload();
+    } catch (e) { setProblem((e as Error).message); }
+    setBusy(false);
+  }
   async function picture(f: File | undefined) {
     if (!f) return;
     try {
@@ -105,6 +118,8 @@ function Visit() {
           })}
           <PhotoRow href={stop === "start" ? undefined : `/sr/collect?shop=${id}`} testId="pay-open" lead={<span className="ap-quick"><Glyph name="cash" /></span>} name={(s.owed ?? 0) > 0 ? t("owesAmount", { amount: money(s.owed ?? 0, lang) }) : t("payOpen")} right={(s.owed ?? 0) > 0 && stop !== "start" ? <span className="ap-link">{t("takeMoney")}</span> : undefined} />
         </div>
+        {!!back.data?.length && <section data-testid="returns-to-take"><h2 className="ap-heading">{t("rtTakeTitle")}</h2><ul>{back.data.map((r) => <li key={r.id} className="space-y-2 py-2"><ReturnRow r={r} />
+          {stop !== "start" && <Btn kind="soft" onClick={() => take(r)} disabled={busy} testId={`take-${r.id}`}>{t("rtTake")}</Btn>}</li>)}</ul></section>}
         <Reasons reasons={s.reasons ?? []} owed={0} promised={null} lang={lang} />
         {!s.picture && <label className="ap-row cursor-pointer"><Glyph name="shop" />{t("shopPhoto")}<input type="file" accept="image/*" capture="environment" className="sr-only" data-testid="shop-photo" onChange={(e) => void picture(e.target.files?.[0])} /></label>}
         {problem && <ErrorBox error={problem} />}

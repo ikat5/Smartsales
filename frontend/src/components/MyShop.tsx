@@ -120,7 +120,7 @@ export function MyShop() {
       </Card>
       <Card>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2" data-testid="shop-details">
-          {([["fOwner", d.owner_name], ["fMobile", digits(d.phone, lang)], ["fType", optionLabel(lang, "type", d.shop_type)], ["address", d.address], ["area", d.area], ["roleDealer", d.dealer]] as const).map(([k, v]) => (
+          {([["fOwner", d.owner_name], ["fMobile", digits(d.phone, lang)], ["fType", optionLabel(lang, "type", d.shop_type)], ["address", d.address], ["area", d.area], ["roleDealer", d.dealer], ["shMan", d.salesman]] as const).map(([k, v]) => (
             <div key={k} className="contents"><dt className="text-ink-2">{t(k)}</dt><dd className="min-w-0 break-words text-ink">{v ?? "–"}</dd></div>
           ))}
         </dl>

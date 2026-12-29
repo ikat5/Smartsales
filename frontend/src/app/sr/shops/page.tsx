@@ -6,15 +6,17 @@ import { PingStatus } from "@/components/PingStatus";
 import { SrRouteMap, type Goal } from "@/components/SrRouteMap";
 import { AppPage } from "@/components/app/AppPage";
 import { Glyph } from "@/components/app/Glyph";
+import { DayGoods } from "@/components/app/DayGoods";
 import { Btn, MovedTag, Photo, StopDot } from "@/components/app/patterns";
 import { Empty, ErrorBox, Loading, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { clock } from "@/lib/alerts";
 import { clock12, longDay } from "@/lib/appLook";
 import { checkInMessage, isCheckedIn, type CheckInReply } from "@/lib/checkin";
+import type { MyClosing } from "@/lib/dealerOps";
 import { orderStatusKey } from "@/lib/delivery";
 import { translate, useLang } from "@/lib/i18n";
-import { dhakaToday } from "@/lib/inbox";
+import { dhakaToday, readableDay } from "@/lib/inbox";
 import type { GeoProblem } from "@/lib/location";
 import { digits, money, type Plan } from "@/lib/order";
 import { keepCopy } from "@/lib/outbox";
@@ -45,6 +47,7 @@ export default function DailyWorkPage() {
   const [reply, setReply] = useState<CheckInReply | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const goods = useApi<MyClosing>(today.data?.attendance ? "/field/sr/closing" : null); // the goods of the day; the list works without them
   const outbox = useOutbox(), waiting = new Set(outbox.map((i) => i.shop));
   const loaded = plan.copyOf ? undefined : plan.data;
   const stops = useMemo(() => stopsOf(plan.data), [plan.data]);
@@ -64,7 +67,7 @@ export default function DailyWorkPage() {
     const id = setInterval(() => { if (document.visibilityState === "visible") { again(); refresh(); } }, 30_000);
     return () => clearInterval(id);
   }, [waits, again, refresh]);
-  useRefresh(ORDERS_MS, morePlan); // an order that a shop sends now
+  useRefresh(ORDERS_MS, morePlan, goods.reload); // an order that a shop sends now
   const appState = app?.state;
   useEffect(() => { if (appState) { again(); refresh(); } }, [appState, again, refresh]); // the app started or ended the work
 
@@ -90,7 +93,7 @@ export default function DailyWorkPage() {
   if (!plan.data.market && !d?.market) return (
     <AppPage title={t("dailyWork")} intro={date}>
       <EmergencyLine />
-      <div data-testid="no-shops"><Empty title={d?.holiday ? t("holToday", { name: d.holiday }) : t("noShopsGiven")}>{t(d?.holiday ? "holText" : "noShopsGivenText")}</Empty></div>
+      <div data-testid="no-shops"><Empty title={d?.holiday ? t("holToday", { name: d.holiday }) : t("noRouteToday")}>{t(d?.holiday ? "holText" : "noShopsGivenText")}</Empty></div>
       <Btn kind="soft" icon="receipt" href="/sr/new-order">{t("shopOrder")}</Btn>
     </AppPage>
   );
@@ -116,8 +119,9 @@ export default function DailyWorkPage() {
       <li key={s.id} data-testid="shop-row" className={now ? "ap-now" : "flex items-center gap-1"}>
         <Link href={`/sr/shops/visit?shop=${s.id}`} className="flex min-h-[66px] min-w-0 flex-1 items-center gap-4 py-2" data-testid="open-shop">
           <StopDot n={stops.indexOf(s) + 1} state={now ? "now" : dotState(s, null)} />
-          <span className="min-w-0 flex-1"><span className="ap-name block break-words">{name}</span>{!s.only_jobs && <span className="ap-detail block break-words">{t("jobOrder")}</span>}{tags(s)}
-            {s.orders?.map((o) => <span key={o.id} className="ap-detail block break-words" data-testid="stop-order"><b className="text-ink">{digits(goodsText(o.items) || o.order_no, lang)}</b> · {money(o.left_total ?? o.total, lang)} · {t(orderStatusKey(o.status))}</span>)}
+          <span className="min-w-0 flex-1"><span className="ap-name block break-words">{name}</span>{!s.only_jobs && <span className="ap-detail block break-words">{t("jobOrder")}</span>}{(s.address || s.phone) && <span className="ap-detail block break-words">{[s.address, s.phone && digits(s.phone, lang)].filter(Boolean).join(" · ")}</span>}{tags(s)}
+            {s.promised_day && (s.owed ?? 0) > 0 && <span className="ap-detail block">{t("paysOn", { day: digits(readableDay(s.promised_day, day, lang) || s.promised_day, lang) })}</span>}
+            {s.orders?.map((o) => <span key={o.id} className="ap-detail block break-words" data-testid="stop-order"><b className="text-ink">{digits(goodsText(o.items) || o.order_no, lang)}</b> · {money(o.left_total ?? o.total, lang)} · {t(orderStatusKey(o.status))} · {digits(readableDay(o.delivery_day, day, lang) || o.delivery_day, lang)}</span>)}
             {waiting.has(s.id) && <span className="ap-tag" data-tone="wait" data-testid="shop-waiting"><Glyph name="mobile" size={14} />{t("offShop")}</span>}</span>
           {now && <Photo name={name} path={s.picture} />}
         </Link>
@@ -126,7 +130,7 @@ export default function DailyWorkPage() {
       </li>
     );
   };
-  const list = (at?: number, choose?: (shop: number) => void) => !stops.length ? <div data-testid="no-shops"><Empty title={t("noShopsGiven")}>{t("noShopsGivenText")}</Empty></div> : (
+  const list = (at?: number, choose?: (shop: number) => void) => !stops.length ? <div data-testid="no-shops"><Empty title={t("noRouteToday")}>{t("noShopsGivenText")}</Empty></div> : (
     <section>
       <h2 className="ap-heading">{digits(t("todayShops", { n: stops.length }), lang)}</h2>
       {moved > 0 && <p className="ap-detail">{digits(t("rtSub", { n: stops.length - moved, m: moved }), lang)}</p>}
@@ -150,6 +154,7 @@ export default function DailyWorkPage() {
       </ol>
     </section>
   );
+  const carried = goods.data?.today && <section className="space-y-2"><h2 className="ap-heading">{t("dgTitle")}</h2><DayGoods goods={goods.data.today.goods} /></section>;
   const notes = (<>
     {plan.copyOf && <Notice kind="warn">{t("offCopy", { time: digits(clock(new Date(plan.copyOf).toISOString()), lang) })}</Notice>}
     <RouteChanged stops={stops} fresh={!plan.copyOf} />
@@ -158,7 +163,7 @@ export default function DailyWorkPage() {
     <EmergencyLine />
   </>);
   const start = (word: "startWork" | "startAgain") => app && <Btn icon="go" kind={word === "startAgain" ? "soft" : undefined} onClick={() => appBridge()?.startWork?.()} loading={app.busy} testId="start-work">{t(word)}</Btn>;
-  const allDone = <><div><h2 className="ap-heading">{t("allDone")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/day-end" testId="finish-day">{t("finishDay")}</Btn></>;
+  const allDone = <><div><h2 className="ap-heading">{t("allDone")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/closing" testId="finish-day">{t("goGoods")}</Btn></>;
 
   /** One main button for the moment; End work is there only after the start. */
   const step = (goal: Goal | null) => {
@@ -174,7 +179,7 @@ export default function DailyWorkPage() {
       <div className="space-y-4">
         {working && route.data?.shops && <Interrupted route={route.data} />}
         {d?.ended_at ? (
-          <><div data-testid="work-ended"><h2 className="ap-heading">{t("workEnded")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/day-end" testId="finish-day">{t("finishDay")}</Btn>{app?.state === "idle" && start("startAgain")}</>
+          <><div data-testid="work-ended"><h2 className="ap-heading">{t("workEnded")}</h2><p className="ap-detail">{t("allDoneText")}</p></div><Btn href="/sr/closing" testId="finish-day">{t("goGoods")}</Btn>{app?.state === "idle" && start("startAgain")}</>
         ) : !at ? (
           <>{place}{!demo && (app ? <><p className="ap-detail">{t("goStart", { market: startAt })}</p>{start("startWork")}</> : phoneApp ? <p className="ap-text">{t("nextStartWork", { market: startAt })}</p>
             : <><p className="ap-detail">{t("goStart", { market: startAt })}</p><Btn icon="go" onClick={checkIn} loading={busy} testId="check-in">{busy ? t("checkingIn") : reply ? t("retry") : t("startWork")}</Btn></>)}</>
@@ -197,10 +202,10 @@ export default function DailyWorkPage() {
     );
   };
   const end = working && (app ? app.state === "on" && <Btn kind="bad" onClick={() => appBridge()?.stopWork?.()} disabled={app.busy} testId="end-work">{t("endWork")}</Btn>
-    : !phoneApp && next && <Btn kind="bad" href="/sr/day-end" testId="end-work">{t("endWork")}</Btn>);
+    : !phoneApp && next && <Btn kind="bad" href="/sr/closing" testId="end-work">{t("endWork")}</Btn>);
 
   if (!route.data?.market || !route.data.shops) return ( // no internet, or a market without a place on the map: the list works without the map
-    <AppPage title={t("dailyWork")} sub={market} intro={`${date}${market ? `, ${market}` : ""}`}>{notes}{step(null)}{end}{list()}</AppPage>
+    <AppPage title={t("dailyWork")} sub={market} intro={`${date}${market ? `, ${market}` : ""}`}>{notes}{step(null)}{end}{list()}{carried}</AppPage>
   );
   const p = progress(route.data.shops);
   const top = (<div className="flex items-center gap-2">
@@ -211,5 +216,5 @@ export default function DailyWorkPage() {
     </Link>
     <Link href="/sr/emergency" className="ap-round ap-float" aria-label={t("emReport")} data-testid="report-emergency"><span className="text-watch-700"><Glyph name="warn" /></span></Link>
   </div>);
-  return <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={() => { today.reload(); plan.reload(); }} top={top} sheet={(goal, choose) => <div className="space-y-6">{notes}<div>{step(goal)}{end && <div className="pt-2">{end}</div>}</div>{list(goal?.shop?.id, choose)}</div>} />;
+  return <SrRouteMap d={{ ...route.data, demo }} working={working} reload={route.reload} onMoved={() => { today.reload(); plan.reload(); }} top={top} sheet={(goal, choose) => <div className="space-y-6">{notes}<div>{step(goal)}{end && <div className="pt-2">{end}</div>}</div>{list(goal?.shop?.id, choose)}{carried}</div>} />;
 }

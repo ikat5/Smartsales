@@ -15,7 +15,7 @@ import { useApi } from "@/lib/useApi";
 import { getPosition } from "@/lib/useLocation";
 import { LoadFailed } from "../LoadFailed";
 
-type Task = { id: number; shop_name: string; owner_name: string; phone: string; address: string; shop_type: string; lon: number; lat: number; due_day: string; late: boolean; photos: Photo[]; area: string | null };
+type Task = { id: number; shop_name: string; owner_name: string; phone: string | null; address: string; shop_type: string; lon: number; lat: number; due_day: string; late: boolean; photos: Photo[]; area: string | null };
 type Tasks = { checklist: string[]; tasks: Task[] };
 const MAX = 4; // the server's limit (MAX_PHOTOS in backend/app/shops/rules.py)
 
@@ -77,7 +77,7 @@ export default function VerifyPage() {
             <StatusPill status={x.late ? "problem" : "watch"} label={x.late ? t("verifyLate") : t("verifyDue", { day: readableDay(x.due_day, dhakaToday(), lang) || digits(x.due_day, lang) })} />
             <p className="break-words text-ink">{[x.owner_name, optionLabel(lang, "type", x.shop_type), x.address, x.area].filter(Boolean).join(" · ")}</p>
             <p className="flex flex-wrap gap-x-5">
-              <a className="inline-flex min-h-12 items-center underline" href={`tel:${x.phone}`}>{digits(x.phone, lang)}</a>
+              {x.phone ? <a className="inline-flex min-h-12 items-center underline" href={`tel:${x.phone}`}>{digits(x.phone, lang)}</a> : <span className="inline-flex min-h-12 items-center text-ink-2">{t("nsNoPhone")}</span>}
               <a className="inline-flex min-h-12 items-center underline" href={mapLink(x)} target="_blank" rel="noreferrer">{t("verifyMap")}</a>
             </p>
             <PhotoRow base={`/shops/applications/${x.id}/photos`} photos={x.photos} lang={lang} />

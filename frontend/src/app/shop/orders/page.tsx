@@ -28,7 +28,7 @@ export default function ShopOrdersPage() {
   const part = (title: Key, rows: ShopOrder[]) => rows.length > 0 && (
     <section><h2 className="ap-heading">{t(title)}</h2><ul>{rows.map((o) => (
       <li key={o.id}><PhotoRow testId="shop-order" href={`/shop/orders/track?order=${o.id}`} name={money(o.total, lang)} lead={o.lines[0] ? <Photo name={o.lines[0].name} path={products?.find((p) => p.id === o.lines[0].product_id)?.picture} /> : <Glyph name="receipt" />}
-        fact={<>{digits(`${readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day}, ${t("nProducts", { n: o.lines.length })}`, lang)}{!o.own && <span className="block">{t("bySalesman")}</span>}</>}
+        fact={<>{digits(`${readableDay(o.delivery_day, dhakaToday(), lang) || o.delivery_day}, ${t("nProducts", { n: o.lines.length })}`, lang)}<span className="block" data-testid="order-source">{t(o.own ? "shFromApp" : "bySalesman")}</span>{!!o.delivered_total && !!o.pending_qty && <b className="block text-ink" data-testid="order-left">{digits(t("odLeft", { n: o.pending_qty, amount: money(o.pending_total_value ?? 0, lang) }), lang)}</b>}</>}
         right={<StatusPill status={STATUS_OF[o.status]} label={t(orderStatusKey(o.status))} testId="order-status" />} /></li>))}</ul></section>
   );
   return <AppPage title={t("orders")}>{part("ordComing", orders.data.filter(isOpenOrder))}{part("ordBefore", orders.data.filter((o) => !isOpenOrder(o)))}</AppPage>;

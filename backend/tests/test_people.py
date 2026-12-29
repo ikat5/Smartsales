@@ -90,6 +90,20 @@ def test_orders_reach_the_other_side_at_once(x):  # noqa: F811
     get(x, "d1", path, 403)
 
 
+def test_the_orders_of_the_day_show_what_is_done_and_what_is_left(x):  # noqa: F811
+    path = "/field/sr/day-orders"
+    done, cut, gone, new = (shop_order(x, {x.p: q}) for q in (2, 5, 1, 3))
+    answer(x, done["id"]), answer(x, cut["id"])
+    bring(x, done["id"], {x.p: 2}, collected_amount=0), bring(x, cut["id"], {x.p: 4}, collected_amount=0)
+    send(x, "o", "POST", f"/shops/me/orders/{gone['id']}/cancel", {})
+    rows = {r["id"]: r for r in get(x, "s1", path)}
+    assert [(rows[o["id"]]["status"], rows[o["id"]]["pending_qty"], rows[o["id"]]["pending_total_value"], rows[o["id"]]["delivered_total"]) for o in (done, cut, gone, new)] == [
+        ("delivered", 0, 0, 200), ("part_delivered", 1, 100, 400), ("cancelled", 0, 0, 0), ("requested", 3, 300, 0)]
+    assert (rows[cut["id"]]["shop"], rows[cut["id"]]["mine"], rows[cut["id"]]["channel"], rows[cut["id"]]["lines"][0]["pending_qty"]) == ("a1", False, "shop_app", 1)
+    assert cl.get(path).status_code == 401
+    get(x, "d1", path, 403)
+
+
 # ---------- the company removes people ----------
 def rm(x, kind, i, code=204, who="boss"):  # noqa: F811
     r = cl.delete(f"/trade/people/{kind}/{i}", headers=x.h[who])

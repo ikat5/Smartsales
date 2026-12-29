@@ -45,13 +45,12 @@ export default function SrHomePage() {
   const tiles: Tile[] = [
     { href: "/sr/shops", icon: "route", label: t("dailyWork"), tone: "green" },
     { href: "/sr/new-order", icon: "receipt", label: t("shopOrder"), tone: "sun" },
-    { href: "/sr/orders", icon: "truck", label: t("bringOrders"), tone: "navy" },
+    { href: "/sr/orders", icon: "truck", label: t("odTitle"), tone: "navy" },
     { href: "/sr/history", icon: "calendar", label: t("pastWork"), tone: "green" },
     { href: "/sr/closing", icon: "box", label: t("goGoods"), tone: "navy" },
     { href: "/sr/verify", icon: "shop", label: t("meNewShops"), tone: "sun" },
     { href: "/sr/month", icon: "wallet", label: t("moTitle"), tone: "green" },
     { href: "/sr/emergency", icon: "warn", label: t("emTitle"), tone: "rose" },
-    { href: "/sr/day-end", icon: "check", label: t("finishDay"), tone: "navy" },
     { href: "/sr/me", icon: "me", label: t("meSettings"), tone: "sun" },
   ];
   return (
@@ -67,7 +66,7 @@ export default function SrHomePage() {
         <Link href="/sr/shops" className="ap-today" data-testid="today-card">
           {p.n > 0 ? <Ring done={p.done} all={p.n} size={58} track="var(--paper)">{digits(`${p.done}/${p.n}`, lang)}</Ring> : <Glyph name="route" size={34} />}
           <span className="min-w-0 flex-1"><b className="ap-heading block">{t("dailyWork")}</b>
-            <span className="ap-detail block break-words">{d.holiday && !d.market ? t("holToday", { name: d.holiday }) : !d.market ? t("noShopsGiven") : p.n ? digits(`${d.market}, ${t("dayOf", { done: p.done, n: p.n })}`, lang) : d.market}</span></span>
+            <span className="ap-detail block break-words">{d.holiday && !d.market ? t("holToday", { name: d.holiday }) : !d.market ? t("noRouteToday") : p.n ? digits(`${d.market}, ${t("dayOf", { done: p.done, n: p.n })}`, lang) : d.market}</span></span>
           <Glyph name="right" size={20} />
         </Link>
         <EmergencyLine />

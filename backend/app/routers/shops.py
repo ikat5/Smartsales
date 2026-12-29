@@ -174,9 +174,11 @@ def my_shop(c: CompanyCtx = Depends(owner)):
     with get_engine().connect() as conn:
         a = _mine(conn, c)
         log = store.events(conn, c.id, a["id"])
+        man = conn.execute(text("""select coalesce(m.name, m.ext_id) from sr_day_shops z join salesmen m on m.id = z.salesman_id
+                                   where z.company_id = :c and z.shop_id = :s order by z.day desc limit 1"""), {"c": c.id, "s": c.principal.shop_id}).scalar()
     show = ("shop_name", "owner_name", "phone", "address", "shop_type", "lon", "lat", "accuracy_m", "location_source", "status", "photos",
             "created_at", "due_day", "dealer", "area", "source_tag", "claim_shop_id", "claim_shop")
-    return {**{k: a[k] for k in show}, "can_order": c.principal.shop_id is not None, "editable": a["status"] in EDITABLE,
+    return {**{k: a[k] for k in show}, "can_order": c.principal.shop_id is not None, "salesman": man, "editable": a["status"] in EDITABLE,
             # the note of an approval is about possible duplicates: only for reviewers
             "timeline": [{"ts": e["ts"], "kind": e["kind"], "reason": None if e["kind"] == "approved" else e["reason"]} for e in log]}
 

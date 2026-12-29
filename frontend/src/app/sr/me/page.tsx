@@ -17,7 +17,7 @@ export default function SrMePage() {
       <SyncState />
       <section>
         <h2 className="ap-heading">{t("meDay")}</h2>
-        <MenuRow icon="check" label={t("finishDay")} href="/sr/day-end" />
+        <MenuRow icon="box" label={t("goGoods")} href="/sr/closing" />
         <MenuRow icon="wallet" label={t("moTitle")} href="/sr/month" />
         <MenuRow icon="shop" label={t("meNewShops")} href="/sr/verify" />
         <MenuRow icon="warn" label={t("emTitle")} href="/sr/emergency" testId="to-emergency" />

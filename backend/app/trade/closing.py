@@ -61,9 +61,10 @@ def _goods(conn, cid, dealer_id: int, salesman_id: int) -> dict[int, int]:
 
 
 def _show(conn, cid, r: dict) -> dict:
-    n = stock.names(conn, cid, [x["product_id"] for x in r["stock"]])
+    ids = [x["product_id"] for x in r["stock"]]
+    n, price = stock.names(conn, cid, ids), dict(conn.execute(text("select id, ptr from products where company_id = :c and id = any(:i)"), {"c": cid, "i": ids}).all())
     return {**r, "cash_expected": float(r["cash_expected"]), "cash_counted": float(r["cash_counted"]),
-            "stock": [{**x, "name": n.get(x["product_id"], "?")} for x in r["stock"]]}
+            "stock": [{**x, "name": n.get(x["product_id"], "?"), "amount": amounts.amount(x["counted"], price.get(x["product_id"]))} for x in r["stock"]]}
 
 
 def goods_of_day(conn, cid, dealer_id: int, salesman_id: int, day: date) -> list[dict]:

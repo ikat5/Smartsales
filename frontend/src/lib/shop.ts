@@ -7,7 +7,7 @@ export type Photo = { id: string; type: string };
 export type ShopDetails = { shop_name: string; owner_name: string; phone: string; address: string; shop_type: string };
 export type Spot = { lon: number; lat: number; accuracy_m: number | null; location_source: "gps" | "pin" };
 export type MyShop = ShopDetails & Spot & {
-  status: AppStatus; photos: Photo[]; due_day: string | null; dealer: string | null; area: string | null;
+  status: AppStatus; photos: Photo[]; due_day: string | null; dealer: string | null; salesman?: string | null; area: string | null;
   can_order: boolean; editable: boolean; claim_shop_id?: number | null; claim_shop?: string | null; timeline: { ts: string; kind: string; reason: string | null }[];
 };
 export type ShopProduct = Product & { category: string | null; mrp: number | null; source_tag: string; in_stock?: boolean | null };
@@ -15,7 +15,8 @@ export type ShopOrderStatus = "requested" | "placed" | "delivered" | "part_deliv
 export type ShopOrder = {
   id: number; order_no: string; order_day: string; delivery_day: string; status: ShopOrderStatus; dealer: string | null; dealer_phone: string | null;
   own: boolean; total: number; source_tag: string; rest_open?: boolean;
-  lines: { product_id: number; name: string; qty: number; unit_price: number; delivered_qty: number | null }[];
+  delivered_total?: number; pending_qty?: number; pending_total_value?: number; cancelled_qty?: number; cancelled_total_value?: number;
+  lines: { product_id: number; name: string; qty: number; unit_price: number; delivered_qty: number | null; pending_qty?: number }[];
   events: { ts: string; status: string; actor_role: string; reason: string | null }[];
 };
 export type Request = ShopDetails & Spot & {

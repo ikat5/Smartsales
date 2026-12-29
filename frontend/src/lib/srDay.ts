@@ -64,3 +64,31 @@ export function routeChanges(old: string | null, stops: Stop[]): { added: string
   const added = stops.filter((s) => !before.has(s.id)).map((s) => s.name ?? s.owner_name ?? ""), gone = [...before].filter(([id]) => !now.has(id)).map(([, n]) => n);
   return { added, gone, order: !added.length && !gone.length };
 }
+
+export type GoodsRow = { id: number; name: string; got: number; gone: number; back: number; left: number };
+/** The goods of the day in two boxes. Planned goods are used first, so what is left of the extra goods is counted first; `back` is handed back, lost or damaged. */
+export function goodsBoxes(goods: import("./dealerOps").GoodsOfDay[]) {
+  const box = () => ({ rows: [] as GoodsRow[], got_amount: 0, gone_amount: 0 }), normal = box(), extra = box();
+  for (const g of goods) {
+    const extraLeft = Math.max(0, Math.min(g.extra - g.extra_delivered, g.remaining)), left = g.remaining - extraLeft;
+    if (g.normal) normal.rows.push({ id: g.product_id, name: g.name, got: g.normal, gone: g.normal_delivered, left, back: Math.max(0, g.normal - g.normal_delivered - left) });
+    if (g.extra) extra.rows.push({ id: g.product_id, name: g.name, got: g.extra, gone: g.extra_delivered, left: extraLeft, back: Math.max(0, g.extra - g.extra_delivered - extraLeft) });
+    normal.got_amount += g.normal_amount ?? 0; normal.gone_amount += g.normal_delivered_amount ?? 0;
+    extra.got_amount += g.extra_amount ?? 0; extra.gone_amount += g.extra_delivered_amount ?? 0;
+  }
+  return { normal, extra };
+}
+
+/** An order of the dealer's shops on the salesman's lists; the server works the pieces and amounts out. */
+export type DayOrder = {
+  id: number; order_no: string; shop_id: number; shop: string; market: string; status: "requested" | "placed" | "part_delivered" | "delivered" | "cancelled"; rest_open: boolean; channel: string; mine: boolean;
+  order_day: string; delivery_day: string; lines: { product_id: number; name: string; qty: number; unit_price: number; delivered_qty: number | null; pending_qty: number }[];
+  total: number; delivered_total: number; pending_qty: number; pending_total_value: number; cancelled_qty: number; cancelled_total_value: number;
+};
+export const ORDER_TABS = ["new", "bring", "part", "done", "gone"] as const;
+export type OrderTab = (typeof ORDER_TABS)[number];
+/** `new` is every order written today, whatever became of it; the other lists are the state of the delivery. */
+export function inTab(o: Pick<DayOrder, "status" | "rest_open" | "order_day">, tab: OrderTab, today: string): boolean {
+  if (tab === "new") return o.order_day === today;
+  return tab === (o.status === "requested" || o.status === "placed" ? "bring" : o.status === "cancelled" ? "gone" : o.rest_open ? "part" : "done");
+}

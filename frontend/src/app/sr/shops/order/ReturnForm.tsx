@@ -14,6 +14,7 @@ export function ReturnForm({ shopId, products, onSaved }: { shopId?: number; pro
   const [f, setF] = useState({ product_id: 0, qty: 0, reason: "damaged", note: "" });
   const [msg, setMsg] = useState<{ error: boolean; text: string } | null>(null);
   const [photos, setPhotos] = useState<Blob[]>([]);
+  const [mine, setMine] = useState(false); // the salesman has the goods in his hands already
   const [busy, setBusy] = useState(false);
   const key = useRef<string | null>(null); // the same request again after a lost answer is not a second one
 
@@ -24,7 +25,7 @@ export function ReturnForm({ shopId, products, onSaved }: { shopId?: number; pro
     try {
       key.current ??= crypto.randomUUID();
       const root = shopId ? "/field/sr/returns" : "/shops/me/returns";
-      const r = await send<{ id: number }>(root, { ...(shopId ? { shop_id: shopId } : {}), ...f, note: f.note.trim() || null, client_key: key.current }, { label: t("offReturn"), shop: shopId });
+      const r = await send<{ id: number }>(root, { ...(shopId ? { shop_id: shopId, ...(mine ? { collected: true } : {}) } : {}), ...f, note: f.note.trim() || null, client_key: key.current }, { label: t("offReturn"), shop: shopId });
       key.current = null;
       const lost = photos.length > 0 && (r === QUEUED || !(await sendPhotos(`${root}/${r.id}/photos`, photos)));
       setMsg({ error: false, text: lost ? t("pfFailed") : t(r === QUEUED ? "offSaved" : "returnSaved") });
@@ -50,6 +51,7 @@ export function ReturnForm({ shopId, products, onSaved }: { shopId?: number; pro
       <Field label={t("returnNote")}>
         <input className={inputCls} maxLength={500} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </Field>
+      {shopId && <label className="flex min-h-12 items-center gap-3"><input type="checkbox" className="h-6 w-6 accent-ink" checked={mine} data-testid="return-mine" onChange={(e) => { key.current = null; setMine(e.target.checked); }} />{t("rtNowMine")}</label>}
       <PhotoPicker lang={lang} photos={photos} onChange={setPhotos} max={4} />
       {msg && (msg.error ? <ErrorBox error={msg.text} /> : <Notice>{msg.text}</Notice>)}
       <Button size="lg" onClick={save} loading={busy} testId="return-save">{t("returnSave")}</Button>

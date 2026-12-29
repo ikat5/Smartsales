@@ -12,7 +12,7 @@ from app.field.orders import Line, open_orders
 from app.field.orders_api import QTY, _dealer, _tag, happened
 from app.security import CompanyCtx, company_for
 from app.shops import orders as shop_orders
-from app.trade import missed_store, performance
+from app.trade import amounts, missed_store, performance
 from app.trade.dues import balances
 
 router = APIRouter(prefix="/sr", tags=["field"])
@@ -48,6 +48,32 @@ def sr_open_orders(c: CompanyCtx = SR, at: datetime = Depends(now)):
         shops = {s["id"]: s for s in shop_orders.dealer_shops(conn, c.id, _dealer(conn, c, at))}
         found = open_orders(conn, c.id, list(shops)) if shops else {}
     return sorted(({**o, "shop_id": i, "shop": shops[i]["name"], "market": shops[i]["market"]} for i, os in found.items() for o in os), key=lambda o: -o["id"])
+
+
+@router.get("/day-orders")
+def sr_day_orders(c: CompanyCtx = SR, at: datetime = Depends(now)):
+    """The orders of the dealer's shops that are open, were written today, or changed today, with what is delivered and what is still to come."""
+    with get_engine().connect() as conn:
+        shops = {s["id"]: s for s in shop_orders.dealer_shops(conn, c.id, _dealer(conn, c, at))}
+        p = {"c": c.id, "ids": list(shops), "day": today(at)}
+        heads = [dict(r) for r in conn.execute(text(f"""select o.id, o.order_no, o.shop_id, o.status, o.rest_open, o.channel, o.order_day, o.delivery_day, o.salesman_id = :s mine from orders o
+            where o.company_id = :c and o.shop_id = any(:ids) and (o.status in ('requested', 'placed') or o.rest_open or o.order_day = :day
+              or exists (select 1 from order_events e where e.company_id = :c and e.order_id = o.id and (e.ts {LOCAL} = :day)) order by o.id desc limit 500"""), p | {"s": c.principal.salesman_id}).mappings()]
+        lines: dict[int, list] = {}
+        trips: dict[int, list] = {}
+        q = {"c": c.id, "o": [h["id"] for h in heads]}
+        for r in conn.execute(text("""select l.order_id, l.product_id, p.name, l.qty, l.unit_price::float8 unit_price, l.delivered_qty from order_lines l join products p on p.id = l.product_id
+                                      where l.company_id = :c and l.order_id = any(:o) order by p.name"""), q).mappings():
+            lines.setdefault(r["order_id"], []).append({k: v for k, v in r.items() if k != "order_id"})
+        for r in conn.execute(text("select order_id, lines from delivery_trips where company_id = :c and order_id = any(:o)"), q).mappings():
+            trips.setdefault(r["order_id"], []).append(r)
+    out = []
+    for h in heads:
+        own = lines.get(h["id"], [])
+        out.append(h | {"shop": shops[h["shop_id"]]["name"], "market": shops[h["shop_id"]]["market"], "mine": bool(h["mine"]), "lines": own}
+                   | amounts.of_order(own, h["status"], h["rest_open"], trips.get(h["id"], []))
+                   | {"total": amounts.total((x["qty"], x["unit_price"]) for x in own), "delivered_total": amounts.total((x["delivered_qty"] or 0, x["unit_price"]) for x in own)})
+    return out
 
 
 @router.post("/shops/{shop_id}/orders", status_code=201)

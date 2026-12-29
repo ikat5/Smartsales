@@ -24,9 +24,18 @@ export type ClosingLine = { product_id: number; name: string; expected: number; 
 export type Closing = { id: number; day: string; salesman?: string; submitted_at: string; cash_expected: number; cash_counted: number; stock: ClosingLine[]; note: string | null; accepted_at: string | null; dealer_note: string | null };
 export type GoodsOfDay = {
   product_id: number; name: string; price: number | null; before: number; received: number; normal: number; extra: number; delivered: number; normal_delivered: number; extra_delivered: number; handed_back: number; lost: number; remaining: number;
-  normal_amount: number | null; extra_amount: number | null; delivered_amount: number | null; remaining_amount: number | null; handed_back_amount: number | null;
+  normal_amount: number | null; extra_amount: number | null; delivered_amount: number | null; normal_delivered_amount: number | null; extra_delivered_amount: number | null; remaining_amount: number | null; handed_back_amount: number | null;
 };
-export type MyClosing = { cash: number; other: Record<string, number>; stock: { product_id: number; name: string; qty: number }[]; last: Closing | null };
+export type MyClosing = { cash: number; other: Record<string, number>; stock: { product_id: number; name: string; qty: number }[]; last: Closing | null;
+  today?: { collected: number; submitted: number; goods: GoodsOfDay[]; returns: Return[]; ended_at: string | null; closed: boolean; missed: { id: number; name: string; reason: string | null; note: string | null }[] };
+};
+/** How far the count is from the book, while it is being typed: money, and pieces of any product that are too few or too many. */
+export function closingGap(book: Pick<MyClosing, "cash" | "stock">, cash: number | "invalid" | null, counted: Record<number, string>): { cash: number; pieces: number } {
+  return {
+    cash: typeof cash === "number" ? Math.round((cash - book.cash) * 100) / 100 : 0,
+    pieces: book.stock.reduce((s, x) => s + ((counted[x.product_id] ?? "").trim() ? Math.abs(parseQty(counted[x.product_id]) - x.qty) : 0), 0),
+  };
+}
 export const matches = (c: Closing) => c.cash_expected === c.cash_counted && c.stock.every((l) => l.expected === l.counted);
 
 /** What stops the salesman's hand-over: every number must be typed (0 too), and a difference needs a reason. */
