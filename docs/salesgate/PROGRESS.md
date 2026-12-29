@@ -1,4 +1,4 @@
-NEXT: the owner reads the summary and decides about the release: migration `0021` on the live database, then the push. Nothing of J1 to J18 is live.
+NEXT: the owner tries J1 to J18 on a phone with the demo people. Live since 2026-12-31.
 
 ## 2026-12-30, the full distribution workflow
 - **Built:** J1 to J18 in `features.json` (GitHub issues #236 to #253). No new app version: the pages come from the website.
