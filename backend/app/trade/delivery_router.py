@@ -12,7 +12,7 @@ from app.db import get_engine
 from app.pictures import PRODUCT, SHOP
 from app.security import CompanyCtx, assert_own_dealer, company_for
 from app.shops.orders import answer
-from app.trade import invoices, photos
+from app.trade import amounts, delivering, invoices, photos
 from app.trade.delivering import DeliverIn, FailedIn, close_rest, deliver, fail, open_order
 from app.trade.delivery import ORDER_STATUSES, allowed_return_reasons
 from app.trade.dues import balances
@@ -43,6 +43,12 @@ class AcceptIn(BaseModel):
 class RejectIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     reason: str = Field(min_length=3, max_length=500)
+
+
+class DayIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    day: date
+    reason: str | None = Field(default=None, max_length=500)
 
 
 _ORDER_HEADER_SQL = f"""
@@ -126,6 +132,10 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
                           {"cid": cid, "oids": oids}).mappings():
         trips[r["order_id"]].append({**{k: v for k, v in r.items() if k != "order_id"},
                                      "amount_collected": None if r["amount_collected"] is None else float(r["amount_collected"])})
+    events: dict[int, list[dict]] = {oid: [] for oid in oids}
+    for r in conn.execute(text("""select order_id, ts, status, actor_role, reason, detail from order_events where company_id = :cid and order_id = any(:oids) order by id"""),
+                          {"cid": cid, "oids": oids}).mappings():
+        events[r["order_id"]].append({k: r[k] for k in ("ts", "status", "actor_role", "reason", "detail")})
     proof = photos.of(conn, cid, order_ids=oids)
     out: list[dict] = []
     for h in headers:
@@ -181,6 +191,8 @@ def _hydrate_orders(conn, cid: UUID, headers: list[dict]) -> list[dict]:
                 "confirmed_how": h["confirmed_how"],
                 "rest_open": h["rest_open"],
                 "trips": trips[oid],
+                "events": events[oid],
+                **amounts.of_order(lines, h["status"], h["rest_open"], trips[oid]),
                 "photos": proof.get(("order", oid), []),
                 "credit_limit": None if h["credit_limit"] is None else float(h["credit_limit"]),
             }
@@ -321,4 +333,18 @@ def record_failed_delivery(order_id: int, body: FailedIn, c: CompanyCtx = Depend
 def close_open_rest(order_id: int, body: RejectIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
         close_rest(conn, c.id, _own_order(conn, c, order_id), body.reason, at, c.principal.user_id, c.principal.role, "real")
+        return _fetch_one_order(conn, c, order_id)
+
+
+@router.post("/orders/{order_id}/delivery-day")
+def move_delivery_day(order_id: int, body: DayIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        delivering.move_day(conn, c.id, _own_order(conn, c, order_id), body.day, body.reason or None, at, c.principal.user_id, c.principal.role)
+        return _fetch_one_order(conn, c, order_id)
+
+
+@router.post("/orders/{order_id}/cancel")
+def cancel_order(order_id: int, body: RejectIn, c: CompanyCtx = Depends(_writable_dealer_or_mgmt), at: datetime = Depends(now)):
+    with get_engine().begin() as conn:
+        delivering.cancel(conn, c.id, _own_order(conn, c, order_id), body.reason, at, c.principal.user_id, c.principal.role)
         return _fetch_one_order(conn, c, order_id)

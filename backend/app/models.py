@@ -167,6 +167,7 @@ class User(Base):
     shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))  # set when the shop is approved
     created_at: Mapped[datetime] = _created()
     news_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # ---------- Master data ----------
@@ -718,6 +719,9 @@ class ProductReturn(Base):
     decision_note: Mapped[str | None] = mapped_column(String(500))
     dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL", name="fk_returns_dealer"))
     client_key: Mapped[str | None] = mapped_column(String(64))
+    collected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # a salesman took the goods at the shop
+    collected_by: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL", name="fk_returns_collected_by"))
+    handed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # the dealer has them, checked or not
     source_tag: Mapped[str] = _tag()
 
 
@@ -781,6 +785,7 @@ class DealerDayPlan(Base):
     company_id: Mapped[uuid.UUID] = _cid()
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     confirmed_by: Mapped[uuid.UUID | None] = _entered_by()
+    early_reason: Mapped[str | None] = mapped_column(String(300))  # published before the evening hour, and why
     source_tag: Mapped[str] = _tag()
 
 
@@ -908,6 +913,7 @@ class ShopLedger(Base):
     reverses_id: Mapped[int | None] = mapped_column(ForeignKey("shop_ledger.id", ondelete="CASCADE", name="fk_shop_ledger_reverses"))
     entered_by: Mapped[uuid.UUID | None] = _entered_by()
     entered_role: Mapped[str] = mapped_column(String(16))
+    reference: Mapped[str | None] = mapped_column(String(64))  # transaction number of a wallet or a bank
     source_tag: Mapped[str] = _tag()
 
 
@@ -992,7 +998,7 @@ class ShopApplication(Base):
     shop_id: Mapped[int | None] = mapped_column(ForeignKey("shops.id", ondelete="SET NULL"))  # set at approval
     shop_name: Mapped[str] = mapped_column(String(200))
     owner_name: Mapped[str] = mapped_column(String(200))
-    phone: Mapped[str] = mapped_column(String(32))
+    phone: Mapped[str | None] = mapped_column(String(32))
     address: Mapped[str] = mapped_column(String(300))
     shop_type: Mapped[str] = mapped_column(String(64))
     point = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
@@ -1092,6 +1098,22 @@ class LiftingReceipt(Base):
     source_tag: Mapped[str] = _tag()
 
 
+class ReceiptPart(Base):
+    """A part of the company's goods of a day that arrived before the rest. LiftingReceipt closes the day with the sums."""
+    __tablename__ = "receipt_parts"
+    __table_args__ = (UniqueConstraint("dealer_id", "client_key", name="uq_receipt_parts_key"), Index("ix_receipt_parts_company_dealer_day", "company_id", "dealer_id", "day"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    dealer_id: Mapped[int] = mapped_column(ForeignKey("dealers.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)  # the day of the lifting
+    lines: Mapped[list] = mapped_column(JSONB)  # [{product_id, got, damaged}] in pieces
+    note: Mapped[str | None] = mapped_column(String(500))
+    client_key: Mapped[str] = mapped_column(String(64))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_by: Mapped[uuid.UUID | None] = _entered_by()
+    source_tag: Mapped[str] = _tag()
+
+
 class CompanyOrder(Base):
     """A dealer's order to the company. Sending it writes liftings of `sent_day`; the dealer then counts them (LiftingReceipt)."""
     __tablename__ = "company_orders"
@@ -1112,6 +1134,7 @@ class CompanyOrder(Base):
     sent_day: Mapped[date | None] = mapped_column(Date)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_company_orders_sent_by"))
+    expected_day: Mapped[date | None] = mapped_column(Date)  # when the company means to deliver
     source_tag: Mapped[str] = _tag()
 
 
@@ -1132,6 +1155,7 @@ class Handover(Base):
     note: Mapped[str | None] = mapped_column(String(500))  # why the count differs
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     settled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_handovers_settled_by"))
+    extra: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))  # goods to sell, beyond the orders of the day
     source_tag: Mapped[str] = _tag()
 
 

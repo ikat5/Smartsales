@@ -160,7 +160,30 @@ def sr_return(body: ReturnIn, c: CompanyCtx = SR, at: datetime = Depends(now), t
     with get_engine().begin() as conn:
         market = _today_shop(conn, c, body.shop_id, then)
         _started(conn, c, at, then)
-        return {"id": returned.ask(conn, c.id, market["dealer_id"], body.shop_id, body, today(at), c.principal.user_id, "sr", _tag(c))}
+        i = returned.ask(conn, c.id, market["dealer_id"], body.shop_id, body, today(at), c.principal.user_id, "sr", _tag(c))
+        if body.collected and market["dealer_id"]:
+            returned.collect(conn, c.id, market["dealer_id"], c.principal.salesman_id, i, at, c.principal.user_id)
+        return {"id": i}
+
+
+@router.get("/shops/{shop_id}/returns")
+def sr_returns_to_collect(shop_id: int, c: CompanyCtx = SR, at: datetime = Depends(now)):
+    """Returns this shop asked for that nobody collected yet."""
+    with get_engine().connect() as conn:
+        did = _today_shop(conn, c, shop_id, at)["dealer_id"]
+        return returned.to_collect(conn, c.id, did, shop_id) if did else []
+
+
+@router.post("/returns/{return_id}/collect")
+def sr_collect_return(return_id: int, c: CompanyCtx = SR, at: datetime = Depends(now), then: datetime = Depends(happened)):
+    with get_engine().begin() as conn:
+        shop = conn.execute(text("select shop_id from returns where id = :i and company_id = :c"), {"i": return_id, "c": c.id}).scalar()
+        if shop is None:
+            raise HTTPException(404, "Return not found.")
+        did = _today_shop(conn, c, shop, then)["dealer_id"]
+        _started(conn, c, at, then)
+        returned.collect(conn, c.id, did, c.principal.salesman_id, return_id, at, c.principal.user_id)
+    return {"ok": True}
 
 
 @router.post("/shops/{shop_id}/payment")

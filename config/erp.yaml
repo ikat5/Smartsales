@@ -108,6 +108,8 @@ visit_max_kmh:
   {value: 150, unit: km/h, source: "Our assumption: nobody travels faster than this between two shops, so the position is false", as_of: 2026-12-28, tag: estimated}
 buy_cover_days:
   {value: 14, unit: days, source: "Our assumption: a suggested company order fills the store for two weeks at the pace of the last 14 days", as_of: 2026-12-28, tag: estimated}
+buy_safety_days:
+  {value: 2, unit: days, source: "Our assumption: a dealer keeps the sales of this many days as a reserve, on top of buy_cover_days", as_of: 2026-12-30, tag: estimated}
 late_pay_days:
   {value: 30, unit: days, source: "Our assumption: a bill open longer than this is a sign of a late payment", as_of: 2026-12-28, tag: estimated}
 # Dealers and the company (2026-12-28). A company changes the credit policy on its page "Dealer accounts".

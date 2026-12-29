@@ -2,12 +2,14 @@
 
 Every change is a move from one place to another. A place's stock is the sum of its moves. A dealer who never entered any
 stock is not checked at all, so ordering and delivery work before the first count."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from app.clock import DHAKA
 from app.pictures import PRODUCT
+from app.trade import amounts
 
 HOLDS = ("dealer", "sr", "damaged")  # places whose stock can never go below zero
 # kind entered by the dealer: (from, to, needs a salesman)
@@ -113,22 +115,41 @@ def view(conn, cid, dealer_id: int, at: datetime) -> dict:
     """Every product with a price or a stock. `free` = store and salesmen, less what accepted orders wait for."""
     have, wait = on_hand(conn, cid, dealer_id), reserved(conn, cid, dealer_id)
     sold = sold_pieces(conn, cid, dealer_id, at)
+    since = datetime.combine(at.astimezone(DHAKA).date(), time.min, tzinfo=DHAKA)
+    gone = dict(conn.execute(text("select product_id, sum(qty)::int from stock_moves where company_id = :c and dealer_id = :d and kind = 'deliver' and at >= :s group by 1"), {"c": cid, "d": dealer_id, "s": since}).all())
     out = []
-    for r in conn.execute(text(f"""select p.id, p.name, p.case_size, {PRODUCT} picture from products p where p.company_id = :c and (p.ptr > 0 or p.id = any(:ids)) order by p.name, p.id"""),
+    for r in conn.execute(text(f"""select p.id, p.name, p.case_size, p.ptr, {PRODUCT} picture from products p where p.company_id = :c and (p.ptr > 0 or p.id = any(:ids)) order by p.name, p.id"""),
                           {"c": cid, "ids": list({p for p, _, _ in have} | set(wait))}).mappings():
         i = r["id"]
         store, men = have.get((i, "dealer", None), 0), sum(q for (p, place, _), q in have.items() if p == i and place == "sr")
         free = store + men - wait.get(i, 0)
         left = days_left(store + men, sold.get(i, 0))
-        out.append({"id": i, "name": r["name"], "picture": r["picture"], "case_size": r["case_size"], "store": store, "with_salesmen": men,
+        out.append({"id": i, "name": r["name"], "picture": r["picture"], "case_size": r["case_size"], "store": store, "with_salesmen": men, "delivered_today": gone.get(i, 0),
+                    "price": None if r["ptr"] is None else float(r["ptr"]), "store_amount": amounts.amount(store, r["ptr"]), "with_salesmen_amount": amounts.amount(men, r["ptr"]),
                     "damaged": have.get((i, "damaged", None), 0), "ordered": wait.get(i, 0), "free": free, "days_left": left,
                     "low": free < 0 or (left is not None and left < 3)})
     men = conn.execute(text("select id, coalesce(name, ext_id) as name from salesmen where company_id = :c and dealer_id = :d order by name, id"),
                        {"c": cid, "d": dealer_id}).mappings().all()
-    n = {p["id"]: p["name"] for p in out}
+    n, price = {p["id"]: p["name"] for p in out}, {p["id"]: p["price"] for p in out}
     return {"tracked": tracked(conn, cid, dealer_id), "products": out,
-            "salesmen": [{**m, "stock": sorted(({"product_id": p, "name": n[p], "qty": q} for (p, place, s), q in have.items()
+            "salesmen": [{**m, "stock": sorted(({"product_id": p, "name": n[p], "qty": q, "price": price[p], "amount": amounts.amount(q, price[p])} for (p, place, s), q in have.items()
                                                 if place == "sr" and s == m["id"]), key=lambda x: x["name"])} for m in men]}
+
+
+FLOWS = {"received": "x.src = 'company'", "given": "x.dst = 'sr' and x.src = 'dealer'", "back": "x.src = 'sr' and x.dst = 'dealer'", "delivered": "x.dst = 'shop' and x.kind = 'deliver'",
+         "returned": "x.kind = 'return'", "damaged": "x.dst = 'damaged'", "counted": "x.src = 'count' or x.dst = 'count'"}
+
+
+def of_day(conn, cid, dealer_id: int, day: date) -> list[dict]:
+    """The store on one day: opening, what came and went, closing. Worked out from the moves, so a past day always gives the same answer."""
+    lo = datetime.combine(day, time.min, tzinfo=DHAKA)
+    sums = ", ".join(f"coalesce(sum(x.qty) filter (where x.at >= :lo and ({w})), 0)::int {k}" for k, w in FLOWS.items())  # the names are ours
+    rows = conn.execute(text(f"""select p.id product_id, p.name, p.ptr price, {PRODUCT} picture, {sums},
+            coalesce(sum(case when x.dst = 'dealer' then x.qty when x.src = 'dealer' then -x.qty else 0 end) filter (where x.at < :lo), 0)::int opening,
+            coalesce(sum(case when x.dst = 'dealer' then x.qty when x.src = 'dealer' then -x.qty else 0 end), 0)::int closing
+        from stock_moves x join products p on p.id = x.product_id where x.company_id = :c and x.dealer_id = :d and x.at < :hi group by p.id order by p.name, p.id"""),
+                        {"c": cid, "d": dealer_id, "lo": lo, "hi": lo + timedelta(days=1)}).mappings()
+    return amounts.priced([dict(r) for r in rows], {}, "opening", "received", "given", "back", "delivered", "returned", "closing")
 
 
 def history(conn, cid, dealer_id: int, product_id: int | None) -> list[dict]:

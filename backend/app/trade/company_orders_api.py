@@ -36,6 +36,7 @@ class DecideIn(BaseModel):
     lines: list[AnswerLine] = Field(min_length=1, max_length=500)
     answer: str | None = Field(None, max_length=500)
     limit_ok: bool = False  # approve although the dealer goes over the credit limit
+    expected_day: date | None = None  # when the goods should reach the dealer
 
 
 class SendIn(BaseModel):
@@ -45,7 +46,19 @@ class SendIn(BaseModel):
 @router.get("/dealer/buy")
 def to_buy(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
     with get_engine().connect() as conn:
-        return orders.goods(conn, c.id, c.principal.dealer_id, at, today(at), int(get_erp_config()["buy_cover_days"].value))
+        return orders.goods(conn, c.id, c.principal.dealer_id, at, today(at), *_policy())
+
+
+def _policy() -> tuple[int, float]:
+    cfg = get_erp_config()
+    return int(cfg["buy_cover_days"].value), float(cfg["buy_safety_days"].value)
+
+
+@router.get("/dealer/board")
+def product_board(c: CompanyCtx = DEALER, at: datetime = Depends(now)):
+    """Demand against stock for every product, with the amounts and what to buy."""
+    with get_engine().connect() as conn:
+        return orders.board(conn, c.id, c.principal.dealer_id, at, today(at), *_policy())
 
 
 @router.get("/dealer/company-orders")
@@ -80,7 +93,7 @@ def all_orders(c: CompanyCtx = Depends(company)):
 @router.post("/company-orders/{order_id}/decide")
 def decide(order_id: int, body: DecideIn, c: CompanyCtx = Depends(writable_company), at: datetime = Depends(now)):
     with get_engine().begin() as conn:
-        orders.decide(conn, c.id, order_id, {x.product_id: x.cartons for x in body.lines}, body.answer or None, at, c.principal.user_id, body.limit_ok)
+        orders.decide(conn, c.id, order_id, {x.product_id: x.cartons for x in body.lines}, body.answer or None, at, c.principal.user_id, body.limit_ok, body.expected_day)
         return orders.of_company(conn, c.id)
 
 

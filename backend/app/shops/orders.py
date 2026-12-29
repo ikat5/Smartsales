@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.field.orders import Line, _lock, delivery_day, order_no, order_total, split_lines
 from app.pictures import PRODUCT
 from app.shops.rules import accepted_quantities
-from app.trade import dues, prices, stock
+from app.trade import amounts, dues, prices, stock
 
 
 def add_order_event(conn, cid, order_id: int, status: str, at: datetime, actor, role: str, tag: str, reason=None, detail=None) -> None:
@@ -107,8 +107,13 @@ def shop_orders(conn, cid, shop_id: int, order_id: int | None = None) -> list[di
     for r in conn.execute(text("""select order_id, ts, status, actor_role, reason from order_events
                                   where company_id = :c and order_id = any(:ids) order by id"""), p).mappings():
         by[r["order_id"]]["events"].append({k: r[k] for k in ("ts", "status", "actor_role", "reason")})
+    trips: dict[int, list] = {}
+    for r in conn.execute(text("select order_id, lines from delivery_trips where company_id = :c and order_id = any(:ids)"), p).mappings():
+        trips.setdefault(r["order_id"], []).append(r)
     for h in heads:
         h["total"] = order_total([(x["qty"], x["unit_price"]) for x in h["lines"]])
+        h["delivered_total"] = amounts.total((x["delivered_qty"] or 0, x["unit_price"]) for x in h["lines"])
+        h |= amounts.of_order(h["lines"], h["status"], h["rest_open"], trips.get(h["id"], []))
     return heads
 
 

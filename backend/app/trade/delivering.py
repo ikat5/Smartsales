@@ -30,7 +30,8 @@ class DeliverIn(BaseModel):
     collected_amount: Decimal | None = Field(default=None, ge=0, le=100_000_000, validation_alias=AliasChoices("collected_amount", "amount_collected"))
     method: dues.Method = "cash"
     promised_day: date | None = None  # when the shop will pay the rest
-    next_day: date | None = None  # the goods that are missing come on this day; empty: they do not come
+    next_day: date | None = None  # the goods that are missing come on this day; empty: they stay pending on the day that was agreed
+    close_rest: bool = False  # the shop does not want the missing goods any more
     note: str | None = Field(default=None, max_length=500)
     client_key: str | None = Field(None, min_length=8, max_length=64)
     lon: float | None = Field(None, ge=-180, le=180)  # where the phone is; a proof, never a condition
@@ -128,7 +129,9 @@ def deliver(conn, cid, o: dict, body: DeliverIn, at: datetime, user_id, role: st
     rest = sum(x.ordered_qty - x.delivered_qty - x.returned_qty for x in plan.lines)
     if body.next_day and not rest:
         raise HTTPException(422, "Nothing is left to bring, so no next delivery day is needed.")
-    if body.next_day and not plan.delivered_qty and not plan.returned_qty:
+    if body.next_day and body.close_rest:
+        raise HTTPException(422, "Either the missing goods come on another day, or they do not come. Choose one.")
+    if rest and not body.close_rest and not plan.delivered_qty and not plan.returned_qty:
         raise HTTPException(422, "Nothing was delivered. Record it as a failed delivery, with the reason.")
 
     dealer = o["dealer_id"] or dealer_id
@@ -153,7 +156,7 @@ def deliver(conn, cid, o: dict, body: DeliverIn, at: datetime, user_id, role: st
     status = "delivered" if clean else "part_delivered"
     conn.execute(text("""update orders set status = :st, rest_open = :open, dealer_id = coalesce(dealer_id, :d), delivery_day = coalesce(:next, delivery_day)
                          where id = :o and company_id = :c"""),
-                 {"st": status, "open": body.next_day is not None, "d": dealer, "next": body.next_day, "o": oid, "c": cid})
+                 {"st": status, "open": bool(rest) and not body.close_rest, "d": dealer, "next": body.next_day, "o": oid, "c": cid})
     add_order_event(conn, cid, oid, status, at, user_id, role, tag, body.note, {"next_day": str(body.next_day)} if body.next_day else None)
     for x in plan.lines:
         if x.returned_qty:
@@ -169,6 +172,33 @@ def deliver(conn, cid, o: dict, body: DeliverIn, at: datetime, user_id, role: st
         dues.add_entry(conn, cid, dealer, o["shop_id"], dues.EntryIn(promised_day=body.promised_day), day, at, user_id, role, tag)
     elif dealer is not None:
         dues.close_if_paid(conn, cid, dealer, o["shop_id"], at)
+
+
+def _started_to_deliver(conn, order_id: int) -> bool:
+    return bool(conn.execute(text("select 1 from delivery_trips where order_id = :o and outcome = 'delivered' limit 1"), {"o": order_id}).scalar())
+
+
+def move_day(conn, cid, o: dict, day: date, reason: str | None, at: datetime, user_id, role: str) -> None:
+    """The goods come on another day. The old day stays in the event."""
+    _may_deliver(o)
+    _check_next(day, today(at))
+    old = conn.execute(text("select delivery_day from orders where id = :o"), {"o": o["id"]}).scalar()
+    if old == day:
+        return
+    conn.execute(text("update orders set delivery_day = :d where id = :o"), {"d": day, "o": o["id"]})
+    add_order_event(conn, cid, o["id"], "moved", at, user_id, role, o["source_tag"], reason, {"from": str(old), "to": str(day)})
+
+
+def cancel(conn, cid, o: dict, reason: str, at: datetime, user_id, role: str) -> None:
+    """The dealer takes back an accepted order of which nothing was delivered. Stock is only promised to it, so no goods move; money entries stay."""
+    if o["status"] == "cancelled":
+        raise HTTPException(409, "This order is already cancelled.")
+    if o["status"] == "requested":
+        raise HTTPException(409, "This order waits for your answer. Reject it instead.")
+    if o["status"] != "placed" or _started_to_deliver(conn, o["id"]):
+        raise HTTPException(409, "Goods of this order were already delivered. Close the rest of it instead.")
+    conn.execute(text("update orders set status = 'cancelled' where id = :o"), {"o": o["id"]})
+    add_order_event(conn, cid, o["id"], "cancelled", at, user_id, role, o["source_tag"], reason)
 
 
 def close_rest(conn, cid, o: dict, reason: str, at: datetime, user_id, role: str, tag: str) -> None:
