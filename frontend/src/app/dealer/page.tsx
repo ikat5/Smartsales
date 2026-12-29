@@ -73,7 +73,6 @@ export default function DealerTodayPage() {
     ["/dealer/dues", "tdDue", d.money.due_shops && digits(t("tdDueText", { n: d.money.due_shops, amount: money(d.money.due, lang) }), lang), false],
     ["/dealer/messages", "tdMessages", d.messages && n(d.messages), true],
     ["/dealer/receipts", "tdReceipts", d.receipts && n(d.receipts), true],
-    ["/dealer/visits", "dvTitle", d.doubtful && n(d.doubtful), true],
     ["/dealer/returns", "tdReturns", d.returns && n(d.returns), true],
     ["/dealer/morning", "moDiffer", d.morning && n(d.morning), true],
     ["/dealer/closings", "tdClosings", d.closings && n(d.closings), true],
@@ -96,12 +95,10 @@ export default function DealerTodayPage() {
     { href: "/dealer/company-account", icon: "wallet", label: t("caTitle"), tone: "navy" },
     { href: "/dealer/cash", icon: "cash", label: t("cashBook"), tone: "green" },
     { href: "/dealer/missed", icon: "moved", label: t("mrTitle"), tone: "rose" },
-    { href: "/dealer/visits", icon: "alert", label: t("dvTitle"), tone: "rose", count: d.doubtful },
-    { href: "/dealer/emergencies", icon: "warn", label: t("emTitle"), tone: "rose", count: d.emergencies?.length },
     { href: "/dealer/area", icon: "map", label: t("arTitle"), tone: "navy" },
     { href: "/dealer/map", icon: "go", label: t("map"), tone: "green" },
     { href: "/dealer/tips", icon: "up", label: t("tipTitle"), tone: "sun" },
-    { href: "/dealer/settings", icon: "me", label: t("meSettings"), tone: "navy" },
+    { href: "/dealer/stock", icon: "box", label: t("tabStock"), tone: "navy" },
   ];
   const week = (sales?.days ?? []).slice(-7).map((v, i, all) => {
     const day = daysBefore(d.day, all.length - 1 - i), b = barDay(day, lang);
@@ -124,7 +121,7 @@ export default function DealerTodayPage() {
         {d.holiday && <p className="ap-text text-ink" data-testid="holiday">{t("holToday", { name: d.holiday })}</p>}
         {!!d.emergencies?.length && (
           <section><h2 className="ap-heading">{t("tdProblems")}</h2><ul>
-            {d.emergencies.map((e) => <li key={e.id}><PhotoRow testId="emergency-row" href={`/dealer/emergencies?id=${e.id}`} name={e.salesman} lead={<span className="text-watch-700"><Glyph name="warn" /></span>}
+            {d.emergencies.map((e) => <li key={e.id}><PhotoRow testId="emergency-row" href={`/dealer/live?man=${e.salesman_id}`} name={e.salesman} lead={<span className="text-watch-700"><Glyph name="warn" /></span>}
               fact={<>{t(`emt_${e.type}`)} · {digits(clock(e.reported_at), lang)}<span className="block">{t(`ems_${e.status}`)}</span></>} right={<Glyph name="right" size={18} />} /></li>)}
           </ul></section>
         )}

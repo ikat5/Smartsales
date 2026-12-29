@@ -57,10 +57,11 @@ export function removedPayload(p: DayPlan, d: Draft, why: Record<number, string>
   return p.salesmen.flatMap((m) => m.shops).filter((s) => s.moved_from && !on.has(s.id) && why[s.id]).map((s) => ({ shop_id: s.id, reason: why[s.id] }));
 }
 
-export type BuyProduct = { id: number; name: string; category: string | null; case_size: number; price: number; picture: string | null; free: number | null; days_left: number | null; low: boolean; suggested: number };
+export type BuyProduct = { id: number; name: string; category: string | null; case_size: number; price: number; picture: string | null; free: number | null; days_left: number | null; low: boolean; suggested: number; coming?: number };
 export type CompanyOrder = {
   id: number; dealer: string; status: "asked" | "approved" | "rejected" | "sent" | "cancelled"; note: string | null; asked_at: string; decided_at: string | null; answer: string | null;
-  challan_no: string | null; sent_day: string | null; total: number; approved_total: number | null; lines: { product_id: number; name: string; cartons: number; price: number; approved?: number }[];
+  challan_no: string | null; sent_day: string | null; total: number; approved_total: number | null; expected_day?: string | null; complete?: boolean; received_total?: number; remaining_total?: number;
+  lines: { product_id: number; name: string; cartons: number; price: number; case_size?: number | null; approved?: number | null; sent?: number; received?: number; remaining?: number; amount?: number | null; received_amount?: number | null; remaining_amount?: number | null }[];
 };
 const SOON = 7; // days: what lasts shorter is "running low"
 export const runningLow = (p: BuyProduct) => p.low || p.suggested > 0 || (p.days_left !== null && p.days_left < SOON);

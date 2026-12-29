@@ -20,12 +20,19 @@ export function paidProblem(f: { amount: string; method: PayMethod; reference: s
   return f.method !== "cash" && !f.reference.trim() ? "msgNeedRef" : null;
 }
 
-export type Arrival = { day: string; lines: { product_id: number; name: string; cartons: number; sent: number | null }[] };
+export type Arrival = { day: string; lines: { product_id: number; name: string; cartons: number; sent: number | null; received?: number; remaining?: number | null; remaining_amount?: number | null; price?: number | null }[] };
 /** The dealer's count as lines; null while a box is empty. `differs` asks for a note. */
 export function countedLines(a: Arrival, typed: Record<number, string>, damaged: Record<number, string> = {}): { lines: { product_id: number; qty: number; damaged: number }[]; differs: boolean } | null {
   if (a.lines.some((l) => !(typed[l.product_id] ?? "").trim())) return null;
   const lines = a.lines.map((l) => ({ product_id: l.product_id, qty: parseQty(typed[l.product_id]), damaged: parseQty(damaged[l.product_id] ?? "") }));
-  return { lines, differs: a.lines.some((l, i) => (l.sent != null && l.sent !== lines[i].qty) || lines[i].damaged > 0) };
+  const all = a.lines.map((l, i) => lines[i].qty + (l.received ?? 0)); // with what came before
+  return { lines, differs: a.lines.some((l, i) => (l.sent != null && l.sent !== all[i]) || lines[i].damaged > 0) };
+}
+
+/** What arrived now while more is to come: only the typed products. Null when nothing was typed; `many` when it is more than what is still to come. */
+export function partLines(a: Arrival, typed: Record<number, string>, damaged: Record<number, string> = {}) {
+  const lines = a.lines.map((l) => ({ product_id: l.product_id, qty: parseQty(typed[l.product_id] ?? ""), damaged: parseQty(damaged[l.product_id] ?? "") })).filter((l) => l.qty > 0);
+  return lines.length ? { lines, many: lines.some((l) => { const left = a.lines.find((x) => x.product_id === l.product_id)?.remaining; return left != null && l.qty > left; }), damaged: lines.some((l) => l.damaged > 0) } : null;
 }
 
 export type Refill = { needed: number; products: { product_id: number; name: string; qty: number; times: number; gap_days: number; since_days: number; state: "due" | "stopped" | "later" }[] };
@@ -43,7 +50,7 @@ export const newsText = (kind: string, lang: Lang): string => (`nw_${kind}` in e
 /** The page that belongs to it, for each role. */
 const NEWS_PAGE: Record<string, [RegExp, string][]> = {
   shop: [[/^order/, "/shop/orders"], [/./, "/shop/account"]],
-  dealer: [[/^problem|^em_/, "/dealer/emergencies"], [/order|delivery|cancelled/, "/dealer/orders"], [/^shop_/, "/dealer/messages"], [/^hand/, "/dealer/closings"], [/./, "/dealer"]],
+  dealer: [[/^problem|^em_/, "/dealer/live"], [/order|delivery|cancelled/, "/dealer/orders"], [/^shop_/, "/dealer/messages"], [/^hand/, "/dealer/closings"], [/./, "/dealer"]],
   sr: [[/^em_/, "/sr/emergency"], [/^shop_/, "/sr/orders"], [/^hand/, "/sr/closing"], [/./, "/sr/shops"]],
 };
 export const newsPage = (role: string, kind: string) => NEWS_PAGE[role]?.find(([r]) => r.test(kind))?.[1] ?? "/";

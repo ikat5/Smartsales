@@ -8,7 +8,8 @@ import type { Return } from "@/lib/dealerOps";
 import { parseAmount } from "@/lib/delivery";
 import { useLang } from "@/lib/i18n";
 import { money } from "@/lib/order";
-import { useApi } from "@/lib/useApi";
+import { Tabs } from "@/components/app/Numbers";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 
 function Decide({ r, onSaved }: { r: Return; onSaved: () => void }) {
   const { t, lang } = useLang();
@@ -53,11 +54,18 @@ function Decide({ r, onSaved }: { r: Return; onSaved: () => void }) {
 export default function ReturnsPage() {
   const { t } = useLang();
   const { data, error, reload } = useApi<Return[]>("/trade/dealer/returns");
+  const [tab, setTab] = useState<"requested" | "approved" | "rejected">("requested");
+  useRefresh(ORDERS_MS, reload);
   return (
     <Page title={t("returns")} back={{ href: "/dealer", label: t("today") }}>
-      {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what={t("returns")} /> : !data.length ? <Empty title={t("retEmpty")}>{t("retEmptyText")}</Empty> : data.map((r) => (
-        <Card key={r.id}><ReturnRow r={r} shop />{r.status === "requested" && <div className="mt-3"><Decide r={r} onSaved={reload} /></div>}</Card>
-      ))}
+      {error ? <ErrorBox error={error} onRetry={reload} /> : !data ? <Loading what={t("returns")} /> : !data.length ? <Empty title={t("retEmpty")}>{t("retEmptyText")}</Empty> : (
+        <>
+          <Tabs label={t("returns")} value={tab} onChange={setTab} testId="return-tabs" options={(["requested", "approved", "rejected"] as const).map((v) => ({ value: v, label: t(({ requested: "rtOpen", approved: "rtTaken", rejected: "rtRefused" } as const)[v]), count: v === "requested" ? data.filter((r) => r.status === v).length : 0 }))} />
+          {data.some((r) => r.status === tab) ? data.filter((r) => r.status === tab).map((r) => (
+            <Card key={r.id}><ReturnRow r={r} shop />{r.status === "requested" && <div className="mt-3"><Decide r={r} onSaved={reload} /></div>}</Card>
+          )) : <Empty title={t("rtNone")} />}
+        </>
+      )}
     </Page>
   );
 }

@@ -4,14 +4,15 @@ import { toast } from "sonner";
 import { StatusPill } from "@/components/kit/status-pill";
 import { Sheet } from "@/components/kit/sheet";
 import { PhotoRow } from "@/components/ShopPhotos";
-import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Select, Toggle, inputCls } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Select, inputCls } from "@/components/ui";
 import { api } from "@/lib/api";
 import { stamp } from "@/lib/format";
 import { translate, type Key, type Lang } from "@/lib/i18n";
 import { dhakaToday, readableDay } from "@/lib/inbox";
 import { digits } from "@/lib/order";
-import { APP_STATUS, eventKey, FAR_M, isOpen, mapLink, optionLabel, type Claim as ShopClaim, type Request, type RequestDetail } from "@/lib/shop";
-import { useApi } from "@/lib/useApi";
+import { APP_STATUS, eventKey, FAR_M, isOpen, mapLink, optionLabel, requestView, type RequestView, type Claim as ShopClaim, type Request, type RequestDetail } from "@/lib/shop";
+import { Tabs } from "@/components/app/Numbers";
+import { ORDERS_MS, useApi, useRefresh } from "@/lib/useApi";
 import { LoadFailed } from "@/app/sr/LoadFailed";
 
 const big = `${inputCls} !min-h-12 !text-base`;
@@ -131,7 +132,7 @@ function Detail({ id, lang, company, onDone }: { id: number; lang: Lang; company
         ))}
       </dl>
       <p className="flex flex-wrap gap-x-5">
-        <a className="inline-flex min-h-12 items-center underline" href={`tel:${d.phone}`}>{digits(d.phone, lang)}</a>
+        {d.phone ? <a className="inline-flex min-h-12 items-center underline" href={`tel:${d.phone}`}>{digits(d.phone, lang)}</a> : <span className="inline-flex min-h-12 items-center text-ink-2">{t("nsNoPhone")}</span>}
         <a className="inline-flex min-h-12 items-center underline" href={mapLink(d)} target="_blank" rel="noreferrer">{t("verifyMap")}</a>
       </p>
       {d.location_source === "pin" && <p className="text-ink-2">{t("reqPinned")}</p>}
@@ -168,22 +169,24 @@ function Detail({ id, lang, company, onDone }: { id: number; lang: Lang; company
 export function ShopRequests({ lang, company = false }: { lang: Lang; company?: boolean }) {
   const t = texts(lang);
   const list = useApi<Request[]>("/shops/applications");
-  const [show, setShow] = useState<"open" | "done">("open");
+  const [show, setShow] = useState<RequestView>("all");
+  useRefresh(ORDERS_MS, list.reload); // a shop that signs up now shows by itself
   const [id, setId] = useState<number | null>(null);
   if (list.error) return <LoadFailed error={list.error} onRetry={list.reload} />;
   if (!list.data) return <Loading what={t("shopRequests")} />;
-  const rows = list.data.filter((r) => isOpen(r) === (show === "open"));
+  const rows = list.data.filter((r) => show === "all" || requestView(r.status) === show), count = (v: RequestView) => list.data!.filter((r) => requestView(r.status) === v).length;
+  const day = (d: string) => digits(readableDay(d.slice(0, 10), dhakaToday(), lang) || d.slice(0, 10), lang);
   const chosen = list.data.find((r) => r.id === id);
   return (
     <div className="space-y-4" lang={lang}>
-      <Toggle<"open" | "done"> value={show} onChange={setShow} testId="request-filter" options={[{ value: "open", label: t("reqOpen") }, { value: "done", label: t("reqDone") }]} />
+      <Tabs<RequestView> label={t("shopRequests")} value={show} onChange={setShow} testId="request-filter" options={[{ value: "all", label: t("nsAll") }, { value: "new", label: t("nsNew"), count: count("new") }, { value: "check", label: t("nsCheck"), count: count("check") }, { value: "ok", label: t("nsOk") }, { value: "no", label: t("nsNo") }]} />
       {!rows.length ? <Empty title={t("reqEmpty")}>{t("reqEmptyText")}</Empty> : (
         <Card>
           <ul className="divide-y divide-hairline">
             {rows.map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => setId(r.id)} data-testid="request" className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-base">
-                  <span className="min-w-0"><span className="block break-words font-medium text-ink">{r.shop_name}</span><span className="block text-ink-2">{[r.owner_name, r.area ?? r.address].join(" · ")}</span></span>
+                  <span className="min-w-0"><span className="block break-words font-medium text-ink">{r.shop_name}</span><span className="block text-ink-2">{[r.owner_name, r.phone ? digits(r.phone, lang) : t("nsNoPhone"), r.area ?? r.address].filter(Boolean).join(" · ")}</span><span className="block text-ink-2" data-testid="request-days">{[t("nsJoined", { day: day(r.created_at) }), r.last_login_at ? t("nsLogin", { day: day(r.last_login_at) }) : r.last_login_at === null && t("nsNeverIn"), r.last_order_day ? t("nsOrder", { day: day(r.last_order_day) }) : r.last_order_day === null && t("nsNoOrder"), r.salesman && t("nsMan", { name: r.salesman })].filter(Boolean).join(" · ")}</span></span>
                   <StatusPill status={r.dealer === null && isOpen(r) ? "problem" : APP_STATUS[r.status].status} label={r.dealer === null && isOpen(r) ? t("reqNone") : t(APP_STATUS[r.status].label)} />
                 </button>
               </li>

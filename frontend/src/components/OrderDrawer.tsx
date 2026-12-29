@@ -17,7 +17,7 @@ import {
   buildDeliveryPayload,
   initDeliveryDraft,
   missing,
-  openPart,
+  missingValue,
   parseAmount,
   orderStatusKey,
   parseNonNegInt,
@@ -57,6 +57,8 @@ function formatIssue(issue: DeliveryIssue, lang: Lang): string {
       return translate(lang, "errMissingReason", { product: issue.product_name });
     case "invalid_reason":
       return translate(lang, "errInvalidReason", { product: issue.product_name, reason: issue.reason });
+    case "nothing":
+      return translate(lang, "delivNothing");
     case "invalid_amount":
       return translate(lang, "errInvalidAmount");
   }
@@ -235,9 +237,15 @@ export function DeliveryForm({
         )}
         {later > 0 && (
           <Field label={digits(t("nextDelivery", { n: later }), lang)} hint={t("nextDeliveryHint")}>
-            <input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={draft.next_day ?? ""} data-testid={`next-day-${order.id}`}
+            <input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={draft.next_day ?? ""} disabled={draft.close_rest} data-testid={`next-day-${order.id}`}
               onChange={(e) => setDraft((prev) => ({ ...prev, next_day: e.target.value }))} />
           </Field>
+        )}
+        {later > 0 && (
+          <div className="space-y-1 text-base text-ink">
+            {!draft.close_rest && <p className="font-medium" data-testid="rest-pending">{digits(t("restPending", { n: later, amount: money(missingValue(order, draft), lang) }), lang)}</p>}
+            <label className="flex min-h-12 items-center gap-3"><input type="checkbox" className="h-6 w-6" checked={!!draft.close_rest} data-testid="close-rest-now" onChange={(e) => setDraft((prev) => ({ ...prev, close_rest: e.target.checked }))} />{t("restNever")}</label>
+          </div>
         )}
         {rest > 0 && (
           <Field label={t("payDay")} hint={readableDay(draft.promised_day ?? "", dhakaToday(), lang) || undefined}>
@@ -321,6 +329,48 @@ function CloseRest({ id, onSaved }: { id: number; onSaved: () => void }) {
   );
 }
 
+/** Another delivery day. The old one stays in the history of the order. */
+function MoveDay({ order, onSaved }: { order: DealerOrder; onSaved: () => void }) {
+  const { t } = useLang();
+  const [day, setDay] = useState(""), [reason, setReason] = useState(""), [problem, setProblem] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    setProblem(null);
+    try { await api(`/trade/dealer/orders/${order.id}/delivery-day`, { method: "POST", json: { day, reason: reason.trim() || null } }); toast.success(t("moveDayDone")); onSaved(); } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  }
+  return (
+    <Details summary={t("moveDay")}>
+      <div className="space-y-3" data-testid="move-day">
+        <Field label={t("moveDayNew")}><input className={`${inputCls} !min-h-12 !text-base`} type="date" min={dhakaToday()} value={day} data-testid="move-day-new" onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label={t("reqReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        {problem && <ErrorBox error={problem} />}
+        <Button size="lg" kind="secondary" onClick={save} loading={busy} disabled={!day || day === order.delivery_day} testId="move-day-save">{t("moveDay")}</Button>
+      </div>
+    </Details>
+  );
+}
+
+/** The dealer takes back an accepted order while nothing of it was delivered. */
+function CancelAccepted({ id, onSaved }: { id: number; onSaved: () => void }) {
+  const { t } = useLang();
+  const [reason, setReason] = useState(""), [problem, setProblem] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    setProblem(null);
+    try { await api(`/trade/dealer/orders/${id}/cancel`, { method: "POST", json: { reason: reason.trim() } }); toast.success(t("cancelOrderDone")); onSaved(); } catch (e) { setProblem((e as Error).message); setBusy(false); }
+  }
+  return (
+    <Details summary={t("cancelOrder2")}>
+      <div className="space-y-3" data-testid="cancel-accepted">
+        <p className="text-base text-ink">{t("cancelOrderSure")}</p>
+        <Field label={t("reqReason")}><input className={`${inputCls} !min-h-12 !text-base`} maxLength={500} value={reason} data-testid="cancel-reason" onChange={(e) => setReason(e.target.value)} /></Field>
+        {problem && <ErrorBox error={problem} />}
+        <Button size="lg" kind="danger" onClick={save} loading={busy} disabled={reason.trim().length < 3} testId="cancel-save">{t("cancelOrder2")}</Button>
+      </div>
+    </Details>
+  );
+}
+
 /** Who wrote the order, and how the shop agreed to it. */
 function Origin({ order }: { order: DealerOrder }) {
   const { t } = useLang();
@@ -383,9 +433,9 @@ function AnswerForm({ order, onSaved }: { order: DealerOrder; onSaved: () => voi
   );
 }
 
-const TITLE: Record<string, Key> = { placed: "timelinePlaced", due: "timelineDue", delivered: "timelineDelivered", part_delivered: "timelinePartDelivered", returned: "timelineReturned", failed: "timelineFailed" };
+const TITLE: Record<string, Key> = { placed: "timelinePlaced", due: "timelineDue", delivered: "timelineDelivered", part_delivered: "timelinePartDelivered", returned: "timelineReturned", failed: "timelineFailed", moved: "timelineMoved", cancelled: "timelineCancelled" };
 
-export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }: { order: DealerOrder | null; returnReasons: string[]; onClose: () => void; onSaved: () => void; onPrint?: () => void }) {
+export function OrderDrawer({ order, onClose, onSaved, onPrint }: { order: DealerOrder | null; onClose: () => void; onSaved: () => void; onPrint?: () => void }) {
   const { t, lang } = useLang();
   const wide = useWide();
   const today = dhakaToday();
@@ -425,13 +475,17 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
                     <span className="font-mono text-ink-2">
                       {t("orderedQty")}: {digits(String(l.qty), lang)}
                       {l.delivered_qty != null ? ` · ${t("deliveredQty")}: ${digits(String(l.delivered_qty), lang)}` : ""}
+                      {l.pending_qty ? ` · ${t("pendingWord")}: ${digits(String(l.pending_qty), lang)}` : ""}
+                      <span className="block text-right">{money(l.unit_price, lang)} × {digits(String(l.qty), lang)} = {money(l.unit_price * l.qty, lang)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
-              <div className="flex justify-between gap-2 text-sm text-ink-2">
+              <div className="flex flex-wrap justify-between gap-2 text-sm text-ink-2" data-testid="order-amounts">
                 <span>{t("totalsOrdered")}: <span className="font-mono text-ink">{money(order.ordered_total_value, lang)}</span></span>
                 <span>{t("totalsDelivered")}: <span className="font-mono text-ink">{money(order.delivered_total_value, lang)}</span></span>
+                {!!order.pending_total_value && <span>{t("pendingWord")}: <span className="font-mono text-ink">{money(order.pending_total_value, lang)}</span></span>}
+                {!!order.cancelled_total_value && <span>{t("cancelledWord")}: <span className="font-mono text-ink">{money(order.cancelled_total_value, lang)}</span></span>}
               </div>
               {!!order.photos?.length && <PhotoRow base="/trade/dealer/photos" photos={order.photos} lang={lang} />}
               {order.trips?.filter((x) => x.lon != null && x.lat != null).map((x) => <a key={x.at} className="inline-flex min-h-12 items-center text-base text-ink underline" target="_blank" rel="noreferrer" href={mapLink({ lon: x.lon!, lat: x.lat! })}>{t("pfPlace")} · {digits(stamp(x.at, lang), lang)}</a>)}
@@ -439,8 +493,9 @@ export function OrderDrawer({ order, returnReasons, onClose, onSaved, onPrint }:
               {order.status === "requested" && <AnswerForm key={order.id} order={order} onSaved={onSaved} />}
               {(order.status === "placed" || order.rest_open) && (
                 <>
-                  <DeliveryForm key={order.id} order={openPart(order)} root="/trade/dealer" returnReasons={returnReasons} onCancel={onClose} onSaved={onSaved} />
-                  <FailedForm key={`f${order.id}`} id={order.id} root="/trade/dealer" onSaved={onSaved} />
+                  <p className="text-base text-ink">{t("bySalesmanBrings")}</p>
+                  <MoveDay key={`m${order.id}`} order={order} onSaved={onSaved} />
+                  {!order.delivered_qty && <CancelAccepted key={`x${order.id}`} id={order.id} onSaved={onSaved} />}
                 </>
               )}
               {order.rest_open && <CloseRest key={`c${order.id}`} id={order.id} onSaved={onSaved} />}

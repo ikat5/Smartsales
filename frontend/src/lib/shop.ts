@@ -20,7 +20,7 @@ export type ShopOrder = {
 };
 export type Request = ShopDetails & Spot & {
   id: number; status: AppStatus; market_id: number | null; market: string | null; dealer: string | null; salesman: string | null; salesman_id: number | null;
-  due_day: string | null; area: string | null; photos: Photo[]; created_at: string;
+  due_day: string | null; area: string | null; photos: Photo[]; created_at: string; last_login_at?: string | null; last_order_day?: string | null;
 };
 export type Claim = {
   id: number; name: string; owner_name: string | null; phone: string | null; address: string | null; distance_m: number | null; same_phone: boolean; has_account: boolean;
@@ -104,3 +104,7 @@ export function optionLabel(lang: Lang, prefix: "type" | "check" | "dup", value:
 }
 
 export const mapLink = (p: { lon: number; lat: number }) => `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`;
+
+export type RequestView = "all" | "new" | "check" | "ok" | "no";
+/** Which of the dealer's lists a sign-up belongs to: nobody looked yet, being checked, accepted, refused. */
+export const requestView = (s: AppStatus): Exclude<RequestView, "all"> => (s === "pending" ? "new" : s === "approved" ? "ok" : s === "rejected" ? "no" : "check");

@@ -10,6 +10,7 @@ export type DealerOrderLine = {
   qty: number;
   unit_price: number;
   delivered_qty: number | null;
+  pending_qty?: number;
 };
 
 export type DeliveryInfo = {
@@ -64,6 +65,8 @@ export type DealerOrder = {
   confirmed_how?: "app" | "verbal" | "phone" | null; // how the shop agreed; null: nobody recorded it
   rest_open?: boolean; // goods are missing and still come
   trips?: Trip[];
+  events?: { ts: string; status: string; actor_role: string; reason: string | null }[];
+  pending_qty?: number; pending_total_value?: number; cancelled_qty?: number; cancelled_total_value?: number;
   photos?: { id: string; type: string }[];
   credit_limit?: number | null;
   shop_owed?: number; // only for an order that waits for the answer
@@ -101,7 +104,8 @@ export type DeliveryDraft = {
   lines: Record<number, DeliveryDraftLine>;
   collected_amount: string;
   promised_day?: string; // when the shop will pay the rest
-  next_day?: string; // when the missing goods come; empty: they do not come
+  next_day?: string; // when the missing goods come; empty: the day is not known yet, they stay pending
+  close_rest?: boolean; // the missing goods will not come
   method?: PayMethod;
 };
 
@@ -114,6 +118,7 @@ export type DeliveryIssue =
   | { kind: "negative_qty"; product_name: string }
   | { kind: "missing_reason"; product_name: string }
   | { kind: "invalid_reason"; product_name: string; reason: string }
+  | { kind: "nothing" }
   | { kind: "invalid_amount" };
 
 const MAX_QTY = 100_000;
@@ -186,6 +191,7 @@ export function validateDeliveryDraft(
       }
     }
   }
+  if (order.lines.every((l) => { const e = lineEntry(l, draft); return !e.delivered_qty && !e.returned_qty; })) issues.push({ kind: "nothing" });
   if (parseAmount(draft.collected_amount) === "invalid") {
     issues.push({ kind: "invalid_amount" });
   }
@@ -228,7 +234,7 @@ export function buildDeliveryPayload(order: ToDeliver, draft: DeliveryDraft) {
   return {
     collected_amount: amt === "invalid" ? null : amt,
     ...(draft.promised_day && unpaid(order, draft) > 0 ? { promised_day: draft.promised_day } : {}),
-    ...(draft.next_day && missing(order, draft) > 0 ? { next_day: draft.next_day } : {}),
+    ...(missing(order, draft) > 0 ? (draft.close_rest ? { close_rest: true } : draft.next_day ? { next_day: draft.next_day } : {}) : {}),
     ...(amt && amt !== "invalid" && draft.method && draft.method !== "cash" ? { method: draft.method } : {}),
     lines: order.lines.map((ol) => {
       const entry = lineEntry(ol, draft);
@@ -248,6 +254,10 @@ export function buildDeliveryPayload(order: ToDeliver, draft: DeliveryDraft) {
 /** Pieces that are neither delivered nor refused. */
 export const missing = (order: ToDeliver, draft: DeliveryDraft): number =>
   order.lines.reduce((n, l) => { const e = lineEntry(l, draft); return n + Math.max(0, l.qty - e.delivered_qty - e.returned_qty); }, 0);
+
+/** Their value at the price of the order. */
+export const missingValue = (order: ToDeliver, draft: DeliveryDraft): number =>
+  Math.round(100 * order.lines.reduce((n, l) => { const e = lineEntry(l, draft); return n + Math.max(0, l.qty - e.delivered_qty - e.returned_qty) * l.unit_price; }, 0)) / 100;
 
 export const reasonLabelKey = (reason: string): Key | null => REASON_MAP.get(reason) ?? null;
 

@@ -226,7 +226,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
 
 const TAB_ICON: Record<string, GlyphName> = {
   "/sr": "home", "/sr/shops": "route", "/sr/orders": "receipt", "/sr/closing": "box", "/sr/me": "me",
-  "/dealer": "home", "/dealer/orders": "receipt", "/dealer/live": "team", "/dealer/stock": "box", "/dealer/dues": "wallet",
+  "/dealer": "home", "/dealer/orders": "receipt", "/dealer/live": "team", "/dealer/stock": "box", "/dealer/dues": "wallet", "/dealer/settings": "me",
   "/shop": "home", "/shop/goods": "box", "/shop/orders": "receipt", "/shop/account": "book", "/shop/me": "me",
 };
 const ROLE_KEY = { sr: "roleSr", dealer: "roleDealer", shop: "roleShop", production: "roleDealer" } as const;

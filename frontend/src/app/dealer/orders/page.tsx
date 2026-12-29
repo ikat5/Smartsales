@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DealerInbox } from "@/components/DealerInbox";
 import { OrderBoard } from "@/components/OrderBoard";
@@ -6,12 +7,17 @@ import { OrderDrawer } from "@/components/OrderDrawer";
 import { useSession } from "@/components/Shell";
 import { AppPage } from "@/components/app/AppPage";
 import { Glyph } from "@/components/app/Glyph";
-import { PhotoRow } from "@/components/app/patterns";
+import { CompanyOrders, ProductBoard } from "@/components/app/DealerBoard";
+import { Tabs } from "@/components/app/Numbers";
+import { Foot, PhotoRow, TotalBar } from "@/components/app/patterns";
 import { Figure } from "@/components/kit/figure";
 import { KpiTile } from "@/components/kit/kpi-tile";
 import { SegmentedControl } from "@/components/kit/segmented";
-import { Button, Card, Empty, ErrorBox, Loading, Page, Toggle } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, LinkButton, Loading, Page, Toggle } from "@/components/ui";
 import { totals } from "@/lib/board";
+import type { CompanyOrder } from "@/lib/dealerApp";
+import { stillComing, type Board } from "@/lib/supplyBoard";
+import { useBuyCart } from "@/lib/useCart";
 import { areaOf, type Dealer } from "@/lib/dealers";
 import { orderStatusKey, type DealerOrder, type DealerOrdersResponse } from "@/lib/delivery";
 import { bdt, stamp } from "@/lib/format";
@@ -28,8 +34,16 @@ type StatusFilter = "all" | "requested" | "placed" | "delivered" | "part_deliver
 /** What needs the dealer first: orders to answer, then goods to bring. A tap opens the one order. */
 function PhoneOrders({ req, onAll }: { req: ReturnType<typeof useApi<DealerOrdersResponse>>; onAll: () => void }) {
   const { t, lang } = useLang();
+  const router = useRouter();
   const [open, setOpen] = useState<number | null>(null);
   const all = req.data?.orders ?? [], closed = (o: DealerOrder) => o.status === "delivered" || o.status === "cancelled" || (o.status === "part_delivered" && !o.rest_open);
+  const board = useApi<Board>("/trade/dealer/board"), company = useApi<CompanyOrder[]>("/trade/dealer/company-orders");
+  const { me } = useSession();
+  const buy = useBuyCart(me.user_id), cartons = Object.values(buy.qty).reduce((n, q) => n + q, 0);
+  const cartMoney = (board.data?.products ?? []).reduce((s, p) => s + (buy.qty[p.id] ?? 0) * (p.case_size ?? 0) * (p.price ?? 0), 0);
+  const [tab, setTab] = useState<"products" | "new" | "pending" | "done" | null>(null);
+  const fresh = all.filter((o) => o.status === "requested"), toBring = all.filter((o) => o.status !== "requested" && !closed(o)), coming = stillComing(company.data ?? []);
+  const shown = tab ?? (fresh.length ? "new" : "products");
   const part = (title: Key, rows: DealerOrder[], tag?: boolean) => rows.length > 0 && (
     <section><h2 className="ap-heading">{t(title)}</h2><ul>{rows.map((o) => {
       const name = o.shop_name ?? o.shop_owner ?? `#${o.shop_id}`, ask = o.status === "requested";
@@ -42,12 +56,14 @@ function PhoneOrders({ req, onAll }: { req: ReturnType<typeof useApi<DealerOrder
     <AppPage title={t("orders")} ready={!!req.data || !!req.error}>
       {req.error ? <ErrorBox error={`${t("ordersLoadError")} ${req.error}`} onRetry={req.reload} /> : !req.data ? <Loading what={t("orders")} /> : (
         <>
-          {!all.length && <Empty title={t("ordersEmpty")}>{t("ordersEmptyText")}</Empty>}
-          {part("ordAnswer", all.filter((o) => o.status === "requested"))}
-          {part("ordToBring", all.filter((o) => o.status !== "requested" && !closed(o)))}
-          {part("ordClosed", all.filter(closed).slice(0, LAST), true)}
+          <Tabs label={t("orders")} value={shown} onChange={setTab} testId="order-tabs" options={[{ value: "products", label: t("bdProducts") }, { value: "new", label: t("bdNew"), count: fresh.length }, { value: "pending", label: t("bdPending"), count: toBring.length + coming.length }, { value: "done", label: t("bdDone") }]} />
+          {shown === "products" && (board.error ? <ErrorBox error={board.error} onRetry={board.reload} /> : !board.data ? <Loading what={t("bdProducts")} /> : <ProductBoard board={board.data} cart={buy.qty} onCart={buy.change} />)}
+          {shown === "new" && (fresh.length ? part("ordAnswer", fresh) : <Empty title={t("bdNoNew")} />)}
+          {shown === "pending" && <><section><h2 className="ap-heading">{t("bdFromCompany")}</h2><CompanyOrders orders={company.data && coming} error={company.error} onRetry={company.reload} /></section>{toBring.length ? part("bdToShops", toBring) : <Empty title={t("bdNoPending")} />}</>}
+          {shown === "done" && (all.some(closed) ? part("ordClosed", all.filter(closed).slice(0, LAST), true) : <Empty title={t("rtNone")} />)}
           <button type="button" className="ap-row" onClick={onAll} data-testid="orders-all"><Glyph name="receipt" /><span className="flex-1">{t("ordAll")}</span><Glyph name="right" size={18} /></button>
-          <OrderDrawer order={all.find((o) => o.id === open) ?? null} returnReasons={req.data.return_reasons} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); req.reload(); }} />
+          {shown === "products" && cartons > 0 && <><div className="h-20" aria-hidden /><Foot><TotalBar count={digits(t("bdCart", { n: cartons }), lang)} total={money(cartMoney, lang)} action={t("reviewWord")} onClick={() => router.push("/dealer/buy?review=1")} testId="board-cart" /></Foot></>}
+          <OrderDrawer order={all.find((o) => o.id === open) ?? null} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); req.reload(); }} />
         </>
       )}
     </AppPage>
@@ -64,9 +80,10 @@ export default function DealerPage() {
   const [activeOrderId, setActiveOrderId] = useState<number | null>(null);
 
   const allOrders = ordersReq.data?.orders ?? [];
-  const returnReasons = ordersReq.data?.return_reasons ?? [];
   const visibleOrders = filter === "all" ? allOrders : allOrders.filter((o) => o.status === filter);
   const wide = useWide();
+  const board = useApi<Board>(me.dealer_id && wide ? "/trade/dealer/board" : null), company = useApi<CompanyOrder[]>(me.dealer_id && wide ? "/trade/dealer/company-orders" : null);
+  const buy = useBuyCart(me.user_id);
   const [view, setView] = useState<"board" | "table" | null>(null);
   const shownView = view ?? (wide ? "board" : "table");
   const [whole, setWhole] = useState(false); // on a phone: everything, with filters and printing
@@ -94,6 +111,9 @@ export default function DealerPage() {
           </dl>
         </Card>
       )}
+
+      {me.dealer_id && <div className="grid gap-6 print:hidden lg:grid-cols-2"><Card title={t("bdProducts")}>{board.error ? <ErrorBox error={board.error} onRetry={board.reload} /> : !board.data ? <Loading what={t("bdProducts")} /> : <><ProductBoard board={board.data} cart={buy.qty} onCart={buy.change} />{Object.values(buy.qty).some(Boolean) && <LinkButton href="/dealer/buy?review=1" size="lg">{t("reviewWord")}</LinkButton>}</>}</Card>
+        <Card title={t("bdFromCompany")}><CompanyOrders orders={company.data && stillComing(company.data)} error={company.error} onRetry={company.reload} /></Card></div>}
 
       {me.dealer_id && (
         <DealerInbox dealerName={profile.data?.name}>
@@ -141,7 +161,6 @@ export default function DealerPage() {
       )}
               <OrderDrawer
                 order={allOrders.find((o) => o.id === activeOrderId) ?? null}
-                returnReasons={returnReasons}
                 onClose={() => setActiveOrderId(null)}
                 onSaved={() => { setActiveOrderId(null); ordersReq.reload(); }}
                 onPrint={activeOrderId != null && ids.has(activeOrderId) ? () => print(activeOrderId) : undefined}

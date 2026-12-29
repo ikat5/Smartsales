@@ -11,7 +11,7 @@ export function groupOrders(orders: DealerOrder[]): Record<OrderStatus, DealerOr
   return g;
 }
 
-export type TimelineEvent = { key: "placed" | "due" | "delivered" | "part_delivered" | "returned" | "failed"; at: string; detail?: string };
+export type TimelineEvent = { key: "placed" | "due" | "delivered" | "part_delivered" | "returned" | "failed" | "moved" | "cancelled"; at: string; detail?: string };
 
 /** Placed (order_day, by salesman_name), due (delivery_day), delivered or part delivered (delivery.delivered_at, by entered_by, collected), one per return; oldest first. */
 export function orderTimeline(o: DealerOrder): TimelineEvent[] {
@@ -33,6 +33,7 @@ export function orderTimeline(o: DealerOrder): TimelineEvent[] {
       detail: [d.entered_by, d.collected_amount != null ? bdt(d.collected_amount) : null].filter(Boolean).join(" · ") || undefined,
     });
   }
+  for (const e of o.events ?? []) if (e.status === "moved" || e.status === "cancelled") ev.push({ key: e.status, at: e.ts, detail: e.reason ?? undefined });
   for (const r of o.returns) ev.push({ key: "returned", at: r.day, detail: `${r.product_name} × ${r.qty}` });
   // Compare by calendar day only (a delivery has a time, due and return dates do not); the sort is stable, so same-day events keep the order above.
   return ev.sort((a, b) => a.at.slice(0, 10).localeCompare(b.at.slice(0, 10)));

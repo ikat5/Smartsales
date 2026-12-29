@@ -41,7 +41,7 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
   ],
   production: [{ href: "/production", label: "Production" }],
   // the dealer's other pages (returns, closings, shop accounts, new shops, cash, map) open from Today
-  dealer: [{ href: "/dealer", label: "Home", tr: "homeTab", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/live", label: "Team", tr: "tabTeam" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }, { href: "/dealer/dues", label: "Money", tr: "tabMoney" }],
+  dealer: [{ href: "/dealer", label: "Home", tr: "homeTab", exact: true }, { href: "/dealer/orders", label: "Orders", tr: "orders" }, { href: "/dealer/live", label: "Team", tr: "tabTeam" }, { href: "/dealer/stock", label: "Stock", tr: "tabStock" }, { href: "/dealer/dues", label: "Money", tr: "tabMoney" }, { href: "/dealer/settings", label: "Settings", tr: "meSettings" }],
   sr: [{ href: "/sr", label: "Home", tr: "homeTab", exact: true }, { href: "/sr/shops", label: "Daily work", tr: "dailyWork" }, { href: "/sr/orders", label: "Deliveries", tr: "tabDeliver" }, { href: "/sr/closing", label: "Goods", tr: "tabGoods" }, { href: "/sr/me", label: "Me", tr: "tabMe" }],
   shop: [{ href: "/shop", label: "Home", tr: "homeTab", exact: true }, { href: "/shop/goods", label: "Goods", tr: "goodsTab" }, { href: "/shop/orders", label: "Orders", tr: "orders" }, { href: "/shop/account", label: "Account", tr: "tabAccount" }, { href: "/shop/me", label: "Me", tr: "tabMe" }],
 };

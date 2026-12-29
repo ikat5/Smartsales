@@ -10,8 +10,9 @@ export type PlanShop = {
 export type PlanMarket = { id: number; name: string; closed_days: number[]; haat_days: number[]; ready: boolean };
 export type DayPlan = {
   asks?: import("./dealerApp").Ask[];
+  open?: boolean; opens_at?: string | null; // a later day opens the evening before
   day: string; status: "suggested" | "auto" | "confirmed"; auto_at: string | null; markets: PlanMarket[];
-  salesmen: { id: number; name: string; checked_in: boolean; market_id: number | null; shops: PlanShop[] }[]; rest: PlanShop[];
+  salesmen: { id: number; name: string; checked_in: boolean; leave?: string | null; market_id: number | null; shops: PlanShop[] }[]; rest: PlanShop[];
 };
 export type Draft = Record<number, { market_id: number; shops: number[] }>; // a salesman who is missing has a day off
 
@@ -44,6 +45,30 @@ export const give = (d: Draft, sid: number, shop: PlanShop): Draft => ({
 export function setMarket(p: DayPlan, d: Draft, sid: number, market: number): Draft {
   const others = Object.fromEntries(Object.entries(d).filter(([k]) => Number(k) !== sid)) as Draft;
   return market ? { ...others, [sid]: { market_id: market, shops: restOf(p, others).filter((s) => s.market_id === market).map((s) => s.id) } } : others;
+}
+
+/** A salesman stays at home: the shops go back to the free ones. Working again gives back the suggested shops that are still free. */
+export function works(p: DayPlan, d: Draft, sid: number, on: boolean): Draft {
+  if (!on) return setMarket(p, d, sid, 0);
+  const own = toDraft(p)[sid];
+  if (!own) { const first = p.markets.find((k) => k.ready); return first ? setMarket(p, d, sid, first.id) : d; }
+  const free = new Set(restOf(p, d).map((s) => s.id));
+  return { ...d, [sid]: { ...own, shops: own.shops.filter((i) => free.has(i)) } };
+}
+
+const MUST = new Set(["promise_today", "promise_late", "owes", "goods_arrive", "missed", "followup"]);
+/** Shops with goods, money or a promise waiting that no salesman has. The dealer sees them before publishing. */
+export const uncovered = (p: DayPlan, d: Draft): PlanShop[] => restOf(p, d).filter((s) => s.owed > 0 || s.reasons.some((r) => MUST.has(r.code)));
+
+export type FreeView = "all" | "goods" | "owes" | "day";
+/** The free shops that fit the words, the market and the choice. `due` knows the next delivery and the pieces to bring. */
+export function pickFree(shops: PlanShop[], text: string, market: number, view: FreeView, day: string, due: Map<number, { pending: number; next_delivery: string | null }>): PlanShop[] {
+  const find = text.trim().toLowerCase();
+  return shops.filter((s) => {
+    const x = due.get(s.id);
+    return `${s.name} ${s.market}`.toLowerCase().includes(find) && (!market || s.market_id === market)
+      && (view === "all" || (view === "goods" ? (x?.pending ?? 0) > 0 || s.reasons.some((r) => r.code === "goods_arrive") : view === "owes" ? s.owed > 0 : !!x?.next_delivery && x.next_delivery <= day));
+  });
 }
 
 export const toPlanPayload = (day: string, d: Draft) => ({

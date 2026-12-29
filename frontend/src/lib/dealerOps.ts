@@ -17,10 +17,15 @@ export const stockLines = (typed: Record<number, string>, kind: StockKind) =>
 export type Return = {
   id: number; day: string; shop: string; product: string; qty: number; reason: string; note: string | null; status: "requested" | "approved" | "rejected" | "closed";
   decision: "credit" | "replace" | "none" | null; credit: number | null; decision_note: string | null; price: number | null; photos?: Photo[];
+  amount?: number | null; collected_at?: string | null; handed_at?: string | null; salesman?: string | null; paid?: "yes" | "part" | "no" | null;
 };
 
-export type ClosingLine = { product_id: number; name: string; expected: number; counted: number };
+export type ClosingLine = { product_id: number; name: string; expected: number; counted: number; amount?: number | null };
 export type Closing = { id: number; day: string; salesman?: string; submitted_at: string; cash_expected: number; cash_counted: number; stock: ClosingLine[]; note: string | null; accepted_at: string | null; dealer_note: string | null };
+export type GoodsOfDay = {
+  product_id: number; name: string; price: number | null; before: number; received: number; normal: number; extra: number; delivered: number; normal_delivered: number; extra_delivered: number; handed_back: number; lost: number; remaining: number;
+  normal_amount: number | null; extra_amount: number | null; delivered_amount: number | null; remaining_amount: number | null; handed_back_amount: number | null;
+};
 export type MyClosing = { cash: number; other: Record<string, number>; stock: { product_id: number; name: string; qty: number }[]; last: Closing | null };
 export const matches = (c: Closing) => c.cash_expected === c.cash_counted && c.stock.every((l) => l.expected === l.counted);
 
