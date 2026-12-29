@@ -43,7 +43,7 @@ export default function DealerCashPage() {
           {d.more && <Notice>{t("cbMore")}</Notice>}
           {!rows.length ? <Empty title={t("cbEmpty")} /> : <ul data-testid="dealer-cash">{rows.map((e) => (
             <li key={e.id}><PhotoRow testId="cash-row" lead={<Glyph name={ICON[e.kind]} />} name={<>{t(`cb_${e.kind}`, { who: e.party ?? "" })}{e.reversed && <span className="ap-detail">, {t("reversed")}</span>}</>}
-              fact={<>{digits([e.id, stamp(e.at, lang), how(e.method), e.reference].filter(Boolean).join(" · "), lang)}{(e.held_by || (e.salesman && e.kind !== "hand_over")) && <span className="block">{[e.kind !== "hand_over" && e.salesman, e.held_by && t(e.held_by === "salesman" ? "cbWithSr" : "cbWithMe")].filter(Boolean).join(", ")}</span>}{e.note && <span className="block break-words">{e.note}</span>}</>}
+              fact={<>{digits([e.id, stamp(e.at, lang), how(e.method)].filter(Boolean).join(" · "), lang)}{e.reference && ` · ${e.reference}`}{(e.held_by || (e.salesman && e.kind !== "hand_over")) && <span className="block">{[e.kind !== "hand_over" && e.salesman, e.held_by && t(e.held_by === "salesman" ? "cbWithSr" : "cbWithMe")].filter(Boolean).join(", ")}</span>}{e.note && <span className="block break-words">{e.note}</span>}</>}
               right={<b className={`ap-name tabular-nums ${e.cash > 0 ? "text-good-700" : e.cash < 0 ? "text-problem-700" : ""}`}>{e.cash > 0 ? "+ " : e.cash < 0 ? "− " : ""}{n(Math.abs(e.amount))}</b>} /></li>))}</ul>}
         </>}
       </>}

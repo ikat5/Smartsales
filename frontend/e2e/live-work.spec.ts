@@ -99,7 +99,7 @@ test("the dealer sees who works and who has no contact, opens the day and notes 
   await as(page, "dealer", (p, r) => {
     if (r.request().method() === "POST") { if (p.endsWith("/incident")) notes.push([p, r.request().postDataJSON()]); return { ok: true }; }
     return p === "/trade/dealer/live" ? { at: "2027-03-03T06:00:00Z", no_contact_min: 15, salesmen: [man, quiet, { ...man, id: 3, name: "Rana", state: "off", market: null, lon: null, lat: null, seen_at: null, last_at: null, shops: 0, done: 0 }] }
-      : p === "/trade/dealer/live/2" ? { salesman: quiet, map: DAY } : undefined;
+      : p === "/trade/dealer/live/2" ? { salesman: quiet, map: DAY } : p === "/trade/emergencies" ? { rows: [], open: 0, response_min: null, resolution_min: null } : undefined;
   });
   await page.goto("/dealer/live");
   await expect(page.getByTestId("live-man")).toHaveCount(3);

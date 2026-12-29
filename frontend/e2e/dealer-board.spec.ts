@@ -14,13 +14,14 @@ const delivered = {
   lines: [{ ...base.lines[0], delivered_qty: 10 }],
 };
 const cancelled = { ...base, id: 3, order_no: "270301-3", status: "cancelled", shop_name: "Jamal Store" };
-const afterSave = { ...placed, status: "delivered", delivered_qty: 10, delivered_total_value: 105, delivery: { ...delivered.delivery, order_id: 1 } };
+const afterSave = { ...placed, status: "cancelled", cancelled_total_value: 105, pending_total_value: 0 };
 
-async function open(page: Page, orders: () => unknown[], onDeliver?: () => void) {
+async function open(page: Page, orders: () => unknown[], onCancel?: (body: unknown) => void) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
+    if (url.pathname.endsWith("/trade/dealer/board")) return r.fulfill({ json: { tracked: false, cover_days: 14, products: [] } });
     if (url.pathname.endsWith("/trade/dealer/orders")) return r.fulfill({ json: { orders: orders(), return_reasons: [] } });
-    if (url.pathname.endsWith("/deliver")) { onDeliver?.(); return r.fulfill({ json: afterSave }); }
+    if (url.pathname.endsWith("/orders/1/cancel")) { onCancel?.(r.request().postDataJSON()); return r.fulfill({ json: afterSave }); }
     if (url.pathname.endsWith("/trade/inbox")) return r.fulfill({ json: { day: "2027-03-02", count: 1, total: 105, markets: [{ id: 1, name: "Colony", routes: [{ id: 1, name: "R1", orders: [{ id: 1, order_no: "270301-1", status: "placed", delivery_day: "2027-03-02", shop: "Rahim Store", owner_name: "Rahim", phone: null, market: "Colony", route: "R1", lines: [{ product: "Biscuit", qty: 10, unit_price: 10.5, total: 105 }], total: 105 }] }] }] } });
     if (url.pathname.endsWith("/trade/dealers/1")) return r.fulfill({ json: { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [], source_tag: "real" } });
     return r.fulfill({ json: [] });
@@ -32,10 +33,10 @@ async function open(page: Page, orders: () => unknown[], onDeliver?: () => void)
   await page.goto("/dealer/orders");
 }
 
-test("board, table, timeline drawer, delivery toast and print", async ({ page }) => {
+test("board, table, timeline drawer, cancel with a reason and print", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  let saved = false;
-  await open(page, () => (saved ? [afterSave, delivered, cancelled] : [placed, delivered, cancelled]), () => { saved = true; });
+  let saved: unknown = null;
+  await open(page, () => (saved ? [afterSave, delivered, cancelled] : [placed, delivered, cancelled]), (body) => { saved = body; });
 
   await expect(page.getByTestId("order-board")).toBeVisible();
   await expect(page.getByTestId("board-col-placed").getByTestId("order")).toHaveCount(1);
@@ -48,11 +49,14 @@ test("board, table, timeline drawer, delivery toast and print", async ({ page })
 
   await page.getByTestId("board-col-placed").getByTestId("order").click();
   await expect(page.getByTestId("order-timeline").getByTestId("timeline-event")).toHaveCount(2);
-  const before = await page.getByTestId("dealer-totals").innerText();
-  await page.getByTestId("submit-delivery-1").click();
-  await expect(page.getByText("ডেলিভারি সংরক্ষণ হয়েছে")).toBeVisible();
-  await expect(page.getByTestId("board-col-delivered").getByTestId("order")).toHaveCount(2);
-  expect(await page.getByTestId("dealer-totals").innerText()).not.toBe(before);
+  await expect(page.getByTestId("delivery-form-1")).toHaveCount(0); // only the salesman writes a delivery
+  await page.getByText("অর্ডার বাতিল", { exact: false }).first().click();
+  await page.getByTestId("cancel-reason").fill("Shop asked");
+  await page.getByTestId("cancel-save").click();
+  await expect.poll(() => saved).toEqual({ reason: "Shop asked" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("board-col-cancelled").getByTestId("order")).toHaveCount(2);
+  await expect(page.getByTestId("board-col-placed").getByTestId("order")).toHaveCount(0);
 
   await expect(page.getByTestId("print-all")).toBeVisible();
   await page.emulateMedia({ media: "print" });

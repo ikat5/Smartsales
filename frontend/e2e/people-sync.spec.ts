@@ -41,18 +41,20 @@ test("the visit page asks for Start work, opens after it, and stays open without
   await expect(page.getByTestId("start-first")).toHaveText(en.startFirstAgain);
 });
 
+const dayOrder = (x: object) => ({ shop: "Shop 7", market: "Colony", mine: false, order_day: "2026-12-01", lines: [{ product_id: 1, name: "Soap", qty: 2, unit_price: 50, delivered_qty: null, pending_qty: 2 }], delivered_total: 0, pending_qty: 2, pending_total_value: 100, cancelled_qty: 0, cancelled_total_value: 0, ...x });
 test("a new order of a shop appears at the salesman by itself, also from a shop that is not on the list", async ({ page }) => {
   await english(page);
   let more: object[] = [];
   await openAs(page, "sr", "/sr/orders", (u) => {
     if (u.pathname.endsWith("/sr/routes")) return plan;
-    return u.pathname.endsWith("/sr/open-orders") ? [{ ...order(1), shop_id: 7, shop: "Shop 7", market: "Colony" }, ...more] : undefined;
+    return u.pathname.endsWith("/sr/day-orders") ? [dayOrder({ ...order(1), shop_id: 7 }), ...more] : undefined;
   });
   await expect(page.getByTestId("sr-order")).toHaveCount(1);
-  await expect(page.getByTestId("other-order")).toHaveCount(0);
-  more = [{ ...order(2, { status: "requested" }), shop_id: 9, shop: "Shop 9", market: "Other" }];
-  await expect(page.getByTestId("other-order")).toContainText("Shop 9", { timeout: 12_000 }); // nobody touches the page
-  await expect(page.getByTestId("other-order")).toContainText(en.orderFromApp);
+  more = [dayOrder({ ...order(2, { status: "requested" }), shop_id: 9, shop: "Shop 9", market: "Other" })];
+  const other = page.getByTestId("sr-order").nth(1); // the shops of today's route come first
+  await expect(other).toContainText("Shop 9", { timeout: 12_000 }); // nobody touches the page
+  await expect(other).toContainText(en.orderFromApp);
+  await expect(page.locator('a[data-testid="sr-order"]')).toHaveCount(1); // only a shop on today's list can be opened
   await fits(page);
 });
 

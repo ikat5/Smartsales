@@ -301,7 +301,7 @@ body {
   border-bottom-color: var(--sg-raised) !important;
 }
 .maplibregl-ctrl-group {
-  background: var(--sg-raised);
+  background: var(--sg-raised) !important; /* the map brings its own style later */
 }
 .dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1);

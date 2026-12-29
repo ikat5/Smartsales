@@ -179,7 +179,7 @@ export function ShopRequests({ lang, company = false }: { lang: Lang; company?: 
   const chosen = list.data.find((r) => r.id === id);
   return (
     <div className="space-y-4" lang={lang}>
-      <Tabs<RequestView> label={t("shopRequests")} value={show} onChange={setShow} testId="request-filter" options={[{ value: "all", label: t("nsAll") }, { value: "new", label: t("nsNew"), count: count("new") }, { value: "check", label: t("nsCheck"), count: count("check") }, { value: "ok", label: t("nsOk") }, { value: "no", label: t("nsNo") }]} />
+      <div className="px-1"><Tabs<RequestView> label={t("shopRequests")} value={show} onChange={setShow} testId="request-filter" options={[{ value: "all", label: t("nsAll") }, { value: "new", label: t("nsNew"), count: count("new") }, { value: "check", label: t("nsCheck"), count: count("check") }, { value: "ok", label: t("nsOk") }, { value: "no", label: t("nsNo") }]} /></div>
       {!rows.length ? <Empty title={t("reqEmpty")}>{t("reqEmptyText")}</Empty> : (
         <Card>
           <ul className="divide-y divide-hairline">

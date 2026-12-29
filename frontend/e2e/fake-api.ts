@@ -11,6 +11,11 @@ export const EMPTY_FACTORY = {
   "/factory/production/wastage": { date_from: "2026-12-14", date_to: "2026-12-20", rows: [], trend: "flat", avg_wastage_pct: 0, high_wastage_days: 0, threshold_pct: 10, threshold_tag: "estimated", total_wastage_kg: 0, data_error_days: 0, source_tag: "real" },
 } as Record<string, unknown>;
 
+export const SHOP_NUMBERS = { id: 7, code: "S-7", name: "Rahim Store", owner_name: "Rahim", phone: "+8801712345678", address: "12 Main Road", closed: null, market_id: 1, market: "Colony Bazar", salesman_id: 5, salesman: "Kamal", lon: 91.87, lat: 24.9,
+  orders: 6, requested: 1, pending: 1, completed: 3, cancelled: 1, delivered_qty: 42, sales: 4200, pending_qty: 5, pending_amount: 250, paid: 1200, credits: 0, older_dues: 0, last_order: "2026-12-19", last_delivery: "2026-12-18", next_delivery: "2026-12-21", last_payment: "2026-12-18", last_visit: "2026-12-19", owed: 3000, promised_day: "2026-12-28", unknown: 0 };
+const WORK = { assigned: 10, completed: 8, visited: 8, orders: 3, sold: 2400, deliveries: 2, delivered_qty: 24, delivered_amount: 1800, collected: 900, returns: 1, new_shops: 1, verified_shops: 0 };
+const SUMS = { ...WORK, present: 1, late: 0, leave: 0, absent: 0, completion_pct: 80 };
+const WORKED = { ...WORK, day: "2026-12-20", state: "present", leave: null, checked_in_at: "2026-12-20T03:20:00Z" };
 /** Pages that read an object, not a list, need an object from the default answer too. */
 export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/news": { unread: 0, items: [] },
@@ -19,7 +24,12 @@ export const EMPTY_OBJECTS: Record<string, unknown> = {
   "/field/sr/history": { days: [{ day: "2026-12-19", planned: 10, visited: 8, orders: 3, sold: 2400, collected: 900 }, { day: "2026-12-20", planned: 10, visited: 5, orders: 2, sold: 1200, collected: 0 }] },
   "/field/sr/history/2026-12-20": { day: "2026-12-20", visits: [{ id: 1, shop_id: 7, shop: "Rahim Store", at: "2026-12-20T04:00:00Z", left_at: null, productive: false, outcome: "no_need" }], orders: [], missed: [] },
   "/field/sr/month": { month: "2026-12", products: [], amount: 0, visits: 0, visits_with_order: 0, collected: 0 },
-  "/trade/dealer/period": { date_from: "2026-12-01", date_to: "2026-12-20", sales: 0, collected: 0, credits: 0, older_dues: 0, orders: 0, cancelled: 0, failed: 0, products: [], shops: [], salesmen: [], money: [] },
+  "/trade/dealer/period": { date_from: "2026-12-01", date_to: "2026-12-20", sales: 0, collected: 0, credits: 0, older_dues: 0, orders: 0, cancelled: 0, failed: 0, completed: 0, pending: 0, bought: 0, bought_cartons: 0, paid_company: 0, delivered_qty: 0, returned_qty: 0, returned: [], products: [], shops: [], salesmen: [], money: [] },
+  "/trade/dealer/board": { tracked: false, cover_days: 14, products: [] },
+  "/trade/dealer/cash-book": { date_from: "2026-12-01", date_to: "2026-12-20", entries: [], more: false, methods: {}, with_salesmen: [], totals: { sales: 0, received: 0, handed_over: 0, credits: 0, to_company: 0, balance: 0 } },
+  "/trade/dealer/performance": { date_from: "2026-12-01", date_to: "2026-12-20", salesmen: [{ ...SUMS, id: 1, name: "Rahim", days: [WORKED] }], days: [{ ...SUMS, day: "2026-12-20" }] },
+  "/trade/dealer/shops/7/history": { shop: null, orders: [], returns: [], assignments: [] },
+  "/field/sr/month-days": { month: new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" }).slice(0, 7), totals: SUMS, days: [WORKED] },
   "/trade/overview": { day: "2026-12-20", dealers: [] },
   "/shops/join": { company: "Test company", shop_types: ["grocery"], max_photos: 4 },
   "/trade/dealer/today": { day: "2026-12-20", orders: { waiting: 0, today: 0, late: 0 }, money: { owed: 0, due: 0, due_shops: 0 }, salesmen: [], stock: { tracked: false, low: [] }, returns: 0, closings: 0, new_shops: 0, plan_saved: false, plan_auto_at: "2026-12-20T15:00:00Z" },

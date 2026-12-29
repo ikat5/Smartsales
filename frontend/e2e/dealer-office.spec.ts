@@ -99,6 +99,7 @@ test("old money and late deliveries have their own colours, any shop can come fi
     if (u.pathname.endsWith("/sr/today")) return { name: "Karim", market: "Colony", start: start.name, attendance: null, ended_at: null };
     if (u.pathname.endsWith("/sr/route-map")) return { demo: false, market: { name: "Colony", fence: null }, start, shops: [place(7), place(8)], path: [] };
     if (u.pathname.endsWith("/sr/directions")) return { km: 1, minutes: 3, kind: "road", path: [[91.87, 24.9], [91.88, 24.9]] };
+    if (u.pathname.endsWith("/sr/day-orders")) return stops.flatMap((s, i) => s.orders.map((o) => ({ ...o, shop_id: s.id, shop: s.name, market: "Colony", mine: i === 1, order_day: day(-3), lines: [], delivered_total: 0, pending_qty: 1, pending_total_value: 100, cancelled_qty: 0, cancelled_total_value: 0 })));
     return u.pathname.endsWith("/sr/routes") ? { market: { id: 1, name: "Colony" }, routes: [{ id: 1, name: "R", shops: stops }] } : undefined;
   });
   await expect(page.getByTestId("way")).toContainText("Rahman Traders");

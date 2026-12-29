@@ -29,6 +29,7 @@ async function openInbox(page: Page, asked: string[] = []) {
       asked.push(url.search);
       return r.fulfill({ json: url.search ? { ...INBOX, markets: [], count: 0, total: 0, day: url.searchParams.get("day") } : INBOX });
     }
+    if (url.pathname.endsWith("/trade/dealer/board")) return r.fulfill({ json: { tracked: false, cover_days: 14, products: [] } });
     if (url.pathname.endsWith("/trade/dealer/orders")) return r.fulfill({ json: ORDERS });
     if (url.pathname.endsWith("/trade/dealers/1")) return r.fulfill({ json: { id: 1, code: "D1", name: "Rahman", area: null, phone: null, address: null, markets: [], logins: [], source_tag: "real" } });
     return r.fulfill({ json: [] });
@@ -59,11 +60,13 @@ test("dealer sees each order once, as a card with a status word, in Bangla, at 3
   // sticky print bar sits cleanly above the shared bottom tab bar without overlap
   const [barBox, tabBox] = await Promise.all([page.getByTestId("dealer-bar").boundingBox(), tabs.boundingBox()]);
   expect(barBox && tabBox && barBox.y + barBox.height <= tabBox.y + 1).toBe(true);
-  // B5 delivery form opens on the single-rendered card
+  // the drawer of an accepted order: a new day or a cancellation; the salesman writes the delivery
   await page.getByTestId("order").first().click();
-  await expect(page.getByTestId("delivery-form-1")).toBeVisible();
-  await page.getByTestId("delivery-form-1").getByRole("button", { name: "বাতিল" }).click();
-  await expect(page.getByTestId("delivery-form-1")).toBeHidden();
+  await page.getByText("ডেলিভারির দিন বদলান").click();
+  await expect(page.getByTestId("move-day")).toBeVisible();
+  await expect(page.getByTestId("delivery-form-1")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("move-day")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2400); // was about 4,700 px with every order twice
 });

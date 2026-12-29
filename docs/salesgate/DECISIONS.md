@@ -71,3 +71,35 @@ The owner answered the open questions: payments of dealers are recorded, there i
 - **Removing** a dealer, a salesman or a shop deletes the login and hides the person (`removed_at`). Orders, money, stock and visits stay, so old reports do not change. Open orders of a removed dealer or shop are cancelled with a reason; the orders a removed salesman wrote go on. The code and mobile number are free for a new person.
 - A removed dealer with an open balance stays in the list of what dealers owe.
 - There is no button to bring a removed person back.
+
+## The full distribution workflow (2026-12-30)
+Where the new specification and the working system disagreed, the smallest change that keeps old records right was taken.
+
+**Goods and orders**
+- **Handed over** is shown only after the salesman has counted. The books move the goods when the dealer gives them (state "waits"), as before, so nobody can promise the same pieces twice.
+- **A part delivery** leaves the rest pending. Closing the rest is a separate act (`close_rest`). A trip with nothing delivered is a failed delivery, not a part delivery.
+- **Collected returns** lie in their own stock place (`sr_ret`) and cannot be sold. Only the dealer's check moves them to the store or to damaged goods. A rejected return goes back to the shop in the books.
+- **Parts of a company delivery** are kept in `receipt_parts`; `lifting_receipts` stays the final record of the day. Pieces of a day fill the oldest purchase order first. The company sends the approved quantity whole.
+- **Suggestion to buy** = pace x (days to cover + safety days) - free stock - goods on the way, rounded up to cartons. The safety days are `buy_safety_days` in `config/erp.yaml`.
+- **The dealer's delivery and return by hand** left the order page only. Their endpoints and the returns page stay.
+
+**Money**
+- **One rounding rule:** `app/trade/amounts.py`, decimal, half up, two places. The server sends every amount; the screens do not calculate the amounts of a record.
+- **Stock and morning goods** are valued at today's trade price and say so. Orders, deliveries, invoices and dues keep the price of their own order line for ever.
+- **A purchase of a dealer** is valued at the trade price of a carton, because the system has no separate company price.
+- **A payment that a salesman hands in** changes who holds the cash. It is shown in the cash book, but it is not income a second time.
+- **Transaction numbers** are shown exactly as they were typed, also in Bangla.
+
+**The day**
+- **The dealer's yes to the hand-in ends the salesman's day** and the tracking. This replaces "End work and Finish day stay two things" of 2026-12-28. The reasons for missed shops are sent with the hand-in.
+- **Without a hand-in** the dealer can end a day only with a reason; it is kept in the change log.
+- **The next day's route** opens at 22:00 (`next_route_from`). Saving earlier needs a reason, which is kept. A salesman on leave gets no suggestion and cannot be assigned.
+- **The coverage check** warns and asks for a second yes; it does not forbid, because a dealer may have a reason to leave a shop out.
+- **Attendance:** absent means that there was a route and no start. No internet alone never makes somebody absent.
+- **The salesman of a shop** is the one who had it on a list last.
+
+**Pages**
+- `/dealer/emergencies` leads to the live route, where the emergency is part of the salesman's details. `/sr/day-end` leads to the hand-in page. `/dealer/visits` stays, reachable from the live route.
+- **The bottom menu of the dealer** has six entries: Settings came in and Stock stayed.
+- **A new shop far from every market** reached no dealer before, so nobody saw it. It now goes to the nearest dealer office in reach, or to the only dealer. Requests that were stuck appear by themselves.
+- **Updates** come from asking again every 10 seconds, as before. The free server does not keep connections open reliably.

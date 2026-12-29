@@ -40,7 +40,12 @@ const CLAIM = { id: 77, name: "Old Store", owner_name: "Known Owner", phone: "+8
 const REQUEST = { id: 5, shop_name: "Rahim Store", owner_name: "Rahim", phone: "+8801712345678", address: "12 Main Road", shop_type: "grocery", lon: 91.87, lat: 24.9, accuracy_m: null, location_source: "pin", status: "pending", market_id: 1, market: "Colony Bazar", dealer: "Rahman Traders", salesman: null, salesman_id: null,
   due_day: null, area: "Ward 1", photos: [], created_at: AT, events: [], visits: [], duplicates: [], salesmen: [], routes: [], markets: [] };
 
+const MAN = { id: 5, name: "Kamal", phone: "+8801712345678", market: "Colony Bazar", state: "online", lon: 91.8687, lat: 24.8949, seen_at: AT, last_at: AT, in_market: true, shops: 3, done: 1, next_shop: "Karim Store", problem: null,
+  day: { state: "present", leave: null, orders: 2, deliveries: 1, delivered_qty: 10, delivered_amount: 1000, returns: 0 }, stops: [{ id: 1, name: "Rahim Store", lon: 91.87, lat: 24.9, done: false, owed: 500, pending: 1, pending_qty: 12, next_delivery: "2027-03-04", promised_day: null, last_payment: null }] };
+const LIVE = { "/trade/dealer/live": { at: AT, no_contact_min: 15, office: null, salesmen: [MAN] },
+  "/trade/dealer/live/5": { salesman: MAN, emergencies: [EM], goods: [], map: { demo: false, market: null, shops: [{ id: 1, name: "Rahim Store", lon: 91.87, lat: 24.9, visited: false, visited_at: null }], path: [] } } };
 const GET: Record<string, unknown> = {
+  ...LIVE,
   "/trade/emergencies": { rows: [EM], open: 1, response_min: 12, resolution_min: null }, "/trade/emergencies/4": DETAIL, "/field/sr/emergencies": MINE, "/trade/receivables": RECEIVABLES, "/trade/dealers/1/account": ACCOUNT,
   "/trade/dealers": DEALERS, "/trade/dealers/1": DEALERS[0], "/trade/territories": AREAS, "/geo/units": units("u1", "Upazila One"), "/trade/holidays": [HOLIDAY], "/trade/holidays/mine": [{ day: "2027-03-05", name: "Weekly holiday", markets: null }],
   "/trade/territories/suggestion": { rows: [{ market_id: 1, dealer_id: 1, why: "keep", km: 2, changes: false }, { market_id: 2, dealer_id: 2, why: "near", km: 4.2, changes: true }], without_place: [] },
@@ -66,7 +71,7 @@ async function open(page: Page, role: "company_user" | "dealer" | "sr" | "shop",
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
 for (const lang of ["en", "bn"]) for (const [role, path, sign] of [
-  ["dealer", "/dealer/emergencies", "emergency-row"], ["dealer", "/dealer/emergencies?id=4", "em-act"], ["dealer", "/dealer/area", "area-market"], ["dealer", "/dealer/attendance", "att-man"], ["dealer", "/dealer/company-account", "account-entries"], ["dealer", "/dealer/settings", "my-holidays"],
+  ["dealer", "/dealer/emergencies", "emergency-row"], ["dealer", "/dealer/emergencies?id=4", "route-emergency"], ["dealer", "/dealer/area", "area-market"], ["dealer", "/dealer/attendance", "att-man"], ["dealer", "/dealer/company-account", "account-entries"], ["dealer", "/dealer/settings", "my-holidays"],
   ["sr", "/sr/emergency", "my-report"], ["sr", "/sr/me", "my-holidays"], ["company_user", "/company/trade/accounts", "receivables"], ["company_user", "/company/trade/areas", "area-markets"], ["company_user", "/company/trade/holidays", "holidays"], ["company_user", "/company/trade/emergencies", "emergencies"],
 ] as const) test(`${path} fits 360 px (${lang})`, async ({ page }) => {
   const errors: string[] = [];
@@ -80,8 +85,9 @@ for (const lang of ["en", "bn"]) for (const [role, path, sign] of [
 test("the dealer pauses the route and gives the shops to another salesman, with a reason", async ({ page }) => {
   const sent: Sent[] = [];
   await open(page, "dealer", "/dealer/emergencies", sent, { "/trade/emergencies/4": { ...DETAIL, paused: false } });
-  await page.getByTestId("emergency-row").click();
-  await expect(page.getByTestId("map")).toBeVisible();
+  await page.getByTestId("emergency-row").click(); // the salesman's route opens, and the emergency is in it
+  await expect(page.getByTestId("route-emergency")).toBeVisible();
+  await expect(page.getByTestId("map").first()).toBeVisible();
   await expect(page.getByText(en.emHint)).toBeVisible();
   await page.getByTestId("em-assist").click();
   await expect(page.getByText(en.emNeedNote)).toBeVisible();

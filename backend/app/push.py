@@ -24,6 +24,7 @@ OWN_ID = {"shop": "u.shop_id", "dealer": "u.dealer_id", "sr": "u.salesman_id"}
 WORDS = {
     "order_placed": ("ডিলার অর্ডার নিয়েছেন", "The dealer accepted the order"),
     "order_cancelled": ("ডিলার অর্ডার নেননি", "The dealer refused the order"),
+    "order_moved": ("ডেলিভারির দিন বদলেছে", "The delivery day changed"),
     "order_delivered": ("মাল পৌঁছে গেছে", "The goods were delivered"),
     "order_part_delivered": ("কিছু মাল পৌঁছেছে", "A part of the goods was delivered"),
     "order_failed": ("ডেলিভারি হয়নি", "The delivery did not work out"),

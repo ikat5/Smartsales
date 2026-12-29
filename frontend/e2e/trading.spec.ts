@@ -114,7 +114,7 @@ test("the dealer counts goods and explains a difference", async ({ page }) => {
   await fits(page);
   await page.getByTestId("got-save").click();
   await expect(page.getByText(en.rcEmpty)).toBeVisible();
-  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 20, damaged: 0 }], note: "Four broken" });
+  expect(sent).toEqual({ lines: [{ product_id: 1, qty: 20, damaged: 0 }], note: "Four broken", more: false, client_key: expect.any(String) });
 });
 
 test("the dealer sets a credit limit and closes a shop", async ({ page }) => {
@@ -138,7 +138,7 @@ test("the dealer gives the open shops of today to another salesman and reads the
   await openAs(page, "dealer", "/dealer/plan", (u, r) => {
     const p = path(u);
     if (p.endsWith("/hand-over")) { sent = r.request().postDataJSON(); return { moved: 3 }; }
-    if (p === "/trade/dealer/period") return { sales: 900, collected: 500, credits: 0, orders: 3, cancelled: 1, failed: 1, products: [{ name: "Soap", qty: 90, amount: 900 }], shops: [], salesmen: [{ name: null, trips: 2, amount: 900 }], money: [{ method: "cash", amount: 500 }] };
+    if (p === "/trade/dealer/period") return { sales: 900, collected: 500, credits: 0, orders: 3, cancelled: 1, failed: 1, completed: 2, pending: 0, bought: 0, bought_cartons: 0, paid_company: 0, delivered_qty: 90, returned_qty: 0, returned: [], products: [{ name: "Soap", qty: 90, amount: 900 }], shops: [], salesmen: [{ name: null, trips: 2, amount: 900 }], money: [{ method: "cash", amount: 500 }] };
     return p.endsWith("/day-plan") ? { day: u.searchParams.get("day"), status: "confirmed", auto_at: T, markets: [{ id: 1, name: "M1", closed_days: [], haat_days: [], ready: true }], salesmen: [man(1, "Karim"), man(2, "Jamal")], rest: [] } : undefined;
   });
   await page.getByTestId("plan-day").fill(day(0));
@@ -312,7 +312,7 @@ test("the dealer gives morning goods, accepts a count that differs, and reads su
     if (p === "/trade/dealer/morning") return { day: "2026-12-20", tracked: true, salesmen: [{ id: 1, name: "Kamal", shops: 2, lines: [{ product_id: 1, name: "Soap", need: 12, have: 2, suggested: 9, short: 1 }], given: [{ id: 7, salesman_id: 1, day: "2026-12-20", given_at: T, confirmed_at: T, note: "Two are missing", state: "differs", lines: [line] }] }, { id: 2, name: "Jamal", shops: 0, lines: [], given: [] }] };
     if (p === "/trade/dealer/tips") return { late: [{ id: 1, name: "Rahim Store", phone: null, owed: 500, broken: 2, promises: 3, oldest_days: 40 }], out: [{ id: 2, name: "Hazi Store", phone: null, products: [{ product_id: 1, name: "Soap", qty: 12, gap_days: 7, since_days: 9 }] }] };
     if (p === "/trade/dealer/books") return { accounts: [{ account: "receivable", debit: 500, credit: 100 }, { account: "sales", debit: 0, credit: 400 }], debit: 500, credit: 500, balanced: true, shops_owe: 400, unknown: 0 };
-    if (p === "/trade/dealer/period") return { sales: 400, collected: 100, credits: 0, orders: 1, cancelled: 0, failed: 0, products: [], shops: [], salesmen: [], money: [] };
+    if (p === "/trade/dealer/period") return { sales: 400, collected: 100, credits: 0, orders: 1, cancelled: 0, failed: 0, completed: 1, pending: 0, bought: 0, bought_cartons: 0, paid_company: 0, delivered_qty: 0, returned_qty: 0, returned: [], products: [], shops: [], salesmen: [], money: [] };
     return undefined;
   });
   await expect(page.getByTestId("given")).toContainText("6 of 8");
@@ -321,11 +321,14 @@ test("the dealer gives morning goods, accepts a count that differs, and reads su
   expect(sent[0][0]).toBe("/trade/dealer/morning/7/accept");
   await fits(page);
   await page.getByTestId("give-row").getByTestId("qty-more").click();
-  await page.getByText(en.moOther, { exact: true }).click();
-  await page.getByTestId("give-other").getByTestId("qty-more").click();
   await page.getByTestId("give").click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toMatchObject(["/trade/dealer/morning", { salesman_id: 1, lines: [{ product_id: 1, qty: 10 }, { product_id: 2, qty: 1 }] }]);
+  expect(sent[1]).toMatchObject(["/trade/dealer/morning", { salesman_id: 1, lines: [{ product_id: 1, qty: 10 }] }]);
+  await page.getByText(en.moExtra, { exact: true }).click(); // goods besides the orders are a hand-over of their own
+  await page.getByTestId("give-other").filter({ hasText: "Juice" }).getByTestId("qty-more").click();
+  await page.getByTestId("give-extra").click();
+  await expect.poll(() => sent.length).toBe(3);
+  expect(sent[2]).toMatchObject(["/trade/dealer/morning", { salesman_id: 1, extra: true, lines: [{ product_id: 2, qty: 1 }] }]);
   await page.goto("/dealer/tips");
   await expect(page.getByTestId("tip-late")).toContainText("missed 2 of 3 payment days");
   await expect(page.getByTestId("tip-out")).toContainText("Soap, usually every 7 days, last 9 days ago");
@@ -370,5 +373,5 @@ test("the dealer notes damaged pieces with a photo when goods arrive", async ({ 
   await page.getByTestId("got-note").fill("Wet boxes");
   await page.getByTestId("got-save").click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent).toEqual([["/trade/dealer/receipts/2026-12-20", { lines: [{ product_id: 1, qty: 24, damaged: 3 }], note: "Wet boxes" }], ["/trade/dealer/receipts/2026-12-20/photos", "photo"]]);
+  expect(sent).toEqual([["/trade/dealer/receipts/2026-12-20", { lines: [{ product_id: 1, qty: 24, damaged: 3 }], note: "Wet boxes", more: false, client_key: expect.any(String) }], ["/trade/dealer/receipts/2026-12-20/photos", "photo"]]);
 });

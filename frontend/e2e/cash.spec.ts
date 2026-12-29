@@ -56,27 +56,31 @@ test("the cash book says why it cannot load", async ({ page }) => {
   await expect(page.getByText("The database did not answer.")).toBeVisible();
 });
 
+const BOOK = {
+  date_from: "2027-03-01", date_to: "2027-03-10", more: false, methods: { cash: 1200.5 }, with_salesmen: [{ id: 1, name: "Kamal", cash: 700 }],
+  totals: { sales: 2000, received: 1200.5, handed_over: 500.5, credits: 0, to_company: 300, balance: 200.5 },
+  entries: [
+    { kind: "payment", id: "L7", at: "2027-03-10T05:00:00Z", amount: 1200.5, cash: 1200.5, party: "Rahim Store", salesman: "Kamal", method: "cash", reference: "slip 77", note: null, reversed: false, held_by: "salesman" },
+    { kind: "hand_over", id: "H3", at: "2027-03-10T12:00:00Z", amount: 500.5, cash: 0, party: "Kamal", salesman: "Kamal", method: "cash", reference: null, note: null, reversed: false, held_by: null },
+    { kind: "company_payment", id: "C2", at: "2027-03-10T13:00:00Z", amount: 300, cash: -300, party: null, salesman: null, method: "bank", reference: "TRX 9", note: null, reversed: false, held_by: null },
+  ],
+};
 test("a dealer sees its own cash book in Bangla at 360 px, with no way to change it", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await open(page, "/dealer/cash", { role: "dealer", dealer_id: 1 }, (url) =>
-    url.pathname.endsWith("/trade/cash") ? { json: { entries: [ENTRY], cash_in: 1200.5, cash_out: 20 } } : null);
-  await expect(page.getByTestId("dealer-cash")).toContainText("1,200.50");
-  await expect(page.getByTestId("dealer-cash")).toContainText("cheque 77");
-  // in and out differ by sign, word and colour, never by colour alone
-  const inn = page.getByTestId("dealer-cash").locator('[data-kind="in"]');
-  const out = page.getByTestId("dealer-cash").locator('[data-kind="out"]');
-  await expect(inn).toContainText("+ ৳1,200.50");
-  await expect(inn).toContainText("জমা");
-  await expect(out).toContainText("− ৳20.00");
-  await expect(out).toContainText("ফেরত");
-  expect(await inn.evaluate((e) => getComputedStyle(e).color)).not.toBe(await out.evaluate((e) => getComputedStyle(e).color));
-  await expect(page.getByTestId("cash-totals")).toContainText("৳1,200.50");
+  await open(page, "/dealer/cash", { role: "dealer", dealer_id: 1 }, (url) => url.pathname.endsWith("/trade/dealer/cash-book") ? { json: BOOK } : null);
+  const book = page.getByTestId("dealer-cash");
+  await expect(book).toContainText("১,২০০.৫");
+  await expect(book).toContainText("slip 77");
+  await expect(book).toContainText("Rahim Store");
+  // taken by the salesman and handed over later is one income: the total counts it once
+  await expect(page.getByTestId("cash-totals")).toContainText("১,২০০.৫");
+  await expect(page.getByTestId("cash-totals")).not.toContainText("১,৭০১");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ক্যাশ খাতা");
-  await expect(page.getByTestId("dealer-cash").getByRole("button")).toHaveCount(0);
+  await expect(book.getByRole("button")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("a dealer without cash entries sees an empty note", async ({ page }) => {
-  await open(page, "/dealer/cash", { role: "dealer", dealer_id: 1 }, (url) => url.pathname.endsWith("/trade/cash") ? { json: { entries: [], cash_in: 0, cash_out: 0 } } : null);
+  await open(page, "/dealer/cash", { role: "dealer", dealer_id: 1 }, (url) => url.pathname.endsWith("/trade/dealer/cash-book") ? { json: { ...BOOK, entries: [], methods: {}, with_salesmen: [], totals: { sales: 0, received: 0, handed_over: 0, credits: 0, to_company: 0, balance: 0 } } } : null);
   await expect(page.getByTestId("empty")).toBeVisible();
 });

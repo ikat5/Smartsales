@@ -86,3 +86,10 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Stock or cash transfer** | Goods or cash from one salesman to another in an emergency. It counts only after the other one confirms. | `emergency_transfers` |
 | **Daily work** | The salesman's page of the day: date, map, next step, today's shops with their orders, Start and End work. | `frontend/src/app/sr/shops/page.tsx` |
 | **Order for a shop** | An order a salesman writes for a shop of the dealer without a visit. The dealer answers it. | `app/field/history_api.py` |
+| **Pending rest** | The pieces of an order that are not delivered and not cancelled. | `app/trade/amounts.py` |
+| **Extra goods** | Goods the dealer gives a salesman above the need of the day's orders. | `app/trade/handover.py`, `extra` |
+| **Collected return** | Goods a salesman took back from a shop. They cannot be sold until the dealer has checked them. | stock place `sr_ret` |
+| **Part receipt** | One counted part of what the company sent for a day. | `receipt_parts` |
+| **Hand-in** | The salesman gives the goods left, the cash and the returns to the dealer. The dealer's yes ends the day. | `app/trade/closing.py` |
+| **Coverage check** | The warning before a route is published: shops with work that are on nobody's list. | `frontend/src/lib/dayPlan.ts`, `uncovered` |
+| **Cash book of a dealer** | Every payment, hand-in, sale, credit and payment to the company in one list. | `app/trade/shop_accounts.py`, `cash_book` |

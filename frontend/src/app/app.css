@@ -176,8 +176,8 @@
 .ap-note > textarea:focus-visible { outline: none; }
 .ap-note:focus-within { outline: 2px solid var(--c); outline-offset: 1px; }
 .ap-block { background: var(--sun-100); border-radius: 24px; padding: 14px 18px; display: flex; gap: 14px; align-items: center; }
-.ap-tabs { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
-.ap-tabs > button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; color: var(--sg-ink-2); font-weight: 500; border-bottom: 3px solid transparent; }
+.ap-tabs { display: flex; gap: 24px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px 10px; padding: 0 20px; }
+.ap-tabs > button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; color: var(--sg-ink-2); font-weight: 500; border-bottom: 3px solid transparent; }
 .ap-tabs > button[aria-selected="true"] { color: var(--sg-ink); font-weight: 700; border-color: var(--c); }
 .ap-dark { --head: var(--green-900); }
 .ap-photo-top { width: 100%; height: min(38dvh, 320px); object-fit: cover; display: block; background: var(--mist); }
@@ -231,8 +231,8 @@
 .ap-rank > li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; }
 .ap-rank > li > i { grid-column: 1 / -1; height: 10px; border-radius: 0 4px 4px 0; background: var(--mist); overflow: hidden; }
 .ap-rank > li > i > b { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--c-text, var(--c)); }
-.ap-facts { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
-.ap-facts > dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.ap-facts { display: grid; grid-template-columns: minmax(36%, 1fr) minmax(0, auto); gap: 8px 16px; }
+.ap-facts dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
 .ap-box { border-radius: 24px; background: var(--mist); padding: 14px 16px; }
 .ap-box[aria-current="true"] { outline: 2px solid var(--c); }
 .ap-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

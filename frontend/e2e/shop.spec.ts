@@ -148,7 +148,8 @@ test("the dealer sends a salesman, then approves with a route", async ({ page })
   await page.getByTestId("req-reason").fill("Another owner, next door");
   await fits(page);
   await page.getByTestId("req-approve").click();
-  await expect(page.getByText(en.reqEmpty)).toBeVisible();
+  await expect(page.getByTestId("request")).toContainText(en.appApproved); // it stays in the list of all shops
+  await expect(page.getByTestId("req-approve")).toHaveCount(0);
   expect(posts).toEqual([
     ["/shops/applications/5/assign", { salesman_id: 3, due_day: null }],
     ["/shops/applications/5/decide", { decision: "approve", reason: "Another owner, next door", route_id: 8 }],

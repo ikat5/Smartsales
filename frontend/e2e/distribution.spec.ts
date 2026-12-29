@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bn, en } from "../src/lib/i18n";
-import { openAs, type Answer } from "./fake-api";
+import { SHOP_NUMBERS, openAs, type Answer } from "./fake-api";
 
 // Stock, hand-over, returns, shop accounts and deliveries in parts. The API is faked in the browser: no login, no database.
 const PRODUCTS = [
@@ -36,7 +36,7 @@ const answer = (sent: Sent[], over: Record<string, unknown> = {}): Answer => (ur
     return over[`POST ${p}`] ?? { owed: 0, ok: true };
   }
   return over[p] ?? {
-    "/trade/dealer/today": TODAY, "/trade/dealer/stock": STOCK, "/trade/dealer/shops": [{ id: 7, name: "Rahim Store", phone: null, market: "Colony Bazar" }], "/trade/dealer/shops/7/account": ACCOUNT,
+    "/trade/dealer/today": TODAY, "/trade/dealer/stock": STOCK, "/trade/dealer/shop-accounts": [SHOP_NUMBERS], "/trade/dealer/shops": [{ id: 7, name: "Rahim Store", phone: null, market: "Colony Bazar" }], "/trade/dealer/shops/7/account": ACCOUNT,
     "/trade/inbox": { day: "2027-03-02", count: 0, total: 0, markets: [] }, "/trade/dealer/closings": [CLOSING], "/trade/dealer/returns": [RETURN], "/trade/dealer/products": [{ id: 1, name: "Lux Soap 100g", price: 100, case_size: 72 }],
     "/trade/dealer/orders": { orders: [ORDER], return_reasons: ["damaged"] }, "/shops/me/account": ACCOUNT, "/shops/tasks": { checklist: ["shop_exists", "owner_met"], shop_types: ["grocery"], tasks: [] }, "/shops/me/returns": { reasons: [], returns: [{ ...RETURN, status: "approved", decision: "credit", credit: 300 }] },
     "/shops/me/products": [{ id: 1, name: "Lux Soap 100g", price: 100, mrp: null, category: null, case_size: 72, source_tag: "real" }],

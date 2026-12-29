@@ -38,7 +38,7 @@ test("after sign-in the salesman sees boxes in Bangla and the graph, and a box o
   await expect(page.getByTestId("tile")).toHaveCount(8);
   await expect(page.getByTestId("tile").first()).toHaveText(bn.dailyWork);
   await page.getByTestId("tiles-more").click();
-  await expect(page.getByTestId("tile")).toHaveCount(10);
+  await expect(page.getByTestId("tile")).toHaveCount(9); // finishing the day is no button any more
   await expect(page.getByTestId("chart-bar")).toHaveCount(7);
   await page.getByTestId("chart-bar").nth(3).click();
   await expect(page.getByTestId("chart-now")).toContainText("৬টির মধ্যে ৩টি দোকান");
@@ -66,7 +66,7 @@ test("daily work: date, map, orders of each shop; End work comes after the start
 
 test("without shops from the dealer the daily page says so", async ({ page }) => {
   await open(page, "sr", "/sr/shops", sr({ "/field/sr/today": today({ market: null }), "/field/sr/route-map": { ...MAP, market: null, shops: [] }, "/field/sr/routes": { market: null, routes: [] } }));
-  await expect(page.getByTestId("no-shops")).toContainText(bn.noShopsGiven);
+  await expect(page.getByTestId("no-shops")).toContainText(bn.noRouteToday);
   await expect(page.getByTestId("check-in")).toHaveCount(0);
   await expect(page.getByTestId("end-work")).toHaveCount(0);
   await fits(page);
@@ -161,7 +161,7 @@ test("the dealer has every function as a box, with what waits on it", async ({ p
   await expect(page.getByTestId("tile")).toHaveCount(8);
   await expect(page.getByTestId("tile").first()).toHaveText(`4${en.orders}`);
   await page.getByTestId("tiles-more").click();
-  await expect(page.getByTestId("tile")).toHaveCount(21);
+  await expect(page.getByTestId("tile")).toHaveCount(19); // emergencies and doubtful visits are inside the live route
   await expect(page.getByTestId("chart-bar")).toHaveCount(7);
   await expect(page.getByTestId("chart-now")).toContainText("Sunday, 20 December");
   await fits(page);
