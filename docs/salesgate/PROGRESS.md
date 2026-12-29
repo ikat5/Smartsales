@@ -1,4 +1,9 @@
-NEXT: the owner tests with the demo people on a phone, then removes them in the company portal.
+NEXT: the owner reads the summary and decides about the release: migration `0021` on the live database, then the push. Nothing of J1 to J18 is live.
+
+## 2026-12-30, the full distribution workflow
+- **Built:** J1 to J18 in `features.json` (GitHub issues #236 to #253). No new app version: the pages come from the website.
+- **Pictures:** `screens/shots/w-*.png` (phone in Bangla, desktop in English); made by `scripts/screens/wf.mjs`.
+- **Found and fixed by the checks:** a moved delivery day would have reached the shop's phone as an empty message; the numbers of a shop broke into narrow columns; the row of tabs touched what follows; the zoom buttons of a map were white in the dark look; a cancelled tab was too narrow for a thumb; a transaction number was turned into Bangla digits.
 
 ## 2026-12-28, orders in sync, Start work first, removing people
 - **Built:** I1 to I3 in `features.json`. No new app version: the pages come from the website.

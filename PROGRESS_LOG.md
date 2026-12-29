@@ -756,3 +756,12 @@ Append-only. Each entry: date/time, phase, what was done, files, tests, problems
 - **Not done:** not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.
 - **Live since 2026-12-28:** migration `0020` ran on the live database, `salesgate-android` was merged into `main` (`251d8a8`) and pushed to both remotes. The new pages answer, the new endpoints refuse a call without a sign-in, and a salesman and a shop owner of the demo people could read their orders. Nobody was removed on the live site.
 - **Demo people in the live company** (tag `simulated`): two dealers with two salesmen and five shops each, codes `DEMO-…`. Their two markets had no dealer when they were made, so that the company sets the areas itself. The owner removes them after testing.
+
+
+## 2026-12-30 · The full distribution workflow, and an amount in taka for every quantity (ikat5 session)
+- **Request:** two specifications of the owner: the workflow of company, dealer, salesman and shop owner, and the rule that a product quantity also shows its price and amount. "Make ticket and implement the full."
+- **Done:** J1 to J18 in `docs/salesgate/features.json` (GitHub issues #236 to #253). Gaps found first: `docs/salesgate/AUDIT.md`; plan: `PLAN.md`; movement of goods and money: `DATA_FLOW.md`; decisions: `DECISIONS.md`.
+- **Database:** migration `0021` only adds: the table `receipt_parts` and new columns. It ran on throwaway databases on this computer, not on the live one.
+- **Checks:** server: 1433 tests pass and nothing fails that did not fail before this work (37 known failures: the local database has no weather, map and demo data; four older test files disturb each other in one database and pass alone). Website: 684 unit tests; browser tests with a faked server: 500 pass, 15 are skipped by their own rules; types, lint, build. Pictures at 360 px and 1366 px were looked at.
+- **Not done:** not pushed, not on the live site, live database not migrated. Not tried on a real phone. `live.spec.ts` and `live-erp.spec.ts` need a login and were not run.
+- **Known limits:** a purchase from the company is valued at the trade price, because there is no separate company price. New data appears by asking again every 10 seconds, not by push.

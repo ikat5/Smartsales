@@ -725,9 +725,9 @@
    "Closing the rest is a separate, recorded act",
    "The same trip sent twice counts once"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_goods.py, test_workflow_scenarios.py (sides agree)",
   "notes": "issue #236"
  },
  {
@@ -742,9 +742,9 @@
    "The dealer verifies: good pieces to the store, bad ones to damaged; a rejection needs a reason",
    "One return cannot be collected or verified twice; credit uses the price of the sale"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_goods.py: returns over the salesman, rejected, who may collect; workflow.spec.ts",
   "notes": "issue #237"
  },
  {
@@ -759,9 +759,9 @@
    "An order with delivered goods or payment is not cancelled, only its rest is closed",
    "Cancel changes no stock and no payment entry"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_goods.py: day moved, cancelled, not with delivered goods; workflow.spec.ts",
   "notes": "issue #238"
  },
  {
@@ -775,9 +775,9 @@
    "More than was sent needs a reason",
    "The suggestion counts shop demand, goods on the way and a safety stock from the config"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_goods.py: parts, last part short, board; workflow.spec.ts",
   "notes": "issue #239"
  },
  {
@@ -795,9 +795,9 @@
    "A product without a price shows no amount, never zero",
    "A new price leaves old records unchanged"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_amounts.py, test_workflow_goods.py, test_workflow_scenarios.py",
   "notes": "issue #240"
  },
  {
@@ -816,9 +816,9 @@
    "Shop orders and company orders in separate boxes",
    "No delivery and no return by hand on this page"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "dealer-board.spec.ts; pictures w-wboard, w-wpending",
   "notes": "issue #241"
  },
  {
@@ -835,9 +835,9 @@
    "Summary of returns that wait for the dealer",
    "Goods count as handed over after the salesman's count"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: morning and extra goods, an earlier day; trading.spec.ts; picture w-wmorning",
   "notes": "issue #242"
  },
  {
@@ -854,9 +854,9 @@
    "No separate Finish day button; the dealer's yes ends work and tracking",
    "A difference, or an end without handing in, needs the dealer's reason"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: accepted hand-in ends the day, end with a reason; workflow.spec.ts; picture w-wclosing",
   "notes": "issue #243"
  },
  {
@@ -870,9 +870,9 @@
    "Pages for emergencies and visits to check leave the dealer's menu",
    "Offline shows the last place and its time"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: live page; live-work.spec.ts, network.spec.ts; pictures w-wlive, w-wman",
   "notes": "issue #244"
  },
  {
@@ -888,9 +888,9 @@
    "Coverage check before publishing: orders, promised payments, dues, missed shops",
    "Unassigned shops with search and filters"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: 22:00, leave; test_workflow_scenarios.py: G; dayPlan.test.ts; picture w-wnext",
   "notes": "issue #245"
  },
  {
@@ -907,9 +907,9 @@
    "Pages for all new orders and all deliveries of the day",
    "Payment receipt with number, before, paid, after"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py, test_people.py: orders of the day; srDayGoods.test.ts; workflow.spec.ts; pictures w-wdaily, w-wsrorders",
   "notes": "issue #246"
  },
  {
@@ -921,9 +921,9 @@
    "Orders, deliveries, sales, pieces, money, visits, new shops, attendance, route completion per day",
    "Earlier months; a new month starts at zero"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: performance and month agree, new month; workflow.spec.ts; picture w-wmonth",
   "notes": "issue #247"
  },
  {
@@ -937,9 +937,9 @@
    "A shop without a phone can be added; duplicates are shown",
    "Rejection with a reason; last sign-in and last order visible"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: without a phone, far from every market; shop.spec.ts; picture w-wnew",
   "notes": "issue #248"
  },
  {
@@ -955,9 +955,9 @@
    "Delivered and pending pieces with amounts",
    "Return: asked, collected, verified, credit"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_goods.py: pending for everybody; workflow.spec.ts; pictures w-wshoporders, w-wtrack",
   "notes": "issue #249"
  },
  {
@@ -970,9 +970,9 @@
    "Graph, comparison, month",
    "No internet is not absence"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: performance, state of a day; dealerDay.test.ts; picture w-wperf",
   "notes": "issue #250"
  },
  {
@@ -987,9 +987,9 @@
    "Cash book with every kind of entry; a payment handed over is not a second income",
    "Settings at the bottom of the phone menu"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: same money in accounts, cash book and report; test_workflow_scenarios.py: E; cash.spec.ts; pictures w-wshops, w-wshop, w-wcash",
   "notes": "issue #251"
  },
  {
@@ -1004,9 +1004,9 @@
    "Filters: period, product, salesman, shop, area",
    "Months side by side; history stays"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_days.py: months; dashboards.spec.ts; picture w-wreport",
   "notes": "issue #252"
  },
  {
@@ -1022,9 +1022,9 @@
    "Pictures at 360 px and desktop",
    "No dealer sees another dealer's rows"
   ],
-  "passes": false,
+  "passes": true,
   "blocked": "",
-  "evidence": "",
+  "evidence": "test_workflow_scenarios.py: A, B, C, E, G, same moment, other dealer; D and F in test_workflow_goods.py, H in test_distribution_flow.py, I in test_emergencies.py, J in test_workflow_days.py; pictures at 360 px and 1366 px by scripts/screens/wf.mjs",
   "notes": "issue #253"
  }
 ]
