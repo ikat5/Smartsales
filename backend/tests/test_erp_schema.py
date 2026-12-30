@@ -39,6 +39,7 @@ LEGACY = {  # tables that existed before migration 0006
     "admin_units", "h3_cells", "localities", "pois", "flood_polygons", "ghats", "weather_daily", "calendar_events",
     "companies", "users", "products", "shops", "salesmen", "sales_weekly", "stock_weekly", "visits", "cost_items",
     "vendor_quotes", "engine_runs", "jobs", "uploads", "data_quality_reports", "benchmarks", "blobs",
+    "weather_forecasts", "calendar_days",  # migration 0022: public reference rows like weather_daily and calendar_events, no company owns them
 }
 EXPECTED = {  # plan section 3: if the walker finds fewer, it is checking nothing
     "raw_materials", "production_days", "production_inputs", "production_outputs", "stock_adjustments", "dealers",

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 
 from app.alerts import write_alert
+from app.collect import events
 from app.erp_config import get_erp_config
 from app.field.attendance import attendance_of, on_list, today_market
 from app.field.checkin import BD, distance_m
@@ -229,8 +230,8 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
                              values (:id, :c, :no, :sr, :shop, :route, :dealer, :day, :dd, :st, :v, 'salesman', :u, :how, :tag)"""),
                      dict(id=oid, c=cid, no=no, sr=sid, shop=v["shop_id"], route=shop["route_id"], dealer=dealer, day=day,
                           dd=deliver_on or delivery_day(day), st=status, v=visit_id, u=user_id, how=confirmed_how if kept else None, tag=tag))
-        conn.execute(text("""insert into order_events (company_id, order_id, ts, status, actor_id, actor_role, source_tag)
-                             values (:c, :o, :at, :st, :u, 'sr', :tag)"""), dict(c=cid, o=oid, at=at, st=status, u=user_id, tag=tag))
+        event = conn.execute(text("""insert into order_events (company_id, order_id, ts, status, actor_id, actor_role, source_tag)
+                             values (:c, :o, :at, :st, :u, 'sr', :tag) returning id"""), dict(c=cid, o=oid, at=at, st=status, u=user_id, tag=tag)).scalar()
         for x in kept:
             conn.execute(text("insert into order_lines (order_id, product_id, company_id, qty, unit_price, source_tag) "
                               "values (:o, :p, :c, :q, :pr, :tag)"), dict(o=oid, p=x.product_id, c=cid, q=x.qty, pr=prices[x.product_id], tag=tag))
@@ -238,6 +239,8 @@ def end_visit(conn, cid, sid, visit_id: int, lines: list[Line], cancel: bool, at
             conn.execute(text("""insert into failed_pushes (company_id, day, salesman_id, shop_id, product_id, qty, order_id, visit_id, source_tag)
                                  values (:c, :day, :sr, :shop, :p, :q, :o, :v, :tag)"""),
                          dict(c=cid, day=day, sr=sid, shop=v["shop_id"], p=x.product_id, q=x.qty, o=oid, v=visit_id, tag=tag))
+        events.placed(conn, cid, oid, at)
+        events.order_event(conn, cid, event, oid, status, at, tag)
         order = {"id": oid, "order_no": no, "status": status, "delivery_day": deliver_on or delivery_day(day),
                  "total": order_total([(x.qty, prices[x.product_id]) for x in kept]), "lines": len(kept)}
     conn.execute(text("update visits set order_id = :o, productive = :p, lines = :n, outcome = :why, followup_day = :f, comment = :note where id = :v"),
@@ -260,7 +263,9 @@ def offline_visit(conn, cid, sid, key: str, shop_id: int, visit_id: int | None, 
                   comment: str | None = None) -> dict:
     """A visit made without internet, or one that lost the internet before its end. The same key, or a visit that already ended, changes nothing."""
     _lock(conn, f"offline:{cid}:{key}")
-    if conn.execute(text("select 1 from visits where company_id = :c and client_key = :k"), {"c": cid, "k": key}).scalar():
+    if old := conn.execute(text("select id, order_id from visits where company_id = :c and client_key = :k"), {"c": cid, "k": key}).first():
+        if old.order_id:
+            events.again(conn, cid, old.order_id)
         return {"saved": "before"}
     day = started.astimezone(BD).date()
     if visit_id is None:
@@ -270,6 +275,8 @@ def offline_visit(conn, cid, sid, key: str, shop_id: int, visit_id: int | None, 
     if v is None:
         raise HTTPException(404, "Visit not found.")
     if v.left_at is not None:
+        if order := conn.execute(text("select order_id from visits where id = :v"), {"v": visit_id}).scalar():
+            events.again(conn, cid, order)
         return {"saved": "before"}
     day = v.visit_ts.astimezone(BD).date()
     end_visit(conn, cid, sid, visit_id, lines, cancel, max(v.visit_ts, min(ended, _day_bounds(day)[1] - timedelta(seconds=1))), day, tag, user_id,

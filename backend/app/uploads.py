@@ -23,7 +23,7 @@ TEMPLATES = {
     "shops": dict(required=["shop_id", "name", "lat", "lon"], optional=["shop_type", "tier", "upazila"],
                   key=["shop_id"]),
     "products": dict(required=["sku", "name"],
-                     optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g", "volume"],
+                     optional=["category", "pack_type", "mrp", "ptr", "cogs", "case_size", "weight_g", "volume", "brand", "subcategory", "launched_on"],
                      key=["sku"]),
     "sales": dict(required=["week_start", "shop_id", "sku", "qty"], optional=["value", "stockout_flag", "promo_flag"],
                   key=["week_start", "shop_id", "sku"]),
@@ -217,7 +217,7 @@ def _check_shops(df, rep, conn, company_id):
     return df
 
 
-PRODUCT_LIMITS = {"sku": 64, "name": 200, "category": 64, "pack_type": 16}  # column widths of the table
+PRODUCT_LIMITS = {"sku": 64, "name": 200, "category": 64, "pack_type": 16, "brand": 64, "subcategory": 64}  # column widths of the table
 MAX_PRICE = 1e10  # numeric(12, 2)
 
 
@@ -227,6 +227,8 @@ def _check_products(df, rep, conn, company_id):
     for c in ("mrp", "ptr", "cogs"):
         rep.add("price_size", "error", f"`{c}` is too large to be a price.", df[c] >= MAX_PRICE)
     rep.add("case_size", "error", "`case_size` must be a whole number.", df.case_size.notna() & ((df.case_size % 1 != 0) | (df.case_size > 1e6)))
+    rep.add("date", "error", "`launched_on` is not a date in YYYY-MM-DD form.",
+            (df.launched_on != "") & pd.to_datetime(df.launched_on, format="%Y-%m-%d", errors="coerce").isna())
     rep.add("price", "warning", "`ptr` is above `mrp`.", df.ptr > df.mrp)
     rep.add("no_price", "warning", "No price in this row; a price stored earlier stays as it is.", ~(df.ptr > 0) & ~(df.mrp > 0))
     if conn is not None:
@@ -332,17 +334,18 @@ def _rows(df: pd.DataFrame, p: dict) -> list[dict]:
 # A blank cell keeps what is stored: a price list has no category or cost, and must not erase them.
 # A loader writes the valid rows of one upload kind and returns how many rows it wrote. `p` holds `cid` and `tag`.
 def _load_products(df: pd.DataFrame, conn, p: dict) -> int:
-    rows = [{"volume": None, **r} for r in _rows(df, p)]
+    rows = [{"volume": None, "brand": None, "subcategory": None, "launched_on": None, **r} for r in _rows(df, p)]
     conn.execute(text("""insert into products (company_id, sku, name, category, pack_type, mrp, ptr, cogs,
-        case_size, weight_g, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
-        nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g,
+        case_size, weight_g, brand, subcategory, launched_on, attrs, source_tag) values (:cid, :sku, :name, nullif(:category, ''),
+        nullif(:pack_type, ''), :mrp, :ptr, :cogs, :case_size, :weight_g, nullif(:brand, ''), nullif(:subcategory, ''), cast(nullif(cast(:launched_on as text), '') as date),
         case when nullif(:volume, '') is not null then jsonb_build_object('volume', cast(:volume as text)) else '{}'::jsonb end,
         :tag)
         on conflict (company_id, sku) do update set name=excluded.name,
         category=coalesce(excluded.category, products.category), pack_type=coalesce(excluded.pack_type, products.pack_type),
         mrp=coalesce(excluded.mrp, products.mrp), ptr=coalesce(excluded.ptr, products.ptr),
         cogs=coalesce(excluded.cogs, products.cogs), case_size=coalesce(excluded.case_size, products.case_size),
-        weight_g=coalesce(excluded.weight_g, products.weight_g),
+        weight_g=coalesce(excluded.weight_g, products.weight_g), brand=coalesce(excluded.brand, products.brand),
+        subcategory=coalesce(excluded.subcategory, products.subcategory), launched_on=coalesce(excluded.launched_on, products.launched_on),
         attrs=coalesce(products.attrs, '{}'::jsonb) || excluded.attrs, source_tag=excluded.source_tag"""), rows)
     return len(rows)
 

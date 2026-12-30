@@ -54,6 +54,12 @@ sources:
     url: https://photon.komoot.io/
     licence: ODbL 1.0
     use: "Address search on the Add a market form; the typed text is sent to photon.komoot.io"
+  open_meteo:
+    title: "Daily weather, observed and forecast (Open-Meteo.com)"
+    publisher: "Open-Meteo.com; contains modified Copernicus Climate Change Service information"
+    url: https://open-meteo.com/
+    licence: CC BY 4.0
+    use: "Weather of the upazilas where shops order. Only the middle of an upazila is sent, no shop and no company"
   osrm_public:
     title: "OSRM public routing server (OpenStreetMap roads)"
     publisher: "Project OSRM, hosted by FOSSGIS; OpenStreetMap contributors"

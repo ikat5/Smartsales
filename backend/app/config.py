@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     site_company: str | None = Field(None, validation_alias=AliasChoices("SITE_COMPANY"))  # one website = one company (ADR 0002)
     jwt_secret: str | None = Field(None, validation_alias=AliasChoices("JWT_SECRET"))
     firebase_key: str | None = Field(None, validation_alias=AliasChoices("FIREBASE_KEY"))  # the whole service-account JSON; only on the live server
+    open_meteo_key: str | None = Field(None, validation_alias=AliasChoices("OPEN_METEO_KEY"))  # a paid key; empty: the free service, which is for non-commercial use only
     redis_url: str = Field("redis://localhost:6379/0", validation_alias=AliasChoices("REDIS_URL"))
 
     @property

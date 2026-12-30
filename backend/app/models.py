@@ -127,6 +127,59 @@ class WeatherDaily(Base):
     rain_mm: Mapped[float | None] = mapped_column(Float)
     solar_kwh_m2: Mapped[float | None] = mapped_column(Float)
     source_tag: Mapped[str] = _tag()
+    # migration 0022, filled by app/collect/weather.py; empty on the rows of the first import
+    tavg_c: Mapped[float | None] = mapped_column(Float)
+    wind_kmh: Mapped[float | None] = mapped_column(Float)  # the strongest wind of the day
+    weather_code: Mapped[int | None] = mapped_column(Integer)  # WMO code
+    cloud_pct: Mapped[float | None] = mapped_column(Float)
+    uv_index: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str | None] = mapped_column(String(40))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WeatherForecast(Base):
+    """What was forecast, and when. Never mixed with `weather_daily`: a model may only use what was known on its day."""
+    __tablename__ = "weather_forecasts"
+    upazila_id: Mapped[str] = mapped_column(ForeignKey("admin_units.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)  # the day it is about
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)  # when we asked
+    tmin_c: Mapped[float | None] = mapped_column(Float)
+    tmax_c: Mapped[float | None] = mapped_column(Float)
+    tavg_c: Mapped[float | None] = mapped_column(Float)
+    humidity_pct: Mapped[float | None] = mapped_column(Float)
+    rain_mm: Mapped[float | None] = mapped_column(Float)
+    wind_kmh: Mapped[float | None] = mapped_column(Float)
+    weather_code: Mapped[int | None] = mapped_column(Integer)
+    cloud_pct: Mapped[float | None] = mapped_column(Float)
+    uv_index: Mapped[float | None] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(40))
+    source_tag: Mapped[str] = _tag()
+
+
+class CalendarDay(Base):
+    """One row per day, worked out from `calendar_events` and config (app/collect/calendar.py), never typed in. Empty: not known for that year."""
+    __tablename__ = "calendar_days"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    iso_year: Mapped[int] = mapped_column(Integer)
+    iso_week: Mapped[int] = mapped_column(Integer)
+    weekday: Mapped[int] = mapped_column(Integer)  # Monday = 0
+    weekend: Mapped[bool] = mapped_column(Boolean)  # Friday and Saturday
+    bn_year: Mapped[int] = mapped_column(Integer)
+    bn_month: Mapped[int] = mapped_column(Integer)  # Boishakh = 1
+    bn_day: Mapped[int] = mapped_column(Integer)
+    season: Mapped[str] = mapped_column(String(12))  # the six Bengali seasons
+    climate: Mapped[str] = mapped_column(String(12))  # summer | monsoon | autumn | winter
+    ramadan: Mapped[bool | None] = mapped_column(Boolean)
+    eid: Mapped[bool | None] = mapped_column(Boolean)
+    pohela_boishakh: Mapped[bool | None] = mapped_column(Boolean)
+    durga_puja: Mapped[bool | None] = mapped_column(Boolean)
+    holiday: Mapped[str | None] = mapped_column(String(80))
+    days_to: Mapped[dict] = mapped_column(JSONB)  # {event: days until the next one}
+    days_since: Mapped[dict] = mapped_column(JSONB)
+    confirmed: Mapped[bool] = mapped_column(Boolean)  # false: a moon date near this day is still expected
+    source_tag: Mapped[str] = _tag()
 
 
 class CalendarEvent(Base):
@@ -188,6 +241,10 @@ class Product(Base):
     attrs: Mapped[dict] = mapped_column(JSONB, default=dict)
     source_tag: Mapped[str] = _tag()
     discontinued_on: Mapped[date | None] = mapped_column(Date)  # no longer ordered; its history stays
+    brand: Mapped[str | None] = mapped_column(String(64))
+    subcategory: Mapped[str | None] = mapped_column(String(64))
+    launched_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=func.now())  # empty: older than migration 0022
 
 
 class Shop(Base):
@@ -215,6 +272,7 @@ class Shop(Base):
     credit_limit: Mapped[float | None] = mapped_column(Numeric(14, 2))  # set by the dealer; above it the order pages warn
     closed: Mapped[str | None] = mapped_column(String(10))  # temporary|permanent; empty: open
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=func.now())  # empty: older than migration 0022
 
 
 class Salesman(Base):
@@ -278,6 +336,7 @@ class Visit(Base):
         Index("ix_visits_company_salesman_ts", "company_id", "salesman_id", "visit_ts"),
         Index("ix_visits_company_left_at", "company_id", "left_at"),
         Index("ix_visits_company_visit_ts", "company_id", "visit_ts"),
+        Index("ix_visits_company_shop_ts", "company_id", "shop_id", "visit_ts"),
         UniqueConstraint("company_id", "client_key", name="uq_visits_company_client_key"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -627,6 +686,7 @@ class Order(Base):
         Index("ix_orders_company_day", "company_id", "order_day"),
         Index("ix_orders_company_salesman_day", "company_id", "salesman_id", "order_day"),
         Index("ix_orders_company_dealer_delivery", "company_id", "dealer_id", "delivery_day"),
+        Index("ix_orders_company_shop", "company_id", "shop_id"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     company_id: Mapped[uuid.UUID] = _cid()
@@ -696,6 +756,7 @@ class ProductReturn(Base):
         Index("ix_returns_company_day", "company_id", "day"),
         Index("ix_returns_company_product_day", "company_id", "product_id", "day"),
         Index("ix_returns_company_dealer_status", "company_id", "dealer_id", "status"),
+        Index("ix_returns_company_shop", "company_id", "shop_id"),
         UniqueConstraint("company_id", "client_key", name="uq_returns_company_client_key"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -1350,4 +1411,142 @@ class EmergencyTransfer(Base):
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     answered_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_emergency_transfers_answered_by"))
     note: Mapped[str | None] = mapped_column(String(500))
+    source_tag: Mapped[str] = _tag()
+
+
+# ---------- Data collection (migration 0022, app/collect/). Nobody types these rows. ----------
+class Promotion(Base):
+    """A campaign the company ran. It is a record for the analyses: the price of an order still comes from the price list."""
+    __tablename__ = "promotions"
+    __table_args__ = (Index("ix_promotions_company_days", "company_id", "from_day", "to_day"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(12))  # discount | bundle | gift | display | other
+    discount_pct: Mapped[float | None] = mapped_column(Numeric(5, 2))
+    price: Mapped[float | None] = mapped_column(Numeric(12, 2))  # the promotional selling price
+    offer: Mapped[str | None] = mapped_column(String(300))  # for example "buy 10, get 1"
+    products: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))  # product ids; empty: all
+    from_day: Mapped[date] = mapped_column(Date)
+    to_day: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = _created()
+    created_by: Mapped[uuid.UUID | None] = _entered_by()
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # written by mistake
+    source_tag: Mapped[str] = _tag()
+
+
+class OrderSnapshot(Base):
+    """The shop, the dealer and the way of an order, as they were when it was placed. Written once, in the transaction of the order."""
+    __tablename__ = "order_snapshots"
+    __table_args__ = (Index("ix_order_snapshots_company_day", "company_id", "order_day"), Index("ix_order_snapshots_company_shop", "company_id", "shop_id"),
+                      Index("ix_order_snapshots_company_dealer", "company_id", "dealer_id"), Index("ix_order_snapshots_company_salesman", "company_id", "salesman_id"),
+                      Index("ix_order_snapshots_company_upazila", "company_id", "upazila_id"))
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    placed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # empty: only the day is known
+    order_day: Mapped[date] = mapped_column(Date)
+    delivery_day: Mapped[date] = mapped_column(Date)  # as it was agreed first
+    channel: Mapped[str | None] = mapped_column(String(16))
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
+    shop_name: Mapped[str | None] = mapped_column(String(200))
+    shop_type: Mapped[str | None] = mapped_column(String(64))
+    shop_tier: Mapped[str | None] = mapped_column(String(2))
+    shop_open: Mapped[bool] = mapped_column(Boolean)
+    lon: Mapped[float | None] = mapped_column(Float)
+    lat: Mapped[float | None] = mapped_column(Float)
+    gps_guessed: Mapped[bool] = mapped_column(Boolean)  # the middle of the area, not a measured place
+    union_id: Mapped[str] = mapped_column(String(32))  # admin_units.id of the union or ward
+    upazila_id: Mapped[str] = mapped_column(String(32))  # also the weather place
+    h3: Mapped[str | None] = mapped_column(String(16))
+    locality: Mapped[str | None] = mapped_column(String(160))
+    dealer_id: Mapped[int | None] = mapped_column(ForeignKey("dealers.id", ondelete="SET NULL"))
+    dealer_km: Mapped[float | None] = mapped_column(Float)  # straight line
+    salesman_id: Mapped[int | None] = mapped_column(ForeignKey("salesmen.id", ondelete="SET NULL"))
+    route_id: Mapped[int | None] = mapped_column(ForeignKey("routes.id", ondelete="SET NULL"))
+    order_lon: Mapped[float | None] = mapped_column(Float)  # where the salesman stood
+    order_lat: Mapped[float | None] = mapped_column(Float)
+    late: Mapped[bool] = mapped_column(Boolean)  # made afterwards, from the records of a later day
+    source_tag: Mapped[str] = _tag()
+
+
+class OrderLineSnapshot(Base):
+    """A product of an order as it was ordered. `order_lines.qty` becomes what the dealer accepted; this row never changes, except that the
+    worker adds the stock of that moment, read from the stock moves before the order, and that a campaign written down later is linked."""
+    __tablename__ = "order_line_snapshots"
+    __table_args__ = (Index("ix_order_line_snapshots_company_product", "company_id", "product_id"),)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    qty: Mapped[int] = mapped_column(Integer)  # pieces the shop asked for
+    unit_price: Mapped[float | None] = mapped_column(Numeric(12, 2))  # empty: the line was removed before this table existed
+    list_price: Mapped[float | None] = mapped_column(Numeric(12, 2))  # PTR of the day
+    mrp: Mapped[float | None] = mapped_column(Numeric(12, 2))
+    sku: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(200))
+    brand: Mapped[str | None] = mapped_column(String(64))
+    category: Mapped[str | None] = mapped_column(String(64))
+    subcategory: Mapped[str | None] = mapped_column(String(64))
+    pack_type: Mapped[str | None] = mapped_column(String(16))
+    case_size: Mapped[int | None] = mapped_column(Integer)
+    on_sale: Mapped[bool] = mapped_column(Boolean)
+    launched_on: Mapped[date | None] = mapped_column(Date)
+    promotion_id: Mapped[int | None] = mapped_column(ForeignKey("promotions.id", ondelete="SET NULL"))
+    dealer_stock: Mapped[int | None] = mapped_column(Integer)  # pieces in the store just before; empty: the dealer keeps no stock here
+    salesmen_stock: Mapped[int | None] = mapped_column(Integer)
+    company_cartons: Mapped[float | None] = mapped_column(Numeric(14, 3))  # at the start of the day; empty: no factory records
+    source_tag: Mapped[str] = _tag()
+
+
+class DataEvent(Base):
+    """Outbox: written together with the change it is about, worked off later (app/collect/worker.py). The key makes a repeat harmless."""
+    __tablename__ = "data_events"
+    __table_args__ = (UniqueConstraint("company_id", "key", name="uq_data_events_key"), Index("ix_data_events_status_next", "status", "next_at"),
+                      Index("ix_data_events_company_status", "company_id", "status"), Index("ix_data_events_order", "order_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    key: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(16))  # the status the order got, late, or return
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(8), server_default="waiting")  # waiting | done | failed
+    tries: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    repeats: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # the same event arrived again and changed nothing
+    steps: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))  # {step: true | false}; false: the information is missing
+    error: Mapped[str | None] = mapped_column(Text)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source_tag: Mapped[str] = _tag()
+
+
+class ShopProductDaily(Base):
+    """What a shop did with a product on a day; each quantity stands on the day it happened. Worked out again from the books after each event."""
+    __tablename__ = "shop_product_daily"
+    __table_args__ = (Index("ix_shop_product_daily_company_day", "company_id", "day"), Index("ix_shop_product_daily_company_product_day", "company_id", "product_id", "day"))
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    orders: Mapped[int] = mapped_column(Integer)
+    ordered_qty: Mapped[int] = mapped_column(Integer)
+    ordered_value: Mapped[float] = mapped_column(Numeric(14, 2))
+    list_value: Mapped[float] = mapped_column(Numeric(14, 2))  # the same pieces at the price of the list; the difference is the discount
+    cancelled_qty: Mapped[int] = mapped_column(Integer)
+    refused_qty: Mapped[int] = mapped_column(Integer)  # not taken at the door
+    delivered_qty: Mapped[int] = mapped_column(Integer)
+    delivered_value: Mapped[float] = mapped_column(Numeric(14, 2))
+    returned_qty: Mapped[int] = mapped_column(Integer)  # given back after the delivery, approved by the dealer
+    source_tag: Mapped[str] = _tag()
+
+
+class MasterHistory(Base):
+    """What a product, a shop or a dealer looked like from a moment on. The worker adds a row when something differs from the newest one."""
+    __tablename__ = "master_history"
+    __table_args__ = (Index("ix_master_history_company_ref", "company_id", "kind", "ref_id", "from_at"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[uuid.UUID] = _cid()
+    kind: Mapped[str] = mapped_column(String(8))  # product | shop | dealer
+    ref_id: Mapped[int] = mapped_column(BigInteger)
+    from_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    facts: Mapped[dict] = mapped_column(JSONB)
     source_tag: Mapped[str] = _tag()

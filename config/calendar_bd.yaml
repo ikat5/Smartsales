@@ -41,3 +41,15 @@ academic:
   university_exams_1: {start: "06-01", end: "06-30"}
   university_exams_2: {start: "12-01", end: "12-31"}
   university_vacation_winter: {start: "01-01", end: "01-20"}
+# Holidays with a fixed date, for the calendar of the collected data only (app/collect/calendar.py); the engines do not read them.
+# Moon-dependent ones beside the festivals above (Shab-e-Barat, Ashura, Eid-e-Miladunnabi, Buddha Purnima, Janmashtami) are not listed: no confirmed dates here.
+national_holidays:
+  _meta: {source: "Public holidays of Bangladesh with a fixed date", as_of: 2026-12-31, tag: real}
+  days:
+    language_martyrs_day: {name: "Language Martyrs' Day", month_day: "02-21"}
+    independence_day: {name: "Independence Day", month_day: "03-26"}
+    pohela_boishakh: {name: "Pohela Boishakh", month_day: "04-14"}
+    may_day: {name: "May Day", month_day: "05-01"}
+    july_uprising_day: {name: "July Mass Uprising Day", month_day: "08-05", from_year: 2025}
+    victory_day: {name: "Victory Day", month_day: "12-16"}
+    christmas_day: {name: "Christmas Day", month_day: "12-25"}

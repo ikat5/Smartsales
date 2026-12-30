@@ -131,3 +131,20 @@ claim_radius_m:
   {value: 300, unit: m, source: "Our assumption: an owner can claim only a shop this near to the own pin on the map", as_of: 2026-12-28, tag: estimated}
 emergency_evidence_mb:
   {value: 8, unit: MB, source: "Our assumption: half a minute of video from a phone; the free database is small", as_of: 2026-12-28, tag: estimated}
+# Data collection (2026-12-31), app/collect/
+festival_periods:
+  value: {ramadan: [30, 0], eid_ul_fitr: [7, 3], eid_ul_adha: [7, 3], pohela_boishakh: [3, 0], durga_puja_bijoya_dashami: [4, 0]}
+  unit: days before and after the day itself
+  source: "Our assumption: the days on which a festival changes what shops buy. Ramadan is counted back from Eid-ul-Fitr, so its first day can be one day off"
+  as_of: 2026-12-31
+  tag: estimated
+weather_every_h:
+  {value: 12, unit: hours, source: "Our assumption: daily weather needs no more than two looks a day", as_of: 2026-12-31, tag: estimated}
+weather_retry_min:
+  {value: 30, unit: min, source: "Our assumption: how long to wait after the weather service failed", as_of: 2026-12-31, tag: estimated}
+weather_settle_days:
+  {value: 2, unit: days, source: "Our assumption: the archive corrects the newest days, so a day is stored when it is this old", as_of: 2026-12-31, tag: estimated}
+weather_forecast_days:
+  {value: 8, unit: days, source: "Our assumption: today and the next week; the service offers 16", as_of: 2026-12-31, tag: estimated}
+data_event_tries:
+  {value: 8, unit: tries, source: "Our assumption: with a doubled wait each time the last try is about two hours after the first; then a person must look", as_of: 2026-12-31, tag: estimated}

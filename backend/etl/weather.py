@@ -8,7 +8,9 @@ from datetime import date, timedelta
 
 import pandas as pd
 import requests
+from sqlalchemy import text
 
+from app.db import get_engine
 from etl.common import RAW_DIR, UA, etl_run, load_yaml, log, read_units, replace_rows
 
 L = log("etl.weather")
@@ -60,7 +62,10 @@ def main() -> dict:
                 time.sleep(1)
             frames.append(to_frame(json.loads(f.read_text()), u.id, mapping))
         df = pd.concat(frames, ignore_index=True)
-        out["rows"] = replace_rows("weather_daily", df)
+        with get_engine().connect() as c:  # days that app/collect/weather.py filled stay as they are
+            held = {tuple(r) for r in c.execute(text("select upazila_id, date from weather_daily where source is not null"))}
+        df = df[[k not in held for k in zip(df.upazila_id, df.date)]]
+        out["rows"] = replace_rows("weather_daily", df, "source is null")
         out["upazilas"] = int(df.upazila_id.nunique())
         out["first"], out["last"] = df.date.min(), df.date.max()
         out["null_share"] = {c: round(float(df[c].isna().mean()), 4) for c in mapping.values()}

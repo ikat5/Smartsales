@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from app.collect import events
 from app.erp_config import get_erp_config
 from app.trade import amounts, dues, photos, stock
 
@@ -167,5 +168,6 @@ def decide(conn, cid, dealer_id: int, return_id: int, b: DecideIn, day: date, at
         stock.lock(conn, dealer_id)
         stock.move(conn, cid, dealer_id, "return", src, "dealer" if b.condition == "good" else "damaged", {r["product_id"]: r["qty"]}, at, user_id, role,
                    r["source_tag"], return_id=return_id)
+    events.add(conn, cid, f"return:{return_id}", "return", r["shop_id"], at, r["source_tag"])
     if credit:
         dues.add_credit(conn, cid, dealer_id, r["shop_id"], credit, f"{r['product']} x {r['qty']}", day, at, user_id, role, r["source_tag"])

@@ -5,6 +5,7 @@ from datetime import date, datetime
 from fastapi import HTTPException
 from sqlalchemy import text
 
+from app.collect import events
 from app.field.orders import Line, _lock, delivery_day, order_no, order_total, split_lines
 from app.pictures import PRODUCT
 from app.shops.rules import accepted_quantities
@@ -12,9 +13,10 @@ from app.trade import amounts, dues, prices, stock
 
 
 def add_order_event(conn, cid, order_id: int, status: str, at: datetime, actor, role: str, tag: str, reason=None, detail=None) -> None:
-    conn.execute(text("""insert into order_events (company_id, order_id, ts, status, actor_id, actor_role, reason, detail, source_tag)
-                         values (:c, :o, :ts, :st, :u, :r, :why, cast(:d as jsonb), :tag)"""),
-                 dict(c=cid, o=order_id, ts=at, st=status, u=actor, r=role, why=reason, d=json.dumps(detail or {}), tag=tag))
+    eid = conn.execute(text("""insert into order_events (company_id, order_id, ts, status, actor_id, actor_role, reason, detail, source_tag)
+                         values (:c, :o, :ts, :st, :u, :r, :why, cast(:d as jsonb), :tag) returning id"""),
+                       dict(c=cid, o=order_id, ts=at, st=status, u=actor, r=role, why=reason, d=json.dumps(detail or {}), tag=tag)).scalar()
+    events.order_event(conn, cid, eid, order_id, status, at, tag)
 
 
 def catalog(conn, cid, day: date, dealer_id: int | None = None) -> list[dict]:
@@ -46,6 +48,7 @@ def place(conn, cid, shop_id: int, user_id, client_key: str, lines: list[Line], 
     _lock(conn, f"shop-order:{key}")
     old = conn.execute(text("select id from orders where company_id = :c and client_key = :k"), {"c": cid, "k": key}).scalar()
     if old is not None:
+        events.again(conn, cid, old)
         return old
     try:
         split_lines(lines)
@@ -74,6 +77,7 @@ def place(conn, cid, shop_id: int, user_id, client_key: str, lines: list[Line], 
     conn.execute(text("""insert into order_lines (order_id, product_id, company_id, qty, unit_price, source_tag)
                          values (:o, :p, :c, :q, :pr, :tag)"""),
                  [dict(o=oid, p=x.product_id, c=cid, q=x.qty, pr=price[x.product_id], tag=tag) for x in lines])
+    events.placed(conn, cid, oid, at)
     add_order_event(conn, cid, oid, status, at, user_id, {"shop_app": "shop", "salesman": "sr"}.get(channel, channel), tag)
     return oid
 

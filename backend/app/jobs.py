@@ -20,6 +20,7 @@ from sqlalchemy.exc import OperationalError
 from app import blobs, uploads
 from app.clock import now, today
 from app.db import get_engine
+from app.collect import worker
 from app.trade import prices
 
 L = logging.getLogger("jobs")
@@ -106,10 +107,10 @@ def run_pending(kinds: list[str] | None = None) -> int:
 
 
 def work(kinds: list[str] | None = None) -> None:
-    """Run jobs forever."""
+    """Run jobs forever, and the data collection (app/collect/worker.py) whenever no job waits, whatever `kinds` says."""
     while True:
         try:
-            if not run_one(kinds):
+            if not run_one(kinds) and not worker.tick(now()):
                 time.sleep(2)
         except OperationalError as e:  # database unreachable for a while (network, Neon): wait, then try again
             L.warning("database unreachable, retrying in 15 s: %s", str(e).splitlines()[0])
