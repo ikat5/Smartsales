@@ -93,3 +93,10 @@ last column says where the term lives in the system. Add a term in the PR that i
 | **Hand-in** | The salesman gives the goods left, the cash and the returns to the dealer. The dealer's yes ends the day. | `app/trade/closing.py` |
 | **Coverage check** | The warning before a route is published: shops with work that are on nobody's list. | `frontend/src/lib/dayPlan.ts`, `uncovered` |
 | **Cash book of a dealer** | Every payment, hand-in, sale, credit and payment to the company in one list. | `app/trade/shop_accounts.py`, `cash_book` |
+| **Order snapshot** | The copy of an order with the shop, place, prices and stock of the moment it was placed. It is never changed. | `order_snapshots`, `order_line_snapshots` |
+| **Data event** | One step of work behind an order. Its key is unique, so a repeat counts once. | `data_events` |
+| **Late copy** | A snapshot made after the order, from the records. Its shop and product facts are those of the copy day. | `order_snapshots.late` |
+| **Refused goods** | Pieces brought to the shop and not taken. Not the same as goods given back later. | `app/collect/facts.py` |
+| **Stockout day** | A day on which the dealer had no piece of a product. Zero orders on it do not mean zero demand. | `app/collect/facts.py`, `STOCK_DAYS` |
+| **Moon date** | A festival day that the moon decides. Expected until the platform admin confirms it. | `app/collect/calendar.py` |
+| **Campaign** | An offer the company writes down so that it is not taken for normal demand. It changes no price. | `promotions` |

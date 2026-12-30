@@ -103,3 +103,13 @@ Where the new specification and the working system disagreed, the smallest chang
 - **The bottom menu of the dealer** has six entries: Settings came in and Stock stayed.
 - **A new shop far from every market** reached no dealer before, so nobody saw it. It now goes to the nearest dealer office in reach, or to the only dealer. Requests that were stuck appear by themselves.
 - **Updates** come from asking again every 10 seconds, as before. The free server does not keep connections open reliably.
+
+## 2026-12-31, data collection
+- **The outbox is a table** (`data_events`), worked off by the existing job loop. No queue service was added: the free host has none, and one table keeps the order and its event in one transaction.
+- **The copy is made inside the order's transaction**, in a savepoint. Only facts that need more work (market near the shop, stock, weather) wait for the worker.
+- **`shop_product_daily` is counted again from the records**, never added up. A repeat or a late event cannot make it wrong. A daily table per dealer was left out, because `stock_moves` already gives it.
+- **The first ordered quantity** is kept apart from what the dealer accepted. The model needs what the shop wanted.
+- **The dealer's stock** is empty, not zero, when the dealer never kept stock in the app. The stock inside a shop is unknown and nobody is asked for it.
+- **A campaign is a record only.** Prices still come from the price list.
+- **Weather** comes from Open-Meteo, one point per upazila. NASA POWER rows that are already there stay.
+- **Company portal in English**, as before; the section also shows its Bangla name.

@@ -1,4 +1,9 @@
-NEXT: the owner tries J1 to J18 on a phone with the demo people. Live since 2026-12-30.
+NEXT: the owner decides about releasing K1 to K6 (migration 0022 first), and tries J1 to J18 on a phone. J1 to J18 are live since 2026-12-30.
+
+## 2026-12-31, automatic data collection
+- **Built:** K1 to K6 in `features.json`; how it works: `DATA_COLLECTION.md`. New section "Data Management" for the company. No new app version.
+- **Waits for the owner's yes:** migration `0022` on the live database, then the push.
+- **Found and fixed by the checks:** searches in the order history without the company were slow with 30,000 orders; the heading was squeezed beside its button on a phone; amounts of accepted and sent goods were missing.
 
 ## 2026-12-30, the full distribution workflow
 - **Built:** J1 to J18 in `features.json` (GitHub issues #236 to #253). No new app version: the pages come from the website.

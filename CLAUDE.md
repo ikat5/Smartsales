@@ -11,7 +11,7 @@ Salesgate (Smartsales): sales and distribution software for consumer goods compa
 
 | Who | Pages | Does |
 |---|---|---|
-| Company | `/company`, `/production`, `/admin` | dealers, areas, products, prices, supply to dealers, analyses |
+| Company | `/company`, `/production`, `/admin` | dealers, areas, products, prices, supply to dealers, analyses, collected data |
 | Dealer | `/dealer` | orders, stock, routes, morning goods, hand-ins, cash, dues, attendance |
 | Salesman | `/sr` | the day: start work, route, deliver, collect money, returns, hand in |
 | Shop owner | `/shop` | orders, pending goods, returns, account |
@@ -19,7 +19,7 @@ Salesgate (Smartsales): sales and distribution software for consumer goods compa
 Goods and money move company → dealer → salesman → shop, and back as payments and returns: `docs/salesgate/DATA_FLOW.md`.
 
 ### How it is built
-- `backend/`: FastAPI, SQL through SQLAlchemy `text()`, Alembic, Postgres with PostGIS. Code by area in `app/trade`, `app/field`, `app/factory`, `app/shops`; endpoints in `app/routers`; analyses in `engines`.
+- `backend/`: FastAPI, SQL through SQLAlchemy `text()`, Alembic, Postgres with PostGIS. Code by area in `app/trade`, `app/field`, `app/factory`, `app/shops`, `app/collect` (data behind each order); endpoints in `app/routers`; analyses in `engines`.
 - `frontend/`: Next.js 15, React 19, Tailwind 4. Logic in `src/lib`, shared parts in `src/components/app`. Bangla and English.
 - `mobile/android`: one Kotlin app that shows the website's pages. Current version 1.7 (version code 8).
 - Hosting: Render redeploys when `main` is pushed to the remote `smartsales`; `origin` is kept the same. The database is on Neon.
@@ -30,14 +30,15 @@ Goods and money move company → dealer → salesman → shop, and back as payme
 - Pages ask for new data every 10 seconds; there is no live push of data.
 - Every product quantity shows its amount in taka, calculated by the server.
 - The dealer's yes to the salesman's hand-in ends the salesman's day. There is no "Finish day" button.
+- Every order leaves a copy that is never changed (`order_snapshots`) and an event (`data_events`) that the job loop works off. A fault there never stops an order.
 - A map shows the real road route or no line, never a straight line.
 
-### Now (2026-12-30)
-- **Live:** commit `51adcfd`, database at migration `0021`. All 66 steps in `features.json` pass. Issues #236 to #253 are closed.
-- **Last work:** the full distribution workflow (J1 to J18): part deliveries, returns, moved delivery days, receipts in parts, next-day route, hand-in, cash book, performance, monthly reports.
-- **Next:** the owner tries J1 to J18 on a phone with the demo people. No building work is waiting.
-- **Not checked:** the live site with a login, a real phone, `live.spec.ts`, `live-erp.spec.ts`.
-- **Known limits:** a purchase from the company is valued at the trade price, because there is no separate company price. The commits after `51adcfd` change only documents and are not pushed; they can go with the next release.
+### Now (2026-12-31)
+- **Live:** commit `51adcfd`, database at migration `0021`. Steps A1 to J18 of `features.json`.
+- **Finished on `salesgate-android`, not live:** K1 to K6, automatic data collection behind every order and the company's section Data Management (`/company/data`). It makes no forecasts. See `docs/salesgate/DATA_COLLECTION.md`.
+- **Next:** the owner decides about the release. Order: migration `0022` on the live database, push, restart the laptop's worker. The owner also tries J1 to J18 on a phone with the demo people.
+- **Not checked:** the live site with a login, a real phone, `live.spec.ts`, `live-erp.spec.ts`, the weather collection with real shops.
+- **Known limits:** a purchase from the company is valued at the trade price, because there is no separate company price. The free weather address is for non-commercial use only (`OPEN_METEO_KEY` for the paid one).
 - **Tests:** 37 server tests fail on a local database without the reference data; that is known and not new. `test_trade_cash`, `test_trade_dealers`, `test_factory_production` and `test_tenancy` disturb each other in one database and pass alone.
 
 ### Where to read more

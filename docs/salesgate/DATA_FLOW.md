@@ -51,3 +51,7 @@ written; a product without a price shows no amount instead of zero.
 ## Repeats and loss of internet
 Each write from a phone has a `client_key`; the same key again returns the first result. The phone's time and the server's
 time are both kept.
+
+## Copies for later analysis
+Each order and each later event also leaves a row in `data_events`. The worker fills the copies from it. They are read-only
+and change no stock, price or due: `DATA_COLLECTION.md`.

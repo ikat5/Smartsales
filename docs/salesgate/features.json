@@ -1026,5 +1026,107 @@
   "blocked": "",
   "evidence": "test_workflow_scenarios.py: A, B, C, E, G, same moment, other dealer; D and F in test_workflow_goods.py, H in test_distribution_flow.py, I in test_emergencies.py, J in test_workflow_days.py; pictures at 360 px and 1366 px by scripts/screens/wf.mjs",
   "notes": "issue #253"
+ },
+ {
+  "id": "K1",
+  "title": "Every order is copied with the facts of its moment",
+  "apps": "Server",
+  "depends_on": [],
+  "acceptance": [
+   "Orders of shop owners and salesmen",
+   "A later price, name or change does not alter the copy",
+   "Unknown values stay empty",
+   "A fault in the copy never costs an order"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "backend/tests/test_collect.py: 1 to 9, 11b, 13 and the test of the history",
+  "notes": ""
+ },
+ {
+  "id": "K2",
+  "title": "Work behind the orders, with repeats and new tries",
+  "apps": "Server",
+  "depends_on": [
+   "K1"
+  ],
+  "acceptance": [
+   "The same event counts once",
+   "A failed step waits, is tried again and stays visible",
+   "Old orders are copied later and marked"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "test_collect.py: 5b, 11, 12",
+  "notes": ""
+ },
+ {
+  "id": "K3",
+  "title": "Weather and calendar of Bangladesh",
+  "apps": "Server",
+  "depends_on": [
+   "K2"
+  ],
+  "acceptance": [
+   "No order waits for the weather",
+   "Forecasts keep the time they were made",
+   "A moon date is expected until the admin confirms it"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "test_collect_calendar_weather.py",
+  "notes": ""
+ },
+ {
+  "id": "K4",
+  "title": "Data for each product, shop, dealer and salesman",
+  "apps": "Company",
+  "depends_on": [
+   "K1"
+  ],
+  "acceptance": [
+   "Filters, search, sorting and pages on the server",
+   "CSV and Excel hold the same rows as the page",
+   "Only the company itself sees its rows"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "test_data_api.py: 14, 15; frontend/e2e/data-management.spec.ts at 1280 px and 360 px",
+  "notes": ""
+ },
+ {
+  "id": "K5",
+  "title": "Data quality page with a retry",
+  "apps": "Company",
+  "depends_on": [
+   "K2",
+   "K4"
+  ],
+  "acceptance": [
+   "Missing and wrong details lead to the order lines",
+   "Failed work shows its error and can be tried again"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "test_data_api.py, test of the quality; data-management.spec.ts",
+  "notes": ""
+ },
+ {
+  "id": "K6",
+  "title": "Weekly tables for later forecasting",
+  "apps": "Company",
+  "depends_on": [
+   "K3",
+   "K4"
+  ],
+  "acceptance": [
+   "One row per shop, product and week, also without an order",
+   "Days without stock are marked",
+   "No forecast is made"
+  ],
+  "passes": true,
+  "blocked": "",
+  "evidence": "test_data_api.py, test of the weekly table",
+  "notes": ""
  }
 ]
