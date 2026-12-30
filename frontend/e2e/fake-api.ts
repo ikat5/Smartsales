@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import type { Role } from "../src/lib/nav";
+import DATA from "./fixtures/data-management.json" with { type: "json" }; // recorded answers of /data/*
 
 export type Theme = "dark" | "light";
 export type Answer = (url: URL, r: Route) => unknown;
@@ -74,6 +75,7 @@ const ADMIN_CO = { id: "c", slug: "c", name: "Test company", created_at: "2026-1
 
 // Admin console pages crash on the `[]` default, so they get the smallest real shapes.
 export const ADMIN = {
+  "/admin/calendar": { dates: [{ event_key: "eid_ul_fitr", day: "2027-03-10", status: "expected", source: null }], weather: null },
   "/admin/overview": { companies: [ADMIN_CO], totals: { companies: 1, users: 1, admins: 1, with_data: 1, analysed: 1 } },
   "/admin/companies/c": {
     company: ADMIN_CO,
@@ -95,7 +97,7 @@ async function mockApi(page: Page, answer: Answer = () => undefined) {
   await page.route("**/api/**", (r) => {
     const url = new URL(r.request().url());
     const p = url.pathname.replace("/api", "");
-    const json = answer(url, r) ?? (NOT_RUN.test(p) ? NO_RESULTS : p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? ADMIN[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
+    const json = answer(url, r) ?? (NOT_RUN.test(p) ? NO_RESULTS : p === "/company" ? COMPANY : p === "/alerts" ? { unread: 0, items: [] } : EMPTY_FACTORY[p] ?? ADMIN[p] ?? EMPTY_OBJECTS[p] ?? DATA_PAGES[p] ?? (DATA as Record<string, unknown>)[p] ?? (p.includes("/reports/") ? EMPTY_REPORT : []));
     if (json === NO_RESULTS) return r.fulfill({ status: 404, json: { detail: "no results yet" } });
     return r.fulfill({ json });
   });

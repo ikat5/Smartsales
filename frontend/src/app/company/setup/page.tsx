@@ -102,7 +102,7 @@ function ProfileForm() {
 
 function Products({ products: { data, error, reload } }: { products: ReturnType<typeof useApi<Product[]>> }) {
   const { readOnly } = useSession();
-  const [f, setF] = useState({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "" });
+  const [f, setF] = useState({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "", brand: "", subcategory: "", launched_on: "" });
   const [msg, setMsg] = useState<string | null>(null);
   if (error) return <ErrorBox error={explainError(error)} onRetry={reload} />;
   if (!data) return <Loading what="Loading products" />;
@@ -143,9 +143,9 @@ function Products({ products: { data, error, reload } }: { products: ReturnType<
             try {
               await api("/products", {
                 method: "POST",
-                json: { ...f, pack_type: f.pack_type || null, mrp: f.mrp ? Number(f.mrp) : null, ptr: f.ptr ? Number(f.ptr) : null },
+                json: { ...f, pack_type: f.pack_type || null, brand: f.brand || null, subcategory: f.subcategory || null, launched_on: f.launched_on || null, mrp: f.mrp ? Number(f.mrp) : null, ptr: f.ptr ? Number(f.ptr) : null },
               });
-              setF({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "" });
+              setF({ sku: "", name: "", category: "default", pack_type: "", mrp: "", ptr: "", brand: "", subcategory: "", launched_on: "" });
               reload();
               toast.success("Product added");
             } catch (err) {
@@ -171,6 +171,9 @@ function Products({ products: { data, error, reload } }: { products: ReturnType<
           <Field label="PTR (price to retailer)" hint="Example: 100">
             <Unit unit="BDT"><input className={withUnit} type="number" inputMode="decimal" min={0} value={f.ptr} onChange={(e) => setF({ ...f, ptr: e.target.value })} /></Unit>
           </Field>
+          <Field label="Brand (optional)"><input className={inputCls} maxLength={64} value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} /></Field>
+          <Field label="Subcategory (optional)" hint="Example: face cream"><input className={inputCls} maxLength={64} value={f.subcategory} onChange={(e) => setF({ ...f, subcategory: e.target.value })} /></Field>
+          <Field label="Launch date (optional)" hint="The day the product came to the market"><input className={inputCls} type="date" value={f.launched_on} onChange={(e) => setF({ ...f, launched_on: e.target.value })} /></Field>
           <Button type="submit" size="lg" kind="secondary">Add product</Button>
         </form>
       )}

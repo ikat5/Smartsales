@@ -38,6 +38,11 @@ export const NAV: Record<Exclude<Role, "admin">, NavItem[]> = {
       pages: [{ href: "/company/field", label: "Markets" }, { href: "/company/field/routes", label: "Field routes" }, { href: "/company/field/salesmen", label: "Salesmen" }, { href: "/company/field/live", label: "Live map" }, { href: "/company/field/visit-time", label: "Visit time" }],
     },
     { href: "/company/upload", label: "Data", group: "Data", icon: "upload" },
+    {
+      href: "/company/data", label: "Data Management", group: "Data", icon: "database",
+      pages: [{ href: "/company/data", label: "Overview" }, { href: "/company/data/products", label: "Products" }, { href: "/company/data/shops", label: "Shops" }, { href: "/company/data/dealers", label: "Dealers" }, { href: "/company/data/salesmen", label: "Salesmen" },
+        { href: "/company/data/orders", label: "Order lines" }, { href: "/company/data/conditions", label: "Weather and calendar" }, { href: "/company/data/campaigns", label: "Campaigns" }, { href: "/company/data/quality", label: "Quality" }, { href: "/company/data/weekly", label: "For forecasting" }],
+    },
   ],
   production: [{ href: "/production", label: "Production" }],
   // the dealer's other pages (returns, closings, shop accounts, new shops, cash, map) open from Today

@@ -62,6 +62,7 @@ async function openAdmin(page: Page, path: string, answer: (url: URL, r: Route) 
     }
     if (p === `/admin/companies/${COMPANY.id}`) return r.fulfill({ json: DETAIL });
     if (p === "/about-data") return r.fulfill({ json: ABOUT });
+    if (p === "/admin/calendar") return r.fulfill({ json: { dates: [], weather: null } });
     if (p === "/benchmarks") return r.fulfill({ json: { label: "public retail benchmark, not Sylhet data", items: [] } });
     return r.fulfill({ json: {} });
   });

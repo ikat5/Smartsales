@@ -17,7 +17,7 @@ describe("homeFor", () => {
 describe("visible", () => {
   it("hides the pages that need sales, and only those", () => {
     const labels = visible(NAV.company_user, false).map((n) => n.label);
-    expect(labels).toEqual(["Dashboard", "Forecast", "Hotspots", "Factory", "Trade", "Field", "Data"]);
+    expect(labels).toEqual(["Dashboard", "Forecast", "Hotspots", "Factory", "Trade", "Field", "Data", "Data Management"]);
     expect(visible(NAV.company_user, true)).toHaveLength(NAV.company_user.length);
   });
 });
@@ -50,6 +50,7 @@ it("every menu entry opens a page that exists", () => {
 const TODAYS_MENU = [
   ["/company", "Dashboard"], ["/company/forecast", "Forecast"], ["/company/hotspots", "Hotspots"], ["/company/distribution", "Distribution"], ["/company/targets", "Targets"],
   ["/company/routes", "Routes"], ["/company/inventory", "Stock"], ["/company/factory", "Factory"], ["/company/trade", "Trade"], ["/company/field", "Field"], ["/company/upload", "Data"],
+  ["/company/data", "Data Management"],
 ];
 
 describe("groupNav", () => {
